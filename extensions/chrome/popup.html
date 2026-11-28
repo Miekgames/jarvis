@@ -1,0 +1,35 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>JARVIS</title>
+  <style>
+    body { width: 280px; margin: 0; padding: 14px; font: 13px system-ui, sans-serif; background: #070b12; color: #d8e6f2; }
+    h1 { font: 600 12px/1 monospace; letter-spacing: .4em; color: #5ad2ff; margin: 0 0 12px; }
+    label { display: block; font-size: 11px; color: #8aa3b8; margin: 10px 0 4px; }
+    input { width: 100%; box-sizing: border-box; padding: 7px 9px; border-radius: 8px; border: 1px solid #22374a;
+            background: #0d1622; color: #d8e6f2; font-size: 13px; }
+    button { margin-top: 12px; width: 100%; padding: 8px; border-radius: 8px; border: 1px solid #2c6e8c;
+             background: #0f2a3a; color: #bfeaff; cursor: pointer; font-size: 13px; }
+    button.quiet { background: transparent; border-color: #22374a; color: #8aa3b8; }
+    #state { margin-top: 12px; font-size: 12px; line-height: 1.5; }
+    .ok { color: #6fe3a1; } .bad { color: #ff9c7a; }
+    p { font-size: 11px; color: #8aa3b8; line-height: 1.5; margin: 10px 0 0; }
+  </style>
+</head>
+<body>
+  <h1>JARVIS</h1>
+  <div id="state">…</div>
+  <button id="ask">Ask JARVIS to connect</button>
+  <div id="pairing">
+    <label for="address">Your JARVIS address</label>
+    <input id="address" value="http://127.0.0.1:8000">
+    <label for="code">Or a pairing code (say “pair the Chrome extension” to JARVIS)</label>
+    <input id="code" inputmode="numeric" maxlength="6" placeholder="6 digits">
+    <button id="pair">Pair</button>
+  </div>
+  <button id="unpair" class="quiet" hidden>Forget this JARVIS</button>
+  <p>JARVIS only reads your tab, selection or tab list when you ask it to. It can't click or type in Chrome.</p>
+  <script src="popup.js"></script>
+</body>
+</html>

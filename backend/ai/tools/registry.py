@@ -44,6 +44,11 @@ class ToolContext:
         return ToolContext(**{**self._services, **extra})
 
 
+# Tools that always ask the owner, whatever the confirmation settings: they
+# send email in the owner's name or from JARVIS's own mailbox.
+ALWAYS_ASK = {"send_email", "send_mail_reply"}
+
+
 class ToolResult:
     __slots__ = ("ok", "data", "message", "meta")
 
@@ -462,7 +467,10 @@ class ToolRegistry:
                     arguments = prepared
 
             # 3. confirmation -------------------------------------------
-            if not skip_confirmation and confirmations and tool.risk in (Risk.MEDIUM, Risk.HIGH, Risk.CRITICAL):
+            # Mail goes out only on the owner's yes to the exact text: no
+            # setting and no caller can skip asking for these.
+            must_ask = name in ALWAYS_ASK
+            if confirmations and (must_ask or (not skip_confirmation and tool.risk in (Risk.MEDIUM, Risk.HIGH, Risk.CRITICAL))):
                 summary = tool.confirm_summary(arguments) if tool.confirm_summary else _summarise(tool, arguments)
                 approved = await confirmations.request(
                     tool=name,
@@ -471,6 +479,7 @@ class ToolRegistry:
                     risk=tool.risk,
                     conversation_id=conversation_id,
                     task_id=task_id,
+                    always=must_ask,
                 )
                 if not approved:
                     return fail("The user did not approve this action, so it was not performed.")

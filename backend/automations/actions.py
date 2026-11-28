@@ -113,6 +113,56 @@ class ActionRunner:
         )
         return {"task_id": record["id"], "task_name": record["name"]}
 
+    async def _do_brain(self, action: Dict[str, Any], context: Dict[str, Any]) -> Dict[str, Any]:
+        """The morning brief, evening wrap-up or weekly review, delivered."""
+        done = await self._service("brain").deliver(action.get("which", "morning"))
+        return {"which": done["which"], "chars": len(done["text"])}
+
+    async def _do_loop(self, action: Dict[str, Any], context: Dict[str, Any]) -> Dict[str, Any]:
+        """One round of a loop: a reminder, or a job run as if said -- if it's
+        within the loop's hours, not paused, and JARVIS is awake."""
+        loops = self._service("loops")
+        loop = await loops.due(action.get("loop_id", ""))
+        if loop is None:
+            return {"skipped": True}
+        what = loop["what"]
+        if loop["kind"] == "command":
+            from ..services.loops import NOTHING, QUIET_ASK
+
+            # A repeating job speaks up only when there's something to say.
+            done = await self._do_command({"text": what + QUIET_ASK, "title": f"🔁 {truncate(what, 70)}",
+                                           "notify": False}, context)
+            reply = (done.get("reply") or "").strip()
+            if reply and NOTHING not in reply.upper():
+                notifications = self.services.get("notifications")
+                if notifications is not None:
+                    await notifications.create(title=f"🔁 {truncate(what, 80)}", body=reply[:900],
+                                               priority="normal", source="loop")
+                return {**done, "told": True}
+            return {**done, "told": False}
+        return await self._do_notify({"title": f"🔁 {what[:1].upper()}{what[1:]}", "body": "",
+                                      "priority": "normal", "source": "reminder", "desktop": True}, context)
+
+    async def _do_command(self, action: Dict[str, Any], context: Dict[str, Any]) -> Dict[str, Any]:
+        """Something said, run as if the owner said it ("tell me the weather"), with
+        the answer as a notification -- so anything JARVIS understands can be automated."""
+        orchestrator = self._service("orchestrator")
+        text = (action.get("text") or "").strip()
+        if not text:
+            return {"status": "error", "message": "No command to run."}
+        conversation = await orchestrator.ensure_conversation(action.get("conversation_id"))
+        reply = ""
+        async for event in orchestrator.chat(text, conversation_id=conversation, source="automation"):
+            if event.get("type") == "final":
+                reply = event.get("text") or reply
+            elif event.get("type") == "error":
+                reply = f"That didn't work: {event.get('error')}"
+        notifications = self.services.get("notifications")
+        if notifications is not None and reply and action.get("notify", True):
+            await notifications.create(title=truncate(action.get("title") or text, 80), body=reply[:900],
+                                       priority=action.get("priority", "normal"), source="automation")
+        return {"ran": text, "reply": truncate(reply, 1500)}
+
     async def _do_run_tool(self, action: Dict[str, Any], context: Dict[str, Any]) -> Dict[str, Any]:
         registry = self._service("registry")
         result = await registry.dispatch(
@@ -187,6 +237,8 @@ def describe_action(action: Dict[str, Any]) -> str:
         return f"Say aloud: \"{truncate(action.get('text', ''), 80)}\""
     if kind == "create_task":
         return f"Start a background '{action.get('type', 'agent')}' task: {action.get('name', '')}"
+    if kind == "command":
+        return f"do “{action.get('text', '')}” and tell you the answer"
     if kind == "run_tool":
         return f"Run the {action.get('tool', '?')} tool"
     if kind == "ai":

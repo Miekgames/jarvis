@@ -224,6 +224,8 @@ class Container:
                     logger.debug("model warmup failed", exc_info=True)
 
             asyncio.create_task(_warm(), name="ollama-warmup")
+        elif self.settings.has_ai_provider():
+            self._step("ai", "AI CORE", "online", f"primary: {self.settings.MODEL_PRIMARY}")
         else:
             # The provider chosen in setup (with the owner's own key) comes
             # first; an ANTHROPIC_API_KEY in .env is the older route.
@@ -527,6 +529,9 @@ class Container:
             f"clipboard {'capturing' if clipboard.running else 'idle'}",
         )
 
+        # ---- the assistant layer --------------------------------------
+        await self._start_assist_layer()
+
         # ---- websocket + health --------------------------------------
         hub.start()
         self.services["hub"] = hub
@@ -580,11 +585,107 @@ class Container:
                 text, conversation_id=conversation_id, source="wake_word"):
             pass
 
+    async def _start_assist_layer(self) -> None:
+        """Using other apps, screen watching, pictures by look, the knowledge
+        graph, research watches, the API hub, JARVIS's own browser, the Chrome
+        extension, context-aware notifications and the doctor."""
+        from .core.attention import attention
+        from .integrations.api_hub import ApiHub
+        from .integrations.browser_extension import BrowserExtension
+        from .integrations.own_browser import OwnBrowser
+        from .intelligence.graph import KnowledgeGraph
+        from .intelligence.picture_index import PictureIndex
+        from .intelligence.research_watch import ResearchWatches
+        from .intelligence.screenwatch import ScreenWatch
+        from .systemmon.doctor import Doctor
+        from .systemmon.uia import AppControl
+
+        s = self.services
+        data_dir = Path(self.settings.DATA_DIR)
+        apps_ui = AppControl()
+        s["apps_ui"] = apps_ui if apps_ui.available()["ok"] else None
+        s["attention"] = lambda: attention(self.services)
+        if s.get("notifications") is not None:
+            s["notifications"].attention = s["attention"]
+        s["screen_watch"] = ScreenWatch(s["db"], self.settings, s["settings_store"], s["activity"],
+                                        s.get("vision"), s.get("apps_ui"), s.get("gaming"))
+        s["pictures"] = PictureIndex(s["db"], s["settings_store"], s["activity"], s.get("vision"), s.get("gaming"))
+        s["graph"] = KnowledgeGraph(s["db"], self.settings, s.get("orchestrator"))
+        s["research_watches"] = ResearchWatches(s["db"], s["scheduler"], s.get("orchestrator"), s["activity"])
+        s["api_hub"] = ApiHub(data_dir, s.get("audit"))
+        s["own_browser"] = OwnBrowser(data_dir, s.get("audit"))
+        s["browser_extension"] = BrowserExtension(data_dir, s.get("audit"))
+        s["doctor"] = Doctor(s, self.settings)
+        from .services.loops import Loops
+        s["loops"] = Loops(s["db"], s["scheduler"], s["settings_store"])
+        from .services.brain import Brain
+        s["brain"] = Brain(s["db"], s["notes"], s["settings_store"], s.get("orchestrator"), s.get("reminders"),
+                           s.get("graph"), services=s)
+        from .services.life_goals import LifeGoals
+        s["life_goals"] = LifeGoals(s["db"], s.get("orchestrator"))
+        from .services.photos import PhotoShelf
+        s["photos"] = PhotoShelf(s["db"], data_dir)
+        from .integrations.assistant_mail import AssistantMail
+        s["assistant_mail"] = AssistantMail(data_dir, s["db"], s["settings_store"], s.get("orchestrator"),
+                                            s.get("notifications"), s["activity"], s.get("audit"))
+
+        # Local models the owner chose by saying so ("use X for coding").
+        ollama = getattr(s.get("orchestrator"), "providers", {}).get("ollama")
+        if ollama is not None and hasattr(ollama, "set_override"):
+            for purpose, model in (await s["settings_store"].get("local_routing", {}) or {}).items():
+                ollama.set_override(purpose, model)
+
+        for name in ("screen_watch", "pictures", "assistant_mail"):
+            try:
+                await s[name].boot()
+            except Exception:
+                logger.exception("could not resume %s", name)
+        await s["doctor"].start()
+        try:
+            await s["brain"].ensure_rhythm()        # the morning brief, evening wrap-up, weekly review
+        except Exception:
+            logger.exception("brain rhythm not scheduled")
+
+        # Held notifications go out when the owner is free again; the graph
+        # fills in from what JARVIS already keeps, a little after boot.
+        async def release_loop() -> None:
+            while True:
+                await asyncio.sleep(30)
+                try:
+                    await s["notifications"].release_held()
+                except Exception:
+                    logger.debug("releasing held notifications failed", exc_info=True)
+
+        self._assist_tasks = [asyncio.create_task(release_loop(), name="notifications-release")]
+
+        async def build_graph() -> None:
+            await asyncio.sleep(180)
+            try:
+                await s["graph"].rebuild(use_model=True, limit_model_calls=25)
+            except Exception:
+                logger.exception("knowledge graph build failed")
+
+        self._assist_tasks.append(asyncio.create_task(build_graph(), name="graph-build"))
+        self._step("assist", "ASSISTANT LAYER", "online",
+                   "app control " + ("ready" if s["apps_ui"] else "unavailable")
+                   + f", screen watching {'on' if await s['screen_watch'].is_on() else 'off'}")
+
     async def stop(self) -> None:
         if not self.started:
             return
         logger.info("shutting down...")
         bus.publish(Events.SHUTDOWN, {"at": now_iso()}, source="system")
+
+        for task in getattr(self, "_assist_tasks", []):
+            task.cancel()
+        for name, how in (("screen_watch", "stop"), ("pictures", "halt"), ("doctor", "stop"),
+                          ("own_browser", "close"), ("assistant_mail", "stop")):
+            service = self.get(name)
+            if service is not None:
+                try:
+                    await getattr(service, how)()
+                except Exception:
+                    logger.exception("error stopping %s", name)
 
         desktop = self.get("desktop_notifications")
         if desktop is not None:

@@ -314,6 +314,40 @@ class VisionService:
 
         raise RuntimeError(str(last_error) if last_error else "No vision provider responded.")
 
+    async def describe_locally(self, prompt: str, path: Optional[Path] = None, max_edge: int = 1024,
+                               max_tokens: int = 400) -> str:
+        """The local vision model's answer about a picture (the screen, when no
+        path is given). Never a cloud model: used by screen watching and the
+        picture index, which run without anyone asking each time. Pictures are
+        shrunk in memory; nothing is written next to the owner's files."""
+        local = await self._local_choice()
+        if not local:
+            raise RuntimeError("No local vision model is installed (ollama pull gemma3).")
+        loop = asyncio.get_event_loop()
+        shot_path: Optional[Path] = None
+        if path is None:
+            shot = await loop.run_in_executor(None, control.screenshot,
+                                              Path(self.settings.DATA_DIR) / "screenshots" / "watch")
+            if not shot.get("ok"):
+                raise RuntimeError(shot.get("message") or "The screenshot failed.")
+            shot_path = path = Path(shot["path"])
+        try:
+            data = await loop.run_in_executor(None, png_bytes, Path(path), max_edge)
+        finally:
+            if shot_path is not None:
+                try:
+                    shot_path.unlink()
+                except OSError:
+                    pass
+        message = [{"role": "user", "content": [
+            {"type": "image", "source": {"type": "base64", "media_type": "image/png",
+                                         "data": base64.b64encode(data).decode("ascii")}},
+            {"type": "text", "text": prompt}]}]
+        completion = await local["provider"].complete(
+            messages=message, system="Report only what you can actually see. Be brief.",
+            tools=None, model=local["model"], max_tokens=max_tokens, temperature=0.1)
+        return (completion.text or "").strip()
+
     async def _local_choice(self) -> Optional[Dict[str, Any]]:
         ollama = self.orchestrator.providers.get("ollama")
         if ollama is None:
@@ -407,3 +441,20 @@ def _downscale(path: Path, max_edge: int) -> Path:
     except (subprocess.TimeoutExpired, OSError) as exc:
         logger.debug("PowerShell downscale failed: %s", exc)
     return path
+
+
+def png_bytes(path: Path, max_edge: int = 1024) -> bytes:
+    """The picture as PNG bytes, shrunk to `max_edge`, in memory only."""
+    import io
+
+    from PIL import Image  # type: ignore
+
+    with Image.open(path) as image:
+        image = image.convert("RGB")
+        if max(image.size) > max_edge:
+            ratio = max_edge / max(image.size)
+            image = image.resize((max(1, int(image.width * ratio)), max(1, int(image.height * ratio))),
+                                 Image.LANCZOS)
+        out = io.BytesIO()
+        image.save(out, "PNG", optimize=True)
+        return out.getvalue()

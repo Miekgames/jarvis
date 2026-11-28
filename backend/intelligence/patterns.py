@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import time
 from collections import Counter
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
@@ -54,6 +55,19 @@ class PatternLearner:
         self.activity = activity
         self._last_pattern_id: Optional[int] = None
         self._last_at: Optional[datetime] = None
+        # The app opened most recently, to notice "opens Spotify, then sets the volume".
+        self._last_launch: Optional[Tuple[str, float]] = None
+        try:
+            from ..core.events import bus
+
+            bus.subscribe("app.launched", self._on_launch)
+        except Exception:
+            pass
+
+    async def _on_launch(self, event) -> None:
+        app = str((event.data or {}).get("app") or "").rsplit(".", 1)[0]
+        if app:
+            self._last_launch = (app, time.monotonic())
 
     # ==================================================================
     async def enabled(self) -> bool:
@@ -70,6 +84,7 @@ class PatternLearner:
         fingerprint = normalise(text)
         if not fingerprint:
             return None
+        await self._note_after_launch(text, fingerprint)
 
         moment = utcnow().astimezone()
         row = await self.db.fetch_one(
@@ -128,6 +143,61 @@ class PatternLearner:
         return pattern_id
 
     # ==================================================================
+    async def _note_after_launch(self, text: str, fingerprint: str) -> None:
+        """A command said within two minutes of opening an app: one more sighting."""
+        if not self._last_launch or time.monotonic() - self._last_launch[1] > 120:
+            return
+        app = self._last_launch[0]
+        flows = dict(await self.settings_store.get("workflows", {}) or {})
+        key = f"{app.lower()}||{fingerprint}"
+        flow = dict(flows.get(key) or {"app": app, "text": text, "count": 0, "days": []})
+        today = utcnow().astimezone().date().isoformat()
+        flow["count"] = int(flow.get("count", 0)) + 1
+        flow["text"] = text
+        flow["days"] = sorted(set(flow.get("days", [])) | {today})[-14:]
+        flows[key] = flow
+        if len(flows) > 200:                     # keep the most used
+            flows = dict(sorted(flows.items(), key=lambda kv: -kv[1].get("count", 0))[:150])
+        await self.settings_store.set("workflows", flows)
+
+    async def workflows(self, min_times: int = 3, min_days: int = 2) -> List[Dict[str, Any]]:
+        """Hand-done routines worth automating: after opening an app, and at a set hour."""
+        if not await self.enabled():
+            return []
+        out: List[Dict[str, Any]] = []
+        for flow in (await self.settings_store.get("workflows", {}) or {}).values():
+            if flow.get("count", 0) >= min_times and len(flow.get("days", [])) >= min_days:
+                command = flow["text"].rstrip(".!?")
+                out.append({
+                    "says": f"when {flow['app']} opens, {command}",
+                    "automation": f"when I open {flow['app']}, {command}",
+                    "evidence": f"You've said “{command}” right after opening {flow['app']} "
+                                f"{flow['count']} times, on {len(flow['days'])} different days.",
+                    "confidence": round(min(0.9, 0.5 + flow["count"] * 0.05 + len(flow["days"]) * 0.03), 2),
+                })
+        rows = await self.db.fetch_all("SELECT * FROM command_patterns WHERE count >= ?", (5,))
+        for row in rows:
+            hours = loads(row["hour_hist"], {}) or {}
+            if not hours:
+                continue
+            hour, at = max(((int(h), n) for h, n in hours.items()), key=lambda hn: hn[1])
+            share = at / max(1, int(row["count"]))
+            if share < 0.6:
+                continue
+            command = row["example"].rstrip(".!?")
+            if re.match(r"(?:remind|set\s+a\s+timer|every|when)", command, re.I):
+                continue
+            clock = f"{hour % 12 or 12}{'am' if hour < 12 else 'pm'}"
+            out.append({
+                "says": f"every day at {clock}, {command}",
+                "automation": f"every day at {clock}, {command}",
+                "evidence": f"You've asked “{command}” {row['count']} times, {int(share * 100)}% of them "
+                            f"around {clock}.",
+                "confidence": round(min(0.85, 0.45 + share * 0.3 + min(int(row["count"]), 20) * 0.01), 2),
+            })
+        out.sort(key=lambda f: -f["confidence"])
+        return out[:5]
+
     async def frequent(self, limit: int = 12) -> List[Dict[str, Any]]:
         rows = await self.db.fetch_all(
             "SELECT id, normalised, example, count, last_used, avg_gap_s FROM command_patterns"

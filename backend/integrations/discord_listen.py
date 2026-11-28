@@ -29,6 +29,8 @@ OPUS_PAYLOAD = 120
 MODE = "aead_xchacha20_poly1305_rtpsize"
 PAUSE_S = 0.8                 # a pause this long ends a sentence
 MIN_SPEECH_S = 0.4            # shorter is a cough or a click
+BARGE_IN_S = 0.4              # the owner talking this long over JARVIS stops it
+BARGE_LEVEL = 600             # int16 RMS: talking, not breathing or a fan
 MAX_SPEECH_S = 30.0           # a monologue is cut into pieces this long
 SILENCE_FRAME = b"\xf8\xff\xfe"
 BYTES_PER_SECOND = 48000 * 2 * 2
@@ -80,13 +82,18 @@ class CallListener:
     """Turns the owner's voice in a call into sentences, one at a time."""
 
     def __init__(self, voice_client, owner_id: int, transcribe: Callable[[Any], Awaitable[str]],
-                 heard: Callable[[str], Awaitable[None]], loop: Optional[asyncio.AbstractEventLoop] = None):
+                 heard: Callable[[str], Awaitable[None]], loop: Optional[asyncio.AbstractEventLoop] = None,
+                 on_interrupt: Optional[Callable[[], None]] = None):
         self.voice = voice_client
         self.owner_id = int(owner_id)
         self.transcribe = transcribe
         self.heard = heard
         self.loop = loop or asyncio.get_event_loop()
-        self.paused = False                                 # while JARVIS itself is talking
+        # Talking over JARVIS stops it (barge-in); what was said is the next request.
+        self.on_interrupt = on_interrupt
+        self._paused = False                                # while JARVIS itself is talking
+        self._barge = 0.0
+        self._barged = False
         self._lock = threading.Lock()
         self._speech: Dict[int, Dict[str, Any]] = {}         # ssrc -> pcm, first, last
         self._decoders: Dict[int, Any] = {}
@@ -114,10 +121,31 @@ class CallListener:
             self._watcher = None
         logger.info("stopped listening: %s", self.stats)
 
+    @property
+    def paused(self) -> bool:
+        return self._paused
+
+    @paused.setter
+    def paused(self, value: bool) -> None:
+        self._paused = bool(value)
+        self._barge, self._barged = 0.0, False
+
+    def hear_over(self, pcm: bytes) -> None:
+        """The owner's voice while JARVIS talks: loud enough for long enough stops it.
+        Only the owner's own (decrypted) audio ever gets here."""
+        if not self._paused or self._barged or self.on_interrupt is None:
+            return
+        if rms(pcm) >= BARGE_LEVEL:
+            self._barge += len(pcm) / BYTES_PER_SECOND
+            if self._barge >= BARGE_IN_S:
+                self._barged = True
+                self.stats["interruptions"] = self.stats.get("interruptions", 0) + 1
+                self.loop.call_soon_threadsafe(self.on_interrupt)
+
     # -- discord.py's reader thread ----------------------------------------------------
     def _on_packet(self, packet: bytes) -> None:
         self.stats["packets"] += 1
-        if self.paused:
+        if self._paused and self.on_interrupt is None:
             return
         try:
             opened = open_transport(packet, bytes(self.voice.secret_key))
@@ -138,6 +166,7 @@ class CallListener:
         except Exception:
             logger.debug("a packet couldn't be read", exc_info=True)
             return
+        self.hear_over(pcm)
         now = time.monotonic()
         with self._lock:
             speech = self._speech.setdefault(ssrc, {"pcm": bytearray(), "first": now, "last": now})
@@ -170,7 +199,9 @@ class CallListener:
                     if now - speech["last"] >= PAUSE_S or long_enough >= MAX_SPEECH_S:
                         done.append(bytes(self._speech.pop(ssrc)["pcm"]))
             for pcm in done:
-                if len(pcm) / BYTES_PER_SECOND >= MIN_SPEECH_S and not self.paused:
+                # Said over JARVIS without stopping it (a murmur): dropped. Said to
+                # interrupt it: kept, it's the next thing asked.
+                if len(pcm) / BYTES_PER_SECOND >= MIN_SPEECH_S and (not self._paused or self._barged):
                     self.loop.create_task(self._sentence(pcm))
 
     async def _sentence(self, pcm: bytes) -> None:
@@ -184,6 +215,14 @@ class CallListener:
                 return
             self.stats["sentences"] += 1
             await self.heard(words)
+
+
+def rms(pcm: bytes) -> float:
+    """Loudness of 16-bit PCM."""
+    import numpy as np
+
+    samples = np.frombuffer(pcm, dtype=np.int16).astype(np.float32)
+    return float(np.sqrt(np.mean(samples * samples))) if samples.size else 0.0
 
 
 def to_whisper(pcm: bytes):

@@ -21,10 +21,19 @@ PRIORITIES = ["low", "normal", "high", "critical"]
 _RANK = {name: index for index, name in enumerate(PRIORITIES)}
 
 
+# Time-sensitive whatever the owner is doing: a reminder is useless an hour late.
+_URGENT_SOURCES = {"reminder", "reminders", "timer", "security", "calendar"}
+
+
 class NotificationService:
     def __init__(self, db, settings_store):
         self.db = db
         self.settings_store = settings_store
+        # Set by the container: async () -> {"busy": why, "away": bool}. While
+        # the owner is busy, routine notifications wait here, then come together.
+        self.attention = None
+        self.held: List[Dict[str, Any]] = []
+        self._held_because = ""
 
     # ------------------------------------------------------------------
     async def create(
@@ -45,10 +54,56 @@ class NotificationService:
         record = await self.get(notification_id)
 
         if await self._should_deliver(priority):
+            busy = await self._busy_for(record)
+            if busy:
+                self.held.append(record)
+                self._held_because = busy
+                logger.info("notification '%s' waits: the owner is %s", title, busy)
+                return {**record, "held": busy}
             bus.publish(Events.NOTIFICATION, record, source="notifications")
         else:
             logger.info("notification '%s' held back by the current mode's rules", title)
         return record
+
+    async def _busy_for(self, record: Dict[str, Any]) -> str:
+        """Why this one should wait, or '' to deliver it now."""
+        if self.attention is None or record["priority"] == "critical":
+            return ""
+        if (record.get("source") or "").lower() in _URGENT_SOURCES or record.get("title") == "Reminder":
+            return ""
+        rules = await self.settings_store.get("notifications", {}) or {}
+        if not rules.get("contextual", True):
+            return ""
+        try:
+            state = await self.attention()
+        except Exception:
+            return ""
+        busy = state.get("busy") or ""
+        # Important ones only wait for a game or something full screen.
+        if record["priority"] == "high" and not (busy.startswith("playing") or busy.startswith("full screen")):
+            return ""
+        return busy
+
+    async def release_held(self) -> Optional[Dict[str, Any]]:
+        """When the owner is free again: what waited, as one catch-up."""
+        if not self.held or self.attention is None:
+            return None
+        try:
+            state = await self.attention()
+        except Exception:
+            return None
+        if state.get("busy"):
+            return None
+        waiting, self.held = self.held, []
+        because = self._held_because or "busy"
+        for record in waiting:
+            bus.publish(Events.NOTIFICATION, {**record, "was_held": because, "quiet": True},
+                        source="notifications")
+        titles = "; ".join(r["title"] for r in waiting[:6]) + ("…" if len(waiting) > 6 else "")
+        digest = {"count": len(waiting), "because": because, "titles": titles}
+        bus.publish("notifications.caught_up", digest, source="notifications")
+        logger.info("released %d held notification(s) after %s", len(waiting), because)
+        return digest
 
     async def _should_deliver(self, priority: str) -> bool:
         rules = await self.settings_store.get("notifications", {})

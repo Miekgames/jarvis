@@ -261,6 +261,16 @@ def register(registry: ToolRegistry) -> None:
             for name, check in report["checks"].items()
             if check["status"] in ("offline", "error", "degraded")
         ]
+        # The deeper look: models, Discord, plug-ins, email, call extras,
+        # Claude Code, the database, disk space, stuck tasks -- each with its fix.
+        doctor = ctx.get("doctor")
+        if doctor is not None:
+            from ...systemmon.doctor import describe
+
+            examined = await doctor.examine(repair=True)
+            return ok({"overall": report["overall"], "checks": report["checks"], "problems": problems,
+                       "findings": examined["findings"], "passed": examined["passed"]},
+                      describe(examined, report))
         return ok(
             {"overall": report["overall"], "checks": report["checks"], "problems": problems},
             f"Overall: {report['overall']}." + (f" Issues: {'; '.join(problems)}" if problems else ""),

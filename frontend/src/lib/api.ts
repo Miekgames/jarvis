@@ -66,6 +66,8 @@ export interface ChatEvent {
   summary?: string;
   error?: string;
   conversation_id?: string;
+  /** Pictures a tool produced (screenshots, found photos), by id. */
+  photos?: { id: string; caption?: string }[];
   /** Tool output that looked like an attempt to instruct the model. */
   flagged?: boolean;
   flag_level?: string;

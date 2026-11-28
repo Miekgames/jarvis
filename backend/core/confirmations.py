@@ -68,9 +68,12 @@ class ConfirmationService:
         conversation_id: Optional[str] = None,
         task_id: Optional[str] = None,
         timeout: float = DEFAULT_TIMEOUT,
+        always: bool = False,
     ) -> bool:
-        """Block until the user approves or rejects. Returns the decision."""
-        if not await self.needs_confirmation(risk):
+        """Block until the user approves or rejects. Returns the decision.
+
+        `always`: asked whatever the confirmation settings say (sending mail)."""
+        if not always and not await self.needs_confirmation(risk):
             return True
 
         confirmation_id = new_id("cfm")

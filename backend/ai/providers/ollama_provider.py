@@ -433,6 +433,68 @@ class OllamaProvider(Provider):
     async def vision_model(self) -> Optional[str]:
         return await self.resolve_for("vision")
 
+    # -- sharing the graphics card ----------------------------------------
+    #
+    # The chat model is kept resident (keep_alive -1, see above). Found the
+    # hard way: with it pinned, a second model that didn't fit beside it --
+    # the vision model for a photo, the 14B coder -- waited for room that
+    # never came, and the request hung until it timed out. So: only the chat
+    # models are pinned; everything else is let go two minutes after use; and
+    # before a model that isn't loaded is used, whatever else is resident is
+    # unloaded first. Switching costs a reload; hanging cost the answer.
+    BACKGROUND_KEEP_ALIVE = "2m"
+
+    @staticmethod
+    def _tagged(name: str) -> str:
+        return name if ":" in (name or "") else f"{name}:latest"
+
+    def _pinned(self) -> set:
+        names = {self._routing_overrides.get(p) or self._purpose_cache.get(p) for p in ("conversation", "fast")}
+        names.add(self.default_model)
+        return {self._tagged(n) for n in names if n}
+
+    def _keep_alive_for(self, model: str):
+        return self.keep_alive if self._tagged(model) in self._pinned() else self.BACKGROUND_KEEP_ALIVE
+
+    async def _make_room(self, model: str) -> None:
+        loaded = [m.get("model") or "" for m in await self.loaded()]
+        if not loaded or self._tagged(model) in {self._tagged(n) for n in loaded}:
+            return
+        for name in loaded:
+            logger.info("unloading %s to make room for %s", name, model)
+            await self.unload(name)
+
+    def set_override(self, purpose: str, model: str) -> None:
+        """'Use qwen2.5-coder for coding': this purpose goes to this model from now on."""
+        if model:
+            self._routing_overrides[purpose] = model
+        else:
+            self._routing_overrides.pop(purpose, None)
+        self._purpose_cache.pop(purpose, None)
+
+    def overrides(self) -> Dict[str, str]:
+        return dict(self._routing_overrides)
+
+    async def loaded(self) -> List[Dict[str, Any]]:
+        """Models in memory right now, with how much of the graphics card each holds."""
+        try:
+            response = await self._http().get("/api/ps", timeout=5.0)
+            response.raise_for_status()
+            return [{"model": m.get("name") or m.get("model"), "vram_gb": round((m.get("size_vram") or 0) / 1e9, 1),
+                     "size_gb": round((m.get("size") or 0) / 1e9, 1), "until": m.get("expires_at", "")}
+                    for m in response.json().get("models", [])]
+        except Exception:
+            return []
+
+    async def unload(self, model: str) -> bool:
+        """Let go of a model now (background work done), leaving room for the chat model."""
+        try:
+            response = await self._http().post("/api/generate", json={"model": model, "keep_alive": 0},
+                                               timeout=15.0)
+            return response.status_code == 200
+        except Exception:
+            return False
+
     async def routing_table(self) -> Dict[str, Optional[str]]:
         return {
             purpose: await self.resolve_for(purpose)
@@ -512,13 +574,14 @@ class OllamaProvider(Provider):
         temperature: float = 0.7,
     ) -> Completion:
         model = model or await self._resolve_model()
+        await self._make_room(model)
         prepared = self._prepare(messages, system)
         # Vision models generally aren't tool-callers; sending tools alongside
         # an image is the fastest way to get a confusing 400 back.
         if tools and any(m.get("images") for m in prepared):
             tools = None
         payload: Dict[str, Any] = {
-            "keep_alive": self.keep_alive,
+            "keep_alive": self._keep_alive_for(model),
             "model": model,
             "messages": prepared,
             "stream": False,
@@ -556,8 +619,9 @@ class OllamaProvider(Provider):
         temperature: float = 0.7,
     ) -> AsyncIterator[Dict[str, Any]]:
         model = model or await self._resolve_model()
+        await self._make_room(model)
         payload: Dict[str, Any] = {
-            "keep_alive": self.keep_alive,
+            "keep_alive": self._keep_alive_for(model),
             "model": model,
             "messages": self._prepare(messages, system),
             "stream": True,

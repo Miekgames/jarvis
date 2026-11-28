@@ -217,6 +217,17 @@ async def long_research_handler(ctx: TaskContext):
                   f"{result['findings']} findings")
     message = as_message(result)
     first = (paragraphs(result["report"]) or [""])[0]
+    # A scheduled watch says what changed since last time, not the whole report again.
+    watch_id = ctx.params.get("watch_id")
+    watches = services.get("research_watches")
+    if watch_id and watches is not None:
+        try:
+            said = await watches.finished(watch_id, message, result.get("sources") or [])
+            if said:
+                message = said
+                first = said.split("\n\n", 1)[-1][:400]
+        except Exception:
+            logger.warning("research watch comparison failed", exc_info=True)
 
     # Kept with the other research, so it can be found again.
     research = services.get("research")
@@ -246,7 +257,8 @@ async def long_research_handler(ctx: TaskContext):
 
     notifications = services.get("notifications")
     if notifications is not None:
-        await notifications.create(title=f"Research finished: {question[:70]}",
+        await notifications.create(title=(f"Research watch: {question[:60]}" if watch_id else
+                                          f"Research finished: {question[:70]}"),
                                    body=first[:400], priority="high", source="research",
                                    action={"panel": "research"})
     await ctx.progress(1.0, "Done")

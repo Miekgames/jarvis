@@ -348,4 +348,6 @@ async def test_an_image_is_not_a_voice_message(bridge):
     message = Message("")
     message.attachments = [Attachment(content_type="image/png")]
     await bridge.handle(message)
-    assert bridge.orchestrator.asked == [] and message.replies == []
+    # Not transcribed, not sent to the chat model: it goes to the photo path, which
+    # (with no photo service in this test) says so instead of staying silent.
+    assert bridge.orchestrator.asked == [] and message.replies == ["I can't look at photos here."]

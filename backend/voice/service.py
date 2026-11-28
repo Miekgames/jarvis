@@ -40,6 +40,13 @@ def without_emojis(text: str) -> str:
     return __import__("re").sub(r"\s+([.,!?;:])", r"\1", spoken)
 
 
+# Words said to JARVIS a lot, given to speech recognition as a hint: on a
+# phone call "give me a report on the apps" came out as "...the airport on
+# the apps". A hint, not a filter -- anything can still be heard.
+VOCABULARY = ("JARVIS. Report on the apps and projects. Checklist, check off, loop, reminder, "
+              "Claude Code, the local coder, Discord, screenshot, build me an app.")
+
+
 class VoiceService:
     def __init__(self, settings, settings_store, activity):
         self.settings = settings
@@ -148,7 +155,8 @@ class VoiceService:
 
         def _run() -> Dict[str, Any]:
             segments, info = model.transcribe(temp_path, language="en", beam_size=1,
-                                              condition_on_previous_text=False, vad_filter=True)
+                                              condition_on_previous_text=False, vad_filter=True,
+                                              initial_prompt=VOCABULARY)
             pieces = [segment.text for segment in segments]
             return {
                 "text": "".join(pieces).strip(),
@@ -201,6 +209,7 @@ class VoiceService:
                 samples, language="en", beam_size=1,
                 vad_filter=False,            # the capture already did this
                 condition_on_previous_text=False,
+                initial_prompt=VOCABULARY,
             )
             return " ".join(segment.text for segment in segments).strip()
 

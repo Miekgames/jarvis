@@ -109,6 +109,22 @@ class AppLauncher:
         return {"ok": False, "message": f"Couldn't find an app matching '{query}'.{hint}",
                 "suggestions": suggestions}
 
+    def knows(self, name: str) -> Optional[str]:
+        """The installed app these words plainly name ('spotify', 'discord'), else None.
+        Stricter than launch(): only an alias, the exact name, or the start of it."""
+        key = (name or "").strip().lower()
+        if len(key) < 3 or key in ("the", "app", "apps", "it", "that", "this", "a timer", "the tests"):
+            return None
+        if key in _ALIASES:
+            return key
+        if not IS_WINDOWS:
+            return None
+        for display, _ in self._get_index():
+            low = display.lower()
+            if low == key or low.startswith(key + " ") or low == key + ".exe" or low.endswith(" " + key):
+                return display
+        return None
+
     # ------------------------------------------------------------------
     def close(self, name: str) -> Dict[str, Any]:
         """Ask a process to exit. Refuses on anything system-critical."""
@@ -353,3 +369,14 @@ def _rss_mb(process) -> float:
         return round(process.memory_info().rss / 1_048_576, 1)
     except Exception:
         return 0.0
+
+
+_SHARED: Optional[AppLauncher] = None
+
+
+def shared_launcher() -> AppLauncher:
+    """One launcher (and one Start Menu index) for everything that needs it."""
+    global _SHARED
+    if _SHARED is None:
+        _SHARED = AppLauncher()
+    return _SHARED

@@ -200,6 +200,9 @@ class Ctx:
         if self.cancelled:
             raise RuntimeError("cancelled")
 
+    async def progress(self, fraction, step="", step_index=None):
+        self.lines.append(f"{fraction:.2f} {step}")
+
 
 class Recorder:
     def __init__(self):
@@ -211,9 +214,38 @@ class Recorder:
     async def create(self, title, body="", priority="normal", source="", action=None):
         self.notes.append((title, body, priority))
 
+    # Stands in for away mode: a build that finishes with an app in its own folder.
+    busy = False
+    current = None
+    workspace = None
+
     async def start(self, prompt, away, work, allow_shell=False):
         self.started.append((prompt, away, work))
+        workspace = self.workspace
+
+        class Session:
+            running = False
+            report = "Built a small habit tracker.\n\nIt saves to local storage."
+            artifact = "index.html"
+
+            def __init__(self):
+                self.workspace = workspace
+                if workspace is not None:
+                    workspace.mkdir(parents=True, exist_ok=True)
+                    (workspace / "index.html").write_text("<h1>Habits</h1>", encoding="utf-8")
+
+            def write_report(self):
+                return self.report
+
+            def status(self):
+                return {"phase": "done", "elapsed_minutes": 1.0}
+
+        self.current = Session()
         return {"phase": "planning"}
+
+    async def welcome_back(self):
+        self.current = None
+        return {"acknowledged": True}
 
 
 async def test_the_report_comes_back(monkeypatch, tmp_path):
@@ -243,13 +275,21 @@ async def test_without_claude_code_the_local_coder_takes_over(monkeypatch, tmp_p
 
     monkeypatch.setattr(cc, "run_job", refused)
     seen = Recorder()
-    ctx = Ctx({"task": "build me a habit tracker", "minutes": 30, "folder": str(tmp_path),
+    seen.workspace = tmp_path / "away-run"
+    project_folder = tmp_path / "projects" / "habit-tracker"
+    ctx = Ctx({"task": "build me a habit tracker", "minutes": 30, "folder": str(project_folder),
                "conversation_id": "c1"}, orchestrator=seen, notifications=seen, autonomy=seen)
     result = await project.project_handler(ctx)
     assert result["engine"] == "local"
     assert seen.started == [("build me a habit tracker", 30.0, 30.0)]
     assert "isn't signed in on this PC yet" in seen.saved[0][1], "the reason is said plainly"
     assert "local coder" in seen.saved[0][1]
+    # And then the app itself: in the project's folder, reported, and the run handed over.
+    assert (project_folder / "index.html").exists() and (project_folder / "PROJECT_LOG.md").exists()
+    done = seen.saved[-1][1]
+    assert "Project done" in done and str(project_folder / "index.html") in done
+    assert "Built a small habit tracker." in done
+    assert seen.current is None, "the away run was acknowledged, so the next one can start"
 
 
 async def test_start_project_creates_the_job(registry, permissions, tmp_path, monkeypatch):

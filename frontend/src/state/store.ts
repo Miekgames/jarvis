@@ -71,16 +71,20 @@ export interface Utterance {
   error?: boolean;
   /** Measured cost of producing this reply (JARVIS turns only). */
   telemetry?: import('../lib/api').Telemetry;
+  /** Pictures with this message: sent by the owner, or shown by JARVIS. */
+  photos?: { id: string; caption?: string; src?: string }[];
   /** When it was saved, exactly as the server has it: where paging back starts. */
   createdAt?: string;
 }
 
 /** A message from /ai/timeline: what was said earlier, on screen or by voice. */
-interface PastMessage { id: string; conversation_id: string; role: string; text: string; created_at: string }
+interface PastMessage { id: string; conversation_id: string; role: string; text: string; created_at: string;
+                        photos?: { id: string; caption?: string }[] }
 
 function fromPast(m: PastMessage): Utterance {
   return { id: m.id, role: m.role === 'assistant' ? 'jarvis' : 'user', text: m.text,
-           ts: Date.parse(m.created_at) || 0, createdAt: m.created_at };
+           ts: Date.parse(m.created_at) || 0, createdAt: m.created_at,
+           ...(m.photos?.length ? { photos: m.photos } : {}) };
 }
 
 export interface TaskRecord {
@@ -143,7 +147,7 @@ export type Panel =
   | 'system' | 'memory' | 'calendar' | 'integrations' | 'activity' | 'notifications'
   | 'goals' | 'agents' | 'research' | 'developer' | 'selfedit' | 'voice'
   | 'workshop' | 'away' | 'skills' | 'plugins' | 'documents' | 'email' | 'countdowns' | 'everyday' | 'reminders'
-  | 'discord' | 'checklists';
+  | 'discord' | 'checklists' | 'assist' | 'brain';
 
 interface Store {
   // -- presence ------------------------------------------------------------
@@ -200,6 +204,8 @@ interface Store {
   checklistsVersion: number;
   /** The checklist JARVIS was asked to show ("what's on my grocery list?"). */
   checklistFocus: { id: string | null; at: number } | null;
+  /** Screen watching is on: shown in the status rail. */
+  screenWatch: boolean;
 
   // -- ui ------------------------------------------------------------------
   panel: Panel;
@@ -240,6 +246,8 @@ interface Store {
   /** Called by the login screen once the backend has set the session cookie. */
   signedIn: () => Promise<void>;
   send: (text: string, source?: string) => Promise<void>;
+  /** A photo from the owner, with what they want to know about it. */
+  sendPhoto: (file: File, question?: string) => Promise<void>;
   setState: (state: FieldState) => void;
   setAmplitude: (value: number) => void;
   setPanel: (panel: Panel) => void;
@@ -363,6 +371,7 @@ export const useStore = create<Store>((set, get) => ({
   activeSkills: [],
   checklistsVersion: 0,
   checklistFocus: null,
+  screenWatch: false,
 
   panel: null,
   toast: null,
@@ -415,6 +424,9 @@ export const useStore = create<Store>((set, get) => ({
         get().refreshTasks(),
         get().refreshNotifications(),
         get().loadSettings(),
+        api.get<{ screen_watch?: { on: boolean } }>('/assist/status')
+          .then((r) => set({ screenWatch: !!r.screen_watch?.on }))
+          .catch(() => undefined),
         api.get<{ active: ActiveSkill[] }>('/skills/active')
           .then((r) => set({ activeSkills: r.active ?? [] }))
           .catch(() => undefined),
@@ -516,13 +528,15 @@ export const useStore = create<Store>((set, get) => ({
                   break;
                 }
               }
-              return { ...u, tools };
+              const photos = (event.photos ?? []) as { id: string; caption?: string }[];
+              return { ...u, tools, ...(photos.length ? { photos: [...(u.photos ?? []), ...photos] } : {}) };
             });
             set({ state: 'thinking' });
             break;
           case 'final':
             patch((u) => ({ ...u, text: event.text || u.text, streaming: false,
-                            telemetry: event.telemetry ?? u.telemetry }));
+                            telemetry: event.telemetry ?? u.telemetry,
+                            ...(event.photos?.length ? { photos: [...(u.photos ?? []), ...event.photos] } : {}) }));
             set({ conversationId: event.conversation_id ?? get().conversationId });
             break;
           case 'error':
@@ -609,6 +623,48 @@ export const useStore = create<Store>((set, get) => ({
                     detail: 'Wake word is off.' },
     }));
   },
+  async sendPhoto(file, question = '') {
+    const asked = question.trim() || 'What’s in this photo?';
+    const local = URL.createObjectURL(file);
+    const stamp = Date.now();
+    set((s) => ({
+      state: 'thinking' as FieldState,
+      utterances: [...s.utterances,
+        { id: `u_photo_${stamp}`, role: 'user' as const, text: `📷 ${asked}`, ts: stamp,
+          photos: [{ id: '', caption: file.name, src: local }] },
+        { id: `j_photo_${stamp}`, role: 'jarvis' as const, text: '', ts: stamp, streaming: true },
+      ].slice(-MAX_UTTERANCES),
+    }));
+    const settle = (text: string, error = false) => set((s) => ({
+      state: 'idle' as FieldState,
+      utterances: s.utterances.map((u) => (u.id === `j_photo_${stamp}` ? { ...u, text, streaming: false, error } : u)),
+    }));
+    try {
+      const conversationId = get().conversationId;
+      const response = await api.raw('/assist/photos', {
+        method: 'POST',
+        headers: {
+          'Content-Type': file.type || 'application/octet-stream',
+          'X-Filename': encodeURIComponent(file.name || 'photo'),
+          'X-Question': encodeURIComponent(question.trim()),
+          ...(conversationId ? { 'X-Conversation': conversationId } : {}),
+        },
+        body: file,
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.detail || 'The photo didn’t arrive.');
+      if (body.conversation_id) {
+        ownConversations.add(body.conversation_id);
+        set({ conversationId: body.conversation_id });
+      }
+      settle(body.answer || 'I couldn’t look at that one.', !body.ok);
+      // Spoken back if the question was spoken.
+      window.dispatchEvent(new CustomEvent('jarvis:spoke', { detail: body.answer || '' }));
+    } catch (error) {
+      settle(`That photo didn’t go through: ${(error as Error).message}`, true);
+    }
+  },
+
   clearConversation: () => set({ utterances: [], conversationId: null, historyMore: false,
                                  pastHidden: [], serverMore: false }),
 
@@ -829,6 +885,31 @@ function handleEvent(event: BusEvent, set: any, get: () => Store) {
         toast: event.data.priority === 'critical' || event.data.priority === 'high'
           ? `${event.data.title}` : s.toast,
       }));
+      break;
+
+    // "Continue on my computer": this screen takes the conversation over,
+    // shows its last few messages, and listens.
+    case 'conversation.handoff': {
+      const conversationId = (event.data?.conversation_id as string) || null;
+      if (!conversationId) break;
+      set({ conversationId });
+      void api.get<{ messages: PastMessage[] }>(`/ai/conversations/${conversationId}`)
+        .then((page) => set({ utterances: (page.messages ?? []).filter((m) => m.text?.trim())
+                                .slice(-6).map(fromPast) }))
+        .catch(() => undefined)
+        .finally(() => window.dispatchEvent(new CustomEvent('jarvis:handoff',
+                                                            { detail: event.data?.say ?? '' })));
+      break;
+    }
+
+    case 'screen_watch.changed':
+      set({ screenWatch: !!event.data?.on });
+      break;
+
+    // Notifications that waited while the owner was busy, now delivered.
+    case 'notifications.caught_up':
+      set({ toast: `While you were ${event.data?.because ?? 'busy'}: ${event.data?.count} `
+                   + `notification${event.data?.count === 1 ? '' : 's'}: ${event.data?.titles ?? ''}` });
       break;
 
     case 'confirmation.requested':

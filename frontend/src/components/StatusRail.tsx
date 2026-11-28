@@ -33,6 +33,7 @@ export function StatusRail() {
   const focus = useStore((s) => s.focus);
   const wake = useStore((s) => s.wakeStatus);
   const wakeWord = useStore((s) => s.settings?.wake_word);
+  const screenWatch = useStore((s) => s.screenWatch);
 
   const active = tasks.filter((t) => ['running', 'queued', 'paused', 'waiting'].includes(t.status));
   const running = active.find((t) => t.status === 'running');
@@ -57,6 +58,13 @@ export function StatusRail() {
           <div className="rail__line" title={focus.window_title}>
             <span className="rail__label">SEEING</span>
             <span className="rail__value">{truncate(focus.active_app, 26)}</span>
+          </div>
+        )}
+        {screenWatch && (
+          // Watching the screen is something you should always be able to see.
+          <div className="rail__line" title="JARVIS is noting what changes on screen (kept on this PC for two hours). Say “stop watching my screen”.">
+            <span className="pulse-dot pulse-dot--live" />
+            <span className="rail__value rail__value--accent">WATCHING SCREEN</span>
           </div>
         )}
         {!connected && (

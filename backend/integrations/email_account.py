@@ -363,8 +363,10 @@ class EmailAccount:
 
     def __init__(self, data_dir: Path, activity=None, audit=None,
                  imap_factory: Callable[..., Any] = default_imap,
-                 smtp_factory: Callable[..., Any] = default_smtp) -> None:
-        self.path = Path(data_dir) / ACCOUNT_FILE
+                 smtp_factory: Callable[..., Any] = default_smtp,
+                 account_file: str = ACCOUNT_FILE) -> None:
+        # A second mailbox (JARVIS's own) is the same thing kept in another file.
+        self.path = Path(data_dir) / account_file
         self.activity = activity
         self.audit = audit
         self.imap_factory = imap_factory

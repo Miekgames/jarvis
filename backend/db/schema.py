@@ -432,6 +432,10 @@ from .schema_v8 import V8  # noqa: E402
 from .schema_v9 import V9  # noqa: E402
 from .schema_v10 import V10  # noqa: E402
 from .schema_v11 import V11  # noqa: E402
+from .schema_v12 import V12  # noqa: E402
+from .schema_v13 import V13  # noqa: E402
+from .schema_v14 import V14  # noqa: E402
+from .schema_v15 import V15  # noqa: E402
 
 MIGRATIONS: List[Tuple[int, str, List[str]]] = [
     (1, "initial schema", V1),
@@ -445,4 +449,8 @@ MIGRATIONS: List[Tuple[int, str, List[str]]] = [
     (9, "document index", V9),
     (10, "countdowns", V10),
     (11, "checklists", V11),
+    (12, "assistant layer", V12),
+    (13, "photos", V13),
+    (14, "second brain", V14),
+    (15, "life goals", V15),
 ]

@@ -48,14 +48,14 @@ async def test_pinned_and_important_facts_are_always_included():
     """They used to compete with search hits for the same slots, so asking
     about anything specific pushed out the things that should never leave."""
     store = MemoryStore(_DB([
-        mem("brand", "Deepfield is the wallpaper brand", 5, pinned=1),
+        mem("brand", "Brightwater is the wallpaper brand", 5, pinned=1),
         mem("trivia", "something unrelated", 2),
     ]))
     core = await store.core()
     assert [c["key"] for c in core] == ["brand"]
 
     block = await store.context_block("how do I fix the printer")
-    assert "Deepfield" in block, (
+    assert "Brightwater" in block, (
         "a question about something else must not evict what is always true")
 
 
@@ -74,10 +74,10 @@ async def test_low_importance_facts_are_not_core():
 @pytest.mark.asyncio
 async def test_a_core_fact_is_not_repeated_in_the_relevant_section():
     store = MemoryStore(_DB([
-        mem("brand", "Deepfield wallpapers", 5, pinned=1),
+        mem("brand", "Brightwater wallpapers", 5, pinned=1),
     ]))
-    block = await store.context_block("tell me about Deepfield wallpapers")
-    assert block.count("Deepfield wallpapers") == 1
+    block = await store.context_block("tell me about Brightwater wallpapers")
+    assert block.count("Brightwater wallpapers") == 1
 
 
 # --------------------------------------------------------------- threads

@@ -63,6 +63,35 @@ def dodged_lookup(reply: str) -> bool:
     """True when the reply put off a question it should have looked up."""
     return bool(_DODGED.search(reply or ""))
 
+# A reply saying something was done. Without a tool call in the same turn it
+# wasn't: "Sure, I'll stop the local coder", "the local coder is now working
+# on the 2027 Planner", "Spotify is now open in your Chrome browser" -- all
+# said, none done.
+_CLAIMED = re.compile(
+    r"\b(?:i'?ve|i\s+have|i\s+just|i\s+went\s+ahead\s+and)\s+(?:now\s+)?(?:stopped|started|opened|closed|sent|set|"
+    r"created|made|deleted|removed|added|turned|switched|scheduled|cancell?ed|reassigned|launched|booked|ordered|"
+    r"saved|moved|paused|resumed|played|checked\s+off|emailed|messaged|called|installed|built|queued|assigned)\b"
+    r"|\b(?:is|are)\s+now\s+(?:open|opened|running|working|playing|on|off|set|paused|stopped|building|queued|"
+    r"scheduled|started|in\s+progress)\b"
+    r"|\b(?:has|have)\s+(?:now\s+)?(?:been\s+)?(?:opened|started|stopped|sent|created|deleted|added|launched|"
+    r"scheduled|cancell?ed|queued|reassigned|turned\s+(?:on|off))\b"
+    r"|\b(?:i'?ll|i\s+will|let\s+me)\s+(?:now\s+)?(?:stop|reassign|cancel|start|open|launch|send|delete|"
+    r"set\s+up|schedule|turn)\s+(?:the|that|it|this|your|a|an)\b"
+    r"|^\s*(?:sure[,!.]?\s+)?(?:opening|starting|stopping|launching|sending|cancell?ing|deleting)\s+\w+"
+    r"|🛠️\s*on\s+it",
+    re.I | re.M,
+)
+CLAIM_CHECK = (
+    "(Check from JARVIS itself, not the owner: your last reply says an action was taken, but you "
+    "didn't call any tool, so nothing actually happened. Call the right tool now to really do it. "
+    "If no tool can do it, tell the owner plainly that you can't, without saying it's done.)"
+)
+
+
+def claims_action(reply: str) -> bool:
+    """True when a reply says an action happened (to be checked against what ran)."""
+    return bool(_CLAIMED.search(reply or ""))
+
 
 # Invented tool names in one turn before the tools are taken away and the
 # model is made to answer in words.
@@ -166,6 +195,11 @@ class Orchestrator:
         # The thread in play. Spoken commands continue this rather than
         # starting a new one each time.
         self.active_conversation_id: Optional[str] = None
+        # Pictures a plainly worded request produced, handed to the reply that follows.
+        self._plain_photos: Dict[str, List[Dict[str, Any]]] = {}
+        # When the owner last talked to JARVIS: background work that needs the
+        # graphics card (describing pictures) waits while a conversation is on.
+        self.last_chat_at = 0.0
         self._provider_health: Dict[str, bool] = {}
         self._active_runs: Dict[str, asyncio.Task] = {}
 
@@ -436,13 +470,22 @@ class Orchestrator:
             where.append(f"m.conversation_id NOT IN ({','.join('?' * len(exclude))})")
             params += exclude
         rows = await self.db.fetch_all(
-            "SELECT m.id, m.conversation_id, m.role, m.text, m.created_at FROM messages m"
+            "SELECT m.id, m.conversation_id, m.role, m.text, m.created_at, m.blocks FROM messages m"
             " JOIN conversations c ON c.id = m.conversation_id"
             f" WHERE {' AND '.join(where)} ORDER BY m.created_at DESC, m.rowid DESC LIMIT ?",
             (*params, int(limit) + 1),
         )
         more = len(rows) > int(limit)
-        return {"messages": list(reversed(rows[:int(limit)])), "more": more}
+        page = []
+        for row in reversed(rows[:int(limit)]):
+            item = {k: row[k] for k in ("id", "conversation_id", "role", "text", "created_at")}
+            # Pictures kept with a message come back with it when scrolling up.
+            photos = [p for block in (loads(row["blocks"], []) or []) if isinstance(block, dict)
+                      and block.get("type") == "photos" for p in block.get("photos") or []]
+            if photos:
+                item["photos"] = photos
+            page.append(item)
+        return {"messages": page, "more": more}
 
     async def recent_conversation(self, exclude: Optional[List[str]] = None,
                                   idle_minutes: int = 180) -> Optional[str]:
@@ -584,6 +627,8 @@ class Orchestrator:
     ) -> AsyncIterator[Dict[str, Any]]:
         """Async generator of UI events. Terminal event is always `final` or
         `error`, so the caller can always close its state cleanly."""
+        if source not in ("automation", "loop"):
+            self.last_chat_at = time.monotonic()
         conversation_id = await self.ensure_conversation(conversation_id)
         # "/meeting-notes <notes>": run with that skill's instructions in
         # front of the model. For a small local model, choosing the skill
@@ -619,6 +664,8 @@ class Orchestrator:
         if done is None:
             done = await self._plain_setting(message, conversation_id)
         if done is None:
+            done = await self._plain_assist(message, conversation_id)
+        if done is None:
             done = await self._plain_research(message, conversation_id)
         if done is None:
             done = await self._plain_discord(message, conversation_id)
@@ -627,11 +674,12 @@ class Orchestrator:
         if done is None:
             done = await self._plain_project(message, conversation_id)
         if done is not None:
-            await self._save_message(conversation_id, "assistant", done,
-                                     [{"type": "text", "text": done}])
+            photos = self._plain_photos.pop(conversation_id or "", [])
+            blocks = [{"type": "text", "text": done}] + ([{"type": "photos", "photos": photos}] if photos else [])
+            await self._save_message(conversation_id, "assistant", done, blocks)
             self.set_state(JarvisState.IDLE)
             yield {"type": "delta", "text": done}
-            yield {"type": "final", "text": done, "conversation_id": conversation_id}
+            yield {"type": "final", "text": done, "conversation_id": conversation_id, "photos": photos}
             return
 
         # Learn from the command before answering it, so the very next turn can
@@ -676,6 +724,9 @@ class Orchestrator:
             "max_tool_iterations", MAX_TOOL_ITERATIONS))
 
         final_text = ""
+        # Whether anything was actually done this turn, to hold the reply to it.
+        used_tools = False
+        claim_checked = False
         # What this reply costs to produce: tokens, timings, GPU energy.
         telemetry = ReplyTelemetry()
         meter: Optional[EnergyMeter] = EnergyMeter()
@@ -738,6 +789,20 @@ class Orchestrator:
                         if found:
                             await self._record_lookup(conversation_id, question, found, messages)
                             continue
+                    # Said it was done, but nothing ran: make it really happen, or say so.
+                    if not used_tools and claims_action(final_text):
+                        if not claim_checked:
+                            claim_checked = True
+                            logger.warning("reply claimed an action with no tool call -- asking again: %s",
+                                           truncate(final_text, 160))
+                            messages.append({"role": "assistant", "content": [{"type": "text", "text": final_text}]})
+                            messages.append({"role": "user", "content": [{"type": "text", "text": CLAIM_CHECK}]})
+                            yield {"type": "delta", "text": "\n"}
+                            continue
+                        logger.warning("reply claimed an action again with no tool call -- replaced")
+                        final_text = ("I didn't actually do that: no action ran, so nothing changed. "
+                                      "Ask me again in different words, or say “/help” to see how to ask for it.")
+                        completion.blocks = [{"type": "text", "text": final_text}]
                     await self._save_message(
                         conversation_id, "assistant", final_text, completion.blocks or
                         [{"type": "text", "text": final_text}],
@@ -746,6 +811,7 @@ class Orchestrator:
                     break
 
                 # ---- tool round ----------------------------------------
+                used_tools = True
                 messages.append({"role": "assistant", "content": completion.blocks})
                 await self._save_message(
                     conversation_id, "assistant", completion.text, completion.blocks,
@@ -780,6 +846,8 @@ class Orchestrator:
                         "duration_ms": round((time.perf_counter() - tool_started) * 1000, 1),
                         # Pages a tool actually read, listed under the answer.
                         "sources": result.meta.get("sources") or [],
+                        # Pictures a tool produced, shown under the answer.
+                        "photos": result.meta.get("photos") or [],
                     }
                     results.append(
                         {
@@ -1133,6 +1201,43 @@ class Orchestrator:
             except Exception:
                 logger.debug("conversation summary unavailable", exc_info=True)
 
+        # What was just said in another chat -- the app, Discord, a call -- so
+        # moving between them doesn't start from nothing.
+        if conversation_id:
+            try:
+                elsewhere = await self._elsewhere(conversation_id)
+                if elsewhere:
+                    blocks.append(elsewhere)
+                    local.append(elsewhere)
+            except Exception:
+                logger.debug("other conversations unavailable", exc_info=True)
+
+        # The owner's own notes, where they plainly bear on what's being said:
+        # the second brain brings things back without being asked.
+        brain = self.registry.context.get("brain") if self.registry else None
+        if brain is not None and user_message:
+            try:
+                recalled = await brain.context_for(user_message)
+                if recalled:
+                    blocks.append(recalled)
+                    local.append(recalled)
+            except Exception:
+                logger.debug("brain context unavailable", exc_info=True)
+
+        # A photo the owner just sent: follow-up questions about it need a fresh look.
+        shelf = self.registry.context.get("photos") if (self.registry and conversation_id) else None
+        if shelf is not None:
+            try:
+                photo = await shelf.latest_from_owner(conversation_id)
+                if photo:
+                    note = (f"The owner sent a photo in this conversation (photo_id {photo['id']}). "
+                            "For any question about it, call look_at_photo with that photo_id and their "
+                            "question; don't guess what's in it.")
+                    blocks.append(note)
+                    local.append(note)
+            except Exception:
+                logger.debug("photo context unavailable", exc_info=True)
+
         if self.awareness is not None:
             try:
                 snapshot = self.awareness.snapshot()
@@ -1177,6 +1282,34 @@ class Orchestrator:
             settings_store=self.settings_store,
             extra_context="\n\n".join(b for b in blocks if b),
         )
+
+    async def _elsewhere(self, conversation_id: str, minutes: int = 30, limit: int = 8) -> str:
+        """The last few things said in the owner's other conversations, recently."""
+        from datetime import timedelta
+
+        from ..core.util import utcnow
+
+        since = (utcnow() - timedelta(minutes=minutes)).isoformat()
+        rows = await self.db.fetch_all(
+            "SELECT conversation_id, role, text, created_at FROM messages WHERE conversation_id != ? "
+            "AND created_at >= ? AND text != '' AND role IN ('user', 'assistant') "
+            "ORDER BY created_at DESC LIMIT ?", (conversation_id, since, limit))
+        if not rows:
+            return ""
+        discord_chats: set = set()
+        bridge = self.registry.context.get("discord") if self.registry else None
+        if bridge is not None:
+            try:
+                discord_chats = set((await bridge.config()).get("conversations", {}).values())
+            except Exception:
+                pass
+        lines = []
+        for row in reversed(rows):
+            where = "on Discord" if row["conversation_id"] in discord_chats else "in the JARVIS app"
+            who = "Owner" if row["role"] == "user" else "JARVIS"
+            lines.append(f"- [{where}] {who}: {truncate(' '.join(row['text'].split()), 220)}")
+        return ("Said in the owner's other conversations in the last half hour (the same person, "
+                "on another screen; use it if they refer to it):\n" + "\n".join(lines))
 
     async def _record_usage(self, completion: Completion, purpose: str) -> None:
         tokens_in = int(completion.usage.get("input_tokens", 0))
@@ -1268,6 +1401,23 @@ class Orchestrator:
             return None
         tool, arguments = found
         result = await self.registry.dispatch(tool, arguments, conversation_id=conversation_id)
+        return result.message or ("Done." if result.ok else "That couldn't be done.")
+
+    async def _plain_assist(self, message: str, conversation_id: Optional[str] = None) -> Optional[str]:
+        """Using other apps, watching the screen, finding pictures, the knowledge
+        graph, research watches, automations, handing a chat to the phone, and
+        JARVIS's own browser: plainly worded requests, done at once."""
+        from .tools.assist_phrases import assist_said
+
+        if self.registry is None:
+            return None
+        found = await assist_said(message, self.registry.context)
+        if found is None or self.registry.get(found[0]) is None:
+            return None
+        tool, arguments = found
+        result = await self.registry.dispatch(tool, arguments, conversation_id=conversation_id)
+        if result.meta.get("photos"):
+            self._plain_photos[conversation_id or ""] = result.meta["photos"]
         return result.message or ("Done." if result.ok else "That couldn't be done.")
 
     async def _plain_project(self, message: str, conversation_id: Optional[str] = None) -> Optional[str]:

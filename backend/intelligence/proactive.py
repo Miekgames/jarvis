@@ -41,6 +41,20 @@ class ProactiveEngine:
         self._task: Optional[asyncio.Task] = None
         self._running = False
         self._offered_at: List[float] = []
+        # The latest error screen watching saw, and when (offered help with once).
+        self._screen_error: Optional[Dict[str, Any]] = None
+        self._unsubscribe = bus.subscribe("screen.error", self._on_screen_error)
+
+    async def _on_screen_error(self, event) -> None:
+        self._screen_error = {**(event.data or {}), "at": time.monotonic()}
+        # An error is worth a prompt answer, not one two minutes later.
+        try:
+            if await self._may_speak():
+                candidates = await self._from_screen_error()
+                if candidates and not await self._recently_dismissed(candidates[0]["kind"], candidates[0]["title"]):
+                    await self.offer(**candidates[0])
+        except Exception:
+            logger.debug("screen error suggestion failed", exc_info=True)
 
     # ==================================================================
     async def start(self) -> None:
@@ -91,6 +105,15 @@ class ProactiveEngine:
         if mode in set(notifications.get("quiet_modes", [])):
             return False
 
+        # Not while the owner is in a game, a call, a focus session or full screen.
+        attention = self.services.get("attention")
+        if attention is not None:
+            try:
+                if (await attention()).get("busy"):
+                    return False
+            except Exception:
+                pass
+
         awareness = await self.settings_store.get("awareness", {})
         limit = int(awareness.get("max_suggestions_per_hour", DEFAULT_MAX_PER_HOUR))
         cutoff = time.monotonic() - 3600
@@ -107,6 +130,8 @@ class ProactiveEngine:
             self._from_system_pressure,
             self._from_calendar,
             self._from_stalled_work,
+            self._from_screen_error,
+            self._from_workflows,
         ):
             try:
                 candidates.extend(await generator())
@@ -140,6 +165,39 @@ class ProactiveEngine:
                 "action": {"kind": "command", "text": prediction["command"]},
                 "confidence": prediction["confidence"],
                 "reason": prediction["reason"],
+            })
+        return out
+
+    async def _from_screen_error(self) -> List[Dict[str, Any]]:
+        """An error just appeared on screen (seen by screen watching): offer help."""
+        seen = self._screen_error
+        if not seen or time.monotonic() - seen.get("at", 0) > 180:
+            return []
+        error = truncate(seen.get("error") or "", 160)
+        return [{
+            "kind": "screen_error",
+            "title": f"Help with that error in {seen.get('app') or 'that app'}?",
+            "body": f"“{error}”",
+            "action": {"kind": "command", "text": f"explain this error and how to fix it: {error}"},
+            "confidence": 0.75,
+            "reason": f"Screen watching saw it in {seen.get('title') or seen.get('app')}.",
+        }]
+
+    async def _from_workflows(self) -> List[Dict[str, Any]]:
+        """Things the owner does by hand, the same way, again and again: offer to automate."""
+        patterns = self.services.get("patterns")
+        if patterns is None or not hasattr(patterns, "workflows"):
+            return []
+        out = []
+        for flow in await patterns.workflows():
+            out.append({
+                "kind": "workflow",
+                "title": f"Automate it: {truncate(flow['says'], 70)}?",
+                "body": flow["evidence"],
+                "action": {"kind": "tool", "name": "build_automation",
+                           "arguments": {"description": flow["automation"]}, "accepted_is_yes": True},
+                "confidence": flow["confidence"],
+                "reason": flow["evidence"],
             })
         return out
 
@@ -298,8 +356,11 @@ class ProactiveEngine:
 
             if kind == "tool":
                 registry = self.services["registry"]
+                # Accepting a suggestion that already showed exactly what will
+                # be made is the owner's yes; don't ask a second time.
                 result = await registry.dispatch(action.get("name", ""),
-                                                 action.get("arguments", {}) or {})
+                                                 action.get("arguments", {}) or {},
+                                                 skip_confirmation=bool(action.get("accepted_is_yes")))
                 return {"ok": result.ok, "message": truncate(result.message, 300)}
 
             if kind == "command":

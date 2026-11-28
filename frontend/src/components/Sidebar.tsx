@@ -38,9 +38,11 @@ const GROUPS: Group[] = [
   {
     title: 'Now',
     entries: [
+      { key: 'brain', label: 'Second brain', say: 'what’s on my plate?' },
       { key: 'tasks', label: 'Tasks', say: 'what’s running?' },
       { key: 'email', label: 'Email', say: 'any new emails?' },
       { key: 'discord', label: 'Discord', say: 'pair Discord' },
+      { key: 'assist', label: 'Assistant', say: 'watch my screen' },
       { key: 'away', label: 'While away', say: 'while I’m away for an hour, build me a habit tracker' },
       { key: 'agents', label: 'Agents', say: 'what are the agents doing?' },
       { key: 'notifications', label: 'Notifications', say: 'any notifications?' },

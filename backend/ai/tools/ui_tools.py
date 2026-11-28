@@ -36,6 +36,8 @@ PANELS: Dict[str, Tuple[str, List[str]]] = {
     "everyday": ("Everyday", ["everyday lookups", "lookups", "converter"]),
     "discord": ("Discord", ["discord bot", "the discord bot", "discord settings"]),
     "checklists": ("Checklists", ["checklist", "my checklists", "lists", "my lists"]),
+    "brain": ("Second brain", ["brain", "my brain", "second brain", "my notes", "notes", "my plate", "to-dos", "todos", "journal"]),
+    "assist": ("Assistant", ["assistant", "api hub", "apis", "my apis", "chrome extension", "extension", "screen watching", "self-check", "self check"]),
     "automations": ("Automations", ["automation", "rules"]),
     "system": ("System", ["system monitor", "pc stats", "performance"]),
     "integrations": ("Integrations", ["connections"]),

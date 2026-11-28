@@ -49,6 +49,21 @@ def voice_ready() -> bool:
     return True
 
 
+def for_the_ear(text: str, limit: int = 420) -> str:
+    """A long written answer, cut for speaking: the first sentences, then a pointer
+    to the full text (which goes to the owner's DMs anyway)."""
+    clean = speakable(text)
+    if len(clean) <= limit:
+        return text
+    sentences = re.split(r"(?<=[.!?])\s+", clean)
+    said = ""
+    for sentence in sentences:
+        if len(said) + len(sentence) > limit and said:
+            break
+        said = f"{said} {sentence}".strip()
+    return said + " The rest is in our messages."
+
+
 def speakable(text: str) -> str:
     """Markdown and links out, so it reads aloud like speech."""
     text = re.sub(r"^-# .*$", "", text or "", flags=re.M)              # "from CBS Sports · …"
@@ -104,6 +119,10 @@ class VoiceCalls:
         self._timer: Optional[asyncio.Task] = None
         self._speaking = asyncio.Lock()            # one thing said at a time
         self.listener = None                       # hearing the owner, while on a call
+        # The conversation a call carries on: the app's, when it was handed
+        # over from the computer ("continue on my phone"); else the DMs'.
+        self.conversation: Optional[str] = None
+        self.last_conversation: Optional[str] = None
 
     @property
     def active(self) -> bool:
@@ -115,8 +134,9 @@ class VoiceCalls:
                 "call_channel": getattr(getattr(self.voice, "channel", None), "name", "") if self.active else ""}
 
     # -- starting -------------------------------------------------------------------
-    async def call(self, say: str = "") -> str:
-        """Call the owner: join them if they're already in voice, else DM them to."""
+    async def call(self, say: str = "", conversation_id: Optional[str] = None) -> str:
+        """Call the owner: join them if they're already in voice, else DM them to.
+        With a conversation, the call carries that one on (a hand-over)."""
         client = self.bridge.client
         if client is None or client.is_closed():
             raise RuntimeError("The Discord bot isn't connected.")
@@ -132,11 +152,13 @@ class VoiceCalls:
         owner_id = int(owners[0]["id"])
 
         if self.active:
+            if conversation_id:
+                self.conversation = conversation_id
             if say:
                 asyncio.create_task(self.speak(say))
             return f"We're already on a call in {self.voice.channel.name}."
 
-        self.pending = {"owner": owner_id, "say": say, "since": time.time()}
+        self.pending = {"owner": owner_id, "say": say, "since": time.time(), "conversation": conversation_id}
         here = self._voice_channel_of(client, owner_id)
         if here is not None:
             asyncio.create_task(self._join(here))
@@ -192,6 +214,7 @@ class VoiceCalls:
 
     async def _join(self, channel) -> None:
         pending, self.pending = self.pending, None
+        self.conversation = (pending or {}).get("conversation")
         listen = self.tts is not None and hasattr(self.tts, "transcribe_samples")
         try:
             # Not deafened when it listens: Discord only sends audio to members
@@ -222,7 +245,7 @@ class VoiceCalls:
             return
         try:
             self.listener = CallListener(self.voice, owner_id, self.tts.transcribe_samples, self._heard,
-                                         loop=asyncio.get_running_loop())
+                                         loop=asyncio.get_running_loop(), on_interrupt=self.interrupt)
             self.listener.start()
         except Exception as exc:
             logger.warning("couldn't listen in the call: %s", exc)
@@ -243,7 +266,9 @@ class VoiceCalls:
             dm = user.dm_channel or await user.create_dm()
         except Exception:
             logger.debug("no DM channel for the call's record", exc_info=True)
-        conversation = await bridge._conversation(dm.id, await bridge.config()) if dm is not None else None
+        conversation = self.conversation or (
+            await bridge._conversation(dm.id, await bridge.config()) if dm is not None else None)
+        self.last_conversation = conversation
         reply = ""
         async for event in bridge.orchestrator.chat(words, conversation_id=conversation,
                                                     source="discord-call"):
@@ -252,12 +277,19 @@ class VoiceCalls:
             elif event.get("type") == "error":
                 reply = f"Sorry, I couldn't do that: {event.get('error')}"
         if self.active and reply:
-            await self.speak(reply)
+            await self.speak(for_the_ear(reply))
         if dm is not None:
             from .discord_bridge import chunks
 
             for part in chunks(f"🎙️ *“{words}”*\n\n{reply or '(no answer)'}"):
                 await dm.send(part)
+
+    def interrupt(self) -> None:
+        """The owner talked over JARVIS: stop speaking now and listen."""
+        voice = self.voice
+        if voice is not None and voice.is_playing():
+            voice.stop()                             # its "after" callback ends speak()
+            logger.info("the owner interrupted; stopped talking")
 
     async def _secure(self, timeout: float = SECURE_WAIT_S) -> bool:
         """Wait until audio can be sent so it's heard: no E2EE, or E2EE ready."""
@@ -336,6 +368,7 @@ class VoiceCalls:
         listener, self.listener = self.listener, None
         if listener is not None:
             listener.stop()
+        self.conversation = None
         voice, self.voice = self.voice, None
         if voice is not None:
             try:

@@ -288,6 +288,8 @@ export function Conversation() {
               {utterance.streaming && <Waiting since={utterance.ts} />}
             </div>
 
+            {!!utterance.photos?.length && <Photos photos={utterance.photos} />}
+
             {utterance.role === 'jarvis' && !utterance.streaming && (
               <Sources utterance={utterance} />
             )}
@@ -452,6 +454,27 @@ function XRay({ telemetry: t }: { telemetry: Telemetry }) {
  * Only pages a tool actually read, never a search result it only glanced at,
  * so each link is somewhere the answer can be checked.
  */
+/**
+ * Pictures with a message: ones the owner sent, or ones JARVIS produced (a
+ * screenshot, a found photo). Only ever by an id JARVIS registered -- never a
+ * URL from the model's text, which stays unrendered. Tap one to open it full size.
+ */
+function Photos({ photos }: { photos: NonNullable<Utterance['photos']> }) {
+  return (
+    <div className="utterance__photos">
+      {photos.slice(0, 6).map((photo, index) => {
+        const src = photo.src || `/api/assist/photo/${encodeURIComponent(photo.id)}`;
+        return (
+          <a key={photo.id || index} href={src} target="_blank" rel="noreferrer" className="utterance__photo"
+             title={photo.caption || 'Open full size'}>
+            <img src={src} alt={photo.caption || 'A photo'} loading="lazy" />
+          </a>
+        );
+      })}
+    </div>
+  );
+}
+
 function Sources({ utterance }: { utterance: Utterance }) {
   const seen = new Set<string>();
   const sources = (utterance.tools ?? [])

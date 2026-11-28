@@ -20,14 +20,26 @@ speaks.
 
 The easiest way: get **JARVIS-…-windows.zip** from the
 [latest release](https://github.com/Miekgames/jarvis/releases/latest), unzip
-it, and double-click **JARVIS.bat**.
+it, and double-click **start.bat** (JARVIS.bat does the same).
 
-You need **Windows 10 or 11** and **Python 3.9+**
-([python.org](https://www.python.org/downloads/); tick "Add python.exe to
-PATH"). Node.js isn't needed: the interface comes already built. The first run
-takes a few minutes while it installs its Python packages into a `.venv`
-folder beside it; after that it starts straight away and opens in your
-browser.
+You need **Windows 10 or 11**. `start.bat` installs everything else:
+
+- **Python.** If Python 3.9 or newer isn't installed, it offers to install
+  Python 3.12 with winget.
+- **Packages.** It installs JARVIS's packages into a private `.venv` folder
+  beside it, including the Discord voice-call extras.
+- **Browser.** It downloads the Chromium that JARVIS's own browser drives,
+  about 170 MB.
+- **Local AI (optional).** It offers Ollama and a local model. Nothing is
+  downloaded without your yes, and the cloud AI with your own key works
+  without them.
+
+Node.js isn't needed: the interface comes already built. The first run takes
+a few minutes. After that it starts straight away and opens in your browser.
+After an update it installs only what's new.
+
+`start.bat --check` lists what's installed. `start.bat --setup` runs every
+install step again.
 
 ## Quick start (from source)
 
@@ -36,22 +48,25 @@ You need **Windows 10 or 11**, **Python 3.9+** and **Node.js 18+**.
 ```bash
 git clone https://github.com/Miekgames/jarvis.git
 cd jarvis
-pip install -r requirements.txt
+start.bat --build
+```
+
+The first run installs the packages and the browser, as above, then builds
+the interface. JARVIS starts on http://127.0.0.1:8000 and opens your browser.
+If Python already has JARVIS's packages (you ran
+`pip install -r requirements.txt` yourself), that Python is used as it is.
+Otherwise a `.venv` is made, so nothing is installed into your own Python.
+
+Without the batch file (on another OS, say), install by hand:
+
+```bash
+pip install -r requirements.txt -r requirements-voice.txt
+python -m playwright install chromium
 python start.py --build
 ```
 
-(On Windows, `start.bat --build` in a terminal does the same.) The first run
-builds the interface, starts JARVIS on http://127.0.0.1:8000 and opens your
-browser.
-
-Optional: let *While away* mode test the apps it builds in a real browser.
-
-```bash
-pip install playwright
-python -m playwright install chromium
-```
-
-Without it those apps are still built, but reported as "not browser-tested".
+`python scripts/install.py` does the same install steps as `start.bat`, for
+whichever Python runs it.
 
 ### The setup screen
 
@@ -134,6 +149,76 @@ off in Permissions says which switch turns it on.
 
 - **Conversation** with streaming replies, tool use, voice in and out, and a
   wake word ("Jarvis, …").
+- **A second brain:**
+  - "note: the spare key is under the blue pot", "idea: …" and "brain dump:
+    …" save things in one breath. They're tagged and linked to the people
+    and projects they mention.
+  - "what did I say about the spare key?" answers from your notes, to-dos,
+    memories and past chats.
+  - "I need to email the landlord tomorrow at 3" goes on your plate. "what's
+    on my plate?" lists it, and "done with …" ticks it off.
+  - "good morning" gives a daily brief and "good night" a wrap-up kept as a
+    journal. There's a weekly review on Sundays, and the brief can arrive by
+    itself ("send my morning brief at 7am").
+- **Goals, medium and long term:**
+  - Set one by saying it. "my goal is to save $5,000 by December" is tracked
+    by its number. "long-term goal: learn Spanish by next summer" is tracked
+    by milestones, which JARVIS suggests and you can change.
+  - Log progress in plain words: "I saved $300 toward my savings goal".
+  - "how are my goals going?" compares each goal with the time gone: ahead,
+    on track, behind or overdue, with the pace you need.
+  - Goals that need you appear in the morning brief and the weekly review.
+- **Loops, any task on repeat:**
+  - "remind me to drink water every hour" and "every 30 minutes, check my
+    email and tell me if anything is urgent". A job loop speaks only when
+    there's something to say.
+  - Loops can end by themselves ("until 5pm", "10 times"), and you can pause,
+    resume or stop one by asking.
+- **Photos, both ways:**
+  - Send a photo with the camera button, by pasting it, or in a Discord DM,
+    and ask about it. The local vision model looks at it.
+  - "send me a screenshot", "show me your browser" and "send me the photo of
+    my dog on the beach" show the picture under the reply, or in your DMs
+    ("…on Discord").
+- **JARVIS's own browser:**
+  - It's a separate window with its own profile, not your Chrome. "open
+    bbc.co.uk in your browser" and "search Amazon for a wall clock in your
+    browser" work, and it can click and type on the page.
+  - Submitting anything asks first, and passwords and card numbers are never
+    typed.
+- **The Chrome extension** (`extensions/chrome`, load it unpacked): JARVIS
+  can read your current tab, your selection and your open tabs. Press Ask to
+  pair in the extension and approve the request in JARVIS.
+- **Your other apps:**
+  - "what's in my Notepad window?", "click Save in Notepad", "type hello into
+    Notepad", "copy the selection from Chrome into Word". This uses Windows UI
+    Automation.
+  - Password fields are never read or typed into. Sending, deleting and
+    buying ask first.
+- **Screen watching**, only while you switch it on: "watch my screen", then
+  "what was that error?". Notes stay on your PC for two hours.
+- **Visual search:** "index my pictures", then "find the screenshot with the
+  blue error box".
+- **A knowledge graph:** "what do you know about Sam?" shows the people,
+  projects, files and memories tied together.
+- **JARVIS's own mailbox (optional):**
+  - Forward mail to an account of its own and it drafts the replies.
+  - Each reply is sent only after you approve its exact text, even if you
+    lower the confirmation settings.
+  - Activation and sign-in codes are passed straight to you.
+- **More:**
+  - Scheduled research: "research AI news every Monday and tell me what
+    changed".
+  - "continue this on my phone": a Discord call that carries on the same
+    conversation.
+  - Automations from a sentence: "when I open Spotify, set the volume to
+    30%".
+  - An API hub for your own web services.
+  - "run diagnostics" checks the setup.
+
+  Using your other apps, screen watching, JARVIS's own browser, the Chrome
+  extension and the API hub are each off until you turn them on under
+  Permissions.
 - **Just say it:** everything in the sidebar can be done by asking, with no
   menus. "Open my reminders", "close that", "turn on the wake word", "make
   your answers shorter", "switch to the Ember theme", "speak a bit slower",
@@ -199,10 +284,9 @@ off in Permissions says which switch turns it on.
     own voice is listened to. What you type is answered out loud too. "Hang
     up" ends it, and "call me for reminders" makes reminders ring this way.
     If speech-to-text isn't installed, JARVIS joins deafened and you type
-    instead. Calls need two extra packages: run
-    `pip install -r requirements-voice.txt` (for the download:
-    `.venv\Scripts\python -m pip install -r requirements-voice.txt`), then
-    restart JARVIS. The bot needs Connect and Speak in a voice channel.
+    instead. Calls need two extra packages, which `start.bat` installs (by
+    hand: `pip install -r requirements-voice.txt`, then restart JARVIS).
+    The bot needs Connect and Speak in a voice channel.
 - **Emojis:** JARVIS uses an emoji now and then where it adds meaning;
   they're left out when it speaks. "Stop using emojis" turns them off.
 - **On your phone:** open JARVIS in your phone's browser (over your own

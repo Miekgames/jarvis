@@ -18,6 +18,12 @@ psutil>=5.9.0
 # -- web search ---------------------------------------------------------------
 ddgs>=9.0.0
 
+# -- using other apps, and JARVIS's own browser ------------------------------
+comtypes>=1.2 ; sys_platform == "win32"   # Windows UI Automation: press buttons, type into and read other apps
+playwright>=1.40           # JARVIS's own browser (start.bat fetches the Chromium it drives)
+numpy>=1.24                # audio levels (talking over JARVIS on a call), wallpapers
+PyYAML>=6.0                # skill files
+
 # -- tests --------------------------------------------------------------------
 pytest>=8.0.0
 pytest-asyncio>=0.23.0

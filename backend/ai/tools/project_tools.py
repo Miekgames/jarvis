@@ -10,8 +10,9 @@ from __future__ import annotations
 import re
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
+from ...core.util import truncate
 from .registry import ToolRegistry, fail, ok
 
 _THINGS = (r"apps?|applications?|web\s*sites?|sites?|web\s*apps?|games?|programs?|scripts?|tools?|"
@@ -34,6 +35,23 @@ _FOLDER = re.compile(r"[A-Za-z]:\\[^\s\"'<>|?*]+")
 
 _SEND_TO_DISCORD = re.compile(r"\b(?:send|share|dm)\b[^.]*?\bdiscord\b", re.I)
 
+# "How are the apps we're making doing?", "give me a report on the apps".
+_STATUS = re.compile(
+    r"(?:how\s+(?:are|is)\s+(?:the|my|our)\s+(?:apps?|projects?|builds?)(?:\s+(?:that\s+)?(?:we'?re|you'?re|we\s+are|you\s+are)\s+"
+    r"(?:making|building|working\s+on|coding))?\s+(?:doing|going|coming\s+(?:along|on))"
+    r"|(?:(?:you\s+)?give\s+me\s+|can\s+i\s+(?:get|have)\s+)?(?:an?\s+|the\s+)?(?:report|update|status|rundown|summary)\s+(?:on|of|about|for)\s+"
+    r"(?:the\s+|my\s+|our\s+|all\s+(?:the\s+|my\s+)?)?(?:other\s+)?(?:apps?|projects?|builds?)(?:\s+.*)?"
+    r"|what\s+(?:apps?|projects?)\s+(?:are\s+you|is\s+(?:it|claude(?:\s+code)?|the\s+local\s+coder))\s+(?:making|building|working\s+on)"
+    r"|what\s+(?:apps?|projects?)\s+(?:have\s+you\s+(?:made|built)|do\s+(?:i|we)\s+have)"
+    r"|(?:list|show)\s+(?:me\s+)?(?:my|the|all)\s+(?:apps?|projects?)(?:\s+you(?:'ve)?\s+(?:made|built))?)", re.I)
+# "Stop the local coder", "stop building the fonts app", "cancel the app build".
+_STOP = re.compile(r"(?:stop|cancel|kill|end|halt)\s+(?:the\s+)?(?:local\s+coder|claude(?:\s+code)?|coder|builder|"
+                   r"(?:app|project|coding)\s+build|building|making|coding|the\s+build)\b.*", re.I)
+# "Give it the task of making a 2027 planner", "have the local coder build X", "get Claude to make X".
+_GIVE = re.compile(r"(?:give\s+(?:it|him|them|the\s+local\s+coder|claude(?:\s+code)?)\s+(?:the\s+)?(?:task|job)\s+of\s+|"
+                   r"(?:have|get|tell|ask)\s+(?:it|the\s+local\s+coder|claude(?:\s+code)?)\s+(?:to\s+)?)"
+                   r"(?P<verb>making|building|creating|coding|make|build|create|code)\s+(?P<what>.+)", re.I)
+
 
 def project_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     """("start_project", arguments) when the owner is asking for something to be built."""
@@ -41,10 +59,23 @@ def project_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
 
     said = " ".join((message or "").strip().split())
     said = re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+", "", said, flags=re.I)
+    # Spoken requests start with filler: "and can you…", "okay so…".
+    said = re.sub(r"^(?:(?:and|so|ok(?:ay)?|also|now|alright|well|um+|uh+)[,]?\s+)+", "", said, flags=re.I)
     # "Can you build me a website?" asks for one; "how do I build a website?" doesn't.
     asked = bool(re.match(r"(?:please\s+)?(?:can|could|would|will)\s+you\s+", said, re.I))
     said = re.sub(r"^(?:please\s+|can\s+you\s+|could\s+you\s+|would\s+you\s+|will\s+you\s+|"
                   r"i\s+(?:want|need)\s+you\s+to\s+|i'?d\s+like\s+you\s+to\s+)+", "", said, flags=re.I)
+    plain = said.rstrip("?.! ")
+    if _STATUS.fullmatch(plain):
+        return "project_status", {}
+    if _STOP.fullmatch(plain):
+        return "stop_building", {}
+    given = _GIVE.fullmatch(plain)
+    if given:
+        verb = {"making": "make", "building": "build", "creating": "create", "coding": "code"}.get(
+            given.group("verb").lower(), given.group("verb").lower())
+        task = f"{verb} {given.group('what')}"
+        return "start_project", {"task": task, "minutes": _minutes_said(task) or 0, "folder": ""}
     if said.endswith("?") and not asked and not _AWAY.search(said):
         return None                                  # a question about building stays a chat
     said = said.rstrip("?")
@@ -79,7 +110,101 @@ def project_folder(workspace: Path, task: str, when: Optional[datetime] = None) 
     return workspace / f"{slug}-{stamp}"
 
 
+async def projects_overview(ctx) -> List[Dict[str, Any]]:
+    """Every app JARVIS is building or has built: from its project jobs and its own
+    away-mode builds, with what really happened -- never from memory."""
+    out: List[Dict[str, Any]] = []
+    engine = ctx.get("tasks")
+    if engine is not None:
+        for task in await engine.list(limit=60):
+            if task.get("type") != "project":
+                continue
+            params = task.get("params") or {}
+            result = task.get("result") or {}
+            folder = params.get("folder") or result.get("folder") or ""
+            out.append({
+                "what": params.get("task") or task.get("name", ""),
+                "status": task.get("status", ""),
+                "engine": {"claude-code": "Claude Code", "local": "the local coder", "none": "nobody"}.get(
+                    result.get("engine", ""), ""),
+                "minutes": result.get("minutes"),
+                "report": (result.get("report") or result.get("reason") or task.get("error") or "").strip(),
+                "folder": folder, "exists": bool(folder) and Path(folder).is_dir(),
+                "when": task.get("finished_at") or task.get("created_at") or "",
+            })
+    autonomy = ctx.get("autonomy")
+    if autonomy is not None:
+        status = autonomy.status()
+        current = status.get("current")
+        if current:
+            out.insert(0, {"what": current.get("prompt", ""), "status": "running" if current.get("running") else "completed",
+                           "engine": "the local coder", "minutes": current.get("elapsed_minutes"),
+                           "report": current.get("summary", ""), "folder": current.get("workspace", ""),
+                           "exists": True, "when": ""})
+    return out
+
+
 def register(registry: ToolRegistry) -> None:
+
+    @registry.add(
+        "project_status",
+        "How the apps and projects JARVIS is building (or built) are doing: what each is, whether it's "
+        "building, done or failed, who built it, and its report. 'how are the apps we're making doing?', "
+        "'give me a report on the apps'.",
+        {"type": "object", "properties": {}},
+        category="project projects apps status report progress building made how are doing",
+    )
+    async def project_status(ctx):
+        # Projects whose folders were deleted are gone as far as the owner is concerned.
+        items = [i for i in await projects_overview(ctx) if i["exists"] or i["status"] in ("running", "queued")]
+        if not items:
+            return ok({"projects": []}, "No apps are being built, and there aren't any finished ones. "
+                                        "Say “build me …” to start one.")
+        lines = []
+        for item in items[:8]:
+            out_of_usage = bool(re.search(r"limit|usage|not logged in|sign", item["report"], re.I))
+            if item["engine"] == "nobody":
+                state, who = "❌ couldn't start", ""
+            elif item["engine"] == "the local coder" and out_of_usage:
+                state, who = "🔁 handed to the local coder (Claude Code was out of usage)", ""
+            else:
+                state = {"running": "🔨 building now", "queued": "⏳ waiting to start", "completed": "✅ done",
+                         "failed": "❌ failed", "cancelled": "⏹ stopped"}.get(item["status"], item["status"])
+                who = f" by {item['engine']}" if item["engine"] else ""
+            took = f", {item['minutes']} min" if item.get("minutes") else ""
+            gone = ""
+            first = item["report"].split("\n\n")[0].strip()
+            lines.append(f"- **{truncate(item['what'], 70)}**: {state}{who}{took}{gone}"
+                         + (f"\n  {truncate(first, 220)}" if first else ""))
+        return ok({"projects": items}, "Your apps:\n" + "\n".join(lines))
+
+    @registry.add(
+        "stop_building",
+        "Stop whatever app is being built right now (by Claude Code or the local coder): 'stop the local "
+        "coder', 'stop building the fonts app'.",
+        {"type": "object", "properties": {}},
+        category="stop cancel project build local coder claude code building",
+    )
+    async def stop_building(ctx):
+        stopped = []
+        engine = ctx.get("tasks")
+        if engine is not None:
+            for task in await engine.list(limit=40):
+                if task.get("type") == "project" and task.get("status") in ("running", "queued", "paused", "waiting"):
+                    try:
+                        await engine.cancel(task["id"])
+                        stopped.append((task.get("params") or {}).get("task") or task.get("name", "a project"))
+                    except Exception:
+                        pass
+        autonomy = ctx.get("autonomy")
+        if autonomy is not None and autonomy.busy:
+            current = (autonomy.status().get("current") or {}).get("prompt", "the local coder's build")
+            await autonomy.stop()
+            stopped.append(current)
+        if not stopped:
+            return ok({"stopped": []}, "Nothing is being built right now, so there was nothing to stop.")
+        return ok({"stopped": stopped}, "Stopped: " + "; ".join(f"“{truncate(s, 70)}”" for s in stopped) + ".")
+
 
     @registry.add(
         "start_project",

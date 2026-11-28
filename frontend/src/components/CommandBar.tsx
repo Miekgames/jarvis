@@ -5,6 +5,7 @@ import { useStore } from '../state/store';
 import { claimUtterance, speakerLease } from '../lib/leader';
 import { loadDraft, recallList, rememberSent, saveDraft } from '../lib/recall';
 import { speakable, voice } from '../lib/voice';
+import { endsTalk, listenOnce, releaseMicrophone, secureOrWhy, transcribe } from '../lib/talk';
 import { matchWakeWord } from '../lib/wakeword';
 
 /**
@@ -107,6 +108,16 @@ export function CommandBar() {
   const generationRef = useRef(0);
 
   const send = useStore((s) => s.send);
+  const sendPhoto = useStore((s) => s.sendPhoto);
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
+
+  // A photo, picked or pasted: what's typed in the box is the question about it.
+  const attach = useCallback((file: File | null | undefined) => {
+    if (!file || !file.type.startsWith('image/')) return;
+    const question = text;
+    setText('');
+    void sendPhoto(file, question);
+  }, [sendPhoto, text]);
   const busy = useStore((s) => s.busy);
   const setState = useStore((s) => s.setState);
   const setAmplitude = useStore((s) => s.setAmplitude);
@@ -374,10 +385,102 @@ export function CommandBar() {
     setState('idle');
   }, [setState]);
 
+  // -- talk mode: a spoken conversation, in any browser ----------------------
+  //
+  // Records you, has JARVIS's own Whisper write it down, speaks the reply,
+  // then listens again -- until you say "that's all", stay quiet twice, or
+  // tap the button. This is what makes voice work on a phone, where the
+  // browser's own recognition is missing.
+  const [talking, setTalking] = useState(false);
+  const talkingRef = useRef(false);
+  const stopTalking = useCallback(() => {
+    talkingRef.current = false;
+    setTalking(false);
+    releaseMicrophone();
+    if (useStore.getState().state === 'listening') setState('idle');
+  }, [setState]);
+
+  const talk = useCallback(async (once = false) => {
+    const notify = useStore.getState().notify;
+    const why = secureOrWhy();
+    if (why) { notify(why); return; }
+    if (!(window as any).MediaRecorder || !navigator.mediaDevices?.getUserMedia) {
+      notify('This browser can’t record audio. Type instead, or use Discord voice messages.');
+      return;
+    }
+    if (voice.isSpeaking) voice.stopSpeaking();
+    talkingRef.current = true;
+    setTalking(!once);
+    let quiet = 0;
+    try {
+      while (talkingRef.current) {
+        setState('listening');
+        setInterim('Listening…');
+        const audio = await listenOnce({ onLevel: setAmplitude, stopped: () => !talkingRef.current });
+        if (!talkingRef.current) break;
+        if (!audio) {
+          setInterim('');
+          quiet += 1;
+          if (once || quiet >= 2) break;            // nobody's talking: stop holding the mic
+          continue;
+        }
+        quiet = 0;
+        setInterim('Writing it down…');
+        setState('thinking');
+        const words = await transcribe(audio);
+        setInterim('');
+        if (!words) { if (once) break; continue; }
+        if (endsTalk(words)) { say('Okay.'); break; }
+        submit(words, 'voice');
+        if (once) break;
+        // Wait for the answer, and for it to be spoken, before listening again.
+        const asked = Date.now();
+        await new Promise<void>((resolve) => {
+          const check = () => {
+            const s = useStore.getState();
+            const answered = s.state !== 'thinking' && s.state !== 'working' && !voice.isSpeaking
+              && Date.now() - asked > 1500;
+            if (!talkingRef.current || answered || Date.now() - asked > 120000) resolve();
+            else window.setTimeout(check, 250);
+          };
+          window.setTimeout(check, 800);
+        });
+        await new Promise((r) => window.setTimeout(r, 350));   // let the speakers go quiet
+      }
+    } catch (error) {
+      const name = (error as Error).name;
+      notify(name === 'NotAllowedError'
+        ? 'The microphone is blocked for this page. Allow it in the browser’s site settings.'
+        : `Talk mode stopped: ${(error as Error).message}`);
+    } finally {
+      setInterim('');
+      stopTalking();
+    }
+  }, [setState, setAmplitude, submit, say, stopTalking]);
+
   const toggleListening = useCallback(() => {
+    if (talkingRef.current) { stopTalking(); return; }
     if (listening) stopListening();
+    // No speech recognition here (a phone), and the PC isn't listening for
+    // us: record and let JARVIS's own Whisper write it down instead.
+    else if (!voice.recognitionSupported && !localCommands) void talk(true);
     else void startListening(false);
-  }, [listening, startListening, stopListening]);
+  }, [listening, startListening, stopListening, localCommands, talk, stopTalking]);
+
+  // "Continue on my computer": the conversation arrives here; say so, then listen.
+  useEffect(() => {
+    const onHandoff = (event: Event) => {
+      const line = String((event as CustomEvent).detail ?? '');
+      lastInputWasSpokenRef.current = true;
+      if (line) say(line);
+      window.setTimeout(() => {
+        if (localCommands || voice.recognitionSupported) void startListeningRef.current?.(false);
+        else void talk(true);
+      }, line ? 1800 : 200);
+    };
+    window.addEventListener('jarvis:handoff', onHandoff);
+    return () => window.removeEventListener('jarvis:handoff', onHandoff);
+  }, [say, talk, localCommands]);
 
   // -- keep the local engine in step with the setting ------------------------
   //
@@ -741,6 +844,10 @@ export function CommandBar() {
               if (recall(event.key === 'ArrowUp' ? -1 : 1, text)) event.preventDefault();
             }
           }}
+          onPaste={(event) => {
+            const file = Array.from(event.clipboardData?.files ?? []).find((f) => f.type.startsWith('image/'));
+            if (file) { event.preventDefault(); attach(file); }
+          }}
           placeholder={listening ? 'Listening…' : 'Ask JARVIS anything… (/help)'}
           aria-label="Ask JARVIS anything"
           autoComplete="off"
@@ -768,6 +875,28 @@ export function CommandBar() {
           aria-label={listening ? 'Stop listening' : 'Speak to JARVIS'}
         >
           <MicIcon />
+        </button>
+
+        <input ref={photoInputRef} type="file" accept="image/*" hidden
+               onChange={(event) => { attach(event.target.files?.[0]); event.target.value = ''; }} />
+        <button
+          type="button"
+          className="command__icon"
+          onClick={() => photoInputRef.current?.click()}
+          title="Send JARVIS a photo (type your question first, or it describes it)"
+          aria-label="Send a photo"
+        >
+          <CameraIcon />
+        </button>
+
+        <button
+          type="button"
+          className={`command__icon ${talking ? 'command__icon--active' : ''}`}
+          onClick={() => (talking ? stopTalking() : void talk(false))}
+          title={talking ? 'End the conversation' : 'Talk mode: a hands-free conversation (works on phones)'}
+          aria-label={talking ? 'End the conversation' : 'Talk mode'}
+        >
+          <TalkIcon />
         </button>
       </form>
 
@@ -816,6 +945,23 @@ const MicIcon = () => (
     <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
     <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
     <line x1="12" y1="19" x2="12" y2="23" />
+  </svg>
+);
+
+const CameraIcon = () => (
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+       strokeLinecap="round" strokeLinejoin="round">
+    <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+    <circle cx="12" cy="13" r="4" />
+  </svg>
+);
+
+const TalkIcon = () => (
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+       strokeLinecap="round" strokeLinejoin="round">
+    <path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.6 8.6 0 0 1-3.8-.9L3 21l1.9-5.2A8.4 8.4 0 1 1 21 11.5z" />
+    <line x1="9" y1="10" x2="9" y2="13" /><line x1="12" y1="8.5" x2="12" y2="14.5" />
+    <line x1="15" y1="10" x2="15" y2="13" />
   </svg>
 );
 

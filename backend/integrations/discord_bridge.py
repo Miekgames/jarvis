@@ -48,6 +48,12 @@ _NO = re.compile(r"(?:n|no|nope|deny|denied|don'?t|cancel|stop)[.! ]*", re.I)
 _TOKEN = re.compile(r"^[A-Za-z0-9_\-]{20,}\.[A-Za-z0-9_\-]{4,}\.[A-Za-z0-9_\-]{20,}$")
 
 
+def _images_in(message) -> List[Any]:
+    """Picture attachments on a Discord message."""
+    return [a for a in getattr(message, "attachments", []) or []
+            if str(getattr(a, "content_type", "") or "").startswith("image/")]
+
+
 def chunks(text: str, limit: int = LIMIT) -> List[str]:
     """Split a reply into messages Discord accepts, at paragraph or line ends."""
     text = (text or "").strip() or "(no reply)"
@@ -324,7 +330,7 @@ class DiscordBridge:
         # A voice message from the phone: heard here, on this PC, then
         # answered like anything typed.
         heard = ""
-        if not text:
+        if not text and not _images_in(message):
             heard = await self._voice_message(message)
             if not heard:
                 return
@@ -344,15 +350,20 @@ class DiscordBridge:
             await self._record("discord.message", f"Discord message from {message.author}",
                                {"channel": str(channel_id), "chars": len(text)})
             conversation = await self._conversation(channel_id, config)
-            reply, sources = "", []
+            # A photo from the phone: looked at here, with what was typed as the question.
+            if await self._photo_message(message, text, conversation):
+                return
+            reply, sources, photos = "", [], []
             async with message.channel.typing():
                 async for event in self.orchestrator.chat(text, conversation_id=conversation,
                                                           source="discord"):
                     kind = event.get("type")
                     if kind == "tool_end":
                         sources += event.get("sources") or []
+                        photos += event.get("photos") or []
                     elif kind == "final":
                         reply = event.get("text") or reply
+                        photos += event.get("photos") or []
                     elif kind == "error":
                         reply = f"I couldn't finish that: {event.get('error')}"
             shown = with_sources(reply, sources)
@@ -363,9 +374,69 @@ class DiscordBridge:
                     await message.reply(part, mention_author=False)
                 else:
                     await message.channel.send(part)
+            # Pictures JARVIS produced for this reply arrive as attachments.
+            if photos:
+                await self._send_photos(message.channel, photos)
             # On a call: the answer is read out loud there too.
             if self.calls.active:
                 asyncio.create_task(self.calls.speak(reply))
+
+    def _shelf(self):
+        registry = getattr(self.orchestrator, "registry", None)
+        return registry.context.get("photos") if registry is not None else None
+
+    async def _send_photos(self, channel, photos) -> None:
+        import discord
+
+        shelf = self._shelf()
+        if shelf is None:
+            return
+        from ..autonomy.packing import UPLOAD_LIMIT
+
+        paths = [p for p in await shelf.paths(photos) if p.stat().st_size <= UPLOAD_LIMIT][:10]
+        if paths:
+            try:
+                await channel.send(files=[discord.File(str(p), filename=p.name) for p in paths])
+                await self._record("discord.photos_sent", f"Sent {len(paths)} picture(s) on Discord")
+            except Exception as exc:
+                logger.warning("couldn't send pictures on Discord: %s", exc)
+
+    async def _photo_message(self, message, text: str, conversation: str) -> bool:
+        """A picture the owner sent: looked at with the local vision model. True if handled."""
+        image = next(iter(_images_in(message)), None)
+        shelf = self._shelf()
+        if image is None:
+            return False
+        if shelf is None:
+            await message.reply("I can't look at photos here.", mention_author=False)
+            return True
+        if (getattr(image, "size", 0) or 0) > 15_000_000:
+            await message.reply("That picture is too big for me (15 MB at most).", mention_author=False)
+            return True
+        try:
+            data = await image.read()
+            photo = await shelf.save_upload(data, getattr(image, "filename", "") or "photo.jpg", "discord", conversation)
+        except Exception as exc:
+            await message.reply(f"I couldn't open that picture ({exc}).", mention_author=False)
+            return True
+        asked = text.strip() or "What's in this photo?"
+        await self.orchestrator._save_message(conversation, "user", f"📷 {asked}",
+                                              [{"type": "text", "text": f"📷 {asked}"},
+                                               {"type": "photos", "photos": [{"id": photo["id"]}]}])
+        async with message.channel.typing():
+            result = await self.orchestrator.registry.dispatch(
+                "look_at_photo", {"question": text.strip(), "photo_id": photo["id"]}, conversation_id=conversation)
+        answer = result.message or "I couldn't make anything out in that one."
+        await self.orchestrator._save_message(conversation, "assistant", answer, [{"type": "text", "text": answer}])
+        await self._record("discord.photo", "Looked at a photo sent on Discord", {"bytes": len(data)})
+        for i, part in enumerate(chunks(f"📷 {answer}")):
+            if i == 0:
+                await message.reply(part, mention_author=False)
+            else:
+                await message.channel.send(part)
+        if self.calls.active:
+            asyncio.create_task(self.calls.speak(answer))
+        return True
 
     async def _voice_message(self, message) -> str:
         """The words of a voice message (or any audio file) the owner sent, else ""."""

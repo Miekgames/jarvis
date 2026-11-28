@@ -16,6 +16,8 @@ import { EverydayPanel } from './panels/EverydayPanel';
 import { DocumentsPanel } from './panels/DocumentsPanel';
 import { EmailPanel } from './panels/EmailPanel';
 import { DiscordPanel } from './panels/DiscordPanel';
+import { AssistPanel } from './panels/AssistPanel';
+import { BrainPanel } from './panels/BrainPanel';
 import { ChecklistsPanel } from './panels/ChecklistsPanel';
 import { WorkshopPanel } from './panels/WorkshopPanel';
 import { AgentsPanel, GoalsPanel, ResearchPanel, SelfEditPanel } from './panels/WorkPanels';
@@ -68,6 +70,8 @@ export function Panels() {
     everyday: 'Everyday lookups',
     discord: 'Discord',
     checklists: 'Checklists',
+    assist: 'Assistant',
+    brain: 'Second brain',
   };
 
   const bodies: Record<string, JSX.Element> = {
@@ -98,6 +102,8 @@ export function Panels() {
     everyday: <EverydayPanel />,
     discord: <DiscordPanel />,
     checklists: <ChecklistsPanel />,
+    assist: <AssistPanel />,
+    brain: <BrainPanel />,
   };
 
   return (

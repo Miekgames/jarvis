@@ -36,6 +36,8 @@ ALLOWED_TOOLS = [
     "Bash(git status:*)", "Bash(git diff:*)", "Bash(git log:*)", "Bash(mkdir:*)", "Bash(ls:*)",
     "Bash(dir:*)", "Bash(cat:*)", "Bash(type:*)", "Bash(echo:*)", "Bash(cargo:*)", "Bash(go:*)",
     "Bash(dotnet:*)", "Bash(java:*)", "Bash(javac:*)",
+    # Helper agents: a big project split into parts that are worked on at once.
+    "Task", "Agent",
 ]
 DISALLOWED_TOOLS = [
     "Bash(git push:*)", "Bash(rm -rf:*)", "Bash(rmdir:*)", "Bash(del:*)", "Bash(format:*)",
@@ -47,6 +49,11 @@ SYSTEM = (
     "the current folder. Build the whole thing asked for, run it and test it as you go, and fix "
     "what fails. Finish with a short report for the owner: what you built, how to run it, what "
     "works, what doesn't yet, and the next steps you'd suggest."
+    "\n\nFor a big project, split independent parts (for example the interface, the logic and "
+    "the tests) across helper agents with the Agent tool so they're worked on at the same time, "
+    "then put the pieces together and test the whole yourself. For a small one, just do it."
+    "\n\nKeep the project documented as you go: README.md says what it is, how to run it, what it "
+    "does and how the files are laid out; CHANGELOG.md gets a dated entry for each change you make."
 )
 # A page has to be looked at, not just tested: the first real project passed
 # its tests and was cut off on a phone. Claude Code may run Python, not
@@ -118,6 +125,10 @@ def describe(event: Dict[str, Any]) -> str:
         if block.get("type") == "tool_use":
             name, args = block.get("name", ""), block.get("input") or {}
             target = args.get("file_path") or args.get("path") or args.get("command") or args.get("pattern") or ""
+            if name in ("Task", "Agent"):
+                helper = args.get("description") or args.get("subagent_type") or "a part of the job"
+                lines.append(f"Helper agent working on: {str(helper)[:110]}")
+                continue
             verb = {"Write": "Writing", "Edit": "Editing", "MultiEdit": "Editing", "Read": "Reading",
                     "Bash": "Running", "Grep": "Searching for", "Glob": "Looking for",
                     "WebSearch": "Searching the web for", "WebFetch": "Reading"}.get(name, name)

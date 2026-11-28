@@ -41,6 +41,9 @@ def checklist_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     said = re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+", "", said, flags=re.I)
     said = re.sub(r"^(?:please\s+|can\s+you\s+|could\s+you\s+)", "", said, flags=re.I)
     said = re.sub(r",?\s+(?:please|for me|jarvis)$", "", said, flags=re.I)
+    # "…from my checklist named Workout" is "…from my Workout checklist".
+    said = re.sub(r"\b(my|the)\s+(check\s*list|list)\s+(?:named|called|titled)\s+[\"“']?(.+?)[\"”']?$",
+                  r"\1 \3 \2", said, flags=re.I)
     for action, pattern in _SAID:
         m = pattern.fullmatch(said)
         if m is None:

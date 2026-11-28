@@ -61,6 +61,26 @@ REGISTRY: List[PermissionDef] = [
     # -- applications & processes -------------------------------------------
     PermissionDef("apps.launch", "Launch applications", "Open installed applications.", Risk.LOW, True),
     PermissionDef("apps.close", "Close applications", "Terminate a running application.", Risk.MEDIUM, False),
+    PermissionDef("apps.read", "Read other apps' windows",
+                  "See the buttons, fields and text in the windows of other apps you have open, "
+                  "through Windows UI Automation. Password fields are never read.", Risk.MEDIUM, False),
+    PermissionDef("apps.control", "Use other apps for you",
+                  "Click buttons, type into fields, press keys and copy between apps. Anything that "
+                  "sends, deletes, buys or confirms asks you first, and passwords are never typed.",
+                  Risk.HIGH, False),
+    PermissionDef("screen.watch", "Watch the screen",
+                  "While switched on by you, note what changes on screen (window text, and now and "
+                  "then a local picture description) so JARVIS can tell you what just happened. "
+                  "Kept on this PC for two hours.", Risk.HIGH, False),
+    PermissionDef("browser.own", "JARVIS's own browser",
+                  "Browse in a separate browser with its own profile (not your Chrome): open pages, "
+                  "read them, click and fill in forms. Submitting anything asks you first.", Risk.HIGH, False),
+    PermissionDef("browser.extension", "Chrome extension",
+                  "Read your current Chrome tab, selected text and open tabs, and open new tabs, "
+                  "through the JARVIS extension you install and pair.", Risk.HIGH, False),
+    PermissionDef("api.hub", "Your own APIs",
+                  "Call web services you add in the API hub, with keys sealed on this PC. Anything "
+                  "but reading asks you first.", Risk.HIGH, False),
 
     # -- system --------------------------------------------------------------
     PermissionDef("system.info", "Read system state", "CPU, memory, disk, network, battery and process list.", Risk.LOW, True),
