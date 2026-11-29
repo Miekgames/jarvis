@@ -23,8 +23,11 @@ _SAID: List[Tuple[str, "re.Pattern[str]"]] = [
     ("make", re.compile(rf"(?:make|create|start|new)\s+(?:me\s+)?(?:a\s+|an\s+|my\s+)?(?:new\s+)?(?P<name>[\w' -]*?)\s*(?P<kind>{_LIST})"
                         rf"(?:\s+(?:for|called|named)\s+(?P<name2>[^:]+?))?(?:\s*(?::|with|of|-)\s*(?P<items>.+))?", re.I)),
     ("add", re.compile(rf"(?:add|put)\s+(?P<items>.+?)\s+(?:to|on(?:to)?)\s+(?:my|the)\s+(?P<name>.*?)\s*{_LIST}", re.I)),
-    ("uncheck_all", re.compile(rf"(?:reset|uncheck\s+(?:everything|all)\s+(?:on|in)|untick\s+(?:everything|all)\s+(?:on|in))"
-                               rf"\s+(?:my|the)\s+(?P<name>.*?)\s*{_LIST}", re.I)),
+    # "Uncheck everything off of my workout": the list word can be left out
+    # once "everything" says it's a whole list.
+    ("uncheck_all", re.compile(rf"reset\s+(?:my|the)\s+(?P<name>.*?)\s*{_LIST}"
+                               rf"|(?:uncheck|untick|unmark)\s+(?:everything|all(?:\s+the\s+items)?)\s+"
+                               rf"(?:on|in|from|off(?:\s+of)?)\s+(?:my|the)\s+(?P<name2>.*?)(?:\s*{_LIST})?", re.I)),
     ("clear", re.compile(rf"(?:clear|remove|delete)\s+(?:the\s+|all\s+the\s+)?(?:checked|ticked|done|finished)"
                          rf"(?:\s+(?:items|ones|things))?\s+(?:from|on|off)\s+(?:my|the)\s+(?P<name>.*?)\s*{_LIST}", re.I)),
     ("uncheck", re.compile(rf"(?:uncheck|untick|unmark)\s+(?P<item>.+?)(?:\s+(?:on|from|in)\s+(?:my|the)\s+(?P<name>.*?)\s*{_LIST})?", re.I)),

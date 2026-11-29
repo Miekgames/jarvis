@@ -14,11 +14,12 @@ observable in the activity feed and every tool call is gated.
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import re
 import time
 from datetime import timedelta
-from typing import Any, AsyncIterator, Dict, List, Optional
+from typing import Any, AsyncIterator, Dict, List, Optional, Tuple
 
 from ..core.events import Events, bus
 from ..core.util import new_id, now_iso, truncate, utcnow
@@ -283,17 +284,24 @@ class Orchestrator:
         provider_name: str,
         tools: Optional[List[Dict[str, Any]]],
         query: str,
+        prefer: str = "",
     ) -> Optional[List[Dict[str, Any]]]:
         """Cloud models cope with the full tool surface; local ones do not.
 
         Measured on this machine: with one tool a 7B local model calls it
         correctly, with 84 it stops calling tools entirely and narrates instead
         -- then invents the answer. So the local provider gets a relevance-
-        ranked slice."""
-        if not tools or self._is_cloud(provider_name):
+        ranked slice, with the tool of the command the owner means (when that
+        was worked out) first."""
+        if not tools or provider_name == "anthropic":
             return tools
         limit = int(self.settings_store.get_cached("ai", {}).get("local_tool_limit", LOCAL_TOOL_LIMIT))
         narrowed = self.registry.select_schemas(query, limit=limit, compact=True)
+        if prefer:
+            # Only a tool it may use (schemas() leaves out switched-off ones).
+            first = [self.registry._compact_schema(s) for s in self.registry.schemas() if s["name"] == prefer]
+            if first:
+                narrowed = (first + [s for s in narrowed if s["name"] != prefer])[:limit]
         logger.debug("narrowed tools for %s: %s -> %s", provider_name, len(tools), len(narrowed))
         return narrowed
 
@@ -671,21 +679,24 @@ class Orchestrator:
         # plain phrase and went to the model, which fumbled it. The model still
         # gets exactly what was typed.
         plain = straighten(message)
-        done = self._plain_help(plain)
+        done = await self._plain_chain(plain, conversation_id)
+        # Said some other way ("stop bugging me about water", "skip this
+        # song"): which command is meant, put the way JARVIS knows it.
+        meant_tool = ""
         if done is None:
-            done = self._open_or_close(plain)
-        if done is None:
-            done = await self._plain_setting(plain, conversation_id)
-        if done is None:
-            done = await self._plain_assist(plain, conversation_id)
-        if done is None:
-            done = await self._plain_research(plain, conversation_id)
-        if done is None:
-            done = await self._plain_discord(plain, conversation_id)
-        if done is None:
-            done = await self._plain_checklist(plain, conversation_id)
-        if done is None:
-            done = await self._plain_project(plain, conversation_id)
+            understood = await self._understood(plain, conversation_id, source)
+            if understood is not None:
+                reworded, meant_tool = understood
+                if reworded and straighten(reworded).lower() != plain.lower():
+                    done = await self._plain_chain(straighten(reworded), conversation_id)
+                if done is None:
+                    done = await self._run_meant(meant_tool, plain, reworded, conversation_id)
+                if done is None and reworded:
+                    # Not one of the plain phrases either: the model gets the
+                    # request with that command's tool first in line.
+                    tool_query = f"{tool_query} {reworded}"
+                    extra_context = "\n\n".join(b for b in (
+                        extra_context, f"The owner is asking you to: {reworded}") if b)
         if done is not None:
             photos = self._plain_photos.pop(conversation_id or "", [])
             blocks = [{"type": "text", "text": done}] + ([{"type": "photos", "photos": photos}] if photos else [])
@@ -710,7 +721,9 @@ class Orchestrator:
         # the question before it.
         looked_up = False
         lookup_question: Optional[str] = None
-        if self.registry.get("live_lookup") is not None:
+        # Not for a request already known to be one of JARVIS's own commands:
+        # "how's my PC doing" is the PC, not the news.
+        if self.registry.get("live_lookup") is not None and meant_tool in ("", "live_lookup"):
             lookup_question = (message if needs_live_lookup(message) else
                                follow_up_question(message, await self._last_lookup(conversation_id)))
         if lookup_question:
@@ -756,7 +769,7 @@ class Orchestrator:
                 if stream and self.settings_store.get_cached("ai", {}).get("streaming", True):
                     async for event in self._stream_with_fallback(
                         messages, system_prompt, tools, purpose, tool_query=tool_query,
-                        system_compact=compact_prompt):
+                        system_compact=compact_prompt, prefer=meant_tool):
                         if event["type"] == "text":
                             telemetry.token()
                             collected += event["text"]
@@ -771,7 +784,7 @@ class Orchestrator:
                 else:
                     completion = await self._complete_with_fallback(
                         messages, system_prompt, tools, purpose, tool_query=tool_query,
-                        system_compact=compact_prompt)
+                        system_compact=compact_prompt, prefer=meant_tool)
                     if completion.text:
                         telemetry.token()
                         yield {"type": "delta", "text": completion.text}
@@ -1064,6 +1077,7 @@ class Orchestrator:
         tool_query: str = "",
         system_compact: Optional[str] = None,
         temperature: Optional[float] = None,
+        prefer: str = "",
     ) -> Completion:
         last_error: Optional[Exception] = None
         failures: List[str] = []
@@ -1072,7 +1086,7 @@ class Orchestrator:
             if provider is None:
                 continue
             model = await self._model_for_provider(provider_name, purpose)
-            provider_tools = self._tools_for_provider(provider_name, tools, tool_query)
+            provider_tools = self._tools_for_provider(provider_name, tools, tool_query, prefer)
             # Local models need a much smaller prompt to keep calling tools.
             provider_system = (
                 system if self._is_cloud(provider_name) or not system_compact
@@ -1122,6 +1136,7 @@ class Orchestrator:
         purpose: str,
         tool_query: str = "",
         system_compact: Optional[str] = None,
+        prefer: str = "",
     ) -> AsyncIterator[Dict[str, Any]]:
         last_error: Optional[Exception] = None
         failures: List[str] = []
@@ -1130,7 +1145,7 @@ class Orchestrator:
             if provider is None:
                 continue
             model = await self._model_for_provider(provider_name, purpose)
-            provider_tools = self._tools_for_provider(provider_name, tools, tool_query)
+            provider_tools = self._tools_for_provider(provider_name, tools, tool_query, prefer)
             # Local models need a much smaller prompt to keep calling tools.
             provider_system = (
                 system if self._is_cloud(provider_name) or not system_compact
@@ -1417,6 +1432,91 @@ class Orchestrator:
         tool, arguments = found
         result = await self.registry.dispatch(tool, arguments, conversation_id=conversation_id)
         return result.message or ("Done." if result.ok else "That couldn't be done.")
+
+    async def _plain_chain(self, plain: str, conversation_id: Optional[str]) -> Optional[str]:
+        """Everything said one of the ways JARVIS knows, done without the model."""
+        done = self._plain_help(plain)
+        if done is None:
+            done = self._open_or_close(plain)
+        if done is None:
+            done = await self._plain_setting(plain, conversation_id)
+        if done is None:
+            done = await self._plain_assist(plain, conversation_id)
+        if done is None:
+            done = await self._plain_research(plain, conversation_id)
+        if done is None:
+            done = await self._plain_discord(plain, conversation_id)
+        if done is None:
+            done = await self._plain_checklist(plain, conversation_id)
+        if done is None:
+            done = await self._plain_project(plain, conversation_id)
+        return done
+
+    async def _understood(self, plain: str, conversation_id: Optional[str],
+                          source: str) -> Optional[Tuple[str, str]]:
+        """Which command a request worded some other way means, or None.
+
+        Only for the local model: a cloud model handles the whole tool list
+        itself. Not for long pasted text, slash commands or automations, and
+        not when JARVIS has just asked something: "the workout one" answers
+        that question and isn't a command of its own."""
+        if (self._provider_order()[:1] == ["anthropic"] or source in ("automation", "loop", "handoff")
+                or plain.startswith("/") or "\n" in plain or len(plain) > 240 or not plain.strip()):
+            return None
+        if await self._awaiting_answer(conversation_id):
+            return None
+        from .understand import understand
+
+        async def ask(prompt: str, system: str) -> str:
+            return await self.ask(prompt, system, purpose="conversation", max_tokens=100, temperature=0.0)
+
+        try:
+            found = await asyncio.wait_for(understand(ask, self.registry, plain), 30)
+        except Exception as exc:
+            logger.info("couldn't work out which command %r means: %s", plain[:80], exc)
+            return None
+        if found is not None:
+            logger.info("understood %r as %r (%s)", plain[:80], found[0][:80], found[1])
+        return found
+
+    async def _run_meant(self, tool: str, said: str, reworded: str,
+                         conversation_id: Optional[str]) -> Optional[str]:
+        """Run the command the owner means, with the details filled in from what
+        they said. None when the details can't be made out (the model takes it
+        from there) or the tool gave nothing to say."""
+        from .understand import arguments
+
+        async def ask(prompt: str, system: str) -> str:
+            return await self.ask(prompt, system, purpose="conversation", max_tokens=200, temperature=0.0)
+
+        try:
+            args = await asyncio.wait_for(arguments(ask, self.registry, tool, said, reworded), 30)
+        except Exception as exc:
+            logger.info("couldn't fill in %s for %r: %s", tool, said[:80], exc)
+            return None
+        if args is None:
+            return None
+        logger.info("running %s%s for %r", tool, json.dumps(args, default=str)[:160], said[:80])
+        result = await self.registry.dispatch(tool, args, conversation_id=conversation_id)
+        if result.meta.get("photos"):
+            self._plain_photos[conversation_id or ""] = result.meta["photos"]
+        if result.message:
+            return result.message
+        if not result.ok:
+            return "That couldn't be done."
+        return None
+
+    async def _awaiting_answer(self, conversation_id: Optional[str]) -> bool:
+        """Whether JARVIS's last word in this conversation was a question."""
+        if not conversation_id:
+            return False
+        try:
+            row = await self.db.fetch_one(
+                "SELECT text FROM messages WHERE conversation_id = ? AND role = 'assistant' AND text != ''"
+                " ORDER BY created_at DESC, rowid DESC LIMIT 1", (conversation_id,))
+        except Exception:
+            return False
+        return bool(row) and (row["text"] or "").rstrip().endswith("?")
 
     async def _plain_assist(self, message: str, conversation_id: Optional[str] = None) -> Optional[str]:
         """Using other apps, watching the screen, finding pictures, the knowledge

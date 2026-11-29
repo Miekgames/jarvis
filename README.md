@@ -224,7 +224,10 @@ off in Permissions says which switch turns it on.
   your answers shorter", "switch to the Ember theme", "speak a bit slower",
   "while I'm away for an hour, build me a habit tracker", "stop the
   research". Plain requests like these happen at once, without waiting on the
-  model. The sidebar lists what JARVIS can do and something to say for each.
+  model. Put another way ("skip this song", "stop bugging me about water",
+  "hows my pc doing"), a local AI first works out which command you mean,
+  keeping your details, and JARVIS runs that. The sidebar lists what JARVIS
+  can do and something to say for each.
   Changed your mind? "Undo that" or "change it back" puts the last setting
   or theme you changed by asking back the way it was.
 - **Reminders and scheduled notifications:** "remind me at 7 to call Dad",
