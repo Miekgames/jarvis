@@ -56,6 +56,9 @@ _UNDOING_WORDS = re.compile(
     r"\b(?:delete|remove|get\s+rid|cancel|stop|quit|forget|clear|erase|drop|trash|unpair|shut|turn\s+(?:it\s+)?off|"
     r"switch\s+off|close|kill|end|hang\s+up|reset|uncheck|untick|undo|discard|pause|enough|no\s+more|don'?t)\b", re.I)
 
+_UNDONE = re.compile(r"\bun(?:check|tick|mark|do)\w*|\bnot\s+(?:done|finished)|\bdidn'?t\b|\bhaven'?t\b|\bundone\b",
+                     re.I)
+
 SYSTEM = "You match what someone said to the JARVIS command they mean. Reply with JSON only."
 
 PROMPT = """JARVIS's commands. Each has one way to say it, then its tool in brackets:
@@ -236,6 +239,10 @@ async def arguments(ask, registry: Any, tool: str, said: str, reworded: str) -> 
         # A name or number they never said ("Sam's place" for the weather)
         # is left out, so the command uses its own default.
         if isinstance(value, str) and key not in required and _details(value, sentence=False) - theirs:
+            continue
+        # "check leg curl off of my workout" came back as done=false: a
+        # reversal they never said. Left out, it's the tool's own default.
+        if value is False and key == "done" and not _UNDONE.search(said or ""):
             continue
         kept[key] = value
     missing = [k for k in required if k not in kept]

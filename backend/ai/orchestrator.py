@@ -1424,9 +1424,12 @@ class Orchestrator:
     async def _plain_checklist(self, message: str, conversation_id: Optional[str] = None) -> Optional[str]:
         """"Show me my checklists", "add milk to my grocery list", "check off
         eggs": done at once, through the tool runner."""
-        from .tools.checklist_tools import checklist_said
+        from .tools.checklist_tools import checklist_said, which_one_answer
 
         found = checklist_said(message)
+        if found is None and conversation_id:
+            # "Which one? Still to do on **Workout**: …" -- "pull ups".
+            found = which_one_answer(message, await self._last_reply(conversation_id))
         if found is None or self.registry is None or self.registry.get(found[0]) is None:
             return None
         tool, arguments = found
@@ -1506,17 +1509,24 @@ class Orchestrator:
             return "That couldn't be done."
         return None
 
-    async def _awaiting_answer(self, conversation_id: Optional[str]) -> bool:
-        """Whether JARVIS's last word in this conversation was a question."""
+    async def _last_reply(self, conversation_id: Optional[str]) -> str:
+        """JARVIS's last word in this conversation."""
         if not conversation_id:
-            return False
+            return ""
         try:
             row = await self.db.fetch_one(
                 "SELECT text FROM messages WHERE conversation_id = ? AND role = 'assistant' AND text != ''"
                 " ORDER BY created_at DESC, rowid DESC LIMIT 1", (conversation_id,))
         except Exception:
-            return False
-        return bool(row) and (row["text"] or "").rstrip().endswith("?")
+            return ""
+        return (row["text"] or "") if row else ""
+
+    async def _awaiting_answer(self, conversation_id: Optional[str]) -> bool:
+        """Whether JARVIS's last word in this conversation was a question."""
+        reply = (await self._last_reply(conversation_id)).rstrip()
+        from .tools.checklist_tools import WHICH_ONE
+
+        return reply.endswith("?") or reply.startswith(WHICH_ONE)
 
     async def _plain_assist(self, message: str, conversation_id: Optional[str] = None) -> Optional[str]:
         """Using other apps, watching the screen, finding pictures, the knowledge

@@ -15,6 +15,9 @@ from ...services.checklists import describe, split_items, tidy_title
 from .registry import ToolRegistry, fail, ok
 
 _LIST = r"(?:check\s*list|list)"
+# "Check this off my workout": which one isn't said, so JARVIS asks.
+PRONOUNS = ("it", "that", "this", "them", "these", "those", "one", "this one", "that one")
+WHICH_ONE = "Which one? Still to do on **"
 _SAID: List[Tuple[str, "re.Pattern[str]"]] = [
     ("show_all", re.compile(r"(?:show|open|pull\s+up|bring\s+up|see)\s+(?:me\s+)?(?:all\s+)?(?:of\s+)?(?:my|the)\s+"
                             r"(?:check\s*lists|lists)|(?:my\s+)?check\s*lists|what\s+(?:check\s*lists|lists)\s+do\s+i\s+have", re.I)),
@@ -30,14 +33,23 @@ _SAID: List[Tuple[str, "re.Pattern[str]"]] = [
                                rf"(?:on|in|from|off(?:\s+of)?)\s+(?:my|the)\s+(?P<name2>.*?)(?:\s*{_LIST})?", re.I)),
     ("clear", re.compile(rf"(?:clear|remove|delete)\s+(?:the\s+|all\s+the\s+)?(?:checked|ticked|done|finished)"
                          rf"(?:\s+(?:items|ones|things))?\s+(?:from|on|off)\s+(?:my|the)\s+(?P<name>.*?)\s*{_LIST}", re.I)),
-    ("uncheck", re.compile(rf"(?:uncheck|untick|unmark)\s+(?P<item>.+?)(?:\s+(?:on|from|in)\s+(?:my|the)\s+(?P<name>.*?)\s*{_LIST})?", re.I)),
-    # "Scratch off pull ups", "cross squats off my workout list": ticked, not
-    # deleted -- a workout list is used again. Only "remove/delete" deletes.
-    ("check", re.compile(rf"(?:(?:check|cross|tick|scratch|strike|knock)\s+off|check)\s+(?P<item>.+?)"
-                         rf"(?:\s+(?:on|from|in|off(?:\s+of)?)\s+(?:my|the)\s+(?P<name>.*?)\s*{_LIST})?"
-                         rf"|(?P<verb3>check|cross|tick|scratch|strike|knock)\s+(?P<item3>.+?)\s+off(?:\s+(?:of|from|on))?"
-                         rf"(?:\s+(?:my|the)\s+(?P<name3>.*?)\s*{_LIST})?"
-                         rf"|mark\s+(?P<item2>.+?)\s+(?:as\s+)?(?:done|complete|finished)", re.I)),
+    ("uncheck", re.compile(rf"(?:uncheck|untick|unmark)\s+(?P<item>.+?)"
+                           rf"(?:\s+(?:on|from|in|off(?:\s+of)?)\s+(?:my|the)\s+(?P<name>.*?)(?:\s*{_LIST})?)?", re.I)),
+    # Ticked, never deleted (a workout list is used again; only "remove" or
+    # "delete" deletes), however it's put:
+    #   "scratch off pull ups (from my workout)"   "scratch pullups off of my workout"
+    #   "check chest press off my workout"         "check leg curl on my workout list"
+    #   "mark squats as done"
+    # After "off (of) my", the list's name is enough ("my workout"); a bare
+    # "check X on my Y" still needs "list", or "check the oven on my way out"
+    # would be a checklist.
+    ("check", re.compile(rf"(?:check|cross|tick|scratch|strike|knock)\s+off\s+(?P<item>.+?)"
+                         rf"(?:\s+(?:on|from|in|off(?:\s+of)?)\s+(?:my|the)\s+(?P<name>.*?)(?:\s*{_LIST})?)?"
+                         rf"|(?P<verb3>check|cross|tick|scratch|strike|knock|mark)\s+(?P<item3>.+?)\s+off"
+                         rf"(?:(?:\s+(?:of|from|on))?\s+(?:my|the)\s+(?P<name3>.*?)(?:\s*{_LIST})?)?"
+                         rf"|check\s+(?P<item4>.+?)\s+(?:on|from|in)\s+(?:my|the)\s+(?P<name4>.*?)\s*{_LIST}"
+                         rf"|mark\s+(?P<item2>.+?)\s+(?:as\s+)?(?:done|complete|finished)"
+                         rf"(?:\s+(?:on|in)\s+(?:my|the)\s+(?P<name2>.*?)(?:\s*{_LIST})?)?", re.I)),
     ("remove", re.compile(rf"(?:remove|take|delete)\s+(?P<item>.+?)\s+(?:off|from)\s+(?:my|the)\s+(?P<name>.*?)\s*{_LIST}", re.I)),
     ("delete", re.compile(rf"delete\s+(?:my|the)\s+(?P<name>.+?)\s*{_LIST}", re.I)),
 ]
@@ -57,7 +69,7 @@ def checklist_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
         if m is None:
             continue
         group = m.groupdict()
-        name = (group.get("name") or group.get("name2") or group.get("name3") or "").strip()
+        name = (group.get("name") or group.get("name2") or group.get("name3") or group.get("name4") or "").strip()
         if action == "show_all":
             return "show_checklists", {}
         if action == "show":
@@ -71,14 +83,14 @@ def checklist_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
         if action == "add":
             return "add_to_checklist", {"items": split_items(group["items"]), "checklist": name}
         if action in ("check", "uncheck"):
-            item = re.sub(r"^(?:the|my)\s+", "", (group.get("item") or group.get("item2") or group.get("item3") or "").strip(),
-                          flags=re.I)
+            item = re.sub(r"^(?:the|my)\s+", "", (group.get("item") or group.get("item2") or group.get("item3")
+                                                    or group.get("item4") or "").strip(), flags=re.I)
             # "check the weather", "check my email", "knock it off": not a checklist item.
             if action == "check" and not name:
                 said_off = m.group(0).lower().startswith(("check off", "cross off", "tick off", "scratch off",
                                                           "strike off", "knock off", "mark"))
                 x_off = (group.get("verb3") or "").lower() in ("cross", "tick", "scratch", "strike")
-                if not (said_off or x_off) or item.lower() in ("it", "that", "this", "them"):
+                if not (said_off or x_off) or item.lower() in PRONOUNS:
                     return None
             return "check_off", {"item": item, "checklist": name, "done": action == "check"}
         if action == "remove":
@@ -95,6 +107,19 @@ def checklist_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
 def _show_on_screen(checklist_id: str = "") -> None:
     bus.publish("ui.open_panel", {"panel": "checklists"}, source="ui")
     bus.publish("checklists.show", {"id": checklist_id}, source="checklists")
+
+
+def which_one_answer(message: str, last_reply: str) -> Optional[Tuple[str, Dict[str, Any]]]:
+    """The item named in reply to "Which one? Still to do on **Workout**: …"."""
+    if not (last_reply or "").startswith(WHICH_ONE):
+        return None
+    said = " ".join((message or "").strip().strip("?!.").split())
+    said = re.sub(r"^(?:the|um+|uh+|oh)\s+|\s+(?:one|please)$", "", said, flags=re.I)
+    if not said or len(said.split()) > 6 or re.fullmatch(
+            r"(?:never\s*mind|nevermind|cancel|nothing|none|forget\s+it|no|nope|stop)", said, re.I):
+        return None
+    title = last_reply[len(WHICH_ONE):].split("**", 1)[0]
+    return "check_off", {"item": said, "checklist": title, "done": True}
 
 
 async def _which(service, words: str) -> Tuple[Optional[Dict[str, Any]], str]:
@@ -196,6 +221,18 @@ def register(registry: ToolRegistry) -> None:
         service = service_of(ctx)
         if service is None:
             return fail("Checklists aren't available.")
+        if (item or "").strip().lower() in PRONOUNS:
+            # "Check this off my workout": ask, rather than guess. A short
+            # answer next ("pull ups") is taken as the item.
+            chosen, why = await _which(service, checklist)
+            if chosen is None:
+                return fail(why)
+            left = [i["text"] for i in chosen["items"] if bool(i["done"]) != bool(done)]
+            if not left:
+                return ok(chosen, f"Everything on **{chosen['title']}** is already "
+                                  f"{'checked off' if done else 'unchecked'}.")
+            return ok(chosen, f"{WHICH_ONE}{chosen['title']}**: {', '.join(left[:20])}"
+                              + ("…" if len(left) > 20 else ""))
         if checklist:
             chosen, why = await _which(service, checklist)
             if chosen is not None:
