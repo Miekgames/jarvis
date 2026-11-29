@@ -28,7 +28,12 @@ _SAID: List[Tuple[str, "re.Pattern[str]"]] = [
     ("clear", re.compile(rf"(?:clear|remove|delete)\s+(?:the\s+|all\s+the\s+)?(?:checked|ticked|done|finished)"
                          rf"(?:\s+(?:items|ones|things))?\s+(?:from|on|off)\s+(?:my|the)\s+(?P<name>.*?)\s*{_LIST}", re.I)),
     ("uncheck", re.compile(rf"(?:uncheck|untick|unmark)\s+(?P<item>.+?)(?:\s+(?:on|from|in)\s+(?:my|the)\s+(?P<name>.*?)\s*{_LIST})?", re.I)),
-    ("check", re.compile(rf"(?:(?:check|cross|tick)\s+off|check)\s+(?P<item>.+?)(?:\s+(?:on|from|in)\s+(?:my|the)\s+(?P<name>.*?)\s*{_LIST})?"
+    # "Scratch off pull ups", "cross squats off my workout list": ticked, not
+    # deleted -- a workout list is used again. Only "remove/delete" deletes.
+    ("check", re.compile(rf"(?:(?:check|cross|tick|scratch|strike|knock)\s+off|check)\s+(?P<item>.+?)"
+                         rf"(?:\s+(?:on|from|in|off(?:\s+of)?)\s+(?:my|the)\s+(?P<name>.*?)\s*{_LIST})?"
+                         rf"|(?P<verb3>check|cross|tick|scratch|strike|knock)\s+(?P<item3>.+?)\s+off(?:\s+(?:of|from|on))?"
+                         rf"(?:\s+(?:my|the)\s+(?P<name3>.*?)\s*{_LIST})?"
                          rf"|mark\s+(?P<item2>.+?)\s+(?:as\s+)?(?:done|complete|finished)", re.I)),
     ("remove", re.compile(rf"(?:remove|take|delete)\s+(?P<item>.+?)\s+(?:off|from)\s+(?:my|the)\s+(?P<name>.*?)\s*{_LIST}", re.I)),
     ("delete", re.compile(rf"delete\s+(?:my|the)\s+(?P<name>.+?)\s*{_LIST}", re.I)),
@@ -49,7 +54,7 @@ def checklist_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
         if m is None:
             continue
         group = m.groupdict()
-        name = (group.get("name") or group.get("name2") or "").strip()
+        name = (group.get("name") or group.get("name2") or group.get("name3") or "").strip()
         if action == "show_all":
             return "show_checklists", {}
         if action == "show":
@@ -63,11 +68,15 @@ def checklist_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
         if action == "add":
             return "add_to_checklist", {"items": split_items(group["items"]), "checklist": name}
         if action in ("check", "uncheck"):
-            item = re.sub(r"^(?:the|my)\s+", "", (group.get("item") or group.get("item2") or "").strip(), flags=re.I)
-            # "check the weather", "check my email": not a checklist item.
-            if action == "check" and not m.group(0).lower().startswith(("check off", "cross off", "tick off", "mark")) \
-                    and not name:
-                return None
+            item = re.sub(r"^(?:the|my)\s+", "", (group.get("item") or group.get("item2") or group.get("item3") or "").strip(),
+                          flags=re.I)
+            # "check the weather", "check my email", "knock it off": not a checklist item.
+            if action == "check" and not name:
+                said_off = m.group(0).lower().startswith(("check off", "cross off", "tick off", "scratch off",
+                                                          "strike off", "knock off", "mark"))
+                x_off = (group.get("verb3") or "").lower() in ("cross", "tick", "scratch", "strike")
+                if not (said_off or x_off) or item.lower() in ("it", "that", "this", "them"):
+                    return None
             return "check_off", {"item": item, "checklist": name, "done": action == "check"}
         if action == "remove":
             return "remove_from_checklist", {"item": group["item"].strip(), "checklist": name}
@@ -171,13 +180,14 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "check_off",
-        "Tick off (or untick) an item on a checklist: 'check off eggs', 'uncheck squats'.",
+        "Tick off (or untick) an item on a checklist: 'check off eggs', 'scratch pull ups off my workout list', "
+        "'cross off milk', 'uncheck squats'. The item stays on the list, ticked.",
         {"type": "object", "properties": {
             "item": {"type": "string"},
             "checklist": {"type": "string"},
             "done": {"type": "boolean", "description": "False to untick"},
         }, "required": ["item"]},
-        category="checklist list check off tick cross done uncheck",
+        category="checklist list check off tick cross scratch strike done uncheck",
     )
     async def check_off(ctx, item: str, checklist: str = "", done: bool = True):
         service = service_of(ctx)
@@ -210,7 +220,8 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "remove_from_checklist",
-        "Take an item off a checklist altogether: 'remove bread from my grocery list'.",
+        "Delete an item from a checklist altogether, only when asked to remove or delete it: "
+        "'remove bread from my grocery list'. Scratching, crossing or ticking an item off is check_off, not this.",
         {"type": "object", "properties": {"item": {"type": "string"}, "checklist": {"type": "string"}},
          "required": ["item"]},
         category="checklist list remove take off delete item",

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
@@ -14,6 +15,7 @@ from ..core.util import truncate
 from .deps import current_user
 
 router = APIRouter()
+logger = logging.getLogger("jarvis.api.ai")
 
 
 # ---------------------------------------------------------------------------
@@ -52,6 +54,25 @@ def _reject_wake_word_source(source: str) -> None:
         )
 
 
+# Turns still running after their request went away; held so they aren't
+# collected half-way.
+_TURNS: "set[asyncio.Task]" = set()
+
+
+async def _tell_missed(asked: str, final: Dict[str, Any]) -> None:
+    """The answer to something asked from a screen that has since gone away."""
+    text = (final.get("text") or "").strip()
+    if not text:
+        return
+    try:
+        await container.get("notifications").create(
+            "JARVIS answered", f"You asked: “{truncate(asked, 80)}”\n\n{truncate(text, 700)}",
+            "normal", source="chat",
+            action={"conversation_id": final.get("conversation_id") or ""})
+    except Exception:
+        logger.debug("couldn't pass on a missed answer", exc_info=True)
+
+
 @router.post("/ai/chat", tags=["ai"])
 async def chat(payload: ChatRequest, user: Dict[str, Any] = Depends(current_user)):
     """Server-sent events. Each line is `data: {json}`.
@@ -63,7 +84,17 @@ async def chat(payload: ChatRequest, user: Dict[str, Any] = Depends(current_user
         raise HTTPException(status_code=400, detail="Message is empty.")
     _reject_wake_word_source(payload.source)
 
-    async def event_stream():
+    # The turn runs on its own, not inside this request. A phone that locks its
+    # screen or switches apps drops the connection, and the server cancels a
+    # streaming response when its client goes: the turn died wherever it was,
+    # nothing was answered or saved, and the next message was answered as if
+    # it were the lost one. Now the reply is always finished and kept, and if
+    # nobody is listening any more it arrives as a notification.
+    events: "asyncio.Queue[Optional[Dict[str, Any]]]" = asyncio.Queue()
+    listening = {"on": True}
+
+    async def run_turn() -> None:
+        final: Optional[Dict[str, Any]] = None
         try:
             async for event in orchestrator.chat(
                 payload.message,
@@ -72,10 +103,31 @@ async def chat(payload: ChatRequest, user: Dict[str, Any] = Depends(current_user
                 source=payload.source,
                 stream=payload.stream,
             ):
-                yield f"data: {json.dumps(event, default=str)}\n\n"
+                if event.get("type") == "final":
+                    final = event
+                events.put_nowait(event)
         except Exception as exc:  # never leave the stream hanging
-            yield f"data: {json.dumps({'type': 'error', 'error': str(exc)})}\n\n"
-        yield "data: [DONE]\n\n"
+            logger.exception("chat turn failed")
+            events.put_nowait({"type": "error", "error": str(exc)})
+        finally:
+            events.put_nowait(None)
+        if final is not None and not listening["on"]:
+            await _tell_missed(payload.message, final)
+
+    turn = asyncio.create_task(run_turn(), name="chat-turn")
+    _TURNS.add(turn)
+    turn.add_done_callback(_TURNS.discard)
+
+    async def event_stream():
+        try:
+            while True:
+                event = await events.get()
+                if event is None:
+                    break
+                yield f"data: {json.dumps(event, default=str)}\n\n"
+            yield "data: [DONE]\n\n"
+        finally:
+            listening["on"] = False
 
     return StreamingResponse(
         event_stream(),

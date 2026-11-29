@@ -14,6 +14,8 @@ import re
 import time
 from typing import Any, AsyncIterator, Dict, List, Optional, Set
 
+import httpx
+
 from .base import Completion, Provider, ProviderError, normalise_content
 
 # Keep the model resident between requests. "-1" means indefinitely; a
@@ -275,13 +277,17 @@ class OllamaProvider(Provider):
         started = time.monotonic()
         try:
             # An empty prompt with no tokens requested loads the weights and
-            # generates nothing.
+            # generates nothing. With the same context size as a real chat:
+            # loaded with Ollama's default instead, the first chat after every
+            # start made Ollama reload the whole model ("runner options
+            # changed", ~50 s), and a second JARVIS starting up did the same
+            # to the running one.
             response = await self._http().post("/api/chat", json={
                 "model": target,
                 "messages": [{"role": "user", "content": "."}],
                 "stream": False,
                 "keep_alive": self.keep_alive,
-                "options": {"num_predict": 1, "temperature": 0.0},
+                "options": self._options(0.0, 1),
             })
             response.raise_for_status()
         except Exception as exc:
@@ -488,9 +494,13 @@ class OllamaProvider(Provider):
 
     async def unload(self, model: str) -> bool:
         """Let go of a model now (background work done), leaving room for the chat model."""
+        # The same context size it was loaded with: a request with different
+        # options makes Ollama reload the model first, only to unload it.
+        request: Dict[str, Any] = {"model": model, "keep_alive": 0}
+        if self.num_ctx > 0:
+            request["options"] = {"num_ctx": self.num_ctx}
         try:
-            response = await self._http().post("/api/generate", json={"model": model, "keep_alive": 0},
-                                               timeout=15.0)
+            response = await self._http().post("/api/generate", json=request, timeout=15.0)
             return response.status_code == 200
         except Exception:
             return False
@@ -602,6 +612,11 @@ class OllamaProvider(Provider):
             data = response.json()
         except ProviderError:
             raise
+        except httpx.TimeoutException as exc:
+            # Busy or stuck, not unreachable: asking again only multiplies the
+            # wait (three tries were fifteen silent minutes).
+            raise ProviderError(f"The local model ({model}) didn't answer within "
+                                f"{int(time.monotonic() - started)} seconds.", retryable=False) from exc
         except Exception as exc:
             raise ProviderError(f"Ollama unreachable at {self.host}: {exc}") from exc
 

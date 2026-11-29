@@ -81,6 +81,29 @@ export interface Utterance {
 interface PastMessage { id: string; conversation_id: string; role: string; text: string; created_at: string;
                         photos?: { id: string; caption?: string }[] }
 
+/** The answer the server kept for `asked` in a conversation, once it's there (or null after a few minutes). */
+async function savedReply(conversationId: string, asked: string, waitMs = 240_000): Promise<PastMessage | null> {
+  const until = Date.now() + waitMs;
+  while (Date.now() < until) {
+    await new Promise((resolve) => window.setTimeout(resolve, 2500));
+    try {
+      const { messages } = await api.get<{ messages: PastMessage[] }>('/ai/timeline?limit=12');
+      // Found by what was asked, not by the clock: a phone's clock and the PC's can differ.
+      let at = -1;
+      for (let i = messages.length - 1; i >= 0; i -= 1) {
+        const m = messages[i];
+        if (m.conversation_id === conversationId && m.role === 'user' && m.text.trim() === asked) { at = i; break; }
+      }
+      const reply = at < 0 ? undefined
+        : messages.slice(at + 1).find((m) => m.conversation_id === conversationId && m.role === 'assistant');
+      if (reply) return reply;
+    } catch {
+      // still offline: try again
+    }
+  }
+  return null;
+}
+
 function fromPast(m: PastMessage): Utterance {
   return { id: m.id, role: m.role === 'assistant' ? 'jarvis' : 'user', text: m.text,
            ts: Date.parse(m.created_at) || 0, createdAt: m.created_at,
@@ -501,10 +524,30 @@ export const useStore = create<Store>((set, get) => ({
         utterances: s.utterances.map((u) => (u.id === replyId ? updater(u) : u)),
       }));
 
+    // The connection dropped after JARVIS had started (a phone locking its
+    // screen, switching apps): the server finishes the answer and keeps it,
+    // so wait for that one -- in the background, so typing isn't blocked.
+    let startedIn: string | null = null;
+    let finished = false;
+    const recover = async (conversationId: string) => {
+      patch((u) => ({ ...u, streaming: true, error: false,
+                      text: (u.text ? `${u.text}\n\n` : '') + '(The connection dropped. JARVIS is still finishing this answer.)' }));
+      const answer = await savedReply(conversationId, trimmed);
+      if (answer) {
+        patch((u) => ({ ...u, text: answer.text, streaming: false, error: false,
+                        ...(answer.photos?.length ? { photos: answer.photos } : {}) }));
+      } else {
+        patch((u) => ({ ...u, streaming: false, error: true,
+                        text: "The connection dropped and the answer hasn't come back here yet. When JARVIS finishes, " +
+                              "it's kept in this conversation and shown in your notifications." }));
+      }
+    };
+
     try {
       await streamChat(trimmed, get().conversationId, (event) => {
         switch (event.type) {
           case 'start':
+            startedIn = event.conversation_id ?? null;
             set({ conversationId: event.conversation_id ?? null });
             if (event.conversation_id) ownConversations.add(event.conversation_id);
             break;
@@ -534,26 +577,33 @@ export const useStore = create<Store>((set, get) => ({
             set({ state: 'thinking' });
             break;
           case 'final':
+            finished = true;
             patch((u) => ({ ...u, text: event.text || u.text, streaming: false,
                             telemetry: event.telemetry ?? u.telemetry,
                             ...(event.photos?.length ? { photos: [...(u.photos ?? []), ...event.photos] } : {}) }));
             set({ conversationId: event.conversation_id ?? get().conversationId });
             break;
           case 'error':
+            finished = true;
             patch((u) => ({ ...u, text: event.error ?? 'Something went wrong.', streaming: false, error: true }));
             set({ state: 'error' });
             window.setTimeout(() => set({ state: 'idle' }), 2600);
             break;
         }
       });
+      if (startedIn && !finished) void recover(startedIn);
     } catch (error) {
-      patch((u) => ({
-        ...u,
-        text: `I couldn't reach the backend: ${(error as Error).message}`,
-        streaming: false,
-        error: true,
-      }));
-      set({ state: 'error' });
+      if (startedIn && !finished) {
+        void recover(startedIn);
+      } else {
+        patch((u) => ({
+          ...u,
+          text: `I couldn't reach the backend: ${(error as Error).message}`,
+          streaming: false,
+          error: true,
+        }));
+        set({ state: 'error' });
+      }
     } finally {
       set({ busy: false });
       if (get().state !== 'error') set({ state: 'idle' });

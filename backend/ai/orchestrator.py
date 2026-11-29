@@ -93,6 +93,15 @@ def claims_action(reply: str) -> bool:
     return bool(_CLAIMED.search(reply or ""))
 
 
+_STRAIGHT = str.maketrans({"’": "'", "‘": "'", "ʼ": "'", "“": '"', "”": '"',
+                           " ": " ", "‑": "-"})
+
+
+def straighten(text: str) -> str:
+    """Curly quotes and the like as plain ones, for matching what was said."""
+    return (text or "").translate(_STRAIGHT)
+
+
 # Invented tool names in one turn before the tools are taken away and the
 # model is made to answer in words.
 MAX_UNKNOWN_TOOL_ATTEMPTS = 2
@@ -658,21 +667,25 @@ class Orchestrator:
         # "Open settings", "close that": done straight away, without the
         # model -- quick, and it works even while research has the model busy.
         # "/help": everything this JARVIS can do, straight from what's installed.
-        done = self._plain_help(message)
+        # Phones type ’ and “ ” for ' and ": "what’s on my plate?" missed every
+        # plain phrase and went to the model, which fumbled it. The model still
+        # gets exactly what was typed.
+        plain = straighten(message)
+        done = self._plain_help(plain)
         if done is None:
-            done = self._open_or_close(message)
+            done = self._open_or_close(plain)
         if done is None:
-            done = await self._plain_setting(message, conversation_id)
+            done = await self._plain_setting(plain, conversation_id)
         if done is None:
-            done = await self._plain_assist(message, conversation_id)
+            done = await self._plain_assist(plain, conversation_id)
         if done is None:
-            done = await self._plain_research(message, conversation_id)
+            done = await self._plain_research(plain, conversation_id)
         if done is None:
-            done = await self._plain_discord(message, conversation_id)
+            done = await self._plain_discord(plain, conversation_id)
         if done is None:
-            done = await self._plain_checklist(message, conversation_id)
+            done = await self._plain_checklist(plain, conversation_id)
         if done is None:
-            done = await self._plain_project(message, conversation_id)
+            done = await self._plain_project(plain, conversation_id)
         if done is not None:
             photos = self._plain_photos.pop(conversation_id or "", [])
             blocks = [{"type": "text", "text": done}] + ([{"type": "photos", "photos": photos}] if photos else [])
@@ -1085,6 +1098,8 @@ class Orchestrator:
                     last_error = exc
                     if not exc.retryable:
                         break
+                    logger.warning("%s failed (try %d of %d), trying again: %s",
+                                   provider_name, attempt + 1, MAX_RETRIES, exc)
                     await asyncio.sleep(1.5 * (attempt + 1))
             logger.warning("provider %s exhausted: %s", provider_name, last_error)
             failures.append(f"{provider_name}: {last_error}")
