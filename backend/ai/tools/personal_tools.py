@@ -94,6 +94,7 @@ def register(registry: ToolRegistry) -> None:
         }, "required": ["event_id", "action"]},
         permission="calendar.write",
         risk=Risk.MEDIUM,
+        risk_for=lambda ctx, a: Risk.HIGH if a.get("action") == "cancel" else None,
         confirm_summary=lambda a: (
             f"Cancel event {a.get('event_id')}?" if a.get("action") == "cancel"
             else f"Update event {a.get('event_id')}?"

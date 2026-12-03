@@ -129,7 +129,7 @@ def register(registry: ToolRegistry) -> None:
         "Close a running application. Refuses on system-critical processes.",
         {"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]},
         permission="apps.close",
-        risk=Risk.MEDIUM,
+        risk=Risk.HIGH,                # unsaved work may be lost: asks
         confirm_summary=lambda a: f"Close every process matching '{a.get('name')}'? Unsaved work may be lost.",
         category="applications",
     )

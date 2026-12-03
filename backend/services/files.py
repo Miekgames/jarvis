@@ -38,19 +38,43 @@ class PathNotAllowed(PermissionError):
     pass
 
 
+PROJECT_FOLDERS = ("projects", "products", "autonomy")
+
+
 class FileService:
     def __init__(self, settings):
         self.settings = settings
-        self.roots = [Path(r).expanduser().resolve() for r in settings.FILE_ROOTS]
+        self.user_roots = [Path(r).expanduser().resolve() for r in settings.FILE_ROOTS]
+        self.roots = list(self.user_roots)
+        # JARVIS's own project folders: what Claude Code builds, finished apps,
+        # and the while-away workspaces. Always usable, and deleting in them
+        # doesn't ask -- they're JARVIS's working files, not the owner's.
+        data = Path(settings.DATA_DIR).expanduser().resolve()
+        self.project_roots = [data / name for name in PROJECT_FOLDERS]
+        self.roots += [root for root in self.project_roots if root not in self.roots]
         self.trash = Path(settings.DATA_DIR) / "trash"
         self.trash.mkdir(parents=True, exist_ok=True)
+
+    def in_project(self, path: str) -> bool:
+        """Inside one of JARVIS's own project folders (not the folder itself)."""
+        try:
+            resolved = self.resolve(path)
+        except PathNotAllowed:
+            return False
+        for root in self.project_roots:
+            try:
+                if resolved != root and resolved.relative_to(root):
+                    return True
+            except ValueError:
+                continue
+        return False
 
     # ==================================================================
     def resolve(self, path: str) -> Path:
         """Resolve and confine. Raises PathNotAllowed outside the roots."""
         if not path:
             raise PathNotAllowed("No path given.")
-        if not self.roots:
+        if not self.user_roots and not Path(os.path.expandvars(str(path))).expanduser().is_absolute():
             # Belt and braces behind the config fix: say what is wrong rather
             # than dying on roots[0]. An IndexError here surfaced to the model
             # as "IndexError: list index out of range", which it dutifully

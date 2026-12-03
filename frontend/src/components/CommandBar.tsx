@@ -524,7 +524,7 @@ export function CommandBar() {
   useEffect(() => {
     const onWake = (event: Event) => {
       if (!voiceEnabled || sleeping) return;
-      const detail = (event as CustomEvent<{ interrupted?: boolean }>).detail ?? {};
+      const detail = (event as CustomEvent<{ interrupted?: boolean; pc_speaks?: boolean }>).detail ?? {};
 
       // Interrupting a reply.
       //
@@ -549,7 +549,8 @@ export function CommandBar() {
       if (now - lastTriggerRef.current < WAKE_COOLDOWN_MS) return;
       lastTriggerRef.current = now;
 
-      if (speakerLease.shouldSpeak) cue();
+      // The PC chimes and answers out loud itself; a tab doing it too doubles it.
+      if (speakerLease.shouldSpeak && !detail.pc_speaks) cue();
       if (localCommands) {
         // The backend is already recording the sentence on the device it
         // knows works. Opening a browser session too would record the same
@@ -579,7 +580,7 @@ export function CommandBar() {
   useEffect(() => {
     const onCommand = (event: Event) => {
       if (!voiceEnabled || sleeping) return;
-      const detail = (event as CustomEvent<{ text: string; problem: string }>).detail;
+      const detail = (event as CustomEvent<{ text: string; problem: string; pc_speaks?: boolean }>).detail;
 
       setListening(false);
       setInterim('');
@@ -596,7 +597,8 @@ export function CommandBar() {
       // exchange. Submitting it here as well would run it again -- and with
       // several tabs open, once per tab. Only mark that a reply is expected,
       // and that it should be spoken because it was spoken to.
-      lastInputWasSpokenRef.current = true;
+      // ...unless the PC is answering out loud itself.
+      lastInputWasSpokenRef.current = !detail.pc_speaks;
       setState('thinking');
     };
 

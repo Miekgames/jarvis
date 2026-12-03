@@ -66,6 +66,105 @@ def register(registry: ToolRegistry) -> None:
                   sources=read_pages)
 
     # ==================================================================
+    def _loosens(wanted: Optional[str]) -> bool:
+        """A level below the one in force (strict -> light)."""
+        from ...services import web_safety
+
+        chosen = web_safety.level_named(wanted or "")
+        if chosen is None:
+            return False
+        current = web_safety.level()
+        rank = {name: n for n, name in enumerate(web_safety.LEVEL_ORDER)}
+        if current == "custom":
+            return not set(web_safety.enabled()) <= set(web_safety.LEVELS[chosen])
+        return rank[chosen] < rank[current]
+
+    async def _filter_save(ctx, names) -> List[str]:
+        from ...services import web_safety
+
+        now_on = web_safety.set_enabled(names)
+        store = ctx.get("settings_store")
+        if store is not None:
+            await store.set("web_filter", {"on": now_on, "level": web_safety.level()})
+        return now_on
+
+    def _filter_said(now_on: List[str]) -> str:
+        from ...services import web_safety
+
+        off = [name for name in web_safety.CATEGORIES if name not in now_on]
+        level = web_safety.level()
+        return ((f"My web filter is on {level.title()}. " if level != "custom" else "")
+                + "It blocks: " + "; ".join(f"{name} ({web_safety.CATEGORIES[name]})" for name in now_on)
+                + "." + (f" Not blocked: {', '.join(off)}." if off else "")
+                + " It covers web searches, pages I read, research sources and my own browser.")
+
+    def _categories(words: str) -> List[str]:
+        from ...services import web_safety
+
+        low = (words or "").lower()
+        aliases = {"adult": ("adult", "sex", "porn", "nud", "explicit", "nsfw"),
+                   "weapons": ("weapon", "gun", "firearm", "ammo"),
+                   "gore": ("gore", "violen", "shock", "graphic"),
+                   "gambling": ("gambl", "bet", "casino", "odds")}
+        return [name for name in web_safety.CATEGORIES if any(a in low for a in aliases[name])]
+
+    @registry.add(
+        "content_filter",
+        "Show what JARVIS's web content filter blocks, set how strict it is (light: adult sites; standard: "
+        "also gore and weapons shops; strict: also gambling), or turn a category ON. 'what does your filter "
+        "block?', 'make the filter strict', 'turn on the gambling filter'. Lowering the level asks first.",
+        {"type": "object", "properties": {
+            "turn_on": {"type": "string", "description": "Category to start blocking, if any"},
+            "level": {"type": "string", "enum": ["", "light", "standard", "strict"]},
+        }},
+        permission="web.search",
+        category="filter block blocked content safe search inappropriate web strict light standard level",
+        # Stricter is safe; looser takes away a protection, so it asks.
+        risk_for=lambda ctx, a: "high" if _loosens(a.get("level")) else "low",
+    )
+    async def content_filter(ctx, turn_on: str = "", level: str = ""):
+        from ...services import web_safety
+
+        chosen = web_safety.level_named(level) if level else None
+        if level and chosen is None:
+            return fail("The filter levels are light, standard and strict.")
+        if chosen:
+            now_on = await _filter_save(ctx, list(web_safety.LEVELS[chosen]))
+            return ok({"on": now_on, "level": chosen}, _filter_said(now_on))
+        if turn_on:
+            wanted = _categories(turn_on)
+            if not wanted:
+                return fail(f"I don't have a “{turn_on}” filter. I can block: "
+                            + ", ".join(web_safety.CATEGORIES) + ".")
+            now_on = await _filter_save(ctx, web_safety.enabled() + wanted)
+            return ok({"on": now_on}, f"Now blocking {', '.join(wanted)}. " + _filter_said(now_on))
+        return ok({"on": web_safety.enabled()}, _filter_said(web_safety.enabled()))
+
+    @registry.add(
+        "content_filter_off",
+        "Stop blocking one category in JARVIS's web content filter (weapons, gore or gambling). "
+        "The adult filter always stays on. Asks the owner first.",
+        {"type": "object", "properties": {
+            "category": {"type": "string", "description": "weapons, gore or gambling"},
+        }, "required": ["category"]},
+        permission="web.search",
+        risk="high",                         # takes away a protection: asks, as it says
+        confirm_summary=lambda args: f"Stop filtering {args.get('category', '?')} out of web results and pages?",
+        category="filter unblock allow content web",
+    )
+    async def content_filter_off(ctx, category: str):
+        from ...services import web_safety
+
+        wanted = _categories(category)
+        if not wanted:
+            return fail(f"I don't have a “{category}” filter. The ones that can be turned off: "
+                        + ", ".join(n for n in web_safety.CATEGORIES if n != web_safety.ALWAYS_ON) + ".")
+        if web_safety.ALWAYS_ON in wanted:
+            return fail("The adult and 'nudify' filter always stays on.")
+        now_on = await _filter_save(ctx, [name for name in web_safety.enabled() if name not in wanted])
+        return ok({"on": now_on}, f"Stopped blocking {', '.join(wanted)}. " + _filter_said(now_on))
+
+    # ==================================================================
     @registry.add(
         "news_search",
         "Search recent news articles on a topic.",

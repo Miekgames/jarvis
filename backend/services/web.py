@@ -69,6 +69,21 @@ class _TextExtractor(HTMLParser):
         return raw.strip()
 
 
+def _filtered(url: str, title: str = "") -> Optional[Dict[str, Any]]:
+    """The refusal for a page JARVIS's filter blocks, or None."""
+    from .web_safety import blocked_text, blocked_url
+
+    if blocked_url(url) or blocked_text(title):
+        logger.info("web filter: refused to read a blocked page")
+        return {"ok": False, "url": url, "blocked": True, "error": FILTERED}
+    return None
+
+
+FILTERED = "That site is blocked by JARVIS's content filter."
+# Strict safe search, always: adult results are never wanted.
+SAFESEARCH = "on"
+
+
 class WebService:
     def __init__(self, settings=None):
         self.settings = settings
@@ -89,6 +104,9 @@ class WebService:
     # ==================================================================
     async def search(self, query: str, max_results: int = 6,
                      region: str = "") -> List[Dict[str, Any]]:
+        from .web_safety import clean_query, safe_results
+
+        query = clean_query(query)
         cache_key = f"search:{query}:{max_results}"
         cached = self._from_cache(cache_key)
         if cached is not None:
@@ -108,7 +126,7 @@ class WebService:
                         "Web search needs the 'ddgs' package (pip install ddgs)."
                     )
             with DDGS() as engine:
-                raw = list(engine.text(query, region=chosen_region,
+                raw = list(engine.text(query, region=chosen_region, safesearch=SAFESEARCH,
                                        max_results=max_results))
             return [
                 {
@@ -125,10 +143,15 @@ class WebService:
             logger.warning("web search failed: %s", exc)
             raise RuntimeError(f"Web search failed: {exc}")
 
+        results = safe_results(results)
         self._to_cache(cache_key, results)
         return results
 
     async def news(self, query: str, max_results: int = 8) -> List[Dict[str, Any]]:
+        from .web_safety import clean_query, safe_results
+
+        query = clean_query(query)
+
         def _run() -> List[Dict[str, Any]]:
             try:
                 from ddgs import DDGS
@@ -137,7 +160,7 @@ class WebService:
             with DDGS() as engine:
                 raw = list(engine.news(
                     query, region=getattr(self.settings, 'SEARCH_REGION', 'us-en'),
-                    max_results=max_results))
+                    safesearch=SAFESEARCH, max_results=max_results))
             return [
                 {
                     "title": item.get("title", ""),
@@ -150,7 +173,7 @@ class WebService:
             ]
 
         try:
-            return await asyncio.get_event_loop().run_in_executor(None, _run)
+            return safe_results(await asyncio.get_event_loop().run_in_executor(None, _run))
         except Exception as exc:
             raise RuntimeError(f"News search failed: {exc}")
 
@@ -164,6 +187,9 @@ class WebService:
         parsed = urlparse(url)
         if parsed.hostname in _BLOCKED_HOSTS or (parsed.hostname or "").endswith(".local"):
             return {"ok": False, "url": url, "error": "Refusing to fetch a local/internal address."}
+        refused = _filtered(url)
+        if refused:
+            return refused
 
         cache_key = f"fetch:{url}:{max_chars}"
         cached = self._from_cache(cache_key)
@@ -190,6 +216,9 @@ class WebService:
         except Exception:
             pass
         text = parser.text()
+        refused = _filtered(str(response.url), unescape(parser.title))
+        if refused:                                 # redirected there, or the page is one
+            return refused
 
         result = {
             "ok": True,
@@ -211,11 +240,17 @@ class WebService:
         parsed = urlparse(url)
         if parsed.hostname in _BLOCKED_HOSTS or (parsed.hostname or "").endswith(".local"):
             return {"ok": False, "url": url, "error": "Refusing to fetch a local/internal address."}
+        refused = _filtered(url)
+        if refused:
+            return refused
         try:
             response = await self._http().get(url)
             response.raise_for_status()
         except Exception as exc:
             return {"ok": False, "url": url, "error": f"{type(exc).__name__}: {exc}"}
+        refused = _filtered(str(response.url))
+        if refused:
+            return refused
         content_type = response.headers.get("content-type", "")
         if content_type and not any(kind in content_type for kind in
                                     ("text", "markdown", "yaml", "json", "octet-stream")):

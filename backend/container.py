@@ -156,6 +156,14 @@ class Container:
         settings_store = SettingsStore(db)
         await settings_store.bootstrap()
         self.services["settings_store"] = settings_store
+        # The web content filter's categories, as the owner last set them.
+        from .services import web_safety
+
+        saved_filter = await settings_store.get("web_filter", {}) or {}
+        chosen = saved_filter.get("on")
+        if saved_filter.get("level") in web_safety.LEVELS:
+            chosen = list(web_safety.LEVELS[saved_filter["level"]])
+        web_safety.set_enabled(chosen if isinstance(chosen, list) else web_safety.DEFAULT_ON)
 
         activity = ActivityLog(db)
         self.services["activity"] = activity
@@ -376,6 +384,10 @@ class Container:
         hotword = HotwordService(self.settings, settings_store, voice, activity, audit)
         hotword.run_command = self._run_spoken_command
         self.services["hotword"] = hotword
+        try:
+            self._wire_pc_speaker(hotword)
+        except Exception:
+            logger.warning("the PC won't answer the wake word out loud", exc_info=True)
 
         # Reading the machine's own notifications. Built, never auto-started:
         # it needs a permission that defaults to off, and Windows asks the
@@ -580,10 +592,41 @@ class Container:
         # spoken command opened a fresh thread with no history, so JARVIS
         # repeated itself and could not refer back to anything -- including
         # what it had just said a moment earlier.
+        if orchestrator.is_echo(text, "wake_word"):
+            # Typed or dictated in the app a moment ago: the PC heard the same words.
+            logger.info("wake word: heard what the app just sent; not answering twice")
+            return
         conversation_id = await orchestrator.current_conversation()
-        async for _event in orchestrator.chat(
+        reply = ""
+        async for event in orchestrator.chat(
                 text, conversation_id=conversation_id, source="wake_word"):
-            pass
+            if event.get("type") == "final":
+                reply = event.get("text", "")
+            elif event.get("type") == "error" and not reply:
+                reply = "Sorry, something went wrong with that."
+        # The PC heard it, so the PC answers out loud -- not a browser tab
+        # that may be closed, muted by the browser, or on the phone.
+        speaker = self.get("pc_speaker")
+        if speaker is not None and reply:
+            await speaker.say(reply)
+
+    def _wire_pc_speaker(self, hotword) -> None:
+        """The wake word's chime, "didn't catch that", and spoken replies, from the PC."""
+        from .voice.pc_speaker import NOT_CAUGHT, PcSpeaker
+
+        speaker = PcSpeaker(self.get("voice"), self.get("settings_store"))
+        self.services["pc_speaker"] = speaker
+        hotword.on_heard = speaker.chime
+        hotword.pc_speaks = lambda: speaker.enabled
+
+        def missed(problem: str) -> None:
+            how = speaker.missed(problem)
+            if how == "closing":
+                speaker.closing()
+            elif how == "sorry":
+                hotword._spawn_async(lambda: speaker.say(NOT_CAUGHT))
+
+        hotword.on_missed = missed
 
     async def _start_assist_layer(self) -> None:
         """Using other apps, screen watching, pictures by look, the knowledge
@@ -607,6 +650,15 @@ class Container:
         s["attention"] = lambda: attention(self.services)
         if s.get("notifications") is not None:
             s["notifications"].attention = s["attention"]
+        # Notifications on the phone (web push), for devices that turned them on.
+        from .integrations.web_push import WebPush
+        s["web_push"] = WebPush(s["settings_store"])
+        if s.get("notifications") is not None:
+            async def to_phone(record):
+                if await s["web_push"].devices():
+                    await s["web_push"].send(record.get("title", ""), record.get("body", ""),
+                                             urgent=record.get("priority") in ("high", "critical"))
+            s["notifications"].push = to_phone
         s["screen_watch"] = ScreenWatch(s["db"], self.settings, s["settings_store"], s["activity"],
                                         s.get("vision"), s.get("apps_ui"), s.get("gaming"))
         s["pictures"] = PictureIndex(s["db"], s["settings_store"], s["activity"], s.get("vision"), s.get("gaming"))
@@ -623,6 +675,10 @@ class Container:
                            s.get("graph"), services=s)
         from .services.life_goals import LifeGoals
         s["life_goals"] = LifeGoals(s["db"], s.get("orchestrator"))
+        from .services.workouts import Workouts
+        s["workouts"] = Workouts(s["db"], s.get("checklists"))
+        from .integrations.spotify import Spotify
+        s["spotify"] = Spotify(s["settings_store"], getattr(self.settings, "PORT", 8000))
         from .services.photos import PhotoShelf
         s["photos"] = PhotoShelf(s["db"], data_dir)
         from .integrations.assistant_mail import AssistantMail
@@ -666,6 +722,26 @@ class Container:
                 logger.exception("knowledge graph build failed")
 
         self._assist_tasks.append(asyncio.create_task(build_graph(), name="graph-build"))
+
+        # Memory stays tidy by itself, losing nothing: short-term entries that
+        # have expired, and exact repeats (the same words, same category) kept
+        # once. Anything that needs judging -- never-recalled entries -- is
+        # still only removed when the owner says so ("clean up my memory").
+        async def tidy_memory() -> None:
+            await asyncio.sleep(600)
+            while True:
+                try:
+                    manager = s.get("memory2")
+                    if manager is not None:
+                        removed = await manager.cleanup(expired=True, duplicates=True, unused=False)
+                        if removed.get("total"):
+                            logger.info("memory tidy: %d expired, %d repeated entries removed",
+                                        removed["expired"], removed["duplicates"])
+                except Exception:
+                    logger.debug("memory tidy failed", exc_info=True)
+                await asyncio.sleep(24 * 3600)
+
+        self._assist_tasks.append(asyncio.create_task(tidy_memory(), name="memory-tidy"))
         self._step("assist", "ASSISTANT LAYER", "online",
                    "app control " + ("ready" if s["apps_ui"] else "unavailable")
                    + f", screen watching {'on' if await s['screen_watch'].is_on() else 'off'}")

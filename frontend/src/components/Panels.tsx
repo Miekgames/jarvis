@@ -6,6 +6,7 @@ import { voice } from '../lib/voice';
 import { matchWakeWord } from '../lib/wakeword';
 import { DeveloperPanel } from './panels/DeveloperPanel';
 import { DesktopNotifications } from './panels/DesktopNotifications';
+import { PhoneNotifications } from './panels/PhoneNotifications';
 import { VoicePanel } from './panels/VoicePanel';
 import { AwayPanel } from './panels/AwayPanel';
 import { SkillsPanel } from './panels/SkillsPanel';
@@ -248,6 +249,11 @@ function NotificationsPanel() {
       <div className="panel__section">
         <div className="panel__section-title">This computer</div>
         <DesktopNotifications />
+      </div>
+
+      <div className="panel__section">
+        <div className="panel__section-title">On this device (phone)</div>
+        <PhoneNotifications />
       </div>
 
       <div className="panel__section">

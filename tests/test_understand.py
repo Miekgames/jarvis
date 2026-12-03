@@ -111,3 +111,29 @@ async def test_the_orchestrator_runs_the_command_that_was_meant(registry, db):
     assert ran == [("media_control", {"action": "next"})] and reply.startswith("ran media_control")
     # Not when JARVIS has just asked something, and not for automations.
     assert await orchestrator._understood("next track please", None, "automation") is None
+
+
+async def test_questions_and_writing_never_start_or_send_things(registry):
+    """Found comparing models: ordinary requests were taken as commands."""
+    _tools(registry)
+    for tool in ("start_project", "make_checklist", "mail_replies_waiting", "weather", "define_word", "start_loop"):
+        @registry.add(tool, f"The {tool} command.", {"type": "object", "properties": {}})
+        async def run(ctx, **args):
+            return ok(args, "ran")
+
+    cases = {
+        "give me a quick 20 minute upper body workout with dumbbells": "start_project",
+        "write a short happy birthday text for my mom": "make_checklist",
+        "help me write a happy birthday text": "mail_replies_waiting",
+        "why does my phone battery drain faster in the cold?": "weather",
+        "explain how compound interest works": "define_word",
+        "tell me how to stretch": "start_loop",
+    }
+    for said, tool in cases.items():
+        reply = '{"tool": "%s", "say": "%s"}' % (tool, said)
+        assert await u.understand(_asking(reply), registry, said) is None, said
+    # ...while asking for the thing itself still works.
+    assert (await u.understand(_asking('{"tool": "start_project", "say": "build me a habit tracker app"}'),
+                               registry, "build me a habit tracker app"))[1] == "start_project"
+    assert (await u.understand(_asking('{"tool": "weather", "say": "weather today"}'),
+                               registry, "is it cold outside today"))[1] == "weather"

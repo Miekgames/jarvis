@@ -147,3 +147,78 @@ async def test_interrupting_stops_playback():
     calls.voice = Voice()
     calls.interrupt()
     assert calls.voice.stopped
+
+
+async def test_a_call_starts_speaking_after_the_first_sentence_and_talking_over_stops_the_rest(monkeypatch):
+    """Calls said the whole reply only once all of it was made (~6 s of silence),
+    and replies ran 20 to 35 seconds."""
+    import backend.integrations.discord_voice as dv
+
+    made, played = [], []
+
+    class TTS:
+        async def synthesise(self, text, voice=None, rate=1.0):
+            made.append(text)
+            return text.encode()
+
+    class Voice:
+        def __init__(self, calls):
+            self.calls = calls
+
+        def is_connected(self):
+            return True
+
+        def is_playing(self):
+            return True
+
+        def stop(self):
+            pass
+
+        def play(self, source, after=None):
+            played.append(source)
+            if len(played) == 1:
+                self.calls.interrupt()          # the owner talks over the first piece
+            after(None)
+
+    monkeypatch.setattr(dv, "mp3_to_pcm", lambda mp3: b"\x00" * 19200)
+    monkeypatch.setattr(dv, "encryption_state", lambda voice: {"protocol": 0, "can_encrypt": True})
+    store = SimpleNamespace(get=lambda key, default=None: _async({}))
+    calls = dv.VoiceCalls(SimpleNamespace(store=store), TTS())
+    calls.voice = Voice(calls)
+    monkeypatch.setattr(type(calls), "active", property(lambda self: True))
+    reply = ("Sure. Your next exercise is chest press, three sets of ten. Last time you did fifty pounds. "
+             "Try fifty five today if it feels good. Rest ninety seconds between sets.")
+    assert await calls.speak(reply) is True
+    assert made[0] == "Sure. Your next exercise is chest press, three sets of ten.", "a short first piece"
+    assert len(played) == 1, "talked over: the rest of the reply isn't said"
+    assert len(dv.for_the_ear(reply * 3, dv.CALL_SPOKEN_LIMIT)) < 330
+
+
+def _async(value):
+    async def give():
+        return value
+    return give()
+
+
+# ---------------------------------------------------------------------------
+# 2026-11-29/30, from the owner's own conversations.
+# ---------------------------------------------------------------------------
+def test_the_self_edit_example_names_the_tool_that_edits():
+    """The catalog taught 'edit yourself so ...' as self_edit_model, so 'no, you
+    are self editing yourself' changed which model edits code."""
+    from backend.services.help import SECTIONS
+
+    lines = {line.say: line.tool for section in SECTIONS for line in section.lines}
+    assert lines["edit yourself so the clock shows seconds"] == "edit_yourself"
+
+
+def test_the_same_words_from_the_app_and_the_wake_word_are_answered_once():
+    """Said aloud with the phone's dictation on: the app sent it, and the PC's
+    wake word heard it 0.6 s later. JARVIS answered both."""
+    from backend.ai.orchestrator import Orchestrator
+
+    brain = Orchestrator.__new__(Orchestrator)
+    brain._heard_lately("Okay we need to leave now", "text")
+    assert brain.is_echo("Thanks, JAR. Okay, we need to leave now.", "wake_word")
+    assert not brain.is_echo("what's the weather tomorrow", "wake_word")
+    assert not brain.is_echo("Okay we need to leave now", "text")       # typed twice on purpose: answered twice

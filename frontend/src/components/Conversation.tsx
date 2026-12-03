@@ -290,6 +290,8 @@ export function Conversation() {
 
             {!!utterance.photos?.length && <Photos photos={utterance.photos} />}
 
+            {utterance.role === 'jarvis' && !!utterance.links?.length && <LinkButtons links={utterance.links} />}
+
             {utterance.role === 'jarvis' && !utterance.streaming && (
               <Sources utterance={utterance} />
             )}
@@ -471,6 +473,26 @@ function Photos({ photos }: { photos: NonNullable<Utterance['photos']> }) {
           </a>
         );
       })}
+    </div>
+  );
+}
+
+/**
+ * Buttons a tool offered with its answer ("Sign in to Spotify"). They come only
+ * from a tool's own result, never from the model's words (links in the text stay
+ * plain text, on purpose), and only https addresses are made into buttons.
+ */
+function LinkButtons({ links }: { links: NonNullable<Utterance['links']> }) {
+  const safe = links.filter((link) => /^https:\/\/[^\s"'<>]+$/i.test(link.url)).slice(0, 3);
+  if (!safe.length) return null;
+  return (
+    <div className="utterance__links">
+      {safe.map((link) => (
+        <a key={link.url} href={link.url} target="_blank" rel="noopener noreferrer" className="utterance__link"
+           title={link.url.replace(/^https:\/\/([^/]+).*/i, '$1')}>
+          {link.label} ↗
+        </a>
+      ))}
     </div>
   );
 }

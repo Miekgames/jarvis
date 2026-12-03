@@ -75,6 +75,29 @@ def speakable(text: str) -> str:
     return " ".join(text.split())[:2000]
 
 
+def spoken_pieces(text: str, first: int = 90, rest: int = 220) -> list:
+    """A reply in pieces to say one after another: a short first one, so speaking
+    starts sooner, then about a breath or two each."""
+    sentences = [s for s in re.split(r"(?<=[.!?])\s+", (text or "").strip()) if s]
+    pieces: list = []
+    for sentence in sentences:
+        limit = first if not pieces else rest
+        if pieces and len(pieces[-1]) + 1 + len(sentence) <= limit and len(pieces) > 1:
+            pieces[-1] += " " + sentence
+        elif pieces and len(pieces) == 1 and len(pieces[0]) + 1 + len(sentence) <= first:
+            pieces[0] += " " + sentence
+        else:
+            pieces.append(sentence)
+    return pieces or [text]
+
+
+# How long a reply is spoken in a call; the whole of it goes to the DMs anyway.
+CALL_SPOKEN_LIMIT = 260
+# Said to the model for a turn in a call: an answer is heard, not read.
+CALL_STYLE = ("This is a voice call: answer in one or two short spoken sentences, no lists or formatting. "
+              "The full detail goes to their messages.")
+
+
 def mp3_to_pcm(mp3: bytes) -> bytes:
     """edge-tts's MP3 as the 48 kHz, 16-bit stereo PCM Discord plays."""
     import av
@@ -118,6 +141,7 @@ class VoiceCalls:
         self.voice = None                          # discord.VoiceClient while on a call
         self._timer: Optional[asyncio.Task] = None
         self._speaking = asyncio.Lock()            # one thing said at a time
+        self._stopped = False                      # the owner talked over the reply in progress
         self.listener = None                       # hearing the owner, while on a call
         # The conversation a call carries on: the app's, when it was handed
         # over from the computer ("continue on my phone"); else the DMs'.
@@ -271,13 +295,14 @@ class VoiceCalls:
         self.last_conversation = conversation
         reply = ""
         async for event in bridge.orchestrator.chat(words, conversation_id=conversation,
-                                                    source="discord-call"):
+                                                    source="discord-call", extra_context=CALL_STYLE):
             if event.get("type") == "final":
                 reply = event.get("text") or reply
             elif event.get("type") == "error":
                 reply = f"Sorry, I couldn't do that: {event.get('error')}"
         if self.active and reply:
-            await self.speak(for_the_ear(reply))
+            # Short out loud (a 35-second answer was the norm); all of it in the DMs below.
+            await self.speak(for_the_ear(reply, CALL_SPOKEN_LIMIT))
         if dm is not None:
             from .discord_bridge import chunks
 
@@ -287,6 +312,7 @@ class VoiceCalls:
     def interrupt(self) -> None:
         """The owner talked over JARVIS: stop speaking now and listen."""
         voice = self.voice
+        self._stopped = True                         # and none of the rest of the reply
         if voice is not None and voice.is_playing():
             voice.stop()                             # its "after" callback ends speak()
             logger.info("the owner interrupted; stopped talking")
@@ -314,37 +340,57 @@ class VoiceCalls:
 
         async with self._speaking:
             voice_prefs = await self.bridge.store.get("voice", {}) or {}
-            try:
-                mp3 = await self.tts.synthesise(clean, None, float(voice_prefs.get("rate") or 1.0))
-            except Exception as exc:
-                logger.warning("speech for the call failed: %s", exc)
-                return False
+            rate = float(voice_prefs.get("rate") or 1.0)
             loop = asyncio.get_running_loop()
-            pcm = await loop.run_in_executor(None, mp3_to_pcm, mp3)
-            if not self.active or not await self._secure(5.0):
-                return False
-            finished = asyncio.Event()
+            # Sentence by sentence: the first is playing while the next is being
+            # made. All of it made first was ~6 s of silence before a word.
+            pieces = spoken_pieces(clean)
+
+            async def make(piece: str) -> bytes:
+                mp3 = await self.tts.synthesise(piece, None, rate)
+                return await loop.run_in_executor(None, mp3_to_pcm, mp3)
+
+            upcoming: Optional[asyncio.Future] = asyncio.ensure_future(make(pieces[0]))
+            self._stopped = False
+            said = 0.0
             # This PC's own wake word may hear the call through the speakers:
             # tell it JARVIS is the one talking (it once answered itself).
             if hasattr(self.tts, "speaking_elsewhere"):
                 self.tts.speaking_elsewhere(clean)
             if self.listener is not None:
                 self.listener.paused = True            # not while JARVIS itself is talking
-            self.voice.play(discord.PCMAudio(io.BytesIO(pcm)),
-                            after=lambda error: loop.call_soon_threadsafe(finished.set))
-            seconds = len(pcm) / (48000 * 2 * 2)
             try:
-                await asyncio.wait_for(finished.wait(), timeout=seconds + 15)
-            except asyncio.TimeoutError:
-                logger.warning("the call's audio didn't finish playing")
+                for n, piece in enumerate(pieces):
+                    try:
+                        pcm = await upcoming
+                    except Exception as exc:
+                        logger.warning("speech for the call failed: %s", exc)
+                        break
+                    upcoming = asyncio.ensure_future(make(pieces[n + 1])) if n + 1 < len(pieces) else None
+                    if not self.active or self._stopped or (n == 0 and not await self._secure(5.0)):
+                        break
+                    finished = asyncio.Event()
+                    self.voice.play(discord.PCMAudio(io.BytesIO(pcm)),
+                                    after=lambda error: loop.call_soon_threadsafe(finished.set))
+                    seconds = len(pcm) / (48000 * 2 * 2)
+                    try:
+                        await asyncio.wait_for(finished.wait(), timeout=seconds + 15)
+                    except asyncio.TimeoutError:
+                        logger.warning("the call's audio didn't finish playing")
+                    said += seconds
+                    if self._stopped:                  # talked over: the rest isn't said
+                        break
             finally:
+                if upcoming is not None and not upcoming.done():
+                    upcoming.cancel()
                 if hasattr(self.tts, "done_speaking_elsewhere"):
                     self.tts.done_speaking_elsewhere()
                 if self.listener is not None:
                     self.listener.paused = False
-            logger.info("said %.1f s in the call; encryption %s, stats %s",
-                        seconds, encryption_state(self.voice), self._encryption_stats())
-            return True
+            logger.info("said %.1f s in the call%s; encryption %s, stats %s", said,
+                        " (talked over)" if self._stopped else "", encryption_state(self.voice),
+                        self._encryption_stats())
+            return said > 0
 
     def _encryption_stats(self) -> str:
         session = getattr(getattr(self.voice, "_connection", None), "dave_session", None)

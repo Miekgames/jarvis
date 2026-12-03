@@ -115,3 +115,31 @@ async def test_done_is_only_claimed_for_a_real_open_loop(brain):
 def test_helpers():
     assert title_of("The spare key is under the pot. Also the gate code is 1234.") == "The spare key is under the pot"
     assert words_of("What did I say about Sam's birthday?") == ["sam", "birthday"]
+
+
+def test_having_something_isnt_a_to_do_but_having_to_is():
+    from backend.ai.tools.brain_tools import classify
+
+    assert classify("i have a job interview tomorrow at 10, remind me at 8 to iron my shirt")[0] is None
+    assert classify("i have a headache")[0] is None
+    assert classify("I got a new phone")[0] is None
+    for said in ("i have to call sam", "I need to email the landlord tomorrow at 3", "i gotta buy milk"):
+        assert classify(said)[0] == "todo", said
+
+
+async def test_the_reminder_is_at_the_time_it_was_asked_for(db, settings_store, scheduler):
+    from backend.services.brain import Brain
+    from backend.services.notes import NotesService
+
+    class Reminders:
+        def __init__(self):
+            self.added = []
+
+        async def add(self, message, when):
+            self.added.append(when)
+            return {"id": "rem_1"}
+
+    reminders = Reminders()
+    brain = Brain(db, NotesService(db), settings_store, None, reminders, None)
+    await brain.capture("I need to pack for the interview tomorrow at 10, remind me at 8 to iron my shirt", "todo")
+    assert reminders.added == ["at 8 to iron my shirt"]

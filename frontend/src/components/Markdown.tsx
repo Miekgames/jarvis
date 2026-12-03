@@ -344,11 +344,35 @@ function parse(text: string): Block[] {
  * it is.
  */
 function inline(text: string): ReactNode {
+  // Web addresses are never formatted: an underscore or asterisk inside one
+  // is part of the address (`response_type=code`), not emphasis. Cut them out
+  // first, shown exactly as written, and format only the text around them.
+  const nodes: ReactNode[] = [];
+  const url = /https?:\/\/[^\s<>"]+/gi;
+  let last = 0;
+  let key = 0;
+  let found: RegExpExecArray | null;
+  while ((found = url.exec(text)) !== null) {
+    // Sentence punctuation after the address is not part of it.
+    const address = found[0].replace(/[.,;:!?)\]'*_]+$/, '');
+    if (found.index > last) nodes.push(<Fragment key={key++}>{inlineText(text.slice(last, found.index))}</Fragment>);
+    nodes.push(<Fragment key={key++}>{address}</Fragment>);
+    last = found.index + address.length;
+    url.lastIndex = last;
+  }
+  if (last < text.length) nodes.push(<Fragment key={key++}>{inlineText(text.slice(last))}</Fragment>);
+  return nodes;
+}
+
+function inlineText(text: string): ReactNode {
   const nodes: ReactNode[] = [];
   let remaining = text;
   let key = 0;
+  // True when the character before position `at` (in `remaining`) is a word character.
+  let prevWord = false;
 
   const pattern = /(`[^`]+`)|(\*\*[^*]+\*\*)|(__[^_]+__)|(\*[^*\n]+\*)|(_[^_\n]+_)/;
+  const isWord = (c: string | undefined) => !!c && /[A-Za-z0-9]/.test(c);
 
   while (remaining) {
     const match = remaining.match(pattern);
@@ -357,11 +381,26 @@ function inline(text: string): ReactNode {
       break;
     }
 
+    const token = match[0];
+    // Underscore emphasis only at word boundaries, so snake_case_names and
+    // parameters like a_b_c stay as written.
+    if (token.startsWith('_')) {
+      const before = match.index > 0 ? remaining[match.index - 1] : undefined;
+      const after = remaining[match.index + token.length];
+      const beforeWord = match.index > 0 ? isWord(before) : prevWord;
+      if (beforeWord || isWord(after)) {
+        const upto = match.index + 1;
+        nodes.push(<Fragment key={key++}>{remaining.slice(0, upto)}</Fragment>);
+        prevWord = false;
+        remaining = remaining.slice(upto);
+        continue;
+      }
+    }
+
     if (match.index > 0) {
       nodes.push(<Fragment key={key++}>{remaining.slice(0, match.index)}</Fragment>);
     }
 
-    const token = match[0];
     if (token.startsWith('`')) {
       nodes.push(<code className="md-inline" key={key++}>{token.slice(1, -1)}</code>);
     } else if (token.startsWith('**') || token.startsWith('__')) {

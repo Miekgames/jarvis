@@ -68,6 +68,8 @@ export interface ChatEvent {
   conversation_id?: string;
   /** Pictures a tool produced (screenshots, found photos), by id. */
   photos?: { id: string; caption?: string }[];
+  /** Buttons a tool offered ("Sign in to Spotify"): https, made by JARVIS's own code. */
+  links?: { label: string; url: string }[];
   /** Tool output that looked like an attempt to instruct the model. */
   flagged?: boolean;
   flag_level?: string;

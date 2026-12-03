@@ -345,6 +345,17 @@ class OllamaProvider(Provider):
     # ------------------------------------------------------------------
     # capability-aware routing
     # ------------------------------------------------------------------
+    async def _thinks(self, model: str) -> bool:
+        """Whether a model reasons step by step before answering (qwen3, deepseek-r1).
+        JARVIS asks those to answer directly: left to think, they spent the
+        whole reply allowance thinking and came back empty."""
+        catalogue = await self.capabilities()
+        info = catalogue.get(model) or catalogue.get(self._tagged(model))
+        if info is None and model:
+            catalogue = await self.capabilities(refresh=True)      # pulled since it last looked
+            info = catalogue.get(model) or catalogue.get(self._tagged(model))
+        return "thinking" in ((info or {}).get("capabilities") or [])
+
     async def capabilities(self, refresh: bool = False) -> Dict[str, Dict[str, Any]]:
         """Ask Ollama what each installed model can actually do.
 
@@ -600,6 +611,8 @@ class OllamaProvider(Provider):
         translated = self._translate_tools(tools)
         if translated:
             payload["tools"] = translated
+        if await self._thinks(model):
+            payload["think"] = False
 
         started = time.monotonic()
         try:
@@ -645,6 +658,8 @@ class OllamaProvider(Provider):
         translated = self._translate_tools(tools)
         if translated:
             payload["tools"] = translated
+        if await self._thinks(model):
+            payload["think"] = False
 
         started = time.monotonic()
         collected = ""

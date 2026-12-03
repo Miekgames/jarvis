@@ -311,6 +311,11 @@ class TaskEngine:
     # ==================================================================
     async def _worker(self, index: int) -> None:
         logger.debug("worker %s online", index)
+        # Research, projects and the rest give way to the owner when they're
+        # talking to JARVIS (the handler tasks started here inherit this).
+        from ..core.background import mark_background
+
+        mark_background()
         while self._running:
             try:
                 record = await self._claim_next()

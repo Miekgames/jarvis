@@ -100,6 +100,7 @@ def register(registry: ToolRegistry) -> None:
         }, "required": ["goal_id", "action"]},
         permission="tasks.create",
         risk=Risk.MEDIUM,
+        risk_for=lambda ctx, a: Risk.HIGH if a.get("action") == "cancel" else None,
         confirm_summary=lambda a: f"{a.get('action', '').capitalize()} goal {a.get('goal_id')}?",
         category="goals",
         timeout=180.0,
@@ -448,6 +449,8 @@ def register(registry: ToolRegistry) -> None:
         }},
         permission="memory.write",
         risk=Risk.MEDIUM,
+        # Reporting what it would remove is harmless; removing asks.
+        risk_for=lambda ctx, a: Risk.HIGH if a.get("apply") else Risk.LOW,
         confirm_summary=lambda a: ("Permanently delete the expired, duplicate"
                                    + (" and never-recalled" if a.get("include_unused") else "")
                                    + " memories?") if a.get("apply") else

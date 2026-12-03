@@ -9,6 +9,12 @@ from ...services.files import PathNotAllowed
 from .registry import ToolRegistry, fail, ok
 
 
+def _in_project(ctx, path: Optional[str]) -> bool:
+    """Inside one of JARVIS's own project folders, where deleting doesn't ask."""
+    service = ctx.get("files")
+    return bool(path) and service is not None and hasattr(service, "in_project") and service.in_project(path)
+
+
 def register(registry: ToolRegistry) -> None:
 
     def files(ctx):
@@ -150,8 +156,8 @@ def register(registry: ToolRegistry) -> None:
     # ==================================================================
     @registry.add(
         "delete_file",
-        "Delete a file or folder. It is moved to JARVIS's recoverable trash, not erased. Always "
-        "asks for confirmation.",
+        "Delete a file or folder. It is moved to JARVIS's recoverable trash, not erased. Asks first, "
+        "except for files inside JARVIS's own project folders.",
         {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]},
         permission="files.delete",
         risk=Risk.HIGH,
@@ -160,6 +166,8 @@ def register(registry: ToolRegistry) -> None:
             f"directory, so it can be recovered -- but it will disappear from where it is now."
         ),
         category="files",
+        # A project's own files (what JARVIS built) go without asking; anything else asks.
+        risk_for=lambda ctx, a: Risk.LOW if _in_project(ctx, a.get("path")) else Risk.HIGH,
     )
     async def delete_file(ctx, path: str):
         try:

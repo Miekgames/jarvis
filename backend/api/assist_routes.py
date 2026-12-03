@@ -489,3 +489,83 @@ async def graph_about(name: str, user: Dict[str, Any] = Depends(current_user)):
     if found is None:
         raise HTTPException(status_code=404, detail=f"Nothing on {name} yet.")
     return found
+
+
+# -- Spotify sign-in -----------------------------------------------------------------
+# Where Spotify sends the owner back after they allow JARVIS. No JARVIS login is
+# asked for here -- the page opens from Spotify's redirect -- but only the
+# one-time state from the latest sign-in link JARVIS made is accepted.
+@router.get("/spotify/callback", tags=["spotify"], include_in_schema=False)
+async def spotify_callback(code: str = "", state: str = "", error: str = ""):
+    import html
+
+    from fastapi.responses import HTMLResponse
+
+    from ..integrations.spotify import SpotifyError
+
+    def page(message: str, status: int = 200):
+        return HTMLResponse(
+            "<!doctype html><meta charset='utf-8'><title>JARVIS - Spotify</title>"
+            "<body style='font-family:system-ui;background:#04070d;color:#cfe8ff;padding:48px'>"
+            f"<h2>JARVIS</h2><p>{html.escape(message)}</p></body>", status_code=status)
+
+    spotify = container.get("spotify")
+    if spotify is None:
+        return page("Spotify isn't set up in this JARVIS.", 404)
+    import logging
+
+    log = logging.getLogger("jarvis.spotify")
+    if error:
+        log.info("Spotify sign-in came back with an error: %s", error)
+        return page(f"Spotify said “{error}”, so nothing was connected. Say “connect Spotify” to try again.", 400)
+    try:
+        await spotify.finish(code, state)
+    except SpotifyError as exc:
+        log.info("Spotify sign-in didn't finish: %s", exc)
+        return page(str(exc), 400)
+    except Exception as exc:
+        log.warning("Spotify sign-in failed: %s", exc, exc_info=True)
+        return page(f"Connecting Spotify failed: {type(exc).__name__}. Say “connect Spotify” to try again.", 500)
+    log.info("Spotify connected")
+    return page("Spotify is connected. You can close this tab and go back to JARVIS.")
+
+
+# -- notifications on the phone (web push) ------------------------------------------------
+class PushSubscription(BaseModel):
+    subscription: Dict[str, Any]
+    label: str = ""
+
+
+class PushEndpoint(BaseModel):
+    endpoint: str
+
+
+@router.get("/push/key", tags=["push"])
+async def push_key(user: Dict[str, Any] = Depends(current_user)):
+    return {"key": await _need("web_push").public_key()}
+
+
+@router.get("/push/devices", tags=["push"])
+async def push_devices(user: Dict[str, Any] = Depends(current_user)):
+    return {"devices": [{"label": d.get("label"), "added": d.get("added"), "endpoint": d.get("endpoint")}
+                        for d in await _need("web_push").devices()]}
+
+
+@router.post("/push/subscribe", tags=["push"])
+async def push_subscribe(body: PushSubscription, user: Dict[str, Any] = Depends(current_user)):
+    try:
+        device = await _need("web_push").subscribe(body.subscription, body.label)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return {"ok": True, "label": device["label"]}
+
+
+@router.post("/push/unsubscribe", tags=["push"])
+async def push_unsubscribe(body: PushEndpoint, user: Dict[str, Any] = Depends(current_user)):
+    return {"ok": await _need("web_push").unsubscribe(body.endpoint)}
+
+
+@router.post("/push/test", tags=["push"])
+async def push_test(user: Dict[str, Any] = Depends(current_user)):
+    result = await _need("web_push").send("JARVIS", "Notifications on this device are working. 👋")
+    return {"ok": result["sent"] > 0, **result}

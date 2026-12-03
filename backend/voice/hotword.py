@@ -48,7 +48,7 @@ from collections import deque
 import logging
 import threading
 import time
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 from ..core.events import Events, bus
 from ..core.util import now_iso
@@ -66,6 +66,8 @@ DEFAULT_THRESHOLD = 0.5
 # for at least three frames, so two costs nothing and discards single-frame
 # spikes, which are the common false positive.
 MIN_RUN = 2
+# A score this high that doesn't reach the threshold is logged as a near miss.
+NEAR_MISS = 0.2
 
 # After a detection, ignore the microphone for this long: the command session
 # that follows owns it, and the tail of the same utterance would re-trigger.
@@ -149,6 +151,10 @@ COMMAND_MAX_S = 14.0
 
 # Shorter than this is a cough, a click, or the tail of the wake word.
 COMMAND_MIN_SPEECH_S = 0.3
+# The owner is still talking only while louder than the room was before they
+# spoke (by this much), and at least this share of how loud they've been.
+ROOM_MARGIN = 1.6
+OWN_VOICE_SHARE = 0.25
 
 # webrtcvad wants 10/20/30 ms frames; 20 ms at 16 kHz is 320 samples, so each
 # 80 ms capture frame splits into exactly four.
@@ -260,7 +266,7 @@ class SpeechBoundary:
     is said out loud rather than papered over.
     """
 
-    def __init__(self, aggressiveness: int = 2):
+    def __init__(self, aggressiveness: int = 2, preroll=None):
         self.vad = None
         try:
             import webrtcvad
@@ -273,6 +279,14 @@ class SpeechBoundary:
         self.speech_s = 0.0
         self.silence_s = 0.0
         self.elapsed_s = 0.0
+        # Music or other voices in the room (a game, the TV) are speech-like,
+        # so voice detection alone kept recording to the 14-second limit.
+        # What's said to JARVIS is louder at the microphone than what's in
+        # the background: so a frame is only the owner still talking when
+        # it's well above the room as it sounded before they spoke, and not
+        # far below how loud they've been speaking.
+        self.room = _room_level(preroll)
+        self.levels: List[float] = []
 
     @property
     def using_vad(self) -> bool:
@@ -301,15 +315,30 @@ class SpeechBoundary:
 
         return float(np.sqrt((frame.astype(np.float32) ** 2).mean())) > 220.0
 
+    def _theirs(self, frame) -> bool:
+        """Voiced, and loud enough to be the owner rather than the background."""
+        if not self._voiced(frame):
+            return False
+        level = _rms(frame)
+        if self.room and level < self.room * ROOM_MARGIN:
+            return False
+        if len(self.levels) >= 4:
+            import numpy as np
+
+            if level < float(np.percentile(self.levels, 60)) * OWN_VOICE_SHARE:
+                return False
+        return True
+
     def feed(self, frame) -> str:
         """Returns 'waiting', 'speaking', 'done' or 'nothing'."""
         duration = len(frame) / float(SAMPLE_RATE)
         self.elapsed_s += duration
 
-        if self._voiced(frame):
+        if self._theirs(frame):
             self.started = True
             self.speech_s += duration
             self.silence_s = 0.0
+            self.levels.append(_rms(frame))
         elif self.started:
             self.silence_s += duration
 
@@ -323,6 +352,23 @@ class SpeechBoundary:
         if self.elapsed_s >= COMMAND_LEAD_IN_S:
             return "nothing"
         return "waiting"
+
+
+def _rms(frame) -> float:
+    import numpy as np
+
+    return float(np.sqrt((frame.astype(np.float32) ** 2).mean())) if len(frame) else 0.0
+
+
+def _room_level(preroll) -> float:
+    """How loud the room was just before the command: the quieter part of the
+    pre-roll, since the rest of it is the wake word being said."""
+    if not preroll:
+        return 0.0
+    import numpy as np
+
+    levels = [_rms(f) for f in preroll if len(f)]
+    return float(np.percentile(levels, 30)) if levels else 0.0
 
 
 # ---------------------------------------------------------------------------
@@ -465,6 +511,18 @@ class HotwordService:
         self._started_at: Optional[str] = None
         self._model_key = "hey_jarvis"
         self._threshold = DEFAULT_THRESHOLD
+
+        # Answering out loud from the PC (see pc_speaker.py). `on_heard` plays
+        # the "I'm listening" chime and returns how long it lasts, so the
+        # recording starts after it; `on_missed` says "I didn't catch that".
+        self.on_heard: Optional[Callable[[], float]] = None
+        self.on_missed: Optional[Callable[[str], None]] = None
+        self.pc_speaks: Callable[[], bool] = lambda: False
+        self._skip_until = 0.0
+        # The best score heard that didn't reach the threshold, for telling
+        # "it didn't hear me" apart from "it heard, but not enough".
+        self._near_miss = 0.0
+        self._near_miss_at = 0.0
 
         # Set while a browser command session owns the microphone, so the two
         # do not compete for the device or double-handle the same utterance.
@@ -885,6 +943,7 @@ class HotwordService:
                         return
                     score = float(max(scores.values())) if scores else 0.0
                     self._score = score
+                    self._note_near_miss(score, self._threshold, now)
 
                     bar = max(self._threshold, BARGE_IN_THRESHOLD) if speaking                         else self._threshold
                     run = run + 1 if score >= bar else 0
@@ -930,7 +989,9 @@ class HotwordService:
         self._capturing = True
         self._phase = "recording"
         self._detail = "Listening for your command..."
-        boundary = SpeechBoundary()
+        # How loud the room was before the command -- not after talking over
+        # a reply, when the pre-roll is mostly JARVIS's own voice.
+        boundary = SpeechBoundary(preroll=None if interrupted else (list(preroll) if preroll else None))
 
         # Seed with what was already heard, so the words spoken while the
         # spotter was still making up its mind are not lost -- but only when
@@ -955,6 +1016,12 @@ class HotwordService:
                     return
 
                 frame = data.reshape(-1)
+                # The PC's own "I'm listening" chime isn't the owner speaking.
+                # Words said over it ("Hey Jarvis, what's...") are kept for the
+                # transcript; the chime just isn't judged as speech.
+                if time.monotonic() < self._skip_until:
+                    frames.append(frame)
+                    continue
                 frames.append(frame)
                 audio = frame.astype(np.float32)
                 self._level = self._level * 0.6 + _meter(
@@ -1048,10 +1115,23 @@ class HotwordService:
         `chat()` publishes to the event bus, every tab still sees the whole
         exchange. It also means the wake word works with no page open at all.
         """
-        payload = {"text": text, "problem": problem, "source": "wake_word"}
+        payload = {"text": text, "problem": problem, "source": "wake_word", "pc_speaks": self._pc_speaks()}
         self._on_loop(bus.publish, Events.WAKE_COMMAND, payload, source="hotword")
         if text and self.run_command is not None:
             self._spawn_async(lambda: self._run_command(text))
+        elif not text and self.on_missed is not None:
+            # Woken, but nothing usable followed: said out loud, not just a
+            # pop-up on a screen nobody may be looking at.
+            try:
+                self.on_missed(problem)
+            except Exception:
+                logger.debug("hotword: couldn't say it missed that", exc_info=True)
+
+    def _pc_speaks(self) -> bool:
+        try:
+            return bool(self.pc_speaks())
+        except Exception:
+            return False
 
     async def _run_command(self, text: str) -> None:
         try:
@@ -1104,6 +1184,16 @@ class HotwordService:
         except RuntimeError:
             logger.debug("hotword: event loop gone; dropped a log write")
 
+    def _note_near_miss(self, score: float, bar: float, now: float) -> None:
+        """Log "nearly heard it": the owner says the name and nothing happens,
+        and there was no trace of why. Now there's the best score it got."""
+        if NEAR_MISS <= score < bar:
+            if score > self._near_miss:
+                self._near_miss, self._near_miss_at = score, now
+        elif self._near_miss and now - self._near_miss_at > 1.5:
+            logger.info("hotword: near miss (best score %.2f, needed %.2f)", self._near_miss, bar)
+            self._near_miss = 0.0
+
     # -- outcomes ---------------------------------------------------------
     def _fire(self, score: float, interrupted: bool = False) -> bool:
         """A detection. Publish it; the caller decides whether to record next.
@@ -1121,6 +1211,7 @@ class HotwordService:
             return False
 
         self._detections += 1
+        self._near_miss = 0.0                 # the rise to this detection wasn't a miss
         self._last_detection = now_iso()
         # The command session that follows owns the microphone next.
         self.suspend(REFRACTORY_S)
@@ -1128,12 +1219,20 @@ class HotwordService:
 
         payload = {"score": round(score, 3), "model": self._model_key,
                    "device": self._device["name"] if self._device else "",
-                   "at": self._last_detection, "interrupted": interrupted}
+                   "at": self._last_detection, "interrupted": interrupted,
+                   # The PC answers out loud itself, so a page shouldn't chime or speak too.
+                   "pc_speaks": self._pc_speaks()}
         self._on_loop(bus.publish, Events.WAKE_WORD, payload, source="hotword")
 
         if interrupted:
             logger.info("hotword: interrupted mid-reply")
             self._silence_reply()
+        # "I'm listening": a chime from the PC, and the recording starts after it.
+        if self.on_heard is not None:
+            try:
+                self._skip_until = time.monotonic() + float(self.on_heard() or 0.0)
+            except Exception:
+                logger.debug("hotword: the listening chime failed", exc_info=True)
 
         if self.activity is not None:
             self._spawn_async(lambda: self.activity.record(

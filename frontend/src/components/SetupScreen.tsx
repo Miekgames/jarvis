@@ -39,6 +39,7 @@ interface SetupState {
   local_only: boolean;
   can_store_keys: boolean;
   tones: string[];
+  web_filter?: string;
 }
 
 interface TestResult { ok: boolean; reply?: string; model?: string; latency_ms?: number; error?: string }
@@ -46,6 +47,13 @@ interface TestResult { ok: boolean; reply?: string; model?: string; latency_ms?:
 const TONE_LABEL: Record<string, string> = {
   composed: 'Composed', warm: 'Warm', terse: 'Brief', playful: 'Playful',
 };
+
+// How strict the web filter is, picked at setup.
+const FILTER_LEVELS = [
+  { id: 'light', label: 'Light', help: 'Blocks adult sites.' },
+  { id: 'standard', label: 'Standard', help: 'Also gore and weapons shops.' },
+  { id: 'strict', label: 'Strict', help: 'Also gambling and betting sites.' },
+];
 
 const PRESETS = [
   {
@@ -83,6 +91,7 @@ export function SetupScreen() {
   const [model, setModel] = useState('');
   const [weather, setWeather] = useState('');
   const [preset, setPreset] = useState('recommended');
+  const [filterLevel, setFilterLevel] = useState('light');
 
   // live results
   const [models, setModels] = useState<string[]>([]);
@@ -103,6 +112,7 @@ export function SetupScreen() {
         setState(loaded);
         setOwnerName(loaded.owner_name || '');
         setAssistantName(loaded.assistant_name || 'JARVIS');
+        setFilterLevel(loaded.web_filter || 'light');
         setTone(loaded.tone || 'composed');
         setWeather(loaded.weather_location || '');
         setProvider(loaded.cloud.provider || '');
@@ -176,7 +186,7 @@ export function SetupScreen() {
       const saved = await api.post<SetupState>('/setup/save', {
         owner_name: ownerName, assistant_name: assistantName, tone,
         provider, api_key: apiKey, model, base_url: baseUrl,
-        weather_location: weather, capabilities: preset,
+        weather_location: weather, capabilities: preset, web_filter: filterLevel,
       });
       setState(saved);
       setApiKey('');
@@ -387,6 +397,22 @@ export function SetupScreen() {
             <p className="setup__hint">
               Each capability has its own switch in Settings, so you can change any of this later.
             </p>
+            <h3 className="setup__subtitle">How strict should my web filter be?</h3>
+            <div className="setup__presets">
+              {FILTER_LEVELS.map((f) => (
+                <button key={f.id} type="button"
+                        className={`setup__preset ${filterLevel === f.id ? 'setup__preset--on' : ''}`}
+                        aria-pressed={filterLevel === f.id} onClick={() => setFilterLevel(f.id)}>
+                  <strong>{f.label}</strong>
+                  <span>{f.help}</span>
+                </button>
+              ))}
+            </div>
+            <p className="setup__hint">
+              It covers web searches, pages I read and my own browser. Sites that make fake nude
+              images of real people are blocked at every level. Change it any time by saying
+              “make the filter strict”.
+            </p>
             <label className="setup__field">
               <span>Your town or city, for the weather (optional)</span>
               <input className="setup__input" value={weather} maxLength={80}
@@ -411,6 +437,7 @@ export function SetupScreen() {
                   : info?.key_optional ? 'None' : 'Missing'}
               </dd>
               <dt>Permissions</dt><dd>{PRESETS.find((p) => p.id === preset)?.label}</dd>
+              <dt>Web filter</dt><dd>{FILTER_LEVELS.find((f) => f.id === filterLevel)?.label}</dd>
               <dt>Tested</dt>
               <dd>{localChosen ? '—' : test?.ok ? 'Yes, it answered' : test ? 'Failed — see the AI step' : 'Not yet (optional)'}</dd>
             </dl>

@@ -112,6 +112,7 @@ class Tool:
         requires_integration: str = "",
         timeout: float = 120.0,
         prepare: Optional[Callable[..., Any]] = None,
+        risk_for: Optional[Callable[..., Optional[str]]] = None,
     ):
         self.name = name
         self.description = description
@@ -119,6 +120,11 @@ class Tool:
         self.handler = handler
         self.permission = permission
         self.risk = risk
+        # The risk of this one request, when it depends on what's asked:
+        # `risk_for(ctx, arguments)` -> a Risk, or None for the tool's own.
+        # Cancelling an event is destructive, moving it isn't; deleting a
+        # file in one of JARVIS's own project folders isn't, elsewhere it is.
+        self.risk_for = risk_for
         self.confirm_summary = confirm_summary
         self.category = category
         self.requires_integration = requires_integration
@@ -171,6 +177,7 @@ class ToolRegistry:
         requires_integration: str = "",
         timeout: float = 120.0,
         prepare: Optional[Callable[..., Any]] = None,
+        risk_for: Optional[Callable[..., Optional[str]]] = None,
     ):
         """Decorator form: @registry.add("name", "desc", schema, ...)"""
 
@@ -179,7 +186,7 @@ class ToolRegistry:
                 Tool(
                     name, description, input_schema, handler, permission, risk,
                     confirm_summary, category, requires_integration, timeout,
-                    prepare,
+                    prepare, risk_for,
                 )
             )
             return handler
@@ -470,13 +477,19 @@ class ToolRegistry:
             # Mail goes out only on the owner's yes to the exact text: no
             # setting and no caller can skip asking for these.
             must_ask = name in ALWAYS_ASK
-            if confirmations and (must_ask or (not skip_confirmation and tool.risk in (Risk.MEDIUM, Risk.HIGH, Risk.CRITICAL))):
+            risk = tool.risk
+            if tool.risk_for is not None:
+                try:
+                    risk = tool.risk_for(self.context, arguments) or tool.risk
+                except Exception:
+                    risk = Risk.HIGH                  # can't tell: ask, rather than not
+            if confirmations and (must_ask or (not skip_confirmation and risk in (Risk.MEDIUM, Risk.HIGH, Risk.CRITICAL))):
                 summary = tool.confirm_summary(arguments) if tool.confirm_summary else _summarise(tool, arguments)
                 approved = await confirmations.request(
                     tool=name,
                     summary=summary,
                     detail={"arguments": arguments, "category": tool.category},
-                    risk=tool.risk,
+                    risk=risk,
                     conversation_id=conversation_id,
                     task_id=task_id,
                     always=must_ask,
@@ -494,11 +507,11 @@ class ToolRegistry:
             await self._screen(name, result, conversation_id, audit)
 
             # 6. audit ---------------------------------------------------
-            if audit and tool.risk in (Risk.HIGH, Risk.CRITICAL):
+            if audit and risk in (Risk.HIGH, Risk.CRITICAL):
                 await audit.record(
                     "tool.sensitive",
                     subject=name,
-                    detail={"arguments": arguments, "risk": tool.risk, "ok": result.ok},
+                    detail={"arguments": arguments, "risk": risk, "ok": result.ok},
                     result="ok" if result.ok else "error",
                 )
             return result

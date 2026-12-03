@@ -27,7 +27,7 @@ logger = logging.getLogger("integrations.discord.listen")
 
 OPUS_PAYLOAD = 120
 MODE = "aead_xchacha20_poly1305_rtpsize"
-PAUSE_S = 0.8                 # a pause this long ends a sentence
+PAUSE_S = 1.2                 # a pause this long ends a sentence (0.8 cut people off mid-thought)
 MIN_SPEECH_S = 0.4            # shorter is a cough or a click
 BARGE_IN_S = 0.4              # the owner talking this long over JARVIS stops it
 BARGE_LEVEL = 600             # int16 RMS: talking, not breathing or a fan
@@ -99,7 +99,8 @@ class CallListener:
         self._decoders: Dict[int, Any] = {}
         self._watcher: Optional[asyncio.Task] = None
         self._handling = asyncio.Lock()
-        self.stats = {"packets": 0, "opened": 0, "owner_frames": 0, "not_owner": 0, "sentences": 0}
+        self.stats = {"packets": 0, "opened": 0, "not_audio": 0, "wont_open": 0, "owner_frames": 0,
+                      "not_owner": 0, "sentences": 0}
 
     # -- lifecycle ------------------------------------------------------------------
     def start(self) -> None:
@@ -119,6 +120,14 @@ class CallListener:
         if self._watcher is not None:
             self._watcher.cancel()
             self._watcher = None
+        # Said just before hanging up: still answered (in the DMs, the call
+        # being over) rather than dropped with the call.
+        with self._lock:
+            last = [bytes(s["pcm"]) for s in self._speech.values()]
+            self._speech.clear()
+        for pcm in last:
+            if len(pcm) / BYTES_PER_SECOND >= MIN_SPEECH_S and not self._paused:
+                self.loop.create_task(self._sentence(pcm))
         logger.info("stopped listening: %s", self.stats)
 
     @property
@@ -148,8 +157,14 @@ class CallListener:
         if self._paused and self.on_interrupt is None:
             return
         try:
+            # Why a packet was dropped, counted apart: 40% didn't open in one call,
+            # and whether those were status packets or voice decides the fix.
+            if split_rtp(packet) is None:
+                self.stats["not_audio"] += 1
+                return
             opened = open_transport(packet, bytes(self.voice.secret_key))
             if opened is None:
+                self.stats["wont_open"] += 1
                 return
             self.stats["opened"] += 1
             ssrc, frame = opened

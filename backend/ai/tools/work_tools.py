@@ -198,6 +198,8 @@ def register(registry: ToolRegistry) -> None:
         "Delete a schedule or reminder.",
         {"type": "object", "properties": {"schedule_id": {"type": "string"}}, "required": ["schedule_id"]},
         permission="automation.manage",
+        risk=Risk.HIGH,
+        confirm_summary=lambda a: f"Delete schedule {a.get('schedule_id')}?",
         category="scheduling",
     )
     async def delete_schedule(ctx, schedule_id: str):
@@ -275,6 +277,7 @@ def register(registry: ToolRegistry) -> None:
         }, "required": ["automation_id", "action"]},
         permission="automation.manage",
         risk=Risk.MEDIUM,
+        risk_for=lambda ctx, a: Risk.HIGH if a.get("action") == "delete" else None,
         confirm_summary=lambda a: f"{a.get('action', '').capitalize()} automation {a.get('automation_id')}?",
         category="automation",
     )
@@ -343,7 +346,7 @@ def register(registry: ToolRegistry) -> None:
         "Delete a stored memory by id.",
         {"type": "object", "properties": {"memory_id": {"type": "string"}}, "required": ["memory_id"]},
         permission="memory.write",
-        risk=Risk.MEDIUM,
+        risk=Risk.HIGH,                # permanent: asks
         confirm_summary=lambda a: f"Permanently delete memory {a.get('memory_id')}?",
         category="memory",
     )

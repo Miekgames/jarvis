@@ -126,9 +126,33 @@ async def test_warm_up_and_unload_use_the_chat_context_size():
     await provider.warm()
     await provider.unload("gemma3:latest")
     await provider.complete([{"role": "user", "content": "hi"}], model="qwen2.5")
-    contexts = [(path, (body.get("options") or {}).get("num_ctx")) for path, body in client.sent]
+    contexts = [(path, (body.get("options") or {}).get("num_ctx")) for path, body in client.sent
+                if path in ("/api/chat", "/api/generate")]
     assert contexts == [("/api/chat", 16384), ("/api/generate", 16384), ("/api/chat", 16384)], (
         "a different context size makes Ollama reload the whole model")
+
+
+async def test_a_thinking_model_is_asked_to_answer_directly():
+    class Thinker(_Client):
+        async def post(self, path, json=None, timeout=None):
+            if path == "/api/show":
+                self.sent.append((path, json))
+                caps = ["completion", "tools", "thinking"] if json["model"].startswith("qwen3") else ["completion", "tools"]
+                return httpx.Response(200, json={"capabilities": caps, "details": {}},
+                                      request=httpx.Request("POST", "http://ollama" + path))
+            return await super().post(path, json, timeout)
+
+        async def get(self, path, timeout=None):
+            return httpx.Response(200, json={"models": [{"name": "qwen3:8b"}, {"name": "qwen2.5:latest"}]},
+                                  request=httpx.Request("GET", "http://ollama" + path))
+
+    provider = OllamaProvider(default_model="qwen3:8b", num_ctx=16384)
+    provider._client = client = Thinker()
+    await provider.complete([{"role": "user", "content": "hi"}], model="qwen3:8b")
+    await provider.complete([{"role": "user", "content": "hi"}], model="qwen2.5")
+    chats = [body for path, body in client.sent if path == "/api/chat"]
+    assert chats[0].get("think") is False, "qwen3 answers directly instead of thinking first"
+    assert "think" not in chats[1], "nothing sent to a model that doesn't think"
 
 
 async def test_a_model_that_doesnt_answer_isnt_asked_three_more_times():

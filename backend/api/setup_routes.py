@@ -46,6 +46,7 @@ class SaveRequest(BaseModel):
     base_url: str = ""
     weather_location: str = ""
     capabilities: str = "recommended"
+    web_filter: str = "light"           # light, standard or strict
 
 
 def _key_for(provider: str, given: str) -> str:
@@ -87,6 +88,7 @@ async def _state() -> Dict[str, Any]:
         "can_store_keys": not secrets.seal("probe").startswith(secrets.PLAIN),
         "tones": list(TONES),
         "presets": list(PRESETS),
+        "web_filter": (await store.get("web_filter", {}) or {}).get("level") or "light",
     }
 
 
@@ -134,6 +136,10 @@ async def setup_save(payload: SaveRequest, user: Dict[str, Any] = Depends(curren
         raise HTTPException(400, f"Tone must be one of {', '.join(TONES)}.")
     if payload.capabilities not in PRESETS:
         raise HTTPException(400, f"Capabilities must be one of {', '.join(PRESETS)}.")
+    from ..services import web_safety
+
+    if payload.web_filter not in web_safety.LEVELS:
+        raise HTTPException(400, "The web filter is light, standard or strict.")
 
     if provider and provider != "ollama":
         if payload.api_key.strip():
@@ -165,6 +171,9 @@ async def setup_save(payload: SaveRequest, user: Dict[str, Any] = Depends(curren
         "base_url": payload.base_url.strip(),
     }})
     await store.set("weather_location", (payload.weather_location or "").strip()[:80])
+    # How strict the web filter is: the owner's pick. "Nudify" sites are blocked at every level.
+    now_on = web_safety.set_enabled(web_safety.LEVELS[payload.web_filter])
+    await store.set("web_filter", {"on": now_on, "level": payload.web_filter})
 
     permissions = container.get("permissions")
     for key, enabled in _preset(payload.capabilities).items():

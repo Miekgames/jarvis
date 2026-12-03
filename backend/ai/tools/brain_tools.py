@@ -24,7 +24,11 @@ _CAPTURE: List[Tuple[str, "re.Pattern[str]"]] = [
     ("todo", re.compile(r"(?:to-?do|task)\s*[:\-]\s*(?P<text>.+)"
                         r"|(?:add|put)\s+(?P<text2>.+?)\s+(?:to|on)\s+my\s+(?:to-?do(?:\s+list)?|todos|list\s+of\s+things\s+to\s+do)"
                         r"|(?:don'?t\s+let\s+me\s+forget|make\s+sure\s+i)\s+(?:to\s+)?(?P<text3>.+)", re.I | re.S)),
-    ("todo_said", re.compile(r"i\s+(?:really\s+)?(?:need|have|got|gotta)\s+(?:to\s+)?(?P<text>(?!know\b|ask\b|understand\b|you\b|figure\s+out\s+what\b).+)", re.I | re.S)),
+    # "I need to email the landlord", "I have to call Sam", "gotta buy milk" --
+    # but not "I have a job interview..." or "I have a headache": "have" and
+    # "got" are only a to-do with "to".
+    ("todo_said", re.compile(r"i\s+(?:really\s+)?(?:need(?:\s+to)?|have\s+to|'ve\s+got\s+to|got\s+to|gotta)\s+"
+                             r"(?P<text>(?!know\b|ask\b|understand\b|you\b|figure\s+out\s+what\b).+)", re.I | re.S)),
     ("note", re.compile(r"(?:note|quick\s+note|write\s+(?:this\s+)?down|jot\s+(?:this\s+)?down|save\s+this(?:\s+note)?|"
                         r"make\s+a\s+note(?:\s+that)?|note\s+that|take\s+a\s+note)\s*[:\-,]?\s*(?P<text>.+)", re.I | re.S)),
 ]
@@ -36,7 +40,7 @@ _RECALL = re.compile(
     r"|ask\s+my\s+(?:brain|second\s+brain)\s*[:,]?\s*(?P<q4>.+)"
     r"|do\s+i\s+have\s+(?:any\s+)?notes?\s+(?:about|on)\s+(?P<q5>.+)"
     r"|when\s+did\s+i\s+(?:last\s+)?(?:say|mention|talk\s+about|note|write\s+about)\s+(?P<q6>.+)", re.I)
-_LOOPS = re.compile(r"what'?s\s+on\s+my\s+plate|what\s+(?:else\s+)?do\s+i\s+(?:have|need|still\s+(?:have|need))\s+to\s+do"
+_LOOPS = re.compile(r"(?:what'?s|what\s+is)\s+on\s+my\s+plate(?:\s+(?:for\s+)?(?:today|tonight|tomorrow|this\s+week))?|what\s+(?:else\s+)?do\s+i\s+(?:have|need|still\s+(?:have|need))\s+to\s+do"
                     r"(?:\s+today)?|(?:what\s+are\s+|show\s+(?:me\s+)?|list\s+)my\s+(?:open\s+loops|to-?dos?|todos|to-?do\s+list|tasks)", re.I)
 _DONE = re.compile(r"(?:i'?m\s+)?(?:done\s+with|finished|i\s+finished|i\s+did|i'?ve\s+done|completed|i\s+completed)\s+(?P<a>.+)"
                    r"|(?:mark|tick|check)\s+(?:off\s+)?(?P<b>.+?)\s+(?:as\s+)?(?:done|complete|finished)"

@@ -166,6 +166,11 @@ def register(registry: ToolRegistry) -> None:
         if url is None:
             return fail(f"“{address}” isn't a web address. Try “open example.com in your browser”, or "
                         f"“search for {address} in your browser”.")
+        from ...services.web import FILTERED
+        from ...services.web_safety import blocked_url
+
+        if blocked_url(url):
+            return fail(FILTERED)
         try:
             view = await browser.open(url)
         except Exception as exc:

@@ -73,13 +73,15 @@ export interface Utterance {
   telemetry?: import('../lib/api').Telemetry;
   /** Pictures with this message: sent by the owner, or shown by JARVIS. */
   photos?: { id: string; caption?: string; src?: string }[];
+  /** Buttons a tool offered with this answer ("Sign in to Spotify"). */
+  links?: { label: string; url: string }[];
   /** When it was saved, exactly as the server has it: where paging back starts. */
   createdAt?: string;
 }
 
 /** A message from /ai/timeline: what was said earlier, on screen or by voice. */
 interface PastMessage { id: string; conversation_id: string; role: string; text: string; created_at: string;
-                        photos?: { id: string; caption?: string }[] }
+                        photos?: { id: string; caption?: string }[]; links?: { label: string; url: string }[] }
 
 /** The answer the server kept for `asked` in a conversation, once it's there (or null after a few minutes). */
 async function savedReply(conversationId: string, asked: string, waitMs = 240_000): Promise<PastMessage | null> {
@@ -107,7 +109,8 @@ async function savedReply(conversationId: string, asked: string, waitMs = 240_00
 function fromPast(m: PastMessage): Utterance {
   return { id: m.id, role: m.role === 'assistant' ? 'jarvis' : 'user', text: m.text,
            ts: Date.parse(m.created_at) || 0, createdAt: m.created_at,
-           ...(m.photos?.length ? { photos: m.photos } : {}) };
+           ...(m.photos?.length ? { photos: m.photos } : {}),
+           ...(m.links?.length ? { links: m.links } : {}) };
 }
 
 export interface TaskRecord {
@@ -535,7 +538,8 @@ export const useStore = create<Store>((set, get) => ({
       const answer = await savedReply(conversationId, trimmed);
       if (answer) {
         patch((u) => ({ ...u, text: answer.text, streaming: false, error: false,
-                        ...(answer.photos?.length ? { photos: answer.photos } : {}) }));
+                        ...(answer.photos?.length ? { photos: answer.photos } : {}),
+                        ...(answer.links?.length ? { links: answer.links } : {}) }));
       } else {
         patch((u) => ({ ...u, streaming: false, error: true,
                         text: "The connection dropped and the answer hasn't come back here yet. When JARVIS finishes, " +
@@ -572,7 +576,9 @@ export const useStore = create<Store>((set, get) => ({
                 }
               }
               const photos = (event.photos ?? []) as { id: string; caption?: string }[];
-              return { ...u, tools, ...(photos.length ? { photos: [...(u.photos ?? []), ...photos] } : {}) };
+              const links = event.links ?? [];
+              return { ...u, tools, ...(photos.length ? { photos: [...(u.photos ?? []), ...photos] } : {}),
+                       ...(links.length ? { links: [...(u.links ?? []), ...links].slice(0, 3) } : {}) };
             });
             set({ state: 'thinking' });
             break;
@@ -580,7 +586,8 @@ export const useStore = create<Store>((set, get) => ({
             finished = true;
             patch((u) => ({ ...u, text: event.text || u.text, streaming: false,
                             telemetry: event.telemetry ?? u.telemetry,
-                            ...(event.photos?.length ? { photos: [...(u.photos ?? []), ...event.photos] } : {}) }));
+                            ...(event.photos?.length ? { photos: [...(u.photos ?? []), ...event.photos] } : {}),
+                            ...(event.links?.length ? { links: event.links } : {}) }));
             set({ conversationId: event.conversation_id ?? get().conversationId });
             break;
           case 'error':

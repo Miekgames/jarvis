@@ -131,8 +131,9 @@ async def test_a_call_dms_a_link_then_speaks_when_you_join(bridge):
     member = SimpleNamespace(id=OWNER)
     await bridge.calls.on_voice_state(member, _state(None), _state(bridge.test.channel))
     assert bridge.calls.active and bridge.test.channel.joined is not None
-    assert bridge.test.tts.said[0].startswith("Hi, it's JARVIS. The oven's done. ")
-    assert bridge.test.channel.joined.played == 1
+    # Said in pieces now (the first one starts playing sooner).
+    assert " ".join(bridge.test.tts.said).startswith("Hi, it's JARVIS. The oven's done. ")
+    assert bridge.test.channel.joined.played == len(bridge.test.tts.said)
     await bridge.calls.hang_up()
 
 
@@ -150,7 +151,7 @@ async def test_already_in_voice_means_joining_at_once(bridge):
     for _ in range(5):
         await asyncio.sleep(0)
     assert bridge.calls.active and bridge.test.dm.sent == []
-    assert bridge.test.tts.said[0].startswith("Hi, it's JARVIS. Type to me")
+    assert " ".join(bridge.test.tts.said).startswith("Hi, it's JARVIS. Type to me")
     await bridge.calls.hang_up()
 
 
@@ -261,8 +262,9 @@ class Chat:
     async def ensure_conversation(self, conversation_id=None):
         return conversation_id or "conv_dm"
 
-    async def chat(self, text, conversation_id=None, source="text"):
+    async def chat(self, text, conversation_id=None, source="text", extra_context=""):
         self.asked.append((text, source))
+        self.context = extra_context
         yield {"type": "final", "text": "Checked off eggs. 2 left on **Grocery list**."}
 
 
@@ -274,10 +276,11 @@ async def test_talking_in_the_call_is_heard_answered_and_kept(bridge):
     voice = bridge.test.channel.joined
     assert voice.deafened is False, "listening, so not deafened"
     assert bridge.calls.listener is not None and voice.listeners, "the call's audio comes to the listener"
-    assert "Just talk" in hearing.said[0]
+    assert "Just talk" in " ".join(hearing.said)
 
     await bridge.calls._heard("check off eggs")
     assert bridge.orchestrator.asked == [("check off eggs", "discord-call")]
+    assert "voice call" in bridge.orchestrator.context, "told to answer briefly, out loud"
     assert hearing.said[-1] == "Checked off eggs. 2 left on Grocery list."
     assert any("check off eggs" in m and "Checked off eggs" in m for m in bridge.test.dm.sent)
 

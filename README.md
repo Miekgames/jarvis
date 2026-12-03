@@ -296,6 +296,41 @@ off in Permissions says which switch turns it on.
   network or Tailscale) and add it to your home screen: it opens full screen
   with its own icon, like an app. The layout fits a phone, with the clock
   beside the menu and replies easy to read over the core.
+  - **Notifications on the phone:** over https, Settings → Notifications →
+    "On this device" turns on push notifications, so reminders and finished
+    work reach the phone even with JARVIS closed. A reply that finishes while
+    the phone was asleep is waiting when you come back.
+- **Several things at once:** "look up the best gaming PCs under $2,000, then
+  email the results to Sam" is done one step at a time. A step that names a
+  command (send an email, set a reminder) only counts as done if it really
+  ran; if it didn't, the reply says "Not done: …" and why, and never claims it.
+- **Wishes, not just orders:** "it's annoying having to open Discord every
+  time" gets one offer of something JARVIS can really set up for you, and a
+  yes does it.
+- **Doing a job in another app:** "in Notepad, write a shopping list and save
+  it". JARVIS reads the window, does one step, reads it again to check, and
+  carries on until the window shows it's done. Every click and keypress goes
+  through the "Use other apps for you" permission, anything that deletes,
+  sends or buys asks first, and password fields are never typed into.
+- **"What went wrong lately?":** failed requests, tool errors, times you
+  corrected JARVIS, and what would fix each, from your own conversations.
+- **Workout mode:** "it's time to work out" starts your workout list, says the
+  first exercise and what you did last time, and "10 at 50" or "chest press 3
+  sets of 10" logs a set by voice (with personal bests). "What's next?",
+  "skip leg curl", "rest 90 seconds", "how's my bench press going?" and "done
+  working out" all work. "Reset my workout list every Wednesday and Friday"
+  unticks it on gym mornings. "Split my workout into leg day, arm day, chest
+  and back, and add some more" makes a list per day by muscle group, with a
+  few new exercises, and workouts then go through the days in turn.
+- **Spotify (optional):** with your own free Spotify app's Client ID
+  ("connect Spotify" explains it, and the sign-in is a button), workouts start
+  your workout playlist on your phone and "skip this song" skips. Starting
+  music from an app needs Spotify Premium.
+- **A web filter:** adult sites never come back from a search, a page read or
+  JARVIS's own browser. You pick how strict at setup: Light (adult sites),
+  Standard (also gore and weapons shops) or Strict (also gambling); "make the
+  filter strict" changes it, and making it less strict asks first. Your email
+  address and phone number are taken out of anything sent to a search engine.
 - **Skill colours:** each skill has its own colour, and the screen fades to it
   while the skill is in use: orange while researching, green for reminders.
   Ordinary replies keep the theme's own blue and violet. "Stop changing

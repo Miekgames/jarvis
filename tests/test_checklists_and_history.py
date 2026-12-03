@@ -108,7 +108,7 @@ async def test_show_answers_in_words_too(fake):
 
 
 async def test_deleting_a_list_is_risky_and_asks(registry, fake):
-    assert registry.get("delete_checklist").risk == "medium"
+    assert registry.get("delete_checklist").risk == "high"      # the policy asks for high, not medium
 
 
 def test_describe():

@@ -102,6 +102,10 @@ class AutonomyService:
         return session.status()
 
     async def _run(self, runner: Runner) -> None:
+        # The local coder gives way to the owner when they're talking to JARVIS.
+        from ..core.background import mark_background
+
+        mark_background()
         try:
             await runner.run()
         except asyncio.CancelledError:

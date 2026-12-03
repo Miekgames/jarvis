@@ -56,6 +56,110 @@ _UNDOING_WORDS = re.compile(
     r"\b(?:delete|remove|get\s+rid|cancel|stop|quit|forget|clear|erase|drop|trash|unpair|shut|turn\s+(?:it\s+)?off|"
     r"switch\s+off|close|kill|end|hang\s+up|reset|uncheck|untick|undo|discard|pause|enough|no\s+more|don'?t)\b", re.I)
 
+# Commands that start, send or make something run only when the owner's own
+# words ask for that kind of thing. "Give me a quick 20 minute upper body
+# workout" started a Claude Code project; "write a short happy birthday text
+# for my mom" became a grocery checklist; "why does my phone battery drain
+# faster in the cold?" got the weather on Mount Cold.
+_ASKS_FOR = {
+    "start_project": r"\b(?:build|make|create|code|program|develop|work\s+on|finish|fix)\b.*\b(?:app|apps|website|site|"
+                     r"web\s*page|game|bot|program|script|tool|tracker|extension|project|dashboard|calculator|"
+                     r"clone|api|server|plugin)\b",
+    "start_away_work": r"\b(?:away|while\s+i'?m|gone|out)\b",
+    "build_automation": r"\b(?:when|whenever|every\s+time|each\s+time|automat\w*|if\s+i)\b",
+    "create_schedule": r"\b(?:every|each|daily|weekly|hourly|monthly|weekday|weekend|morning|evening|night)\b",
+    "start_loop": r"\b(?:every|each|hourly|keep|repeat\w*|until|loop)\b",
+    "watch_topic": r"\b(?:every|each|daily|weekly|watch|keep\s+an\s+eye|track|follow)\b",
+    "deep_research": r"\b(?:research|look\s+into|dig\s+into|find\s+out|investigate|study)\b",
+    "research_topic": r"\b(?:research|look\s+into|dig\s+into|find\s+out|investigate|study)\b",
+    # "Help me write an email to my boss" is drafting, not sending.
+    # Working another app takes words that ask for something to be done in it.
+    "use_app": r"\b(?:click|press|type|fill(?:\s+in)?|put|enter|write|select|choose|save|work\s+out|go\s+to|tick)\b"
+               r".*\b(?:in|on|into|using)\s+(?:my\s+|the\s+)?[\w.&'+-]{2,}"
+               r"|^\s*(?:please\s+)?(?:in|on|using)\s+(?:my\s+|the\s+)?[\w.&'+-]+(?:\s+[\w.&'+-]+){0,3},?\s+(?:please\s+)?"
+               r"(?:click|press|type|fill(?:\s+in)?|put|enter|write|select|choose|save|work\s+out|go\s+to|tick)\b"
+               r"|\buse\s+(?:my\s+|the\s+)?(?:[\w.&'+-]+\s+){0,3}[\w.&'+-]{2,}\s+to\b",
+    # A fact about a thing, not advice: "what should I pack for Chicago?" went to
+    # Wikipedia, which had no article, and that was the whole answer.
+    "wikipedia_lookup": r"\b(?:tell\s+me\s+about|who\s+(?:is|was|were|are)|what\s+(?:is|was|are|were)\b|what's\s+(?:a|an|the)\b"
+                        r"|wiki(?:pedia)?|history\s+of|when\s+(?:was|did|were)\b|where\s+(?:is|was)\b"
+                        r"|how\s+(?:tall|old|big|far|long|many|much|deep|high)\b|look\s+up)",
+    # "...once you're done, email the results to sam@...": not only at the start.
+    "send_email": r"\b(?:send|reply|respond|forward)\b|^email\s+(?!about\b)"
+                  r"|\be-?mail\s+(?:it|them|this|that|these|those|me|him|her|us|the\s+\w+)\b(?=[^.?!\n]{0,80}\bto\b)"
+                  r"|\be-?mail\b[^.?!\n]{0,80}\bto\s+[\w.+-]+@",
+    "send_mail_reply": r"\b(?:send|reply|respond)\b",
+    "discord_call": r"\b(?:call|ring|phone)\b",
+    "make_checklist": r"\b(?:list|checklist|check\s*list)\b",
+    "add_to_checklist": r"\b(?:list|checklist|check\s*list|groceries|grocery)\b",
+    "set_mode": r"\bmode\b",
+    "power_control": r"\b(?:shut\s*down|restart|reboot|sleep|hibernate|log\s*off|lock)\b",
+    "mail_replies_waiting": r"\b(?:repl(?:y|ies)|email|mail|drafts?)\b",
+    "weather": r"\b(?:weather|rain\w*|snow\w*|sunny|forecast|temperature|umbrella|jacket|coat|hot|warm|degrees|"
+               r"windy|storm\w*|cold\s+(?:out|outside|today|tomorrow))\b",
+    "define_word": r"\b(?:define|definition|meaning|mean)\b",
+    "send_file_to_device": r"\b(?:send|share)\b",
+    "discord_send_project": r"\b(?:send|share)\b",
+    # Read-only, but a wrong answer: "how long should i rest between sets" got
+    # the goals; "should i stretch before or after lifting", "what to do next".
+    "what_should_i_do_next": r"\b(?:what\s+(?:should|do)\s+i\s+do|do\s+next|next\s+thing|now\s+what|supposed\s+to\s+do)\b",
+    "plan_my_day": r"\bplan\s+(?:out\s+)?(?:my|the)\s+(?:day|morning|afternoon|evening|week)\b|\bmy\s+day\b",
+    "life_goals": r"\bgoals?\b",
+    "goal_progress": r"\bgoals?\b",
+    "set_life_goal": r"\b(?:goal|aim|want\s+to|wanna|trying\s+to|plan\s+to|by\s+(?:next|the\s+end|summer|winter|"
+                     r"spring|fall|january|february|march|april|may|june|july|august|september|october|november|"
+                     r"december|\d))\b",
+    # Progress is something done or a number, not "how's it coming along?".
+    "goal_checkin": r"\d|\b(?:did|done|finished|completed|saved|ran|read|lost|another|more|reached|put|added|paid)\b",
+    "ask_brain": r"\b(?:did\s+i|i\s+said|i\s+told|i\s+wrote|i\s+noted|my\s+notes?|second\s+brain|my\s+brain|remember\s+when)\b",
+    "system_status": r"\b(?:pc|computer|cpu|ram|memory|disk|drive|gpu|laptop|machine|system|fans?|temps?|"
+                     r"temperature|slow|lag\w*|usage)\b",
+    "calendar_view": r"\b(?:calendar|schedule|meetings?|appointments?|events?|busy|free|on\s+(?:today|tomorrow|"
+                     r"monday|tuesday|wednesday|thursday|friday|saturday|sunday))\b",
+    # A workout starts, music plays and Spotify connects only when asked.
+    # Starting one, not asking for one: "give me a 20 minute upper body workout" is advice.
+    "start_workout": r"\b(?:time\s+to\s+(?:work\s*out|lift|train|exercise|hit\s+the\s+gym)|start\s+(?:my\s+|a\s+|the\s+)?"
+                     r"(?:workout|gym\s+session|training\s+session|session)|let'?s\s+(?:work\s*out|lift|train|go\s+to\s+the\s+gym)"
+                     r"|i'?m\s+(?:at\s+the\s+gym|working\s+out|about\s+to\s+work\s*out|going\s+to\s+work\s*out)"
+                     r"|begin\s+(?:my\s+)?workout|workout\s+mode|gym\s+time"
+                     r"|(?:it'?s|today\s+is|start|let'?s\s+do)\s+(?:my\s+)?\w+(?:\s+body)?\s+day)\b",
+    "split_workout": r"\b(?:split|divide|break\s+up|separate|organi[sz]e|sort)\b.*\b(?:workout|routine|exercises|"
+                     r"lifts|training)\b|\b(?:workout|routine)\b.*\b(?:split|days?)\b",
+    "set_workout_playlist": r"\b(?:my\s+(?:workout|gym|lifting)\s+playlist\s+is|(?:use|set|make)\b.*\b(?:as|for)\s+(?:my\s+)?"
+                            r"(?:workout|gym)\s+(?:playlist|music)|(?:workout|gym)\s+playlist\s+(?:to|should\s+be))",
+    "rest_timer": r"\b(?:rest|break)\s+(?:for\s+)?\d+|\brest\s+timer\b|\b(?:start|set)\s+(?:a\s+|my\s+)?rest\b"
+                  r"|\btime\s+my\s+rest\b|\b\d+\s*(?:s|sec|secs|seconds|minutes?|mins?)\s+(?:of\s+)?rest\b",
+    # Playing, pausing, skipping -- "kill spotify" closes the app instead.
+    "spotify_control": r"^(?!.*\b(?:kill|close|quit|exit|shut)\b).*\bspotify\b",
+    # One of JARVIS's own jobs: "kill spotify" is an app to close, not a task to stop.
+    "stop_task": r"\b(?:tasks?|research\w*|project|build\w*|jobs?|background|running|download\w*|that\s+one"
+                 r"|the\s+[\w ]{1,30}?\s+one|it|that|this)\b",
+    "what_went_wrong": r"\b(?:went\s+wrong|go(?:ne)?\s+wrong|mistakes?|errors?\s+(?:have\s+you|did\s+you|lately)"
+                       r"|fail(?:ed|ures?)\s+(?:lately|this\s+week|recently)|mess(?:ed)?\s+up|screw(?:ed)?\s+up"
+                       r"|what\s+did\s+you\s+get\s+wrong|self[- ]review)\b",
+    "spotify_play": r"\b(?:play|put\s+on|start)\b",
+    "connect_spotify": r"\bspotify\b",
+    "auto_reset_checklist": r"\b(?:reset|untick|uncheck|clear)\w*\b",
+    "log_set": r"\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty)\b",
+    # "Translate good morning into spanish" isn't the morning brief.
+    "brain_brief": r"^(?:hey\s+)?(?:jarvis[,\s]+)?(?:good\s+(?:morning|night|evening)|morning|night)\b|\bbrief(?:ing)?\b|"
+                   r"\bwrap[\s-]?up\b|\b(?:weekly\s+)?review\b|\bjournal\b|\bsummar\w+\s+(?:my|the)\s+(?:day|week)\b",
+    # "How do I fix a squeaky door" is a question, not "what do you know about Sam?".
+    "knowledge_about": r"\b(?:know\s+about|knowledge|connected|connection|linked|related\s+to|who\s+is\s+\w+\s+to\s+me)\b",
+    "how_long_until": r"\b(?:until|till|til|days?\s+(?:to|left|before)|countdown|how\s+(?:long|many\s+\w+)\s+(?:until|till|before|to))\b",
+}
+_ASKS_FOR = {tool: re.compile(pattern, re.I) for tool, pattern in _ASKS_FOR.items()}
+
+
+def asked_for(tool: str, said: str) -> bool:
+    """A command that starts, sends or makes something only when their words ask for it."""
+    # "Kill spotify" opened it: opening never comes from words about closing.
+    if tool in ("launch_app", "chrome_open", "browser_open") and _UNDOING_WORDS.search(said or ""):
+        return False
+    pattern = _ASKS_FOR.get(tool)
+    return pattern is None or bool(pattern.search(said or ""))
+
+
 _UNDONE = re.compile(r"\bun(?:check|tick|mark|do)\w*|\bnot\s+(?:done|finished)|\bdidn'?t\b|\bhaven'?t\b|\bundone\b",
                      re.I)
 
@@ -66,9 +170,15 @@ PROMPT = """JARVIS's commands. Each has one way to say it, then its tool in brac
 
 Someone said: "{said}"
 
-Which command do they mean? Reply with JSON:
-{{"tool": "<the tool name from the brackets>", "say": "<their request, worded like that command's example but with their own details, never the example's>"}}
-Reply {{"tool": ""}} if it's small talk, a reply to something JARVIS asked, or none of these commands fits."""
+Is it one of these commands? Only if that command does exactly what they asked.
+Questions and requests about their own things -- their PC, apps, music, lists, plate, notes, goals,
+reminders, calendar, email, the weather, the time somewhere -- are commands.
+Reply {{"tool": ""}} -- JARVIS answers it itself -- for general knowledge, an explanation, advice, ideas,
+a plan for a day out, a workout, a recipe, something to write (a message, a text, an email to draft), a joke,
+a story, maths in words, or an opinion. Also for small talk, a reply to something JARVIS asked, or when no
+command fits.
+Otherwise reply with JSON:
+{{"tool": "<the tool name from the brackets>", "say": "<their request, worded like that command's example but with their own details, never the example's>"}}"""
 
 ARGS_SYSTEM = "You fill in the details of one JARVIS command from what someone said. Reply with JSON only."
 
@@ -152,6 +262,9 @@ async def understand(ask, registry: Any, said: str) -> Optional[Tuple[str, str]]
         return None
     if not allowed(tool, said):
         logger.info("not taking %r as %s: nothing in it says to stop or remove anything", said[:80], tool)
+        return None
+    if not asked_for(tool, said):
+        logger.info("not taking %r as %s: their words don't ask for that", said[:80], tool)
         return None
     reworded = " ".join(str(data.get("say") or "").split())
     if borrowed(reworded, said, [say for say, t in menu if t == tool], [say for say, t in menu if t != tool]):

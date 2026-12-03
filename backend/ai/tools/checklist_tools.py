@@ -15,10 +15,59 @@ from ...services.checklists import describe, split_items, tidy_title
 from .registry import ToolRegistry, fail, ok
 
 _LIST = r"(?:check\s*list|list)"
+
+# -- resetting by itself on chosen days --------------------------------------------
+_DAY_NAMES = (("sunday", "sun"), ("monday", "mon"), ("tuesday", "tues", "tue"), ("wednesday", "weds", "wed"),
+              ("thursday", "thurs", "thur", "thu"), ("friday", "fri"), ("saturday", "sat"))
+_DAY_WORD = re.compile(r"\b(" + "|".join(n for names in _DAY_NAMES for n in names) + r")s?\b", re.I)
+_SHORT = ("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
+
+
+def days_of(text: str) -> List[int]:
+    """Days of the week said in words, as cron numbers (Sunday = 0)."""
+    said = (text or "").lower()
+    if re.search(r"\bevery\s*day\b|\bdaily\b", said):
+        return list(range(7))
+    found = set()
+    if re.search(r"\bweekdays?\b", said):
+        found |= {1, 2, 3, 4, 5}
+    if re.search(r"\bweekends?\b", said):
+        found |= {0, 6}
+    for word in _DAY_WORD.findall(said):
+        found |= {n for n, names in enumerate(_DAY_NAMES) if word.lower() in names}
+    return sorted(found)
+
+
+def time_of(text: str) -> Optional[Tuple[int, int]]:
+    """"at 6", "at 6:30am", "at 7pm" -> (hour, minute); "morning" -> 5:00."""
+    m = re.search(r"\bat\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b", text or "", re.I)
+    if m:
+        hour, minute = int(m.group(1)) % 24, int(m.group(2) or 0)
+        if (m.group(3) or "").lower() == "pm" and hour < 12:
+            hour += 12
+        if (m.group(3) or "").lower() == "am" and hour == 12:
+            hour = 0
+        return hour, minute
+    return None
+
+
+def nice_days(days: List[int]) -> str:
+    if days == list(range(7)):
+        return "every day"
+    if days == [1, 2, 3, 4, 5]:
+        return "every weekday"
+    names = [_SHORT[d] for d in days]
+    return "every " + (", ".join(names[:-1]) + " and " + names[-1] if len(names) > 1 else names[0])
 # "Check this off my workout": which one isn't said, so JARVIS asks.
 PRONOUNS = ("it", "that", "this", "them", "these", "those", "one", "this one", "that one")
 WHICH_ONE = "Which one? Still to do on **"
 _SAID: List[Tuple[str, "re.Pattern[str]"]] = [
+    # "Reset my workout list every Monday, Wednesday and Friday (morning / at 6)".
+    ("auto_reset", re.compile(rf"(?:auto[\s-]?reset|reset|untick|uncheck|clear)\s+(?:my|the)\s+(?P<name>.+?)"
+                              rf"(?:\s*{_LIST})?\s+(?:every|each|on)\s+(?P<days>.+)", re.I)),
+    ("auto_reset_stop", re.compile(rf"(?:stop|don'?t|quit|no\s+more)\s+(?:auto[\s-]?)?(?:resetting|reset|unticking)\s+"
+                                   rf"(?:my|the)\s+(?P<name>.+?)(?:\s*{_LIST})?(?:\s+by\s+itself|\s+automatically)?", re.I)),
+    ("auto_reset_show", re.compile(rf"when\s+(?:does|will)\s+(?:my|the)\s+(?P<name>.+?)(?:\s*{_LIST})?\s+reset(?:\s+itself)?", re.I)),
     ("show_all", re.compile(r"(?:show|open|pull\s+up|bring\s+up|see)\s+(?:me\s+)?(?:all\s+)?(?:of\s+)?(?:my|the)\s+"
                             r"(?:check\s*lists|lists)|(?:my\s+)?check\s*lists|what\s+(?:check\s*lists|lists)\s+do\s+i\s+have", re.I)),
     ("show", re.compile(rf"(?:show|open|pull\s+up|bring\s+up|read)\s+(?:me\s+)?(?:my|the)\s+(?P<name>.+?)\s+{_LIST}"
@@ -70,6 +119,15 @@ def checklist_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
             continue
         group = m.groupdict()
         name = (group.get("name") or group.get("name2") or group.get("name3") or group.get("name4") or "").strip()
+        if action == "auto_reset":
+            days = group.get("days") or ""
+            if not days_of(days):
+                continue                         # "reset my workout list on my phone": not days
+            return "auto_reset_checklist", {"checklist": name, "days": days, "at": days}
+        if action == "auto_reset_stop":
+            return "auto_reset_checklist", {"checklist": name, "stop": True}
+        if action == "auto_reset_show":
+            return "auto_reset_checklist", {"checklist": name}
         if action == "show_all":
             return "show_checklists", {}
         if action == "show":
@@ -280,6 +338,59 @@ def register(registry: ToolRegistry) -> None:
         return ok({"removed": found["text"]}, f"Took {found['text']} off **{chosen['title']}**.")
 
     @registry.add(
+        "auto_reset_checklist",
+        "Untick a checklist by itself on chosen days, in the morning: 'reset my workout list every Monday, "
+        "Wednesday and Friday', 'auto reset my workout on weekdays at 6am'. With no days, says when it "
+        "resets; stop=true stops it.",
+        {"type": "object", "properties": {
+            "checklist": {"type": "string"},
+            "days": {"type": "string", "description": "The days, in the owner's words"},
+            "at": {"type": "string", "description": "A time, in the owner's words (default 5am)"},
+            "stop": {"type": "boolean"},
+        }},
+        permission="tasks.create",
+        category="checklist reset auto automatic untick days morning gym workout schedule every",
+    )
+    async def auto_reset_checklist(ctx, checklist: str = "", days: str = "", at: str = "", stop: bool = False):
+        service, scheduler = service_of(ctx), ctx.get("scheduler")
+        if service is None or scheduler is None:
+            return fail("Checklists can't reset by themselves here.")
+        chosen, why = await _which(service, checklist)
+        if chosen is None:
+            return fail(why)
+        name = f"Checklist reset: {chosen['title']}"
+        existing = [s for s in await scheduler.list() if s.get("name") == name]
+        if stop:
+            for schedule in existing:
+                await scheduler.delete(schedule["id"])
+            return ok({"checklist": chosen["title"]},
+                      f"**{chosen['title']}** won't reset by itself any more." if existing
+                      else f"**{chosen['title']}** wasn't resetting by itself.")
+        wanted = days_of(days)
+        if not wanted:
+            if not existing:
+                return ok({"checklist": chosen["title"]},
+                          f"**{chosen['title']}** doesn't reset by itself. Say “reset my {chosen['title'].lower()} "
+                          f"list every Monday, Wednesday and Friday” to make it.")
+            parts = (existing[0].get("cron") or "").split()
+            said = existing[0].get("cron", "")
+            if len(parts) == 5 and parts[0].isdigit() and parts[1].isdigit():
+                said = (f"{nice_days(sorted(int(d) for d in parts[4].split(',') if d.isdigit()))} "
+                        f"at {int(parts[1]):02d}:{int(parts[0]):02d}")
+            return ok(existing[0], f"**{chosen['title']}** resets by itself {said}.")
+        hour, minute = time_of(at or days) or (5, 0)
+        for schedule in existing:                      # the new days replace the old ones
+            await scheduler.delete(schedule["id"])
+        await scheduler.create(
+            name=name, kind="cron", cron=f"{minute} {hour} * * {','.join(str(d) for d in wanted)}",
+            action={"kind": "run_tool", "tool": "reset_checklist",
+                    "arguments": {"checklist": chosen["title"], "mode": "uncheck"}})
+        when = f"{nice_days(wanted)} at {hour:02d}:{minute:02d}"
+        return ok({"checklist": chosen["title"], "days": wanted, "hour": hour, "minute": minute},
+                  f"**{chosen['title']}** will untick itself {when}. Say “stop auto resetting my "
+                  f"{chosen['title'].lower()} list” to stop it.")
+
+    @registry.add(
         "reset_checklist",
         "Untick everything on a checklist so it can be used again ('reset my workout list'), or "
         "remove the ticked items ('clear the checked ones from my grocery list').",
@@ -307,7 +418,7 @@ def register(registry: ToolRegistry) -> None:
         "delete_checklist",
         "Delete a whole checklist: 'delete my packing list'. Asks first.",
         {"type": "object", "properties": {"checklist": {"type": "string"}}, "required": ["checklist"]},
-        risk="medium",
+        risk="high",                   # asks, as it says
         confirm_summary=lambda args: f"Delete the checklist “{args.get('checklist', '')}” and everything on it",
         category="checklist list delete remove",
     )

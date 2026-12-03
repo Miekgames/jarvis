@@ -34,6 +34,25 @@ class NotificationService:
         self.attention = None
         self.held: List[Dict[str, Any]] = []
         self._held_because = ""
+        # Set by the container: async (record) -> None, sending it to the phone
+        # (web push). Called exactly when a notification is delivered here.
+        self.push = None
+        self._pushing: set = set()
+
+    def _to_phone(self, record: Dict[str, Any]) -> None:
+        if self.push is None:
+            return
+        import asyncio
+
+        async def send():
+            try:
+                await self.push(record)
+            except Exception:
+                logger.debug("couldn't send the notification to the phone", exc_info=True)
+
+        task = asyncio.ensure_future(send())
+        self._pushing.add(task)
+        task.add_done_callback(self._pushing.discard)
 
     # ------------------------------------------------------------------
     async def create(
@@ -61,6 +80,7 @@ class NotificationService:
                 logger.info("notification '%s' waits: the owner is %s", title, busy)
                 return {**record, "held": busy}
             bus.publish(Events.NOTIFICATION, record, source="notifications")
+            self._to_phone(record)
         else:
             logger.info("notification '%s' held back by the current mode's rules", title)
         return record
@@ -101,6 +121,10 @@ class NotificationService:
                         source="notifications")
         titles = "; ".join(r["title"] for r in waiting[:6]) + ("…" if len(waiting) > 6 else "")
         digest = {"count": len(waiting), "because": because, "titles": titles}
+        if waiting:
+            # One push for the catch-up, not one per notification.
+            self._to_phone({"title": f"{len(waiting)} notification(s) while you were {because}", "body": titles,
+                            "priority": "normal"})
         bus.publish("notifications.caught_up", digest, source="notifications")
         logger.info("released %d held notification(s) after %s", len(waiting), because)
         return digest

@@ -157,6 +157,8 @@ def register(registry: ToolRegistry) -> None:
         "discord_unpair",
         "Unpair every Discord account from JARVIS's bot: 'unpair Discord'.",
         {"type": "object", "properties": {}},
+        risk="high",
+        confirm_summary=lambda a: "Unpair every Discord account from JARVIS's bot? It won't answer anyone until you pair again.",
         category="discord bot unpair unlink forget",
     )
     async def discord_unpair(ctx):

@@ -42,7 +42,20 @@ def address_of(text: str) -> Optional[str]:
 
 
 def search_url(words: str) -> str:
-    return "https://duckduckgo.com/?q=" + quote_plus(words)
+    # kp=1: DuckDuckGo's strict safe search.
+    return "https://duckduckgo.com/?kp=1&q=" + quote_plus(words)
+
+
+def _refuse_blocked(route) -> None:
+    """JARVIS's content filter, in its own browser: adult and 'nudify' sites don't load,
+    whether opened, clicked, or redirected to."""
+    from ..services.web_safety import blocked_url
+
+    if blocked_url(route.request.url):
+        logger.info("web filter: the browser refused a blocked site")
+        route.abort("blockedbyclient")
+    else:
+        route.continue_()
 
 
 class OwnBrowser:
@@ -90,6 +103,9 @@ class OwnBrowser:
         self._context = self._pw.chromium.launch_persistent_context(
             str(self.profile), headless=False, no_viewport=True, accept_downloads=False,
             args=["--start-maximized", "--no-first-run", "--no-default-browser-check"])
+        from ..services.web_safety import HOST_PATTERN
+
+        self._context.route(HOST_PATTERN, _refuse_blocked)
         pages = self._context.pages
         self._page = pages[0] if pages else self._context.new_page()
         return self._page

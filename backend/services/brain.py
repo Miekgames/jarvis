@@ -105,10 +105,16 @@ class Brain:
         from ..scheduler.phrases import parse
 
         due, reminder = "", None
-        when = parse(text)
+        # "...tomorrow at 10, remind me at 8 to iron my shirt": the reminder is
+        # at 8, not at the first time in the sentence.
+        asked = re.search(r"\bremind\s+me\s+(?P<when>(?:at|on|in|by|tomorrow|tonight|this|next)\b.*)", text, re.I)
+        when_text = asked.group("when") if asked else text
+        when = parse(when_text)
+        if when is None and asked:
+            when_text, when = text, parse(text)
         if when is not None and when.kind == "once" and when.run_at is not None and self.reminders is not None:
             try:
-                reminder = await self.reminders.add(text, text)
+                reminder = await self.reminders.add(text, when_text)
                 due = when.run_at.astimezone().isoformat(timespec="minutes")
             except Exception:
                 logger.debug("no reminder for the loop", exc_info=True)

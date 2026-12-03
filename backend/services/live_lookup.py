@@ -78,6 +78,10 @@ def needs_live_lookup(message: str) -> bool:
 
 def search_query(message: str) -> str:
     """Turn the question into the words a search wants."""
+    from .web_safety import clean_query
+
+    # Before the punctuation goes: an email address must still look like one.
+    message = clean_query(message or "")
     text = _ASKING.sub("", (message or "").strip())
     # "who won the Lakers game last night" -> "Lakers game last night score"
     if re.search(r"\bwho\s+won\b", text, re.I):

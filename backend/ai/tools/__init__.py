@@ -13,7 +13,6 @@ def build_registry(services: Dict[str, Any]) -> ToolRegistry:
         autonomy_tools,
         business_tools,
         checklist_tools,
-        project_tools,
         countdown_tools,
         discord_tools,
         reminder_tools,
@@ -29,6 +28,8 @@ def build_registry(services: Dict[str, Any]) -> ToolRegistry:
         personal_tools,
         project_tools,
         app_tools,
+        operate_tools,
+        review_tools,
         screen_tools,
         knowledge_tools,
         builder_tools,
@@ -38,6 +39,7 @@ def build_registry(services: Dict[str, Any]) -> ToolRegistry:
         mail_assistant_tools,
         photo_tools,
         brain_tools,
+        workout_tools,
         selfedit_tools,
         skill_tools,
         system_tools,
@@ -52,7 +54,7 @@ def build_registry(services: Dict[str, Any]) -> ToolRegistry:
                    workspace_tools, business_tools, autonomy_tools, skill_tools,
                    document_tools, email_tools, countdown_tools, reminder_tools, ui_tools, control_tools, everyday_tools,
                    discord_tools, checklist_tools, project_tools,
-                   app_tools, screen_tools, knowledge_tools, builder_tools, browser_tools,
-                   system_extra_tools, loop_tools, mail_assistant_tools, photo_tools, brain_tools):
+                   app_tools, operate_tools, review_tools, screen_tools, knowledge_tools, builder_tools, browser_tools,
+                   system_extra_tools, loop_tools, mail_assistant_tools, photo_tools, brain_tools, workout_tools):
         module.register(registry)
     return registry
