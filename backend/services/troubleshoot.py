@@ -65,10 +65,12 @@ def _processes(name: str) -> List[Any]:
 async def recent_crashes(name: str = "", days: int = 7, limit: int = 10) -> List[Dict[str, Any]]:
     """Application crashes (event 1000) and hangs (1002) from Windows' log, newest first."""
     seconds = max(1, int(days)) * 86400 * 1000
+    # In @( … ): with no crashes on record (the usual case) Get-WinEvent ends in an error even when
+    # told to be quiet, and "no crashes" was logged as "PowerShell failed" each time an app closed.
     script = (
-        "Get-WinEvent -FilterXml \"<QueryList><Query Id='0' Path='Application'><Select Path='Application'>"
+        "@(Get-WinEvent -FilterXml \"<QueryList><Query Id='0' Path='Application'><Select Path='Application'>"
         f"*[System[(EventID=1000 or EventID=1002) and TimeCreated[timediff(@SystemTime) &lt;= {seconds}]]]"
-        "</Select></Query></QueryList>\" -MaxEvents 200 -ErrorAction SilentlyContinue | ForEach-Object { "
+        "</Select></Query></QueryList>\" -MaxEvents 200 -ErrorAction SilentlyContinue) | ForEach-Object { "
         "[pscustomobject]@{ when = $_.TimeCreated.ToString('o'); kind = $(if ($_.Id -eq 1002) {'stopped responding'} "
         "else {'crashed'}); app = [string]$_.Properties[0].Value; detail = ($_.Message -split \"`n\")[0] } }")
     try:

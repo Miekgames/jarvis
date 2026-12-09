@@ -715,6 +715,9 @@ a { color: var(--accent); }
   transition: all 200ms ease;
 }
 .btn:hover { border-color: rgba(120, 180, 220, 0.3); color: var(--ink); }
+/* A button that can't be used yet looks it (it used to look the same as one that can). */
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.btn:disabled:hover { border-color: var(--surface-line); color: var(--ink-soft); }
 .btn--primary { background: rgba(90, 210, 255, 0.14); border-color: rgba(90, 210, 255, 0.4); color: var(--accent); }
 .btn--primary:hover { background: rgba(90, 210, 255, 0.24); }
 .btn--danger { background: rgba(255, 107, 107, 0.12); border-color: rgba(255, 107, 107, 0.4); color: var(--danger); }
@@ -3319,3 +3322,32 @@ a { color: var(--accent); }
 .personal__when { opacity: .6; font-variant-numeric: tabular-nums; margin-right: 4px; }
 .personal__meta { opacity: .65; }
 .personal__urgent { border-left: 2px solid var(--warn, #ffcf6b); padding-left: 6px; }
+
+/* 3D models (2.1): the viewer, the list of pictures, the downloads */
+.model3d__view {
+  display: block; width: 100%; aspect-ratio: 4 / 3; margin: 0.6rem 0; border-radius: 12px; object-fit: contain;
+  background: radial-gradient(ellipse at 50% 38%, rgba(90, 210, 255, 0.1), transparent 70%), rgba(255, 255, 255, 0.02);
+  border: 1px solid var(--surface-line); touch-action: none; cursor: grab;
+}
+.model3d__view:active { cursor: grabbing; }
+.model3d__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 0.6rem; }
+.model3d__card {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 0.2rem; min-height: 48px; padding: 0.5rem;
+  background: rgba(255, 255, 255, 0.03); border: 1px solid var(--surface-line); border-radius: 10px;
+  color: inherit; text-align: left; cursor: pointer;
+}
+.model3d__card img { width: 100%; aspect-ratio: 1; object-fit: contain; }
+.model3d__card:hover .checklist__title, .model3d__card:focus-visible .checklist__title { color: var(--accent); }
+.model3d__files { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; margin: 0.4rem 0; }
+.model3d__file {
+  display: flex; flex-direction: column; align-items: center; gap: 0.1rem; min-height: 48px; padding: 0.5rem 0.4rem;
+  text-decoration: none;
+}
+.model3d__what { font-size: 0.66rem; color: var(--ink-faint); text-align: center; }
+.model3d__part { display: flex; align-items: center; gap: 0.5rem; padding: 0.25rem 0; }
+.model3d__part span:nth-child(2) { flex: 1; }
+.model3d__swatch { width: 0.9rem; height: 0.9rem; border-radius: 3px; border: 1px solid rgba(255, 255, 255, 0.2); }
+
+/* Directions: saved places (2.1) */
+.nav__places { display: flex; flex-wrap: wrap; gap: 8px; margin: -4px 0 10px; }
+.nav__place { min-height: 38px; padding: 6px 14px; border-radius: 999px; text-transform: none; letter-spacing: 0; }

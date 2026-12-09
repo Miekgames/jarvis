@@ -1,6 +1,8 @@
 """Photos both ways: the owner sends one and asks; JARVIS shows or sends one."""
 from __future__ import annotations
 
+import json
+
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -110,11 +112,42 @@ async def test_background_models_make_room_instead_of_hanging():
         resident.remove(name)
         return True
 
+    loads = []
+
+    async def load(name):                     # never the real Ollama on this PC
+        loads.append(name)
+        resident.append(provider._tagged(name))
+        return True
+
     provider.loaded = loaded
     provider.unload = unload
+    provider._load = load
     assert provider._keep_alive_for("qwen2.5") == provider.keep_alive          # the chat model stays
     assert provider._keep_alive_for("gemma3:latest") == "2m"                    # the others let go
     await provider._make_room("qwen2.5:latest")
     assert unloaded == [], "already loaded: nothing to do"
     await provider._make_room("gemma3:latest")
     assert unloaded == ["qwen2.5:latest"], "the chat model steps aside for the vision model"
+    assert loads == ["gemma3:latest"], "and the vision model is loaded on its own time, not the answer's"
+
+
+async def test_loading_after_a_swap_has_its_own_time_allowance():
+    import httpx
+
+    from backend.ai.providers.ollama_provider import OllamaProvider
+
+    seen = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        seen.append((request.url.path, request.extensions.get("timeout", {}).get("read"), request.content))
+        return httpx.Response(200, json={})
+
+    provider = OllamaProvider(default_model="qwen2.5", routing={"conversation": "qwen2.5"})
+    provider.num_ctx = 8192
+    provider._client = httpx.AsyncClient(base_url="http://ollama.test", transport=httpx.MockTransport(answer))
+    assert await provider._load("qwen2.5-coder:14b") is True
+    path, read_timeout, body = seen[0]
+    assert path == "/api/generate" and read_timeout == provider.LOAD_TIMEOUT_S == 600.0
+    sent = json.loads(body)
+    assert sent == {"model": "qwen2.5-coder:14b", "keep_alive": "2m", "options": {"num_ctx": 8192}}   # no prompt
+    await provider._client.aclose()

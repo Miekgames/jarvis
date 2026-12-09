@@ -36,6 +36,9 @@ async def assist_said(message: str, context) -> Optional[Tuple[str, Dict[str, An
     from .site_tools import site_said
     from .custom_page_tools import page_add_said, page_named_said, page_said
     from .device_tools import device_said
+    from .self_tools import self_said
+    from .leaving_tools import leave_said
+    from .models3d_tools import model_named_said, model_said
 
     # "Done with the landlord email": a to-do finished -- only if one matches, else
     # it's someone else's words (a checklist item, a project).
@@ -67,7 +70,13 @@ async def assist_said(message: str, context) -> Optional[Tuple[str, Dict[str, An
         if page is not None:
             return named[0], {"page": page["title"]}
 
-    for matcher in (loop_said, mail_assistant_said, photo_said, brain_said, screen_said, knowledge_said, automation_said, file_check_said, site_said, page_said, browser_said, personal_said, voice_said, research_said, search_said, restore_said, privacy_said, device_said, system_said):
+    # "change the rocket model so …": only when a 3D model has that name ("the chat model" is an AI model).
+    named3d = model_named_said(message)
+    shelf = context.get("models3d") if context is not None else None
+    if named3d is not None and shelf is not None and await shelf.find(named3d[1]["model"]) is not None:
+        return named3d
+
+    for matcher in (leave_said, model_said, loop_said, mail_assistant_said, photo_said, brain_said, screen_said, knowledge_said, automation_said, file_check_said, site_said, page_said, self_said, browser_said, personal_said, voice_said, research_said, search_said, restore_said, privacy_said, device_said, system_said):
         found = matcher(message)
         if found is not None:
             return found

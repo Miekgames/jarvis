@@ -16,7 +16,7 @@ from fastapi.responses import JSONResponse
 
 from .api import (
     ai_routes, autonomy_routes, business_routes, config_routes, core_routes, skills_routes, mcp_routes, document_routes,
-    email_routes, setup_routes, countdown_routes, everyday_routes, reminder_routes, discord_routes, checklist_routes, custom_page_routes, assist_routes,
+    email_routes, setup_routes, countdown_routes, everyday_routes, reminder_routes, discord_routes, checklist_routes, custom_page_routes, self_routes, leaving_routes, models3d_routes, assist_routes,
     data_routes, security_routes, remote_routes, directions_routes, device_routes,
     dev_routes, intelligence_routes, os_routes, personal_routes, twin_routes, reliability_routes, command_routes,
     work_routes, assistant_routes,
@@ -31,9 +31,33 @@ logger = logging.getLogger("jarvis.app")
 FRONTEND_DIST = settings.ROOT / "frontend" / "dist"
 
 
+def quiet_dropped_connections(loop) -> None:
+    """A phone or browser that drops its connection part-way is normal (a phone on the move does it
+    all day), but on Windows asyncio reports each one as an error -- "Exception in callback
+    _ProactorBasePipeTransport._call_connection_lost" with WinError 10054 -- which filled the log and
+    showed up in "check yourself" as errors. Those go to the debug log; anything else is untouched."""
+    before = loop.get_exception_handler()
+
+    def handle(loop, context):
+        exc = context.get("exception")
+        where = f"{context.get('message', '')} {context.get('handle', '')!r}"
+        if isinstance(exc, (ConnectionResetError, ConnectionAbortedError)) and "_call_connection_lost" in where:
+            logger.debug("a client dropped its connection: %s", exc)
+            return
+        if before is not None:
+            before(loop, context)
+        else:
+            loop.default_exception_handler(context)
+
+    loop.set_exception_handler(handle)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     setup_logging(settings.LOG_LEVEL, settings.DATA_DIR / "logs")
+    import asyncio
+
+    quiet_dropped_connections(asyncio.get_running_loop())
     # Plain ASCII: the Windows console is cp1252 by default and mangles the rest.
     logger.info("=" * 62)
     logger.info("  J A R V I S   -   personal AI command centre")
@@ -124,7 +148,7 @@ def create_app() -> FastAPI:
     for module in (core_routes, ai_routes, work_routes, data_routes, config_routes,
                    intelligence_routes, os_routes, dev_routes,
                    personal_routes, business_routes, autonomy_routes, skills_routes, mcp_routes, document_routes,
-                   email_routes, setup_routes, countdown_routes, everyday_routes, reminder_routes, discord_routes, checklist_routes, custom_page_routes, assist_routes,
+                   email_routes, setup_routes, countdown_routes, everyday_routes, reminder_routes, discord_routes, checklist_routes, custom_page_routes, self_routes, leaving_routes, models3d_routes, assist_routes,
                    security_routes, remote_routes, directions_routes, device_routes, twin_routes,
                    reliability_routes, command_routes, assistant_routes):
         app.include_router(module.router, prefix="/api")

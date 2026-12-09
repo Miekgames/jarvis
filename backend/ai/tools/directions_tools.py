@@ -60,6 +60,26 @@ _ASK_FROM_TO = re.compile(_LEAD + _WANT + r"(?:the\s+|some\s+)?(?:driving\s+)?(?
 _GO_TO = re.compile(_LEAD + r"(?:navigate(?:\s+me)?\s+to|(?:take|drive|route)\s+me\s+to|"
                     r"(?:start\s+|begin\s+)?navigation\s+to|navigate\s+me\s+to|how\s+do\s+i\s+drive\s+to)"
                     r"\s+(?P<to>.+)$", re.I)
+_GO_HOME = re.compile(_LEAD + r"(?:" + _WANT + r"(?:the\s+|some\s+)?(?:driving\s+)?(?:directions|a\s+route|the\s+route|"
+                      r"route)|navigate(?:\s+me)?|(?:take|drive|route|get)\s+me|how\s+do\s+i\s+(?:get|drive))\s+home"
+                      r"(?:\s+from\s+(?P<start>.+))?$", re.I)
+# "How long to get to the airport?", "how long does it take to drive home from work": travel, by the words.
+_HOW_LONG = re.compile(_LEAD + r"how\s+long\s+(?:(?:(?:will|does|would)\s+it\s+take\s+(?:me\s+)?)?(?:to\s+)?(?:get|drive)"
+                       r"|is\s+(?:the|my|a)\s+drive)\s+(?:(?P<home>home)|to\s+(?P<to>.+?))(?:\s+from\s+(?P<start>.+?))?"
+                       r"(?:\s+(?:by\s+car|driving))?\??$", re.I)
+# "Get to sleep", "get to know", "get to level 50": not a trip.
+_NOT_TRAVEL = re.compile(r"^(?:sleep|know|grips|the\s+(?:point|bottom|end|top|next\s+level)|level|max|the\s+max|"
+                         r"diamond|gold|platinum|champion|unreal|rank)\b", re.I)
+_SAVE_PLACE = re.compile(
+    r"^(?:(?:please|can\s+you|could\s+you)\s+)?(?:save|set|remember|store|change|update)\s+(?:my\s+|the\s+)?"
+    r"(?:(?P<name>home|work|office)(?:\s+address)?|(?:a\s+|new\s+)?(?:place|location)\s+(?:called\s+|named\s+)?"
+    r"(?P<other>[\w' -]{2,40}?))\s+(?:as|to|at|=|:)\s+(?P<address>.{3,200}?)(?:\s+for\s+directions)?[.!]*$", re.I | re.S)
+_FORGET_PLACE = re.compile(
+    r"^(?:forget|delete|remove|clear)\s+(?:my\s+|the\s+)?(?:saved\s+)?(?:(?P<name>home|work|office)(?:\s+address)?"
+    r"|(?:place|location)\s+(?:called\s+|named\s+)?(?P<other>[\w' -]{2,40}?))[.!]*$", re.I)
+_LIST_PLACES = re.compile(
+    r"^(?:what|which)\s+places\s+(?:have\s+you|did\s+you|do\s+you\s+have)\s+saved\??$|^(?:show|list)(?:\s+me)?\s+"
+    r"(?:my|the)\s+saved\s+places$|^(?:my\s+)?saved\s+places\??$", re.I)
 _OPEN = re.compile(_LEAD + r"(?:open|show)(?:\s+me)?\s+(?:the\s+)?(?:directions|navigation|maps?|the\s+map)"
                    r"(?:\s+(?:panel|view|screen|page))?(?:\s+(?:please|now))?$", re.I)
 _STOP = re.compile(_LEAD + r"(?:stop|end|cancel|exit|close|quit|finish)\s+(?:the\s+)?"
@@ -100,6 +120,30 @@ def phrase(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
         return "navigation_view", {"action": "stop"}
     if _OPEN.match(said):
         return "navigation_view", {"action": "open"}
+    m = _SAVE_PLACE.match(said)
+    if m:
+        return "save_place", {"name": (m.group("name") or m.group("other")).strip(), "address": m.group("address").strip()}
+    m = _FORGET_PLACE.match(said)
+    if m:
+        return "forget_place", {"name": (m.group("name") or m.group("other")).strip()}
+    if _LIST_PLACES.match(said):
+        return "saved_places", {}
+    m = _HOW_LONG.match(said)
+    if m:
+        to = "home" if m.group("home") else _clean_place(m.group("to") or "")
+        if not _not_a_destination(to) and not _NOT_TRAVEL.match(to):
+            args = {"destination": to}
+            start = _clean_place(m.group("start") or "")
+            if start:
+                args["start"] = start
+            return "get_directions", args
+    m = _GO_HOME.match(said)
+    if m:
+        args: Dict[str, Any] = {"destination": "home"}
+        start = _clean_place(m.group("start") or "")
+        if start:
+            args["start"] = start
+        return "get_directions", args
     m = _ASK_FROM_TO.match(said)
     if m:
         start, to = _clean_place(m.group("start")), _clean_place(m.group("to"))
@@ -150,6 +194,65 @@ async def directions_said(message: str, conversation_id: Optional[str],
 def register(registry: ToolRegistry) -> None:
 
     @registry.add(
+        "save_place",
+        "Save a place for directions: 'save home as 12 High Street, Leeds', 'set my work address to …', 'save a "
+        "place called the gym as …'. Then 'directions home' uses that address (looked up on OpenStreetMap, as "
+        "if typed). Saving the same name again changes it.",
+        {"type": "object", "properties": {
+            "name": {"type": "string", "description": "home, work, or a short name"},
+            "address": {"type": "string", "description": "The address or place, as the owner said it"},
+        }, "required": ["name", "address"]},
+        category="directions place saved home work address",
+    )
+    async def save_place(ctx, name: str, address: str):
+        from ...services.saved_places import PlaceError
+
+        saved = getattr(_service(ctx), "saved", None)
+        if saved is None:
+            return fail("Saved places aren't available here.")
+        try:
+            key, kept = await saved.save(name, address)
+        except PlaceError as exc:
+            return fail(str(exc))
+        trip = "directions home" if key == "home" else ("directions to work" if key == "work" else f"directions to {key}")
+        return ok({"name": key, "address": kept},
+                  f"Saved {key}: {kept}. Say “{trip}” and I'll look up that address on OpenStreetMap, as if you'd "
+                  "typed it. It's kept encrypted here.")
+
+    @registry.add(
+        "forget_place",
+        "Forget a saved place ('forget my home address').",
+        {"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]},
+        category="directions place saved forget remove",
+    )
+    async def forget_place(ctx, name: str):
+        from ...services.saved_places import PlaceError
+
+        saved = getattr(_service(ctx), "saved", None)
+        if saved is None:
+            return fail("Saved places aren't available here.")
+        try:
+            key, _ = await saved.forget(name)
+        except PlaceError as exc:
+            return fail(str(exc))
+        return ok({"name": key}, f"Forgot {key}.")
+
+    @registry.add(
+        "saved_places",
+        "The places saved for directions (home, work, …).",
+        {"type": "object", "properties": {}},
+        category="directions place saved list",
+    )
+    async def saved_places(ctx):
+        saved = getattr(_service(ctx), "saved", None)
+        if saved is None:
+            return fail("Saved places aren't available here.")
+        places = await saved.listed()
+        if not places:
+            return ok({"places": []}, "No places are saved. Say “save home as …” and then “directions home”.")
+        return ok({"places": places}, "Saved places: " + "; ".join(f"{p['name']}: {p['address']}" for p in places) + ".")
+
+    @registry.add(
         "get_directions",
         "Driving directions with live turn-by-turn navigation on the owner's screen (OpenStreetMap). Use for "
         "'directions to X', 'navigate to X', 'how do I drive to X', 'take me to X'. Always needs a start: if the "
@@ -172,15 +275,19 @@ def register(registry: ToolRegistry) -> None:
         if not destination:
             return fail("Where to?")
         start = _clean_place(start or "")
+        saved = getattr(service, "saved", None)
+        for which, place in ((("start", start),) if start else ()) + (("destination", destination),):
+            if saved is not None and await saved.lookup(place) is not None:
+                continue                                  # the address the owner saved for this
+            if dirs.personal_place(place) and not dirs.is_here(place):
+                return fail(f"I don't send what I know about you to the map servers, so I won't look up "
+                            f"“{place}” from memory. Tell me the address or a nearby landmark"
+                            + (", or say “from here” if you're there." if which == "start" else ".")
+                            + f" Or save it once: “save {place} as …”, and I'll use that address.")
         if not start:
             service.ask_where_from(conversation_id, destination)
             return ok({"asking": "start", "destination": destination}, where_from_question(destination))
         service.drop_pending(conversation_id)
-        for which, place in (("start", start), ("destination", destination)):
-            if dirs.personal_place(place) and not dirs.is_here(place):
-                return fail(f"I don't send what I know about you to the map servers, so I won't look up "
-                            f"“{place}” from memory. Tell me the address or a nearby landmark"
-                            + (", or say “from here” if you're there." if which == "start" else "."))
 
         from_discord = _source().startswith("discord")
         screens = _screens(ctx.get("hub")) if ctx.get("hub") is not None else 0

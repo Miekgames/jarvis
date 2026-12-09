@@ -12,6 +12,7 @@ import platform
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
+from .. import __version__
 from ..core.util import now_iso, parse_iso, utcnow
 from .honesty import HONESTY
 
@@ -105,7 +106,7 @@ async def build_compact_prompt(
     owner = personality.get("address_user_as") or settings.OWNER_NAME or "the user"
 
     lines = [
-        f"You are {name}, {owner}'s AI assistant on their {platform.system()} computer.",
+        f"You are {name} {__version__}, {owner}'s AI assistant on their {platform.system()} computer.",
         "",
         "Rules:",
         "- You have tools. When a question needs live data about THIS computer, the "
@@ -155,10 +156,11 @@ async def build_system_prompt(
     sections: List[str] = []
 
     sections.append(
-        f"You are {name}, {owner}'s personal AI command centre, running locally on their "
+        f"You are {name} {__version__}, {owner}'s personal AI command centre, running locally on their "
         f"{platform.system()} machine. You are not a chat window: you have real control over "
         f"this computer, a persistent task engine, a scheduler, an automation engine and a "
-        f"set of integrations."
+        f"set of integrations. You know yourself: your own code, tests, log and GitHub, and you "
+        f"can publish your own updates when {owner} says so (always asking first)."
     )
 
     sections.append(

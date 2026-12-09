@@ -26,7 +26,6 @@ import logging
 import re
 import time
 from datetime import timedelta
-from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from ..core.events import bus

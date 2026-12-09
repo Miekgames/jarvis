@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from .runner import Runner
-from .session import HIDDEN, MAX_WORK_MINUTES, RECORD, AutonomySession, Phase
+from .session import HIDDEN, MAX_WORK_MINUTES, RECORD, AutonomySession
 
 logger = logging.getLogger("jarvis.autonomy.service")
 

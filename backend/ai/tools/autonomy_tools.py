@@ -12,11 +12,14 @@ memory of having done it.
 """
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 from typing import Any, Dict, List
 
 from ...core.permissions import Risk
 from .registry import ToolRegistry, fail, ok
+
+logger = logging.getLogger("jarvis.tools.autonomy")
 
 
 def _account(service) -> Dict[str, Any]:
@@ -137,19 +140,32 @@ def register(registry: ToolRegistry) -> None:
         category="away work app build",
     )
     async def welcome_back(ctx):
+        # "I'm leaving" (2.0.2): what happened while they were out comes first.
+        leaving = ctx.get("leaving")
+        trip = None
+        if leaving is not None:
+            try:
+                trip = await leaving.back()
+            except Exception:
+                logger.debug("couldn't account for the trip", exc_info=True)
         service = ctx.get("autonomy")
         if service is None:
+            if trip:
+                return ok({"while_out": trip["record"]}, "Welcome back. " + trip["said"])
             return fail("Working while you are away isn't available.")
         # Read before acknowledging: once the slot is cleared the held list
         # goes with the live session, and that is the part worth saying.
         account = _account(service)
         reply = await service.welcome_back()
+        out = (trip["said"] + " ") if trip else ""
         if not account["anything"]:
-            return ok(reply, "Welcome back. Nothing was left running.")
+            return ok({**(reply or {}), "while_out": (trip or {}).get("record")},
+                      "Welcome back. " + out + ("" if trip else "Nothing was left running."))
         lead = ("Welcome back. " if reply.get("acknowledged")
                 else reply.get("detail", "") + " ")
-        return ok({**account["data"], "acknowledged": bool(reply.get("acknowledged"))},
-                  lead + account["said"])
+        return ok({**account["data"], "acknowledged": bool(reply.get("acknowledged")),
+                   "while_out": (trip or {}).get("record")},
+                  lead + out + account["said"])
 
     @registry.add(
         "send_built_app_to_device",

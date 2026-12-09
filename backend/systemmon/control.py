@@ -7,8 +7,10 @@ nothing silently pretends to have worked.
 """
 from __future__ import annotations
 
+import json
 import logging
 import platform
+import re
 import subprocess
 
 import time
@@ -181,6 +183,51 @@ def now_playing() -> Dict[str, Any]:
         }
     except Exception as exc:
         return {"ok": False, "message": f"Couldn't read media session: {exc}"}
+
+
+# Windows' own media sessions (Spotify, a browser tab, any player), through WinRT from
+# Windows PowerShell -- no extra package. Only sessions that are playing are paused:
+# the play/pause key would START music when nothing was on.
+_PAUSE_PLAYING = r"""
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Runtime.WindowsRuntime
+$asTask = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' })[0]
+function Await($op, [Type]$type) { $t = $asTask.MakeGenericMethod($type).Invoke($null, @($op)); $t.Wait(-1) | Out-Null; $t.Result }
+[void][Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager, Windows.Media.Control, ContentType = WindowsRuntime]
+$manager = Await ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager])
+$paused = @()
+foreach ($s in $manager.GetSessions()) {
+  if ($s.GetPlaybackInfo().PlaybackStatus.ToString() -eq 'Playing') {
+    if (Await ($s.TryPauseAsync()) ([bool])) { $paused += $s.SourceAppUserModelId }
+  }
+}
+ConvertTo-Json -InputObject @($paused) -Compress
+"""
+
+
+def _app_name(app_id: str) -> str:
+    """'Spotify.exe' -> 'Spotify'; 'Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic' -> 'ZuneMusic'."""
+    name = (app_id or "").split("!")[-1].split("_")[0]
+    name = re.sub(r"\.exe$", "", name, flags=re.I).split(".")[-1]
+    return name or "an app"
+
+
+def pause_playing() -> Dict[str, Any]:
+    """Pause whatever is playing, and only that. {'ok', 'message', 'paused': [app names]}."""
+    if not IS_WINDOWS:
+        return {"ok": False, "message": "Pausing what's playing works on Windows only.", "paused": []}
+    try:
+        result = _powershell(_PAUSE_PLAYING, timeout=25)
+        paused = json.loads((result.stdout or "").strip() or "[]")
+    except Exception as exc:
+        return {"ok": False, "message": f"I couldn't reach Windows' media controls: {exc}", "paused": []}
+    if result.returncode != 0:
+        return {"ok": False, "message": "I couldn't reach Windows' media controls: "
+                                        + ((result.stderr or "").strip().splitlines() or ["no reason given"])[-1][:200],
+                "paused": []}
+    names = [_app_name(app) for app in (paused if isinstance(paused, list) else [paused]) if app]
+    return {"ok": True, "paused": names,
+            "message": ("Paused " + ", ".join(names) + ".") if names else "Nothing was playing."}
 
 
 # ---------------------------------------------------------------------------

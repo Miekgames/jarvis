@@ -460,6 +460,10 @@ class OllamaProvider(Provider):
     # before a model that isn't loaded is used, whatever else is resident is
     # unloaded first. Switching costs a reload; hanging cost the answer.
     BACKGROUND_KEEP_ALIVE = "2m"
+    # Loading a model after another was let go has its own allowance. Found in the log: loading the 14B
+    # coder after the chat model took up to 162 s, all of it counted against the 300 s the answer gets,
+    # so steps of the while-away builder were abandoned with "didn't answer within 300 seconds".
+    LOAD_TIMEOUT_S = 600.0
 
     @staticmethod
     def _tagged(name: str) -> str:
@@ -480,6 +484,25 @@ class OllamaProvider(Provider):
         for name in loaded:
             logger.info("unloading %s to make room for %s", name, model)
             await self.unload(name)
+        await self._load(model)
+
+    async def _load(self, model: str) -> bool:
+        """Load `model` now, before asking it anything (an empty prompt loads and generates nothing), with
+        the same context size a real request uses -- different options would make Ollama load it twice."""
+        request: Dict[str, Any] = {"model": model, "keep_alive": self._keep_alive_for(model)}
+        if self.num_ctx > 0:
+            request["options"] = {"num_ctx": self.num_ctx}
+        started = time.monotonic()
+        try:
+            response = await self._http().post("/api/generate", json=request, timeout=self.LOAD_TIMEOUT_S)
+        except Exception as exc:
+            logger.info("loading %s first didn't work (%s); asking it anyway", model, type(exc).__name__)
+            return False
+        if response.status_code != 200:
+            logger.info("loading %s first answered HTTP %s; asking it anyway", model, response.status_code)
+            return False
+        logger.info("loaded %s in %.0fs", model, time.monotonic() - started)
+        return True
 
     def set_override(self, purpose: str, model: str) -> None:
         """'Use qwen2.5-coder for coding': this purpose goes to this model from now on."""

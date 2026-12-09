@@ -114,21 +114,21 @@ def preflight(build_mode: bool, prebuilt: bool = False) -> bool:
         example = ROOT / ".env.example"
         if example.exists():
             shutil.copy(example, ROOT / ".env")
-            say(f"  !  Created .env from .env.example - add your API key to it", C_YELLOW)
+            say("  !  Created .env from .env.example - add your API key to it", C_YELLOW)
         else:
-            say(f"  !  No .env file; JARVIS will run with local models only", C_YELLOW)
+            say("  !  No .env file; JARVIS will run with local models only", C_YELLOW)
     else:
         say(f"  {TICK}  Configuration found (.env)", C_GREEN)
 
     if not _importable("dotenv"):
-        say(f"  !  python-dotenv not installed; using the built-in .env parser", C_DIM)
+        say("  !  python-dotenv not installed; using the built-in .env parser", C_DIM)
 
     # A release download comes with the interface already built.
     if prebuilt:
         if (FRONTEND / "dist" / "index.html").exists():
             say(f"  {TICK}  Interface included (no Node.js needed)", C_GREEN)
             return ok
-        say(f"  !  No built interface here - building it, which needs Node.js", C_YELLOW)
+        say("  !  No built interface here - building it, which needs Node.js", C_YELLOW)
         build_mode = True
 
     node = shutil.which("npm")

@@ -54,6 +54,16 @@ async def _here(request: Request) -> Dict[str, Any]:
                                                                      _OTHERS.get(key, ("this device",))[0])}
 
 
+@router.get("/phone/https", tags=["devices"])
+async def phone_https(request: Request, fresh: bool = False, user: Dict[str, Any] = Depends(current_user)):
+    """Whether this phone can have an https address for JARVIS (for GPS, the microphone...), and the
+    next step: Tailscale's HTTPS certificates (the owner, in its admin console), then "set up https
+    for my phone" (JARVIS asks first), then just opening the address. Changes nothing."""
+    from ..remote.phone_https import status
+
+    return await status(fresh=fresh)
+
+
 @router.get("/devices", tags=["devices"])
 async def listing(request: Request, user: Dict[str, Any] = Depends(current_user)):
     from ..security import device_permissions as dp

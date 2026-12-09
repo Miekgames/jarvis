@@ -56,6 +56,7 @@ const GROUPS: Group[] = [
     entries: [
       { key: 'research', label: 'Research', say: 'research the best budget headphones' },
       { key: 'workshop', label: 'Workshop', say: 'make me a wallpaper pack of mountains' },
+      { key: 'models3d', label: '3D models', say: 'show my 3D models' },
       { key: 'apps', label: 'Your apps', say: 'make my snake game an exe' },
       { key: 'developer', label: 'Developer', say: 'what’s changed in my code?' },
       { key: 'selfedit', label: 'Self-edit', say: 'show me how your reminders code works' },
@@ -93,6 +94,7 @@ const GROUPS: Group[] = [
       { key: 'system', label: 'System', say: 'how’s my PC doing?' },
       { key: 'security', label: 'Security', say: 'open Security' },
       { key: 'models', label: 'AI and models', say: 'which models do you use?' },
+      { key: 'self', label: 'JARVIS itself', say: 'tell me about yourself' },
       { key: 'integrations', label: 'Integrations', say: 'open Integrations' },
       { key: 'plugins', label: 'Plug-ins', say: 'open Plug-ins' },
       { key: 'settings', label: 'Settings', say: 'make your answers shorter' },

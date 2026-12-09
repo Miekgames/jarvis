@@ -68,6 +68,9 @@ async def attention(services: Dict[str, Any]) -> Dict[str, Any]:
         state["away"] = idle >= AWAY_AFTER_S
     except Exception:
         pass
+    leaving = services.get("leaving")
+    if getattr(leaving, "out", False):
+        state["away"] = True               # they said they're leaving: there's no one to interrupt
     if state["away"]:
         return state
     gaming = services.get("gaming")

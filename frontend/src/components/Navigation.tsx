@@ -36,6 +36,12 @@ interface DirectionsEvent {
 
 interface Progress { next: number; toNext: number; remaining: number; off: boolean }
 
+/** GET /phone/https: can this phone have an https address for JARVIS, and what's the next step. */
+interface HttpsState {
+  tailscale: boolean; running: boolean; certs: boolean; url: string;
+  next: 'install' | 'connect' | 'certs' | 'serve' | 'open' | '';
+}
+
 const UNITS_KEY = 'jarvis.nav.units';
 // Read when used rather than once: a page can't become https, but this keeps
 // the answer honest in every case (and testable).
@@ -80,6 +86,7 @@ export function Navigation() {
   const [fromGps, setFromGps] = useState(false);
   const [fromText, setFromText] = useState('');
   const [toText, setToText] = useState('');
+  const [places, setPlaces] = useState<{ name: string; address: string }[]>([]);
   const [route, setRoute] = useState<NavRoute | null>(null);
   const [position, setPosition] = useState<Fix | null>(null);
   const [progress, setProgress] = useState<Progress | null>(null);
@@ -91,6 +98,8 @@ export function Navigation() {
   const [units, setUnits] = useState<Units>(firstUnits);
   const [awake, setAwake] = useState<'held' | 'unavailable' | ''>('');
   const voiceOn = useStore((s) => s.settings.voice?.enabled !== false);
+  const sendToJarvis = useStore((s) => s.send);
+  const [https, setHttps] = useState<HttpsState | null>(null);
 
   const prepared = useMemo<Prepared | null>(() => (route ? prepare(route) : null), [route]);
   const preparedRef = useRef<Prepared | null>(null);
@@ -126,6 +135,14 @@ export function Navigation() {
       .then((c) => setConfig(c))
       .catch((e) => setConfigError(message(e)));
   }, [open, config]);
+
+  // -- saved places ("save home as …"): quick buttons; the server looks up the saved address ----
+  useEffect(() => {
+    if (!open) return;
+    api.get<{ places: { name: string; address: string }[] }>('/directions/places')
+      .then((data) => setPlaces(data.places || []))
+      .catch(() => setPlaces([]));
+  }, [open]);
 
   // -- following -------------------------------------------------------------
   const releaseWake = useCallback(() => {
@@ -400,6 +417,32 @@ export function Navigation() {
 
   useEffect(() => () => endFollowing(), [endFollowing]);
 
+  // Opened as …/#directions (the link from the http page to the https address): straight in.
+  useEffect(() => {
+    if (window.location.hash !== '#directions') return;
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    setOpen(true);
+    setPhase('form');
+  }, []);
+
+  // Over plain http, what would give this phone GPS: asked when opened, again on coming back to the
+  // page (say, from turning certificates on in the Tailscale console), and every 20 s while open --
+  // so "Set it up" turns into the link once JARVIS has set the address up.
+  useEffect(() => {
+    if (!open || secure()) return;
+    let live = true;
+    const check = (fresh: boolean) => {
+      api.get<HttpsState>(`/phone/https${fresh ? '?fresh=true' : ''}`)
+        .then((state) => { if (live) setHttps(state); })
+        .catch(() => undefined);
+    };
+    check(false);
+    const onVisible = () => { if (document.visibilityState === 'visible') check(true); };
+    document.addEventListener('visibilitychange', onVisible);
+    const timer = window.setInterval(() => check(false), 20000);
+    return () => { live = false; document.removeEventListener('visibilitychange', onVisible); window.clearInterval(timer); };
+  }, [open]);
+
   // A browser lets go of the screen lock when the app is left; take it back on return.
   useEffect(() => {
     if (phase !== 'following') return;
@@ -475,16 +518,35 @@ export function Navigation() {
     .toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
   const SECURE = secure();
+  // The same page at the https address, opening straight into Directions there.
+  const httpsHere = https?.url
+    ? https.url.replace(/\/+$/, '') + (window.location.pathname || '/') + '#directions' : '';
   const HAS_GEO = hasGeo();
   const GPS_OK = SECURE && HAS_GEO;
   const gpsNote = !SECURE
     ? (
       <div className="nav__note nav__note--warn" role="note">
         <strong>GPS isn’t available on this connection.</strong> This page is open over plain http://, and phones
-        only share their location with https:// pages. To fix it: in the Tailscale admin console, open DNS and turn
-        on <em>HTTPS Certificates</em>, then say “set up https for my phone” and open JARVIS at the https:// address
-        it gives you. Until then, type a start and a destination: you’ll get the route and every turn, but it can’t
-        follow you live.
+        only share their location with https:// pages.{' '}
+        {https?.next === 'open' && httpsHere ? (
+          <>JARVIS already has an https address: <a href={httpsHere}>open Directions there</a> (and add that page
+            to your home screen instead of this one). GPS works on it.</>
+        ) : https?.next === 'serve' ? (
+          <>Your tailnet’s HTTPS certificates are on, so JARVIS can give this phone an https address.{' '}
+            <button className="mini-action" onClick={() => void sendToJarvis('set up https for my phone')}>
+              Set it up
+            </button>{' '}(JARVIS asks you first), then open the address it gives you.</>
+        ) : https?.next === 'connect' ? (
+          <>Tailscale isn’t connected on the PC right now; once it is, JARVIS can give this phone an https
+            address.</>
+        ) : https?.next === 'install' ? (
+          <>Tailscale isn’t installed on the PC, so there’s no https address to give this phone.</>
+        ) : (
+          <>To fix it: in the Tailscale admin console, open <em>DNS</em> and turn on <em>HTTPS Certificates</em>.
+            Then come back here: JARVIS will offer to set up the https address.</>
+        )}{' '}
+        {https?.next === 'open' ? 'Here' : 'Until then'}, type a start and a destination: you’ll get the route and
+        every turn, but it can’t follow you live.
       </div>
     )
     : !HAS_GEO
@@ -559,12 +621,25 @@ export function Navigation() {
               <input value={toText} onChange={(e) => setToText(e.target.value)} placeholder="Where to"
                      autoComplete="off" enterKeyHint="go" />
             </label>
+            {places.length > 0 && (
+              <div className="nav__places" role="group" aria-label="Saved places">
+                {places.slice(0, 8).map((place) => (
+                  <button type="button" key={place.name} className="btn btn--small nav__place" title={place.address}
+                          onClick={() => { setToText(place.name); setError(''); }}>
+                    {place.name[0].toUpperCase() + place.name.slice(1)}
+                  </button>
+                ))}
+              </div>
+            )}
             <button type="submit" className="btn btn--primary nav__go" disabled={phase !== 'form'}>
               {phase === 'locating' ? 'Waiting for a GPS fix…' : phase === 'routing' ? 'Finding the route…' : 'Find route'}
             </button>
             <p className="nav__privacy">
               Driving only. The places you type, a rough area, and the route’s start and end go to OpenStreetMap’s
               servers, with nothing that names you. Nothing about the trip is saved.
+              {places.length > 0
+                ? ' A saved place sends the address you saved for it.'
+                : ' Say “save home as …” once, then “directions home”.'}
             </p>
           </form>
         )}

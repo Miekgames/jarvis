@@ -4,6 +4,14 @@ JARVIS runs on your PC and you use it in the browser (on the PC, or on your phon
 
 Say **“help”** in the app for this list, or **“help <area>”** (“help email”) for one part of it. **Ctrl+K** opens the command palette (go to any screen, search everything). **Ctrl+Shift+J** opens the Command Center.
 
+## New in 2.0.2
+
+- **3D models**: “make me a 3D model of a rocket”: JARVIS's own AI builds it from simple shapes (boxes, balls, cylinders, cones, rings, wedges…) in colour. Spin it in the app, change it in words (“make the fins red”, and undo), and download it as STL for 3D printing or OBJ / GLB for games and Blender. “Make the rocket model 10 cm tall” sets an exact print size; “make a copy of the rocket model” gives you one to experiment on. Low-poly: props, toys and printable things, not realistic faces or animals.
+- **“I'm leaving”**: say it (or “I'm off to work for 3 hours”) and JARVIS pauses what's playing and locks the PC, makes a checked backup, checks itself for bugs, refreshes stale research watches, builds the next thing on your leaving list (“next time I leave, build me a habit tracker”; risky steps wait for you), and sends alerts to your phone. “I'm back”, or just coming back to the PC, tells you what happened while you were out. “When I'm back, remind me to call the bank” is said first when you're back. Each part can be switched off on the While away screen.
+- **Directions on the phone**: the Directions screen works on a phone. For GPS and following the route live, the phone needs JARVIS's https address: turn on HTTPS Certificates in the Tailscale admin console, then say “set up https for my phone” (it asks first). The Directions screen shows the next step, and links straight to the https address once it's there. “Save home as 12 High Street, Leeds” once, then “directions home” (or tap Home on the Directions screen).
+- **JARVIS itself**: “tell me about yourself” gives its version, how big its code is, how long it has been running and any errors in its own log. “What's new in this version?” reads out this list, “check yourself for bugs” runs its whole test suite, and “how many people have downloaded you?” reads its GitHub. “Publish an update” gets the next version ready, scans it for secrets and personal details, runs the tests, and asks you before anything goes public.
+- **Fixes**: a phone dropping its connection is no longer logged as an error (it showed up in “check yourself”). Closing an app no longer logs a failed crash-log read each time. A tool the AI calls with something missing is told what's missing instead of failing. Log lines with an emoji in them no longer fail, and the while-away builder no longer gives up on a step while a model is still loading.
+
 ## New in 2.0
 
 - **Search everything**: one search across past chats, notes, memory, research, checklists, reminders, calendar, contacts, tasks and files. Say “search everything for passport” or “where did I mention the landlord?”, or press Ctrl+K and type: results from everywhere appear as you type.
@@ -71,6 +79,9 @@ Driving routes on OpenStreetMap, with live spoken turn-by-turn on your phone.
 
 - “directions to the airport” — asks where from, then shows the route and every turn
 - “navigate to Central Park from here” — from this device's GPS (the phone needs https for GPS)
+- “save home as 12 High Street, Leeds” — a saved place (home, work, or any name), kept encrypted
+- “directions home” — uses the address you saved; “forget my home address” removes it
+- “how long to get to the airport?” — the drive time and route
 - “open directions” — type a start and a destination yourself
 - “stop navigation” — ends live navigation
 
@@ -202,6 +213,21 @@ Small pages JARVIS designs for you: counters, numbers, checklists, logs and note
 - “add 2 to water” — adds to a counter or number on one of your pages
 - “delete my water page” — deletes a page and what was entered on it (asks first)
 
+### 3D models
+
+Simple 3D models from a sentence, built from shapes, to spin and download for 3D printing or games.
+
+- “make me a 3D model of a rocket” — JARVIS designs it from simple shapes and opens it to spin
+- “make a low-poly treasure chest” — the same, from a few words
+- “change the rocket model so the fins are red” — changes it (the last versions are kept)
+- “undo the last change to the rocket model” — back a version
+- “make the rocket model 10 cm tall” — an exact size for printing, scaled evenly (cm, mm or inches)
+- “make a copy of the rocket model” — a separate copy to try changes on; the original stays
+- “rename the rocket model to Saturn V” — a new name
+- “save the rocket model as an STL” — files in Documents\JARVIS 3D Models (STL, OBJ, GLB)
+- “show my 3D models” — opens 3D models, to spin and download them
+- “delete the rocket 3D model” — deletes it and its earlier versions (asks first)
+
 ### Countdowns
 
 Countdowns on the main screen, how long until anything.
@@ -300,8 +326,15 @@ A checked copy of JARVIS's data every day on another drive, putting one back, an
 
 Unattended building while you're out, background tasks, and project work that survives the PC shutting down.
 
+- “I'm leaving” — pauses what's playing and locks the PC, makes a backup, checks itself for bugs, refreshes research watches, builds the next thing on your leaving list, and sends alerts to your phone
+- “I'm heading out for 2 hours, build me a budgeting app” — the same, building that
+- “next time I leave, build me a habit tracker” — adds it to your leaving list
+- “when I'm back, remind me to call the bank” — said first when you're back (in the welcome-back note too)
+- “what's on my leaving list?” — what it will do when you leave, and the list
+- “take the habit tracker off my leaving list” — or “clear my leaving list”
+- “don't lock the PC when I leave” — each part can be switched off (While away panel)
 - “while I'm away for an hour, build me a habit tracker” — builds, tests and reports honestly
-- “I'm back” — hands over what was done
+- “I'm back” — what happened while you were out, and what was built
 - “stop the away work” — stops it
 - “what's running?” — background tasks
 - “what happens when I shut down?” — project jobs pause and pick up where they stopped, or carry on in the cloud if you set that up
@@ -447,6 +480,20 @@ What each device may do, send files to your phone, smart home.
 - “open Devices” — pair a phone, rename, and every switch
 - “send this file to my phone” — to your devices
 - “turn off the living room lights” — smart home, through Home Assistant
+
+### JARVIS itself
+
+What JARVIS knows about itself, checking itself, and publishing its own updates.
+
+- “tell me about yourself” — its version, its code, how long it has been up, errors in its log
+- “what version are you?” — its version and where its code lives
+- “what's new in this version?” — what this version added
+- “what's new since your last release?” — what's waiting to be published
+- “check yourself for bugs” — runs its whole test suite and reads its own log; the result comes back here
+- “how many people have downloaded you?” — stars, downloads and open issues on its GitHub
+- “publish an update” — gets one ready (version, notes, a check for anything private, the tests), then asks you before it goes to GitHub
+- “how's the update going?” — where it stands
+- “open JARVIS itself” — the panel: about it, its GitHub, and the update with its notes
 
 ### Security Guardian
 

@@ -502,3 +502,113 @@ def test_directions_is_a_part_of_jarvis_not_a_place():
     assert dt.phrase("take me to directions") is None
     assert dt.phrase("take me to the directions station") == ("get_directions",
                                                               {"destination": "the directions station"})
+
+
+# -- saved places (2.0.2): "save home as …", then "directions home" -------------------------
+
+class _Store:
+    def __init__(self):
+        self.values = {}
+
+    async def get(self, key, default=None):
+        return self.values.get(key, default)
+
+    async def set(self, key, value, actor="user"):
+        self.values[key] = value
+        return value
+
+
+def _saved(svc):
+    from backend.services.saved_places import SavedPlaces
+
+    store = _Store()
+    svc.saved = SavedPlaces(store)
+    return store
+
+
+@pytest.mark.parametrize("said, expected", [
+    ("directions home", ("get_directions", {"destination": "home"})),
+    ("take me home", ("get_directions", {"destination": "home"})),
+    ("how do I get home", ("get_directions", {"destination": "home"})),
+    ("directions home from the station", ("get_directions", {"destination": "home", "start": "the station"})),
+    ("save home as 12 High Street, Leeds", ("save_place", {"name": "home", "address": "12 High Street, Leeds"})),
+    ("set my work address to 1 Main St", ("save_place", {"name": "work", "address": "1 Main St"})),
+    ("save a place called the gym as 5 Park Road", ("save_place", {"name": "the gym", "address": "5 Park Road"})),
+    ("forget my home address", ("forget_place", {"name": "home"})),
+    ("what places have you saved?", ("saved_places", {})),
+    ("set the volume to 50", None),
+    ("set a timer to 5 minutes", None),
+    ("how long to get to the airport?", ("get_directions", {"destination": "the airport"})),
+    ("how long does it take to drive home from work", ("get_directions", {"destination": "home", "start": "work"})),
+    ("how long is the drive to Manchester from here", ("get_directions", {"destination": "Manchester", "start": "here"})),
+    ("how long does it take to boil an egg", None),
+    ("how long does it take to get to sleep", None),
+    ("how long does it take to get to unreal in ranked", None),
+    ("how long is a piece of string", None),
+])
+def test_saved_place_phrases(said, expected):
+    assert dt.phrase(said) == expected
+
+
+async def test_home_unsaved_is_refused_at_once_and_says_how_to_save_it():
+    recorder = Recorder()
+    svc = service(recorder)
+    _saved(svc)
+    result = await tools(svc).dispatch("get_directions", {"destination": "home"}, conversation_id="c1")
+    assert not result.ok and "from memory" in result.message and "save home as" in result.message
+    assert svc.pending("c1") is None and recorder.requests == []        # not "where from?" first
+    await svc.close()
+
+
+async def test_a_saved_place_is_looked_up_as_typed_and_kept_encrypted():
+    from backend.security import vault
+
+    recorder = Recorder()
+    svc = service(recorder)
+    store = _saved(svc)
+    registry = tools(svc)
+    vault.activate(vault.Vault(bytes(range(32))))
+    try:
+        saved = await registry.dispatch("save_place", {"name": "my house", "address": "Brandenburger Tor, Berlin"})
+        assert saved.ok and saved.data == {"name": "home", "address": "Brandenburger Tor, Berlin"}
+        assert "directions home" in saved.message and "OpenStreetMap" in saved.message
+        assert store.values["directions_places"]["home"].startswith(vault.PREFIX)
+
+        result = await registry.dispatch("get_directions", {"destination": "Berlin Hauptbahnhof", "start": "home"})
+        assert result.ok, result.message
+        assert result.message.startswith("Driving to Berlin Hauptbahnhof from Home:")
+        asked = [r.url.params.get("q") for r in recorder.requests if r.url.host == "nominatim.openstreetmap.org"]
+        assert asked[0] == "Brandenburger Tor, Berlin"                    # the saved words, nothing else
+        assert "home" not in [a.lower() for a in asked]
+
+        # The phone's form and the GPS flow send {"query": "home"}: resolved the same way.
+        point = await svc.resolve({"query": "home"})
+        assert point["name"] == "Home" and point["saved"] == "home"
+
+        listed = await registry.dispatch("saved_places", {})
+        assert listed.message == "Saved places: home: Brandenburger Tor, Berlin."
+        gone = await registry.dispatch("forget_place", {"name": "home"})
+        assert gone.ok and gone.message == "Forgot home."
+        again = await registry.dispatch("forget_place", {"name": "home"})
+        assert not again.ok and "no saved place" in again.message
+    finally:
+        vault.activate(None)
+        await svc.close()
+
+
+async def test_saving_a_place_is_checked():
+    from backend.services.saved_places import MAX_PLACES, PlaceError, SavedPlaces
+
+    places = SavedPlaces(_Store())
+    with pytest.raises(PlaceError):
+        await places.save("here", "1 Main St")
+    with pytest.raises(PlaceError):
+        await places.save("home", "..")
+    with pytest.raises(PlaceError):
+        await places.save("home", "x" * 201)
+    assert await places.save("The Office", "1 Main St") == ("work", "1 Main St")
+    assert await places.save("work", "2 Main St") == ("work", "2 Main St")       # changed, not added
+    for n in range(MAX_PLACES - 1):
+        await places.save(f"place {n}", f"{n} Road")
+    with pytest.raises(PlaceError, match="saved places already"):
+        await places.save("one more", "9 Road")

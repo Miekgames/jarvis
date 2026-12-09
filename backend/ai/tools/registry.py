@@ -45,9 +45,9 @@ class ToolContext:
 
 
 # Tools that always ask the owner, whatever the confirmation settings: they
-# send email in the owner's name or from JARVIS's own mailbox, or put all of
-# JARVIS's data back as an older backup had it.
-ALWAYS_ASK = {"send_email", "send_mail_reply", "restore_backup"}
+# send email in the owner's name or from JARVIS's own mailbox, put all of
+# JARVIS's data back as an older backup had it, or publish JARVIS itself.
+ALWAYS_ASK = {"send_email", "send_mail_reply", "restore_backup", "publish_update"}
 # How long a request texted to the owner on Discord waits for their answer.
 DISCORD_APPROVAL_S = 600.0
 
@@ -298,7 +298,7 @@ class ToolRegistry:
         if re.search(r"\b(?:undo|(?:change|put|switch)\s+(?:it|that)\s+back|revert)\b", query or "", re.I):
             wanted.append("undo_setting")
         if _AWAY.search(query or ""):
-            wanted += ["start_away_work", "stop_away_work"]
+            wanted += ["start_away_work", "stop_away_work", "im_leaving"]
         if _OPEN.search(query or ""):
             wanted.append("open_panel")
         if _REMIND.search(query or ""):
@@ -499,6 +499,14 @@ class ToolRegistry:
             )
 
         arguments = arguments if isinstance(arguments, dict) else {}
+        # A call missing something the tool can't do without: said back to the model so it can call
+        # again, before anything is asked or run -- not a TypeError logged as a failure of JARVIS's own.
+        missing = _missing(tool.handler, arguments)
+        if missing:
+            logger.info("tool %s called without %s", name, ", ".join(missing))
+            wanted = ", ".join(f"'{m}'" for m in missing)
+            return fail(f"'{name}' needs {wanted}, which wasn't given, so nothing was done. "
+                        f"Call it again with {wanted}, or ask the user for it.")
         permissions = self.context.get("permissions")
         confirmations = self.context.get("confirmations")
         audit = self.context.get("audit")
@@ -698,6 +706,17 @@ async def _invoke(handler: Handler, context: ToolContext, arguments: Dict[str, A
     if inspect.isawaitable(result):
         return await result
     return result
+
+
+def _missing(handler: Handler, arguments: Dict[str, Any]) -> List[str]:
+    """The handler's arguments that have no default and weren't given."""
+    try:
+        parameters = list(inspect.signature(handler).parameters.values())[1:]   # after the context
+    except (TypeError, ValueError):
+        return []
+    return [p.name for p in parameters
+            if p.kind in (inspect.Parameter.POSITIONAL_OR_KEYWORD, inspect.Parameter.KEYWORD_ONLY)
+            and p.default is inspect.Parameter.empty and p.name not in arguments]
 
 
 def _bind(handler: Handler, arguments: Dict[str, Any]) -> Dict[str, Any]:

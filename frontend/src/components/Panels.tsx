@@ -25,6 +25,8 @@ import { AssistPanel } from './panels/AssistPanel';
 import { BrainPanel } from './panels/BrainPanel';
 import { ChecklistsPanel } from './panels/ChecklistsPanel';
 import { YourPagesPanel } from './panels/YourPagesPanel';
+import { Models3DPanel } from './panels/Models3DPanel';
+import { SelfPanel } from './panels/SelfPanel';
 import { WorkshopPanel } from './panels/WorkshopPanel';
 import { GitHubToken } from './panels/GitHubToken';
 import { YourAppsPanel } from './panels/YourApps';
@@ -84,6 +86,8 @@ export function Panels() {
     discord: 'Discord',
     checklists: 'Checklists',
     mypages: 'Your pages',
+    models3d: '3D models',
+    self: 'JARVIS itself',
     assist: 'Assistant',
     brain: 'Second brain',
     remote: 'Remote control',
@@ -124,6 +128,8 @@ export function Panels() {
     discord: <DiscordPanel />,
     checklists: <ChecklistsPanel />,
     mypages: <YourPagesPanel />,
+    models3d: <Models3DPanel />,
+    self: <SelfPanel />,
     assist: <AssistPanel />,
     brain: <BrainPanel />,
     remote: <RemotePanel />,

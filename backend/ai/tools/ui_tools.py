@@ -16,7 +16,7 @@ from .registry import ToolRegistry, fail, ok
 PANELS: Dict[str, Tuple[str, List[str]]] = {
     "tasks": ("Tasks", ["task manager", "jobs", "background tasks", "running"]),
     "email": ("Email", ["mail", "inbox", "gmail"]),
-    "away": ("While away", ["away", "away mode", "while i'm away", "unattended"]),
+    "away": ("While away", ["away", "away mode", "while i'm away", "unattended", "leaving", "leaving list"]),
     "agents": ("Agents", ["agent"]),
     "notifications": ("Notifications", ["alerts"]),
     "reminders": ("Reminders", ["reminder", "scheduled notifications"]),
@@ -42,6 +42,7 @@ PANELS: Dict[str, Tuple[str, List[str]]] = {
     "apps": ("Your apps", ["my apps", "your apps", "apps i built", "my projects", "projects", "snapshots"]),
     "checklists": ("Checklists", ["checklist", "my checklists", "lists", "my lists"]),
     "mypages": ("Your pages", ["pages", "my pages", "trackers", "my trackers", "custom pages"]),
+    "models3d": ("3D models", ["3d models", "3d model", "my 3d models", "3d", "models 3d", "3d maker"]),
     "brain": ("Second brain", ["brain", "my brain", "second brain", "my notes", "notes", "my plate", "to-dos", "todos", "journal"]),
     "assist": ("Assistant", ["assistant", "api hub", "apis", "my apis", "chrome extension", "edge extension", "browser extension",
                              "extension", "form details", "my details for forms", "screen watching", "self-check", "self check"]),
@@ -54,6 +55,8 @@ PANELS: Dict[str, Tuple[str, List[str]]] = {
     "integrations": ("Integrations", ["connections"]),
     "plugins": ("Plug-ins", ["plugins", "plug ins", "mcp"]),
     "settings": ("Settings", ["preferences", "options"]),
+    "self": ("JARVIS itself", ["jarvis itself", "itself", "about jarvis", "about you", "about yourself",
+                               "your updates", "jarvis updates", "releases", "your github", "updates panel"]),
     # Last, so "you" in another panel's name never wins a loose match.
     "you": ("You", ["about me", "what you learned about me", "what you know about me", "my profile",
                     "digital twin", "my digital twin", "my habits", "you page"]),

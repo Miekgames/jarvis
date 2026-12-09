@@ -192,7 +192,7 @@ export type Panel =
   | 'goals' | 'agents' | 'research' | 'developer' | 'selfedit' | 'voice'
   | 'workshop' | 'away' | 'skills' | 'plugins' | 'documents' | 'email' | 'countdowns' | 'everyday' | 'reminders'
   | 'discord' | 'checklists' | 'assist' | 'brain' | 'remote' | 'devices' | 'apps' | 'you'
-  | 'command' | 'security' | 'models' | 'mypages'
+  | 'command' | 'security' | 'models' | 'mypages' | 'self' | 'models3d'
   // Not a side panel: the full-screen Directions view (components/Navigation.tsx),
   // named here only so the menu can list it. It opens by event, never by setPanel.
   | 'directions';
@@ -254,6 +254,16 @@ interface Store {
   checklistFocus: { id: string | null; at: number } | null;
   /** Bumped whenever one of Your pages changes anywhere, so the panel reloads. */
   customPagesVersion: number;
+  /** Bumped whenever an update of JARVIS itself moves on; the JARVIS itself panel reloads. */
+  selfReleaseVersion: number;
+  /** What JARVIS said about publishing (e.g. that it wasn't, and why). */
+  selfReleaseSaid: string;
+  /** Bumped when what JARVIS does on "I'm leaving" changes (the While away panel reloads it). */
+  leavingVersion: number;
+  /** Bumped whenever a 3D model is made, changed or deleted, so the 3D models panel reloads. */
+  models3dVersion: number;
+  /** The 3D model JARVIS was asked to show ("make me a 3D model of a rocket"). */
+  models3dFocus: { id: string | null; at: number } | null;
   /** The page JARVIS was asked to show ("what's on my water page?"). */
   customPageFocus: { id: string | null; at: number } | null;
   /** Screen watching is on: shown in the status rail. */
@@ -424,6 +434,11 @@ export const useStore = create<Store>((set, get) => ({
   checklistsVersion: 0,
   checklistFocus: null,
   customPagesVersion: 0,
+  selfReleaseVersion: 0,
+  selfReleaseSaid: '',
+  leavingVersion: 0,
+  models3dVersion: 0,
+  models3dFocus: null,
   customPageFocus: null,
   screenWatch: false,
 
@@ -879,6 +894,27 @@ function handleEvent(event: BusEvent, set: any, get: () => Store) {
 
     case 'custom_pages.changed':
       set({ customPagesVersion: get().customPagesVersion + 1 });
+      break;
+
+    case 'self_release.changed':
+    case 'self_release.progress':
+      set({ selfReleaseVersion: get().selfReleaseVersion + 1 });
+      break;
+
+    case 'leaving.changed':
+      set({ leavingVersion: get().leavingVersion + 1 });
+      break;
+
+    case 'models3d.changed':
+      set({ models3dVersion: get().models3dVersion + 1 });
+      break;
+
+    case 'models3d.show':
+      set({ models3dFocus: { id: (event.data.id as string) || null, at: Date.now() } });
+      break;
+
+    case 'self_release.said':
+      set({ selfReleaseSaid: (event.data.text as string) || '', selfReleaseVersion: get().selfReleaseVersion + 1 });
       break;
 
     case 'custom_pages.show':

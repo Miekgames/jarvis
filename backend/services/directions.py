@@ -285,6 +285,7 @@ class DirectionsService:
         self._places = _Cache(256, 7 * 24 * 3600)
         self._routes = _Cache(64, 300)
         self._pending: Dict[str, Tuple[float, str]] = {}
+        self.saved = None          # services/saved_places.SavedPlaces: "home" as the owner typed it
 
     def _http(self):
         if self._client is None:
@@ -398,9 +399,17 @@ class DirectionsService:
             raise DirectionsError("Say where, as a place name or an address.")
         if is_here(query):
             raise DirectionsError("“Here” needs this device's GPS position.")
+        if self.saved is not None:
+            saved = await self.saved.lookup(query)
+            if saved is not None:
+                # The address the owner saved for this, sent as if they'd typed it: nothing else.
+                name, address = saved
+                found = await self.place(address, near=near)
+                return {**found, "name": name[:1].upper() + name[1:], "saved": name}
         if personal_place(query):
             raise DirectionsError(f"I don't look up “{' '.join(query.split())}” from what I remember about you: "
-                                  "that would send it to the map servers. Type the address or a nearby landmark.")
+                                  "that would send it to the map servers. Type the address or a nearby landmark, "
+                                  f"or save it once: “save {' '.join(query.split())} as …”.")
         return await self.place(query, near=near)
 
     # -- routes ----------------------------------------------------------------

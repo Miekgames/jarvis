@@ -942,6 +942,25 @@ class Container:
         s["spotify"] = Spotify(s["settings_store"], getattr(self.settings, "PORT", 8000))
         from .services.photos import PhotoShelf
         s["photos"] = PhotoShelf(s["db"], data_dir)
+        # JARVIS about itself: its code, tests, log and GitHub, and publishing its own updates.
+        from .services.self_release import SelfRelease
+        orchestrator = s.get("orchestrator")
+        s["self_release"] = SelfRelease(self.settings, s["settings_store"], s["db"], s["activity"], s.get("audit"),
+                                        s.get("snapshots"), s.get("notifications"), orchestrator,
+                                        s.get("integrations"), getattr(orchestrator, "registry", None))
+        # "I'm leaving": lock up, upkeep, the leaving list, alerts to the phone, a catch-up on return.
+        from .services.leaving import Leaving
+        s["leaving"] = Leaving(s["settings_store"], s["activity"], s.get("audit"), s.get("notifications"),
+                               getattr(orchestrator, "registry", None), s.get("autonomy"), s["self_release"],
+                               s.get("reliability"), s.get("research_watches"), s.get("web_push"))
+        await s["leaving"].start()
+        # Saved places for directions ("save home as …", then "directions home"), encrypted.
+        from .services import directions as _directions
+        from .services.saved_places import SavedPlaces
+        s["saved_places"] = _directions.shared().saved = SavedPlaces(s["settings_store"])
+        # 3D models from a sentence, built from simple shapes; STL, OBJ and GLB files.
+        from .services.models3d import Models3D
+        s["models3d"] = Models3D(data_dir, getattr(orchestrator, "ask", None), s["activity"])
         from .integrations.assistant_mail import AssistantMail
         s["assistant_mail"] = AssistantMail(data_dir, s["db"], s["settings_store"], s.get("orchestrator"),
                                             s.get("notifications"), s["activity"], s.get("audit"))
@@ -983,6 +1002,17 @@ class Container:
                 logger.exception("knowledge graph build failed")
 
         self._assist_tasks.append(asyncio.create_task(build_graph(), name="graph-build"))
+
+        # Publishing its own updates from this copy: the starting point for carrying changes over
+        # to the public copy is how the code is now, taken once (a copy of the code, kept in data/).
+        async def release_baseline() -> None:
+            await asyncio.sleep(90)
+            try:
+                await s["self_release"].ensure_baseline()
+            except Exception:
+                logger.exception("self-release starting point failed")
+
+        self._assist_tasks.append(asyncio.create_task(release_baseline(), name="self-release-baseline"))
 
         # Memory stays tidy by itself, losing nothing: short-term entries that
         # have expired, and exact repeats (the same words, same category) kept
@@ -1056,7 +1086,7 @@ class Container:
         if confirmations:
             confirmations.cancel_all()
 
-        for name in ("overnight", "shutdown_watch", "vocabulary", "reach_out", "mail_watch", "clash_watch", "download_watch", "permission_expiry",
+        for name in ("leaving", "overnight", "shutdown_watch", "vocabulary", "reach_out", "mail_watch", "clash_watch", "download_watch", "permission_expiry",
                      "reliability", "twin", "proactive", "gaming", "watchers", "awareness",
                      "health", "calendar", "metrics", "automations", "scheduler"):
             service = self.get(name)

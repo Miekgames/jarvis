@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '../../lib/api';
 import { useStore } from '../../state/store';
 import { copyText } from '../Conversation';
+import { LeavingSection } from './LeavingSection';
 
 /**
  * Work while you are out.
@@ -273,6 +274,8 @@ export function AwayPanel() {
 
   return (
     <>
+      <LeavingSection />
+
       {/* ------------------------------------------------- set one going */}
       {!state.busy && (
         <div className="control control--stack">

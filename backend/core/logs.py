@@ -63,12 +63,29 @@ class ConsoleFormatter(logging.Formatter):
         return line
 
 
+def _safe_stdout() -> None:
+    """A log line with an emoji in it (a notification title, a song) must not raise "Logging error":
+    when the console is really a file (the Startup supervisor's backend.log) Windows gives it the
+    cp1252 code page, which has no emoji. Written as UTF-8 there; a real console swaps what it can't show."""
+    stream = sys.stdout
+    if not hasattr(stream, "reconfigure"):
+        return
+    try:
+        if stream.isatty():
+            stream.reconfigure(errors="replace")
+        else:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+
+
 def setup_logging(level: str = "INFO", log_dir: Optional[Path] = None) -> None:
     root = logging.getLogger()
     root.setLevel(getattr(logging, level.upper(), logging.INFO))
     for handler in list(root.handlers):
         root.removeHandler(handler)
 
+    _safe_stdout()
     console = logging.StreamHandler(sys.stdout)
     console.setFormatter(ConsoleFormatter(color=sys.stdout.isatty()))
     root.addHandler(console)

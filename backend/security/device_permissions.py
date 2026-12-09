@@ -52,7 +52,8 @@ GROUPS: List[Group] = [
     Group("terminal", "Run terminal commands", "Any command in a terminal, even look-only ones.",
           frozenset({"shell.execute"}), False),
     Group("self_edit", "Change JARVIS's own code",
-          "Editing, applying and rolling back changes to JARVIS itself. Reading its code is always fine.",
+          "Editing, applying and rolling back changes to JARVIS itself, and publishing its updates. "
+          "Reading its code is always fine.",
           frozenset({"code.self_modify"}), False),
     Group("apps", "Use and close other apps",
           "Clicking, typing and closing apps on the PC for you.", frozenset({"apps.control", "apps.close"}), True),
@@ -70,7 +71,8 @@ GROUPS: List[Group] = [
 ]
 BY_KEY: Dict[str, Group] = {g.key: g for g in GROUPS}
 _GROUP_OF: Dict[str, Group] = {p: g for g in GROUPS for p in g.permissions}
-_GROUP_OF_TOOL: Dict[str, Group] = {"restore_backup": BY_KEY["restore"]}
+# Publishing JARVIS itself is changing JARVIS: off for phones until allowed at the PC.
+_GROUP_OF_TOOL: Dict[str, Group] = {"restore_backup": BY_KEY["restore"], "publish_update": BY_KEY["self_edit"]}
 
 # Tools that carry a risky permission but only look, and actions that only make the PC safer.
 LOOK_ONLY_TOOLS = frozenset({"read_source", "source_files"})

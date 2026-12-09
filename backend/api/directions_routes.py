@@ -32,6 +32,13 @@ async def config(_user=Depends(current_user)) -> Dict[str, Any]:
     return dirs.DirectionsService.config()
 
 
+@router.get("/directions/places")
+async def places(_user=Depends(current_user)) -> Dict[str, Any]:
+    """Saved places (home, work, …) for the Directions form's quick buttons."""
+    saved = getattr(_service(), "saved", None)
+    return {"places": await saved.listed() if saved is not None else []}
+
+
 @router.post("/directions/search")
 async def search(body: Dict[str, Any] = Body(...), _user=Depends(current_user)) -> Dict[str, Any]:
     _allowed()

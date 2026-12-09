@@ -154,9 +154,10 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "media_control",
-        "Control media playback with the system media keys (works with Spotify, YouTube, any player).",
+        "Control media playback with the system media keys (works with Spotify, YouTube, any player). "
+        "'pause' pauses only what is playing (play_pause would start music when nothing was on).",
         {"type": "object", "properties": {
-            "action": {"type": "string", "enum": ["play_pause", "next", "previous", "stop", "now_playing"]}
+            "action": {"type": "string", "enum": ["play_pause", "pause", "next", "previous", "stop", "now_playing"]}
         }, "required": ["action"]},
         permission="media.control",
         category="media",
@@ -165,6 +166,9 @@ def register(registry: ToolRegistry) -> None:
         loop = asyncio.get_event_loop()
         if action == "now_playing":
             result = await loop.run_in_executor(None, control.now_playing)
+        elif action == "pause":
+            result = await loop.run_in_executor(None, control.pause_playing)
+            return ok({"paused": result["paused"]}, result["message"]) if result["ok"] else fail(result["message"])
         else:
             result = await loop.run_in_executor(None, control.media, action)
         return ok(result, result["message"]) if result["ok"] else fail(result["message"])

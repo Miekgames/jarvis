@@ -7,7 +7,6 @@ everything working?"; "set up https for my phone".
 from __future__ import annotations
 
 import asyncio
-import json
 import os
 import re
 import shutil
@@ -152,13 +151,13 @@ def register(registry: ToolRegistry) -> None:
     @registry.add(
         "phone_https",
         "Give the phone an https address for JARVIS through Tailscale, so the phone's browser lets "
-        "voice mode use the microphone. 'set up https for my phone'.",
+        "directions use GPS and voice mode use the microphone. 'set up https for my phone'.",
         {"type": "object", "properties": {}},
         permission="system.control",
         risk=Risk.HIGH,
         confirm_summary=lambda a: ("Serve JARVIS at an https address on your Tailscale network "
-                                   "(tailscale serve), so your phone can use voice mode. Only devices "
-                                   "signed in to your tailnet can reach it."),
+                                   "(tailscale serve), so your phone can use GPS for directions and voice "
+                                   "mode. Only devices signed in to your tailnet can reach it."),
         prepare=lambda context, arguments: _https_ready(),
         category="phone https tailscale microphone voice secure mobile",
         timeout=60.0,
@@ -176,6 +175,9 @@ def register(registry: ToolRegistry) -> None:
         status = await loop.run_in_executor(None, lambda: run([exe, "serve", "status"], capture_output=True,
                                                                text=True, timeout=10))
         url = next(iter(re.findall(r"https://[\w.-]+", status.stdout or "")), "")
+        from ...remote.phone_https import forget
+
+        forget()
         if result.returncode != 0 or not url:
             return fail("Tailscale didn't start serving: " + ((result.stderr or result.stdout or "").strip()[:300]
                                                               or "no reason given"))
@@ -183,24 +185,24 @@ def register(registry: ToolRegistry) -> None:
         if audit is not None:
             await audit.record("tailscale.serve", subject=url, detail={"port": port})
         return ok({"url": url}, f"📱 Done. On your phone, open **{url}** (and add it to your home screen "
-                                "again from there). Voice mode can use the microphone on that address.")
+                                "again from there). Directions can use GPS and voice mode the microphone on "
+                                "that address.")
 
 
 def _https_ready():
-    """Before asking: is it possible? Tailscale installed, and HTTPS certificates on."""
-    from ...core.proc import run
+    """Before asking: is it possible, and not done already? Tailscale connected, HTTPS certificates on."""
+    from ...remote.phone_https import read_status
 
-    exe = _tailscale()
-    if not exe:
+    state = read_status(_tailscale())
+    if not state["tailscale"]:
         return fail("Tailscale isn't installed here, so there's no https address to give the phone.")
-    try:
-        status = json.loads(run([exe, "status", "--json"], capture_output=True, text=True, timeout=10).stdout or "{}")
-    except Exception:
-        return fail("Tailscale didn't answer. Is it running?")
-    if status.get("BackendState") != "Running":
+    if not state["running"]:
         return fail("Tailscale isn't connected on this PC. Open Tailscale and sign in.")
-    if not status.get("CertDomains"):
+    if not state["certs"]:
         return fail("Your tailnet doesn't have HTTPS certificates turned on yet. In the Tailscale admin "
                     "console, open DNS and enable “HTTPS Certificates” (MagicDNS must be on too), then "
                     "say “set up https for my phone” again.")
+    if state["url"]:
+        return ok({"url": state["url"]}, f"📱 It's already set up: on your phone, open **{state['url']}**. "
+                                         "Directions can use GPS and voice mode the microphone there.")
     return {}
