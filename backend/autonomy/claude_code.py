@@ -54,6 +54,13 @@ SYSTEM = (
     "then put the pieces together and test the whole yourself. For a small one, just do it."
     "\n\nKeep the project documented as you go: README.md says what it is, how to run it, what it "
     "does and how the files are laid out; CHANGELOG.md gets a dated entry for each change you make."
+    "\n\nUnless the owner asks for something else: a game plays with both keyboard and touch (on-screen "
+    "controls on a phone), has start, pause and restart, keeps its high score on the device, and runs "
+    "with no server and no network. A web app fits a 390-pixel-wide phone screen as well as a desktop, "
+    "uses relative paths (./app.js, not /app.js) so it works from any folder, and needs no server. A "
+    "Python desktop app has one entry file, main.py, and finds its files relative to that file, not the "
+    "current folder, so it can be packaged as a Windows .exe. Never put a password, token or API key in "
+    "the code; read it from an environment variable or a .env file that's left out of the project's files."
 )
 # A page has to be looked at, not just tested: the first real project passed
 # its tests and was cut off on a phone. Claude Code may run Python, not
@@ -72,6 +79,9 @@ def system_prompt() -> str:
     return SYSTEM + (LOOKING.format(script=BROWSER_CHECK) if BROWSER_CHECK.exists() else "")
 MORE = ("You have about {minutes} minutes left. Review what you built, test it thoroughly as a user "
         "would, fix anything broken, then make it better. Finish with the same kind of report.")
+RESUMED = ("You were interrupted part-way through this job: the PC was shut down. Look at what is "
+           "already in this folder, finish the job, test it, and end with the same kind of report. "
+           "The job was: {task}")
 MAX_MINUTES = 8 * 60
 # What Claude Code says when it can't take the job at all.
 _UNAVAILABLE = re.compile(r"not logged in|please run /login|usage limit|limit reached|"
@@ -165,7 +175,8 @@ def _decode(line: bytes) -> str:
 
 async def run_pass(exe: Path, prompt: str, folder: Path, log: Callable[[str], Awaitable[None]],
                    cancelled: Callable[[], bool], resume: str = "",
-                   spawn: Optional[Spawn] = None) -> Pass:
+                   spawn: Optional[Spawn] = None,
+                   on_session: Optional[Callable[[str], Awaitable[None]]] = None) -> Pass:
     """One `claude -p` run, followed event by event until its result."""
     spawn = spawn or asyncio.create_subprocess_exec
     try:
@@ -193,6 +204,8 @@ async def run_pass(exe: Path, prompt: str, folder: Path, log: Callable[[str], Aw
                 continue                                  # a warning line, not an event
             if event.get("type") == "system" and event.get("subtype") == "init":
                 done.session = event.get("session_id", "") or done.session
+                if on_session is not None and done.session:
+                    await on_session(done.session)       # kept, so a shutdown can't lose the job
             if event.get("type") == "assistant":
                 for block in (event.get("message") or {}).get("content") or []:
                     path = (block.get("input") or {}).get("file_path") if block.get("type") == "tool_use" \
@@ -221,20 +234,41 @@ async def run_pass(exe: Path, prompt: str, folder: Path, log: Callable[[str], Aw
         raise ClaudeUnavailable(done.result.strip() or "Claude Code refused the job.")
     if not done.result and not done.files:
         raise ClaudeUnavailable("Claude Code stopped without doing anything.")
+    if done.is_error and not done.files:
+        # An error with nothing built (a resumed session that's gone, say) isn't a report either.
+        raise ClaudeUnavailable(done.result.strip() or "Claude Code stopped with an error.")
     return done
 
 
 async def run_job(task: str, folder: Path, minutes: int, log: Callable[[str], Awaitable[None]],
                   cancelled: Callable[[], bool], exe: Optional[Path] = None,
-                  spawn: Optional[Spawn] = None, clock: Callable[[], float] = time.monotonic) -> Dict[str, Any]:
-    """The whole job: the build, then -- with time given -- passes that test and improve."""
+                  spawn: Optional[Spawn] = None, clock: Callable[[], float] = time.monotonic,
+                  resume: str = "", used_minutes: float = 0,
+                  on_session: Optional[Callable[[str], Awaitable[None]]] = None) -> Dict[str, Any]:
+    """The whole job: the build, then -- with time given -- passes that test and improve.
+
+    `resume`: the Claude Code session of a job a shutdown interrupted. It carries on in that
+    session (Claude Code keeps it on this PC), told it was interrupted; if the session is gone,
+    a fresh run is told the same and works from what's in the folder."""
     exe = exe or find_claude()
     if exe is None:
         raise ClaudeUnavailable("Claude Code isn't installed on this PC.")
     folder.mkdir(parents=True, exist_ok=True)
-    started = clock()
+    started = clock() - max(0.0, float(used_minutes or 0)) * 60
     budget = min(int(minutes or 0), MAX_MINUTES) * 60
-    first = await run_pass(exe, task, folder, log, cancelled, spawn=spawn)
+    if resume:
+        await log("Carrying on where it stopped when the PC shut down.")
+        try:
+            first = await run_pass(exe, RESUMED.format(task=task), folder, log, cancelled, resume=resume,
+                                   spawn=spawn, on_session=on_session)
+        except ClaudeUnavailable as exc:
+            if _UNAVAILABLE.search(str(exc)):
+                raise                                  # out of usage or signed out: a new session won't help
+            await log("Its session was gone, so a new one carries on from what's in the folder.")
+            first = await run_pass(exe, RESUMED.format(task=task), folder, log, cancelled, spawn=spawn,
+                                   on_session=on_session)
+    else:
+        first = await run_pass(exe, task, folder, log, cancelled, spawn=spawn, on_session=on_session)
     passes, files, report, session = 1, list(first.files), first.result, first.session
     # "Work on it for two hours": keep going while there's time worth using.
     while budget and clock() - started < budget - 10 * 60 and session:
@@ -242,7 +276,7 @@ async def run_job(task: str, folder: Path, minutes: int, log: Callable[[str], Aw
         await log(f"Another pass: about {left} minutes left to test and improve.")
         try:
             more = await run_pass(exe, MORE.format(minutes=left), folder, log, cancelled,
-                                  resume=session, spawn=spawn)
+                                  resume=session, spawn=spawn, on_session=on_session)
         except ClaudeUnavailable as exc:
             await log(f"Stopped early: {exc}")
             break

@@ -25,7 +25,7 @@ import difflib
 import json
 import logging
 import re
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 logger = logging.getLogger("jarvis.understand")
 
@@ -114,6 +114,23 @@ _ASKS_FOR = {
     "ask_brain": r"\b(?:did\s+i|i\s+said|i\s+told|i\s+wrote|i\s+noted|my\s+notes?|second\s+brain|my\s+brain|remember\s+when)\b",
     "system_status": r"\b(?:pc|computer|cpu|ram|memory|disk|drive|gpu|laptop|machine|system|fans?|temps?|"
                      r"temperature|slow|lag\w*|usage)\b",
+    # JARVIS's own setup, not the PC: "find which apps use the most memory" was taken for it.
+    "run_diagnostics": r"\b(?:diagnos\w*|broken|wrong|not\s+working|isn'?t\s+working|repair|setup|set\s+up|"
+                       r"self[\s-]?test|health\s*check|check\s*up|what'?s\s+failing)\b",
+    "team_task": r"\bagents?\b|\bteam\b",
+    "run_agent": r"\bagents?\b",
+    # Stage 7: publishing, going back and fixing only when the owner's words ask for them.
+    "deploy_site": r"\b(?:deploy\w*|publish\w*|online|github|pages|host\w*|go\s+live|put\s+(?:it\s+)?up|"
+                   r"live\s+site)\b",
+    "restore_project": r"\b(?:restore|go(?:ing)?\s+back|put\s+(?:it\s+)?back|undo|revert|roll\s*back|"
+                       r"snapshot|backup|before\s+(?:you|the|my|i))\b",
+    "fix_project": r"\b(?:fix\w*|repair|failing|fails?|broken|tests?|retest|build|does\s*n[o']?t\s+work|"
+                   r"check\s+(?:it|that|the|my)|works?)\b",
+    "build_iphone_app": r"\b(?:iphone|ios|ipa|ipad|sideload\w*|altstore|native\s+app)\b",
+    "make_installable": r"\b(?:install\w*|home\s*screen|pwa|offline|phone\s+app|app\s+on\s+my\s+phone|"
+                        r"web\s*app)\b",
+    "package_desktop_app": r"\b(?:exe|executable|package\w*|windows\s+app|desktop\s+app|installer|"
+                           r"pyinstaller|run\s+on\s+(?:my\s+)?(?:pc|windows))\b",
     "calendar_view": r"\b(?:calendar|schedule|meetings?|appointments?|events?|busy|free|on\s+(?:today|tomorrow|"
                      r"monday|tuesday|wednesday|thursday|friday|saturday|sunday))\b",
     # A workout starts, music plays and Spotify connects only when asked.
@@ -130,6 +147,12 @@ _ASKS_FOR = {
     "rest_timer": r"\b(?:rest|break)\s+(?:for\s+)?\d+|\brest\s+timer\b|\b(?:start|set)\s+(?:a\s+|my\s+)?rest\b"
                   r"|\btime\s+my\s+rest\b|\b\d+\s*(?:s|sec|secs|seconds|minutes?|mins?)\s+(?:of\s+)?rest\b",
     # Playing, pausing, skipping -- "kill spotify" closes the app instead.
+    "security_lockdown": r"\block\s*(?:yourself\s+)?down\b|\blockdown\b|\bemergency\s+stop\b|\bfreeze\b|\bkill\s+switch\b",
+    "security_unlock": r"\bunlock\b|\bunfreeze\b|\b(?:end|lift)\s+(?:the\s+)?lockdown\b",
+    "guardian_ai": r"\bguardian\b",
+    "do_on_pc": r"\b(?:on|using)\s+my\s+(?:pc|computer|desktop)\b|\buse\s+my\s+(?:pc|computer|mouse)\b|\btake\s+(?:control|over)\b",
+    "remote_enable": r"\bremote\s+control\b",
+    "pc_screenshot": r"\b(?:screen|screenshot|desktop)\b",
     "spotify_control": r"^(?!.*\b(?:kill|close|quit|exit|shut)\b).*\bspotify\b",
     # One of JARVIS's own jobs: "kill spotify" is an app to close, not a task to stop.
     "stop_task": r"\b(?:tasks?|research\w*|project|build\w*|jobs?|background|running|download\w*|that\s+one"
@@ -245,12 +268,18 @@ def _which(data: dict, menu: List[Tuple[str, str]], registry: Any) -> str:
     return close[0] if close else ""
 
 
-async def understand(ask, registry: Any, said: str) -> Optional[Tuple[str, str]]:
+async def understand(ask, registry: Any, said: str,
+                     learned: Sequence[Tuple[str, str]] = ()) -> Optional[Tuple[str, str]]:
     """(the request reworded as a JARVIS command, its tool), or None if it isn't one.
 
-    `ask(prompt, system)` is one short, deterministic model call.
+    `ask(prompt, system)` is one short, deterministic model call. `learned`: the
+    owner's own wordings, learned when they corrected JARVIS (ai/lessons.py) --
+    more ways to say each command, so wordings close to them are understood too.
     """
     menu = commands(registry)
+    known = set(menu)
+    menu += [(say, tool) for say, tool in learned
+             if say and tool and (say, tool) not in known and registry is not None and registry.get(tool) is not None]
     if not menu or registry is None or is_talk(said):
         return None
     listing = "\n".join(f"- {say} [{tool}]" for say, tool in menu)

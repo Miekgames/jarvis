@@ -54,6 +54,8 @@ pypdf>=4.0.0               # read PDFs
 openpyxl>=3.1.0            # read spreadsheets
 Pillow>=10.0               # images: wallpaper packs, thumbnails
 discord.py>=2.3            # chat with JARVIS through your own Discord bot
+PyNaCl>=1.5,<1.6           # Discord voice calls
+davey>=0.1.7,<0.2          # Discord's voice encryption; 0.2.0 never gets ready with discord.py 2.7, so calls are silent
 
 # Clipboard access
 pyperclip>=1.8.2
@@ -78,3 +80,4 @@ pypdf>=5.0
 # OpenJarvis makeover
 nvidia-ml-py>=12          # the GPU's own energy counter, for per-reply energy
 python-docx>=1.1          # read Word documents into the document index
+pycaw>=20251023 ; sys_platform == "win32"   # sound devices: which speakers or headset plays (2.0)

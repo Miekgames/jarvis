@@ -437,6 +437,13 @@ from .schema_v13 import V13  # noqa: E402
 from .schema_v14 import V14  # noqa: E402
 from .schema_v15 import V15  # noqa: E402
 from .schema_v16 import V16  # noqa: E402
+from .schema_v17 import V17  # noqa: E402
+from .schema_v18 import V18  # noqa: E402
+from .schema_v19 import V19  # noqa: E402
+from .schema_v20 import V20  # noqa: E402
+from .schema_v21 import V21  # noqa: E402
+from .schema_v22 import V22  # noqa: E402
+from .schema_v23 import V23  # noqa: E402
 
 MIGRATIONS: List[Tuple[int, str, List[str]]] = [
     (1, "initial schema", V1),
@@ -455,4 +462,11 @@ MIGRATIONS: List[Tuple[int, str, List[str]]] = [
     (14, "second brain", V14),
     (15, "life goals", V15),
     (16, "workouts", V16),
+    (17, "security guardian", V17),
+    (18, "remote control", V18),
+    (19, "lessons and one conversation", V19),
+    (20, "memory status, assumptions and timeline", V20),
+    (21, "agent teams, hand-offs and one-task permissions", V21),
+    (22, "digital twin", V22),
+    (23, "notifications learn what matters", V23),
 ]

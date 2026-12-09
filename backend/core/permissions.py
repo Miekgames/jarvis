@@ -64,6 +64,12 @@ REGISTRY: List[PermissionDef] = [
     PermissionDef("apps.read", "Read other apps' windows",
                   "See the buttons, fields and text in the windows of other apps you have open, "
                   "through Windows UI Automation. Password fields are never read.", Risk.MEDIUM, False),
+    PermissionDef("remote.view", "See the screen remotely",
+                  "Take screenshots of your desktop for a task you asked for, and show them on your authorized "
+                  "phone or Discord. They stay on this PC otherwise.", Risk.MEDIUM, False),
+    PermissionDef("remote.control", "Use your real mouse and keyboard",
+                  "Click, type, scroll and switch windows on your desktop for a task you started, with a banner "
+                  "showing and Ctrl+Alt+End to stop it. Moving the mouse yourself pauses it.", Risk.HIGH, False),
     PermissionDef("apps.control", "Use other apps for you",
                   "Click buttons, type into fields, press keys and copy between apps. Anything that "
                   "sends, deletes, buys or confirms asks you first, and passwords are never typed.",
@@ -74,10 +80,12 @@ REGISTRY: List[PermissionDef] = [
                   "Kept on this PC for two hours.", Risk.HIGH, False),
     PermissionDef("browser.own", "JARVIS's own browser",
                   "Browse in a separate browser with its own profile (not your Chrome): open pages, "
-                  "read them, click and fill in forms. Submitting anything asks you first.", Risk.HIGH, False),
-    PermissionDef("browser.extension", "Chrome extension",
-                  "Read your current Chrome tab, selected text and open tabs, and open new tabs, "
-                  "through the JARVIS extension you install and pair.", Risk.HIGH, False),
+                  "read them, click and fill in forms with your saved details. Submitting anything asks you "
+                  "first; passwords, card numbers and ID numbers are never filled.", Risk.HIGH, False),
+    PermissionDef("browser.extension", "Browser extension (Chrome, Edge)",
+                  "Read your current tab, selected text, open tabs, bookmarks, history and downloads, open "
+                  "tabs and add bookmarks, through the JARVIS extension you install and pair. Deleting a "
+                  "bookmark asks first.", Risk.HIGH, False),
     PermissionDef("api.hub", "Your own APIs",
                   "Call web services you add in the API hub, with keys sealed on this PC. Anything "
                   "but reading asks you first.", Risk.HIGH, False),
@@ -140,7 +148,8 @@ REGISTRY: List[PermissionDef] = [
     PermissionDef("dev.git_write", "Write to git",
                   "Stage and commit changes in an authorised repository.", Risk.HIGH, False),
     PermissionDef("github.read", "Read GitHub", "Browse repositories, issues and pull requests.", Risk.LOW, True),
-    PermissionDef("github.write", "Write to GitHub", "Create issues, comments and branches.", Risk.HIGH, False),
+    PermissionDef("github.write", "Write to GitHub", "Create issues, comments, branches and repositories; "
+                  "publish sites to GitHub Pages (each one asks first).", Risk.HIGH, False),
 ]
 
 BY_KEY: Dict[str, PermissionDef] = {p.key: p for p in REGISTRY}

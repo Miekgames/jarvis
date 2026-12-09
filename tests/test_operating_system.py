@@ -197,24 +197,26 @@ async def test_goal_progress_tracks_milestone_completion(db, activity, engine, s
 # agent boundaries
 # ===========================================================================
 def test_every_agent_declares_boundaries():
+    assert set(AGENTS) == {"core", "developer", "research", "computer", "memory", "manager"}
     for key, spec in AGENTS.items():
         assert spec.label and spec.description
         assert spec.time_limit_s > 0
-        assert isinstance(spec.denied_permissions, list)
+        assert isinstance(spec.permissions, frozenset)
         assert spec.colour.startswith("#")
 
 
-def test_researcher_cannot_modify_anything():
-    researcher = AGENTS["researcher"]
-    for permission in ("files.write", "files.delete", "email.send", "shell.execute"):
-        assert permission in researcher.denied_permissions
+def test_research_cannot_modify_anything():
+    research = AGENTS["research"]
+    for permission in ("files.write", "files.delete", "email.send", "shell.execute", "memory.write"):
+        assert permission not in research.permissions
 
 
-def test_no_agent_may_run_shell_or_touch_security():
+def test_only_developer_and_computer_may_use_the_terminal_and_none_touch_security():
     for key, spec in AGENTS.items():
-        assert "shell.execute" in spec.denied_permissions or key == "coder", \
-            f"{key} should not have shell access"
-        assert "smarthome.security" in spec.denied_permissions
+        assert ("shell.execute" in spec.permissions) == (key in ("developer", "computer")), key
+        assert "smarthome.security" not in spec.permissions
+        assert "system.power" not in spec.permissions
+        assert "code.self_modify" not in spec.permissions
 
 
 @pytest.mark.asyncio
@@ -222,21 +224,21 @@ async def test_agent_selection_is_explainable(db, registry, permissions, activit
     orchestrator = AgentOrchestrator(db, FakeOrchestrator(), registry, permissions, activity)
 
     coding = orchestrator.select("there's a bug in this function, the stack trace says KeyError")
-    assert coding["agent"] == "coder"
+    assert coding["agent"] == "developer"
     assert coding["why"]
     assert coding["confidence"] > 0.4
 
     research = orchestrator.select("research the latest on local LLM inference and compare")
-    assert research["agent"] == "researcher"
+    assert research["agent"] == "research"
 
 
 @pytest.mark.asyncio
 async def test_unmatched_objective_falls_back_honestly(db, registry, permissions, activity):
     orchestrator = AgentOrchestrator(db, FakeOrchestrator(), registry, permissions, activity)
     selection = orchestrator.select("hmm")
-    assert selection["agent"] == DEFAULT_AGENT
+    assert selection["agent"] == DEFAULT_AGENT == "core"
     assert selection["confidence"] < 0.5
-    assert "general" in selection["why"].lower()
+    assert "core" in selection["why"].lower()
 
 
 @pytest.mark.asyncio
@@ -253,7 +255,7 @@ async def test_agent_tool_set_respects_its_boundary(db, registry, permissions, a
     await permissions.set("files.delete", True)
 
     orchestrator = AgentOrchestrator(db, FakeOrchestrator(), registry, permissions, activity)
-    names = {t["name"] for t in orchestrator.tools_for(AGENTS["researcher"])}
+    names = {t["name"] for t in orchestrator.tools_for(AGENTS["research"])}
 
     assert "read_thing" in names
     assert "delete_thing" not in names, "the boundary must hold even when the user allows it"
@@ -272,13 +274,15 @@ async def test_agent_messages_persist_and_are_consumed_once(db, registry, permis
 
 @pytest.mark.asyncio
 async def test_stranded_agent_runs_are_cleared_on_boot(db, registry, permissions, activity):
+    """Without resuming, a run a restart interrupted is cleared (resuming is in test_agents_stage6)."""
     orchestrator = AgentOrchestrator(db, FakeOrchestrator(), registry, permissions, activity)
     await db.execute(
         "INSERT INTO agent_runs (id, agent, objective, status, created_at) VALUES (?,?,?,?,?)",
         ("run_x", "researcher", "something", "running", now_iso()),
     )
-    assert await orchestrator.recover() == 1
-    assert (await orchestrator.get("run_x"))["status"] == "cancelled"
+    assert await orchestrator.recover(resume=False) == 1
+    record = await orchestrator.get("run_x")
+    assert record["status"] == "cancelled" and record["label"] == "Research", "old names still read"
 
 
 # ===========================================================================

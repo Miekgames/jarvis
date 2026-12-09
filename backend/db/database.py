@@ -17,11 +17,17 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Sequence
 
 from .schema import MIGRATIONS
+from ..security.vault import protect_params, reveal
 
 logger = logging.getLogger("jarvis.db")
 
 
 def _dict_factory(cursor: sqlite3.Cursor, row: tuple) -> Dict[str, Any]:
+    # Encrypted text (security/vault.py) comes back decrypted, wherever it's read.
+    return {col[0]: reveal(row[idx]) for idx, col in enumerate(cursor.description)}
+
+
+def _raw_factory(cursor: sqlite3.Cursor, row: tuple) -> Dict[str, Any]:
     return {col[0]: row[idx] for idx, col in enumerate(cursor.description)}
 
 
@@ -40,6 +46,8 @@ class Database:
     def connect_sync(self) -> None:
         conn = sqlite3.connect(str(self.path), check_same_thread=False, timeout=30.0)
         conn.row_factory = _dict_factory
+        # Searches on encrypted columns: `reveal(text) LIKE ?` decrypts inside the query.
+        conn.create_function("reveal", 1, reveal, deterministic=True)
         conn.execute("PRAGMA journal_mode=WAL")
         conn.execute("PRAGMA synchronous=NORMAL")
         conn.execute("PRAGMA foreign_keys=ON")
@@ -132,7 +140,7 @@ class Database:
     def execute_sync(self, sql: str, params: Sequence[Any] = ()) -> int:
         conn = self._require()
         with self._lock:
-            cur = conn.execute(sql, tuple(params))
+            cur = conn.execute(sql, protect_params(sql, params))
             conn.commit()
             return cur.rowcount
 
@@ -142,7 +150,7 @@ class Database:
     def execute_many_sync(self, sql: str, rows: Iterable[Sequence[Any]]) -> int:
         conn = self._require()
         with self._lock:
-            cur = conn.executemany(sql, [tuple(r) for r in rows])
+            cur = conn.executemany(sql, [protect_params(sql, r) for r in rows])
             conn.commit()
             return cur.rowcount
 
@@ -156,6 +164,17 @@ class Database:
 
     async def fetch_all(self, sql: str, params: Sequence[Any] = ()) -> List[Dict[str, Any]]:
         return await self._run(self.fetch_all_sync, sql, params)
+
+    def fetch_all_raw_sync(self, sql: str, params: Sequence[Any] = ()) -> List[Dict[str, Any]]:
+        """Rows exactly as stored, encrypted values left encrypted."""
+        conn = self._require()
+        with self._lock:
+            cur = conn.cursor()
+            cur.row_factory = _raw_factory
+            return cur.execute(sql, tuple(params)).fetchall()
+
+    async def fetch_all_raw(self, sql: str, params: Sequence[Any] = ()) -> List[Dict[str, Any]]:
+        return await self._run(self.fetch_all_raw_sync, sql, params)
 
     def fetch_one_sync(self, sql: str, params: Sequence[Any] = ()) -> Optional[Dict[str, Any]]:
         conn = self._require()
@@ -180,7 +199,7 @@ class Database:
         with self._lock:
             try:
                 for sql, params in operations:
-                    conn.execute(sql, tuple(params))
+                    conn.execute(sql, protect_params(sql, params))
                 conn.commit()
             except Exception:
                 conn.rollback()

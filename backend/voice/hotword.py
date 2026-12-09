@@ -53,6 +53,73 @@ from typing import Any, Callable, Dict, List, Optional
 from ..core.events import Events, bus
 from ..core.util import now_iso
 
+# -- listening controls (2.0) ------------------------------------------------
+# Apps whose use of the microphone means the owner is on a call: the wake word
+# waits until it ends (their friends saying "Jarvis" shouldn't wake it, and
+# neither should the owner talking to them).
+CALL_APPS = {"discord": "Discord", "zoom": "Zoom", "ms-teams": "Teams", "msteams": "Teams", "teams": "Teams",
+             "slack": "Slack", "skype": "Skype", "webex": "Webex", "signal": "Signal", "whatsapp": "WhatsApp",
+             "telegram": "Telegram"}
+_MIC_STORE = r"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone"
+UNTIL_TOLD = -1.0
+
+
+def now_iso_at(seconds: float) -> str:
+    from datetime import datetime, timezone
+
+    return datetime.fromtimestamp(seconds, tz=timezone.utc).isoformat()
+
+
+def apps_using_microphone() -> List[str]:
+    """What Windows' own privacy record says is using the microphone right now.
+
+    Windows keeps, per app, when it last started and stopped using the mic; while it's
+    in use the stop time is 0. Read-only, from the registry -- the same record behind
+    the microphone icon in the taskbar."""
+    try:
+        import winreg
+    except ImportError:
+        return []
+    found: List[str] = []
+
+    def walk(path: str) -> None:
+        try:
+            key = winreg.OpenKey(winreg.HKEY_CURRENT_USER, path)
+        except OSError:
+            return
+        with key:
+            index = 0
+            while True:
+                try:
+                    name = winreg.EnumKey(key, index)
+                except OSError:
+                    break
+                index += 1
+                if name == "NonPackaged":
+                    walk(path + "\\NonPackaged")
+                    continue
+                try:
+                    with winreg.OpenKey(key, name) as app:
+                        start = winreg.QueryValueEx(app, "LastUsedTimeStart")[0]
+                        stop = winreg.QueryValueEx(app, "LastUsedTimeStop")[0]
+                except OSError:
+                    continue
+                if start and not stop:
+                    found.append(name.replace("#", "\\").rsplit("\\", 1)[-1])
+
+    walk(_MIC_STORE)
+    return found
+
+
+def call_app(names: List[str]) -> str:
+    """The calling app among those using the mic ("Discord"), or ''."""
+    for name in names:
+        lowered = name.lower()
+        for key, pretty in CALL_APPS.items():
+            if key in lowered:
+                return pretty
+    return ""
+
 logger = logging.getLogger("jarvis.hotword")
 
 # openWakeWord is trained on 80 ms frames of 16 kHz mono signed 16-bit audio.
@@ -552,6 +619,15 @@ class HotwordService:
         # just has nowhere to send the result.
         self.run_command = None
 
+        # Listening controls (2.0). The owner's own pause ("stop listening for an
+        # hour") releases the microphone altogether; the automatic one (a call, a
+        # game) only stops scoring, so it comes back the moment the call ends.
+        self._held_until = 0.0                 # UNTIL_TOLD, a time, or 0
+        self._auto_reason = ""
+        self.why_quiet: Optional[Callable[[], Any]] = None   # async () -> reason or ''
+        self._watch_task: Optional[asyncio.Task] = None
+        self._release_task: Optional[asyncio.Task] = None
+
     # -- state ------------------------------------------------------------
     def status(self) -> Dict[str, Any]:
         running = self._thread is not None and self._thread.is_alive()
@@ -582,7 +658,80 @@ class HotwordService:
             "local_commands": self._capture_commands,
             "capturing": self._capturing,
             "last_command": self._last_command,
+            "held": self.held(),
+            "held_until": ("until you say" if self._held_until == UNTIL_TOLD else
+                           now_iso_at(self._held_until) if self.held() else ""),
+            "auto_paused": self._auto_reason,
         }
+
+    # -- listening controls (2.0) ---------------------------------------------
+    def held(self) -> bool:
+        return self._held_until == UNTIL_TOLD or time.time() < self._held_until
+
+    async def hold(self, minutes: Optional[float] = None) -> Dict[str, Any]:
+        """The owner's pause: the microphone is let go until the time's up, or until told."""
+        self._held_until = UNTIL_TOLD if not minutes else time.time() + float(minutes) * 60
+        await self.settings_store.patch("voice", {"wake_hold_until": self._held_until}, actor="user")
+        if self._thread is not None and self._thread.is_alive():
+            await self.stop()
+        self._held_phase()
+        self._schedule_release()
+        await self._log("wake word paused", {"minutes": minutes or "until told"})
+        return self.status()
+
+    async def release(self) -> Dict[str, Any]:
+        """Listening again, if the wake word is switched on."""
+        was = self.held()
+        self._held_until = 0.0
+        if self._release_task is not None and not self._release_task.done() \
+                and self._release_task is not asyncio.current_task():
+            self._release_task.cancel()
+        self._release_task = None
+        await self.settings_store.patch("voice", {"wake_hold_until": 0}, actor="user")
+        stored = await self.settings_store.get("voice", {}) or {}
+        if self._phase == "held":
+            self._phase, self._detail = "off", "Stopped."
+        if was:
+            await self._log("wake word listening again", {})
+        if stored.get("wake_word_enabled"):
+            return await self.start()
+        return self.status()
+
+    def _held_phase(self) -> None:
+        self._phase = "held"
+        if self._held_until == UNTIL_TOLD:
+            self._detail = "Paused until you say “start listening again”. The microphone is off."
+        else:
+            at = time.strftime("%H:%M", time.localtime(self._held_until))
+            self._detail = f"Paused until {at}. The microphone is off."
+
+    def _schedule_release(self) -> None:
+        if self._release_task is not None and not self._release_task.done():
+            self._release_task.cancel()
+        self._release_task = None
+        if self._held_until in (0.0, UNTIL_TOLD):
+            return
+        wait = max(0.0, self._held_until - time.time())
+
+        async def later() -> None:
+            await asyncio.sleep(wait)
+            await self.release()
+
+        self._release_task = asyncio.create_task(later(), name="wake-word-release")
+
+    async def _watch_quiet(self) -> None:
+        """Every few seconds: on a call, or in a game? Then the wake word waits."""
+        while True:
+            reason = ""
+            if self.why_quiet is not None:
+                try:
+                    reason = await self.why_quiet() or ""
+                except Exception:
+                    logger.debug("hotword: quiet check failed", exc_info=True)
+            if reason != self._auto_reason:
+                self._auto_reason = reason
+                await self._log(f"wake word waiting: {reason}" if reason else "wake word back on", {})
+            await asyncio.sleep(4)
 
     @staticmethod
     def _stt_available() -> bool:
@@ -646,6 +795,17 @@ class HotwordService:
                 return self.status()
 
             stored = await self.settings_store.get("voice", {}) or {}
+            try:
+                kept = float(stored.get("wake_hold_until") or 0)
+            except (TypeError, ValueError):
+                kept = 0.0
+            if kept == UNTIL_TOLD or kept > time.time():
+                self._held_until = kept           # paused before a restart: still paused
+                self._held_phase()
+                self._schedule_release()
+                return self.status()
+            if self._watch_task is None or self._watch_task.done():
+                self._watch_task = asyncio.create_task(self._watch_quiet(), name="wake-word-quiet")
             self._model_key = model or stored.get("wake_model") or "hey_jarvis"
             if self._model_key not in MODELS:
                 self._fail("Unknown wake-word model '{}'. Available: {}.".format(
@@ -741,6 +901,9 @@ class HotwordService:
         return await self.start(**kwargs)
 
     async def shutdown(self) -> None:
+        for task in (self._watch_task, self._release_task):
+            if task is not None and not task.done():
+                task.cancel()
         self._stop.set()
         thread = self._thread
         if thread is not None and thread.is_alive():
@@ -923,7 +1086,7 @@ class HotwordService:
                         last_fire = time.time()
                         continue
 
-                    if now < self._suspended_until:
+                    if now < self._suspended_until or self._auto_reason:
                         run = 0
                         model.reset()
                         continue

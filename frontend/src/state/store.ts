@@ -56,6 +56,11 @@ export interface HotwordStatus {
   local_commands: boolean;
   capturing: boolean;
   last_command: string | null;
+  /** 2.0: paused by the owner (the microphone is off), and until when. */
+  held?: boolean;
+  held_until?: string;
+  /** 2.0: waiting by itself -- "on a Discord call", "playing ...". */
+  auto_paused?: string;
 }
 
 export interface Utterance {
@@ -77,11 +82,19 @@ export interface Utterance {
   links?: { label: string; url: string }[];
   /** When it was saved, exactly as the server has it: where paging back starts. */
   createdAt?: string;
+  /** Where it was said, when not here: 'discord' (one conversation everywhere). */
+  via?: string;
 }
 
 /** A message from /ai/timeline: what was said earlier, on screen or by voice. */
 interface PastMessage { id: string; conversation_id: string; role: string; text: string; created_at: string;
-                        photos?: { id: string; caption?: string }[]; links?: { label: string; url: string }[] }
+                        photos?: { id: string; caption?: string }[]; links?: { label: string; url: string }[];
+                        source?: string }
+
+/** 'discord' for anything said on Discord (a chat or a call), else nothing. */
+function viaOf(source?: string): string | undefined {
+  return source && source.startsWith('discord') ? 'discord' : undefined;
+}
 
 /** The answer the server kept for `asked` in a conversation, once it's there (or null after a few minutes). */
 async function savedReply(conversationId: string, asked: string, waitMs = 240_000): Promise<PastMessage | null> {
@@ -110,7 +123,8 @@ function fromPast(m: PastMessage): Utterance {
   return { id: m.id, role: m.role === 'assistant' ? 'jarvis' : 'user', text: m.text,
            ts: Date.parse(m.created_at) || 0, createdAt: m.created_at,
            ...(m.photos?.length ? { photos: m.photos } : {}),
-           ...(m.links?.length ? { links: m.links } : {}) };
+           ...(m.links?.length ? { links: m.links } : {}),
+           ...(viaOf(m.source) ? { via: viaOf(m.source) } : {}) };
 }
 
 export interface TaskRecord {
@@ -135,6 +149,10 @@ export interface NotificationRecord {
   ts: string;
   read: boolean;
   source: string;
+  /** What sort it is (source + title shape), for what was learned about "these". */
+  kind?: string;
+  /** Set when what JARVIS learned changed the priority: the one the sender asked for. */
+  asked_priority?: string;
 }
 
 export interface ConfirmationRecord {
@@ -173,7 +191,11 @@ export type Panel =
   | 'system' | 'memory' | 'calendar' | 'integrations' | 'activity' | 'notifications'
   | 'goals' | 'agents' | 'research' | 'developer' | 'selfedit' | 'voice'
   | 'workshop' | 'away' | 'skills' | 'plugins' | 'documents' | 'email' | 'countdowns' | 'everyday' | 'reminders'
-  | 'discord' | 'checklists' | 'assist' | 'brain';
+  | 'discord' | 'checklists' | 'assist' | 'brain' | 'remote' | 'devices' | 'apps' | 'you'
+  | 'command' | 'security' | 'models'
+  // Not a side panel: the full-screen Directions view (components/Navigation.tsx),
+  // named here only so the menu can list it. It opens by event, never by setPanel.
+  | 'directions';
 
 interface Store {
   // -- presence ------------------------------------------------------------
@@ -646,6 +668,7 @@ export const useStore = create<Store>((set, get) => ({
               level: status.level,
               score: status.score,
             }
+          : status.held ? { ...s.wakeStatus, phase: 'off', detail: status.detail, level: 0, score: 0 }
           : s.wakeStatus,
       }));
       return status;
@@ -908,7 +931,22 @@ function handleEvent(event: BusEvent, set: any, get: () => Store) {
 
     // "Open my reminders": the backend says which, this opens it.
     case 'ui.open_panel':
+      if (event.data.panel === 'directions') {
+        // "Go to directions": a full-screen view of its own, not a panel.
+        window.dispatchEvent(new CustomEvent('jarvis:directions', { detail: {} }));
+        break;
+      }
       set({ panel: (event.data.panel ?? null) as Panel });
+      break;
+
+    // "Directions to X": the route, or "from here" for this device's GPS. The
+    // Directions view decides whether this screen is the one that asked.
+    case 'directions.open':
+      window.dispatchEvent(new CustomEvent('jarvis:directions', { detail: event.data ?? {} }));
+      break;
+
+    case 'directions.stop':
+      window.dispatchEvent(new CustomEvent('jarvis:directions', { detail: { stop: true } }));
       break;
 
     case 'schedule.changed':
@@ -937,6 +975,12 @@ function handleEvent(event: BusEvent, set: any, get: () => Store) {
       break;
 
     case 'notification.new':
+      // Inside the JARVIS iPhone app, the important ones also show as an iOS banner.
+      if (event.data.priority === 'critical' || event.data.priority === 'high') {
+        void (window as any).JarvisNative?.notify?.(String(event.data.title ?? 'JARVIS'),
+                                                    String(event.data.message ?? event.data.body ?? ''))
+          ?.catch?.(() => undefined);
+      }
       set((s: Store) => ({
         notifications: [event.data as NotificationRecord, ...s.notifications].slice(0, 60),
         toast: event.data.priority === 'critical' || event.data.priority === 'high'
@@ -961,6 +1005,11 @@ function handleEvent(event: BusEvent, set: any, get: () => Store) {
 
     case 'screen_watch.changed':
       set({ screenWatch: !!event.data?.on });
+      break;
+
+    // Read, dismissed or cleared on another device: this screen's list follows.
+    case 'notifications.changed':
+      void get().refreshNotifications();
       break;
 
     // Notifications that waited while the owner was busy, now delivered.
@@ -1125,13 +1174,14 @@ function handleEvent(event: BusEvent, set: any, get: () => Store) {
       // two arrive in.
       if (justSaid(get().utterances, event.data.role as string, text)) break;
 
+      const via = viaOf(event.data.source as string | undefined);
       if (event.data.role === 'user') {
         set((s: Store) => ({
           conversationId,
           state: 'thinking' as FieldState,
           utterances: [...s.utterances, {
             id: `u_remote_${conversationId}_${s.utterances.length}`,
-            role: 'user' as const, text, ts: Date.now(),
+            role: 'user' as const, text, ts: Date.now(), ...(via ? { via } : {}),
           }].slice(-MAX_UTTERANCES),
         }));
       } else {
@@ -1139,12 +1189,13 @@ function handleEvent(event: BusEvent, set: any, get: () => Store) {
           state: 'idle' as FieldState,
           utterances: [...s.utterances, {
             id: `j_remote_${conversationId}_${s.utterances.length}`,
-            role: 'jarvis' as const, text, ts: Date.now(),
+            role: 'jarvis' as const, text, ts: Date.now(), ...(via ? { via } : {}),
           }].slice(-MAX_UTTERANCES),
         }));
         // Spoken to, so answer aloud. Guarded inside the voice controller
-        // against repeating itself.
-        window.dispatchEvent(new CustomEvent('jarvis:spoke', { detail: text }));
+        // against repeating itself. Never a reply that went to Discord: the
+        // owner is on their phone there, not at this PC.
+        if (!via) window.dispatchEvent(new CustomEvent('jarvis:spoke', { detail: text }));
       }
       break;
     }

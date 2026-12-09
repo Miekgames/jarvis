@@ -47,6 +47,8 @@ class ToolContext:
 # Tools that always ask the owner, whatever the confirmation settings: they
 # send email in the owner's name or from JARVIS's own mailbox.
 ALWAYS_ASK = {"send_email", "send_mail_reply"}
+# How long a request texted to the owner on Discord waits for their answer.
+DISCORD_APPROVAL_S = 600.0
 
 
 class ToolResult:
@@ -113,8 +115,13 @@ class Tool:
         timeout: float = 120.0,
         prepare: Optional[Callable[..., Any]] = None,
         risk_for: Optional[Callable[..., Optional[str]]] = None,
+        approve_on_discord: bool = False,
     ):
         self.name = name
+        # When this needs the owner's OK, the request is also texted to them on
+        # Discord (a DM from their bot), wherever it was asked: commands that
+        # change the PC, which the owner wants to approve from their phone.
+        self.approve_on_discord = approve_on_discord
         self.description = description
         self.input_schema = input_schema
         self.handler = handler
@@ -178,6 +185,7 @@ class ToolRegistry:
         timeout: float = 120.0,
         prepare: Optional[Callable[..., Any]] = None,
         risk_for: Optional[Callable[..., Optional[str]]] = None,
+        approve_on_discord: bool = False,
     ):
         """Decorator form: @registry.add("name", "desc", schema, ...)"""
 
@@ -186,7 +194,7 @@ class ToolRegistry:
                 Tool(
                     name, description, input_schema, handler, permission, risk,
                     confirm_summary, category, requires_integration, timeout,
-                    prepare, risk_for,
+                    prepare, risk_for, approve_on_discord,
                 )
             )
             return handler
@@ -304,6 +312,44 @@ class ToolRegistry:
             wanted += ["add_countdown", "list_countdowns", "remove_countdown"]
         if _HOW_LONG.search(query or ""):
             wanted.append("how_long_until")
+        if _BUILT.search(query or ""):
+            wanted.append("away_work_report")
+        if _HEAVY.search(query or ""):
+            wanted += ["list_processes", "system_status"]
+        if _DEVICE_RULES.search(query or ""):
+            wanted += ["devices", "device_permission", "disconnect_device"]
+        if re.search(r"\bautomations?\b|\bworkflows?\b", query or "", re.I):
+            wanted += ["list_automations", "control_automation", "automation_history"]
+        if _ABOUT_ME.search(query or ""):
+            wanted += ["about_me", "change_about_me"]
+        if _BACKUPS.search(query or ""):
+            wanted += ["backups", "backup_jarvis"]
+        if _BOOKMARKS.search(query or ""):
+            wanted += ["bookmarks", "bookmark_page", "remove_bookmark"]
+        if _HISTORY.search(query or ""):
+            wanted.append("browser_history")
+        if _DOWNLOADED.search(query or ""):
+            wanted += ["browser_downloads", "open_download"]
+        if _FAKE_SITE.search(query or ""):
+            wanted.append("check_site")
+        if _IMPORTANT_MAIL.search(query or ""):
+            wanted += ["important_emails", "summarise_inbox", "email_watch"]
+        if _PACKAGES.search(query or ""):
+            wanted.append("packages")
+        if _CLASHES.search(query or ""):
+            wanted.append("calendar_clashes")
+        if _TIME_WENT.search(query or ""):
+            wanted.append("where_my_time_went")
+        if _REACH_OUT.search(query or ""):
+            wanted.append("reach_out")
+        if _OVERNIGHT.search(query or ""):
+            wanted += ["overnight_work", "send_project_overnight"]
+        if _CLAIM.search(query or ""):
+            wanted.append("check_claim")
+        if _SHEET.search(query or ""):
+            wanted += ["analyse_spreadsheet", "find_files"]
+        if _PAST_RESEARCH.search(query or ""):
+            wanted += ["search_research", "export_research"]
 
         autonomy = context.get("autonomy") if context is not None else None
         if autonomy is not None and getattr(autonomy, "current", None) is not None \
@@ -317,8 +363,10 @@ class ToolRegistry:
         limit: int = 12,
         include_denied: bool = False,
         compact: bool = False,
+        only: Optional[set] = None,
     ) -> List[Dict[str, Any]]:
-        """The most relevant tools for one request, capped.
+        """The most relevant tools for one request, capped. `only`: choose among these names
+        (an agent's own tools), never outside them.
 
         Small local models degrade sharply as the tool list grows -- past
         roughly a dozen they stop emitting tool calls and start narrating
@@ -327,6 +375,8 @@ class ToolRegistry:
         set; local ones get a focused slice chosen by keyword overlap.
         """
         available = self.schemas(include_denied=include_denied)
+        if only is not None:
+            available = [s for s in available if s["name"] in only]
         if len(available) <= limit:
             return [self._compact_schema(s) for s in available] if compact else available
 
@@ -399,6 +449,32 @@ class ToolRegistry:
         return [self._compact_schema(s) for s in chosen] if compact else chosen
 
     # ------------------------------------------------------------------
+    async def _device_says_no(self, name: str, tool: "Tool", arguments: Dict[str, Any]) -> Optional[ToolResult]:
+        """A refusal when the device this request came from isn't allowed this, else None."""
+        from ...security import context as security_context
+        from ...security import device_permissions
+
+        device = security_context.device_key()
+        if device is None:
+            return None
+        store = self.context.get("settings_store")
+        stored = store.get_cached(device_permissions.SETTING, {}) if store is not None else {}
+        group = device_permissions.check(stored, device, name, tool.permission, arguments)
+        if group is None:
+            return None
+        origin = security_context.origin()
+        device_name = ((origin.get("authorized") or {}).get("name")
+                       or {"discord": "Discord", "unpaired": "a device that isn't paired"}.get(device)
+                       or "that device")
+        audit = self.context.get("audit")
+        if audit is not None:
+            try:
+                await audit.record("device.blocked", subject=name,
+                                   detail={"device": device, "switch": group.key})
+            except Exception:
+                logger.debug("audit failed", exc_info=True)
+        return fail(device_permissions.refusal(group, device_name))
+
     async def dispatch(
         self,
         name: str,
@@ -453,6 +529,12 @@ class ToolRegistry:
             if tool.permission and permissions:
                 permissions.require(tool.permission)
 
+            # 1b. what this device may do (2.0 stage 8): away from the PC the riskiest things
+            # are off until the owner allows them for that device.
+            blocked = await self._device_says_no(name, tool, arguments)
+            if blocked is not None:
+                return blocked
+
             # 2. integration availability -------------------------------
             if tool.requires_integration:
                 integrations = self.context.get("integrations")
@@ -483,16 +565,39 @@ class ToolRegistry:
                     risk = tool.risk_for(self.context, arguments) or tool.risk
                 except Exception:
                     risk = Risk.HIGH                  # can't tell: ask, rather than not
+
+            # 3a. the Security Guardian: fixed rules, its own AI, lockdown.
+            # Nothing a caller passes skips it: not skip_confirmation, not a task.
+            guardian = self.context.get("guardian")
+            guardian_says = ""
+            if guardian is not None:
+                verdict = await guardian.check(name, arguments, tool.permission, risk,
+                                               conversation_id=conversation_id, task_id=task_id)
+                if verdict.action == "block":
+                    return fail(f"🛡️ The Security Guardian blocked this: {verdict.why.rstrip('.')}.")
+                if verdict.action == "ask":
+                    must_ask, guardian_says = True, verdict.why.rstrip(".")
+
             if confirmations and (must_ask or (not skip_confirmation and risk in (Risk.MEDIUM, Risk.HIGH, Risk.CRITICAL))):
                 summary = tool.confirm_summary(arguments) if tool.confirm_summary else _summarise(tool, arguments)
+                if guardian_says:
+                    summary = f"🛡️ The Security Guardian wants your OK: {guardian_says}.\n\n{summary}"
+                detail = {"arguments": arguments, "category": tool.category}
+                wait = None
+                if getattr(tool, "approve_on_discord", False):
+                    # Texted to the owner on Discord too, and given time to reach them there.
+                    detail["approve_on"] = "discord"
+                    wait = DISCORD_APPROVAL_S
                 approved = await confirmations.request(
                     tool=name,
                     summary=summary,
-                    detail={"arguments": arguments, "category": tool.category},
+                    detail=detail,
                     risk=risk,
                     conversation_id=conversation_id,
                     task_id=task_id,
                     always=must_ask,
+                    source=_request_source(),
+                    **({"timeout": wait} if wait else {}),
                 )
                 if not approved:
                     return fail("The user did not approve this action, so it was not performed.")
@@ -502,6 +607,11 @@ class ToolRegistry:
             result = await asyncio.wait_for(_invoke(tool.handler, scoped, arguments), timeout=tool.timeout)
             if not isinstance(result, ToolResult):
                 result = ok(result)
+
+            # What this request really did, for learning from a correction (ai/lessons.py).
+            from ...security.context import note_ran
+
+            note_ran(name, result.ok)
 
             # 5. screen what is going back to the model -----------------
             await self._screen(name, result, conversation_id, audit)
@@ -554,6 +664,11 @@ class ToolRegistry:
             if screen.flagged:
                 logger.warning("tool %s returned content flagged as %s: %s", name,
                                screen.level, [f.name for f in screen.findings])
+                # The rest of this request is suspect: any action it takes asks first.
+                from ...security.context import taint
+
+                taint(f"{name} returned text that tried to give orders "
+                      f"({', '.join(sorted({f.name for f in screen.findings}))[:80]})")
                 bus.publish("security.flagged", {
                     "tool": name, "level": screen.level,
                     "findings": [f.as_dict() for f in screen.findings[:5]],
@@ -565,6 +680,13 @@ class ToolRegistry:
                         detail=screen.as_dict(), result="flagged")
         except Exception:
             logger.debug("screening %s failed", name, exc_info=True)
+
+
+def _request_source() -> str:
+    """Where the request being handled was made (the app, Discord, ...), for asking the owner there."""
+    from ...security.context import current
+
+    return str((current() or {}).get("source") or "")
 
 
 async def _invoke(handler: Handler, context: ToolContext, arguments: Dict[str, Any]) -> Any:
@@ -628,6 +750,63 @@ _REMIND = re.compile(r"\b(?:remind(?:er|ers)?|notify\s+me|alert\s+me|ping\s+me|"
 _RESEARCH = re.compile(r"\b(?:research|dig\s+(?:in|into)|look\s+into|investigate|"
                        r"find\s+out\s+(?:everything|all|more)\s+about)\b", re.I)
 _COUNTDOWN = re.compile(r"\bcount(?:ing)?\s?-?down", re.I)
+# "Is the app finished?", "what did you build?", "how's the build going?" -- asking after work done
+# unattended. "app" alone loses that keyword contest to every tool with app in its name.
+# "Which apps use the most memory?", "what's hogging my CPU": the running processes. The word
+# "memory" pulled in JARVIS's own memory tools and "apps" the screen-time one, whose share of the
+# day an agent then reported as a share of the RAM.
+_HEAVY = re.compile(r"\b(?:ram|memory|cpu|gpu|vram)\b.*\b(?:us(?:e|es|ed|ing|age)|hog\w*|heav\w*|intensive|eat\w*|"
+                    r"most|hungry)\b|\b(?:us(?:e|es|ing)|hog\w*|heav\w*|eat\w*|hungry|intensive)\b.*\b(?:ram|memory|"
+                    r"cpu|gpu|vram)\b|\bmemory[\s-]+(?:intensive|hungry|heavy)\b", re.I)
+# "Stop my phone from deleting files", "let Discord use the terminal", "what can my iPhone do?",
+# "disconnect my tablet": the per-device switches (2.0 stage 8).
+_DEVICE_WORD = r"(?:phone|iphone|ipad|tablet|laptop|discord|devices?|the\s+app|iphone\s+app)"
+_DEVICE_RULES = re.compile(
+    r"\b(?:let|allow|stop|block|prevent|forbid|disallow|unblock)\b.*\b" + _DEVICE_WORD
+    + r"\b.*\b(?:from|to|use|delete|shut|run|change|edit|send|access|anything|everything|do)\b|"
+    r"\b(?:disconnect|unpair|revoke)\b.*\b" + _DEVICE_WORD + r"\b|"
+    r"\b" + _DEVICE_WORD + r"\b.*\b(?:allowed|permissions?|switch(?:es)?|able\s+to|can\s+(?:do|use|delete|shut|run))\b|"
+    r"\bwhat\s+(?:can|may)\s+(?:my\s+|the\s+)?" + _DEVICE_WORD + r"\b|\b(?:which|what|list)\s+(?:my\s+)?devices\b", re.I)
+_BUILT = re.compile(r"\b(?:is|are)\s+(?:the|my|it|they)\b.*\b(?:finished|done|ready)\b|"
+                    r"\bwhat\s+did\s+you\s+(?:build|make|do)\b|\bhow(?:'s|\s+is)\s+the\s+build\b", re.I)
+# The You page (2.0 stage 10): "what have you learned about me", "forget that I open Steam",
+# "stop learning from my email", "what are my habits".
+_ABOUT_ME = re.compile(
+    r"\b(?:learn(?:ed|t|ing)?|know|noticed)\b.*\babout\s+me\b|\babout\s+me\b.*\b(?:learn|know|forget)\b|"
+    r"\bmy\s+(?:habits?|routines?|profile|digital\s+twin)\b|\byou\s+page\b|"
+    r"\b(?:stop|start|don'?t|do\s+not|quit)\s+learning\b|"
+    r"\bforget\s+(?:that|how|when)\s+i\s+(?:usually\s+|always\s+)?(?:open|use|ask|start|play|work|check)\b", re.I)
+# Reliability (2.0 stage 11): "when was the last backup", "are my backups working",
+# "back up your data", "is anything wrong with you".
+_BACKUPS = re.compile(
+    r"\bback(?:ups?|ed\s+up|ing\s+up|\s+up)\b(?!.*\b(?:project|game|app|site|code|repo|folder|photos?|files?)\b)|"
+    r"\b(?:is|are)\s+(?:anything|something)\s+wrong\s+with\s+(?:you|jarvis)\b|\bdatabase\s+(?:check|ok|healthy|damaged)\b",
+    re.I)
+# The browser section (2.0 spec 5): bookmarks, history, downloads, fake-site checks.
+_BOOKMARKS = re.compile(r"\bbookmark(?:s|ed)?\b|\bfavou?rites?\s+(?:folder|bar)\b", re.I)
+_HISTORY = re.compile(r"\b(?:browser|browsing|chrome|edge|web)\s+history\b|\bsite\b.*\bi\s+(?:looked\s+at|visited|was\s+on)\b"
+                      r"|\bwhen\s+did\s+i\s+(?:last\s+)?visit\b", re.I)
+_DOWNLOADED = re.compile(r"\bdownload(?:s|ed)?\b", re.I)
+_FAKE_SITE = re.compile(r"\b(?:phishing|scam\s+site|fake\s+site|look-?alike)\b"
+                        r"|\bis\s+(?:this|that|the)?\s*(?:site|website|link|page|[\w-]+\.[a-z]{2,})\s+(?:safe|legit|real|a\s+scam|fake)\b",
+                        re.I)
+# The personal assistant (2.0 spec 9): important mail, packages, clashes, time, reaching the owner.
+_IMPORTANT_MAIL = re.compile(r"\b(?:important|urgent|big)\s+(?:e-?mails?|mail)\b|\bsummar(?:y|i[sz]e)\b.*\b(?:inbox|e-?mails?|mail)\b"
+                             r"|\bimportant\b.*\binbox\b|\bwatch(?:ing)?\s+my\s+(?:e-?mail|inbox|mail)\b", re.I)
+_PACKAGES = re.compile(r"\b(?:packages?|parcels?|deliveries|shipments?)\b|\bwhere(?:'s|\s+is)\s+my\s+order\b"
+                       r"|\btracking\s+(?:number|info)\b|\b(?:arriving|being\s+delivered)\s+today\b", re.I)
+_CLASHES = re.compile(r"\bclash(?:es)?\b|\bdouble[- ]book(?:ed|ings?)\b|\b(?:calendar|schedule)\s+conflicts?\b", re.I)
+_TIME_WENT = re.compile(r"\bwhere\s+(?:did|has|does)\s+(?:all\s+)?my\s+time\s+go(?:ne)?\b|\btime\s+(?:per|by)\s+(?:project|app)\b"
+                        r"|\bhow\s+(?:much\s+time|long)\s+(?:did|have)\s+i\s+(?:spen[dt]|work(?:ed)?)\b", re.I)
+_REACH_OUT = re.compile(r"\b(?:stop|don'?t)\s+(?:calling|ringing|texting|messaging)\s+me\b|\bquiet\s+hours\b"
+                        r"|\b(?:call|ring)\s+me\s+again\b|\bhow\s+(?:will|do)\s+you\s+(?:reach|contact)\s+me\b"
+                        r"|\breach(?:ing)?[\s-]*out\b|\b(?:text|message)\s+me\s+when\b", re.I)
+_OVERNIGHT = re.compile(r"\bovernight\b|\bin\s+the\s+cloud\b|\b(?:shut|shutting)\s+down\b"
+                        r"|\b(?:turn|switch)(?:ing)?\s+(?:off\s+)?(?:the\s+|my\s+)?(?:pc|computer)(?:\s+off)?\b", re.I)
+_CLAIM = re.compile(r"\bfact[\s-]?check|\bis\s+it\s+(?:really\s+)?true\b|\bverify\s+(?:that|the\s+claim)"
+                    r"|\bcheck\s+(?:this|the|that)\s+claim|\bis\s+(?:this|that)\s+(?:claim\s+)?true\b|\bdebunk", re.I)
+_SHEET = re.compile(r"\b(?:spreadsheet|excel|xlsx|xlsm|csv|tsv|workbook)\b|\.xlsx?\b|\.csv\b", re.I)
+_PAST_RESEARCH = re.compile(r"\b(?:my|the|your|saved|past|old)\s+research\b|\bresearched\b|\bresearch\s+(?:history|report)", re.I)
 _HOW_LONG = re.compile(r"\bhow\s+(?:long|much\s+longer|many\s+(?:days|weeks|months|sleeps))\b"
                        r".*\b(?:until|till|til|before|left)\b", re.I)
 

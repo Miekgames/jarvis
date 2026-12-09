@@ -24,12 +24,12 @@
   <div id="pairing">
     <label for="address">Your JARVIS address</label>
     <input id="address" value="http://127.0.0.1:8000">
-    <label for="code">Or a pairing code (say “pair the Chrome extension” to JARVIS)</label>
+    <label for="code">Or a pairing code (say “pair the browser extension” to JARVIS)</label>
     <input id="code" inputmode="numeric" maxlength="6" placeholder="6 digits">
     <button id="pair">Pair</button>
   </div>
   <button id="unpair" class="quiet" hidden>Forget this JARVIS</button>
-  <p>JARVIS only reads your tab, selection or tab list when you ask it to. It can't click or type in Chrome.</p>
+  <p>JARVIS only reads your tab, selection, tabs, bookmarks, history or downloads when you ask it to, and can't click or type in pages. To warn you about fake sites it checks the address (never the page) of sites you open, on this PC.</p>
   <script src="popup.js"></script>
 </body>
 </html>

@@ -42,11 +42,69 @@ async def project_handler(ctx: TaskContext) -> Dict[str, Any]:
         ctx.checkpoint_now()                     # stopping takes effect between steps too
         await ctx.log(line)
 
-    await ctx.log(f"Project: {task}" + (f" (about {minutes} minutes)" if minutes else "")
-                  + f" -- in {folder}")
+    if ctx.params.get("mode") == "fix":
+        return await _fix_only(ctx, task, folder, log)
+    if ctx.params.get("mode") == "package":
+        return await _package(ctx, task, folder, log)
+
+    # A shutdown in the middle (2.0): the job carries on from its checkpoint -- in the cloud if it was
+    # handed there overnight, else in the same Claude Code session on this PC.
+    saved = ctx.load_checkpoint()
+    overnight = ctx.services.get("overnight")
+    if overnight is not None and overnight.job_for(ctx.task_id):
+        await ctx.log("This job was handed to the cloud when the PC shut down; waiting for it to come back.")
+        came_back = await overnight.wait(ctx.task_id, log)
+        if came_back.get("done"):
+            result = came_back["result"]
+            fixed = await _check_and_fix(ctx, folder, log)
+            if fixed:
+                result["autofix"] = fixed
+            message = _finished(task, result)
+            try:
+                log_project(folder, task, result)
+            except OSError:
+                logger.debug("project log not written", exc_info=True)
+            await _deliver(ctx, task, message)
+            return result
+        await ctx.log(f"The cloud didn't finish it ({came_back.get('why', 'no reason given')}), so it "
+                      "carries on here.")
+        saved = ctx.load_checkpoint() or saved
+    state: Dict[str, Any] = dict(saved)
+    resumed = bool(state.get("session"))
+    before_now = float(state.get("used_minutes") or 0)
+    state.update(used_before=before_now, run_started=time.time())
+
+    async def remember(session: str) -> None:
+        state.update(session=session, used_minutes=round(_used(state), 1))
+        await ctx.save_checkpoint(state)
+
+    async def log(line: str) -> None:            # as before, and the time worked is kept every minute
+        ctx.checkpoint_now()
+        await ctx.log(line)
+        if state.get("session") and time.time() - float(state.get("saved_at") or 0) > 60:
+            state.update(used_minutes=round(_used(state), 1), saved_at=time.time())
+            await ctx.save_checkpoint(state)
+    await ctx.log((f"Resuming project: {task}" if resumed else f"Project: {task}")
+                  + (f" (about {minutes} minutes)" if minutes else "") + f" -- in {folder}")
     try:
         async with _ONE_AT_A_TIME:
-            result = await claude_code.run_job(task, folder, minutes, log, lambda: ctx.cancelled)
+            before = ({"number": state["snapshot_before"]} if state.get("snapshot_before")
+                      else await _snapshot(ctx, folder, f"before: {task}"))
+            if before and not state.get("snapshot_before"):
+                state["snapshot_before"] = before["number"]
+                await ctx.save_checkpoint(state)
+            result = await claude_code.run_job(task, folder, minutes, log, lambda: ctx.cancelled or ctx.paused,
+                                               resume=state.get("session", "") if resumed else "",
+                                               used_minutes=before_now, on_session=remember)
+            after = await _snapshot(ctx, folder, f"after: {task}")
+            if before:
+                result["snapshot_before"] = before["number"]
+            if after:
+                result["snapshot_after"] = after["number"]
+            # The owner's rule: a failing build or test is fixed and retested, up to three times.
+            fixed = await _check_and_fix(ctx, folder, log)
+            if fixed:
+                result["autofix"] = fixed
         message = _finished(task, result)
         try:
             log_project(folder, task, result)
@@ -65,6 +123,94 @@ async def project_handler(ctx: TaskContext) -> Dict[str, Any]:
     if result.get("engine") in ("claude-code", "local") and result.get("folder") and ctx.params.get("send_files"):
         await _send_to_discord(ctx, task, result)
     return result
+
+
+def _used(state: Dict[str, Any]) -> float:
+    """Minutes of the job's time already worked: before this run (kept in the checkpoint), plus this
+    run so far. Hours with the PC off don't count."""
+    run = float(state.get("run_started") or 0)
+    return float(state.get("used_before") or 0) + ((time.time() - run) / 60 if run else 0)
+
+
+async def _snapshot(ctx: TaskContext, folder: Path, label: str):
+    """A local git snapshot of the project, when it exists. Never stops the job if it can't be made."""
+    snapshots = ctx.services.get("snapshots")
+    if snapshots is None or not str(folder) or not Path(folder).is_dir() or not any(Path(folder).iterdir()):
+        return None
+    try:
+        snap = await snapshots.take(Path(folder), truncate(label, 180))
+        await ctx.log(f"Snapshot #{snap['number']}: {snap['label']}" + ("" if snap.get("changed") else
+                                                                       " (nothing new since)"))
+        return snap
+    except Exception as exc:
+        await ctx.log(f"Couldn't snapshot {folder}: {exc}")
+        return None
+
+
+async def _check_and_fix(ctx: TaskContext, folder: Path, log) -> Dict[str, Any]:
+    """Run the project's own check; if it fails, fix and retest up to three times. {} if it can't."""
+    from ...autonomy import claude_code
+    from ...services.autofix import best_fixer
+
+    autofix = ctx.services.get("autofix")
+    if autofix is None or not str(folder) or not Path(folder).is_dir():
+        return {}
+    fixer = best_fixer(None, lambda: ctx.cancelled, log)
+    if fixer is None:
+        async def fixer(_folder, _prompt, _attempt):          # nobody to fix it: say so, don't pretend
+            raise RuntimeError("Claude Code isn't installed here, so there was no one to make a fix")
+    try:
+        return await autofix.run(Path(folder), fixer, log=log)
+    except claude_code.JobStopped:
+        raise
+    except Exception as exc:
+        logger.warning("auto-fix failed", exc_info=True)
+        await ctx.log(f"The check after the job couldn't finish: {exc}")
+        return {"status": "error", "why": str(exc)}
+
+
+async def _fix_only(ctx: TaskContext, task: str, folder: Path, log) -> Dict[str, Any]:
+    """"Fix the tests in my game": check, fix and retest, report. Nothing else is built."""
+    from ...services.autofix import report
+
+    if not folder.is_dir():
+        raise ValueError(f"There's no folder at {folder}.")
+    await ctx.log(f"Checking {folder.name} and fixing what fails -- in {folder}")
+    async with _ONE_AT_A_TIME:
+        outcome = await _check_and_fix(ctx, folder, log)
+    if outcome.get("status") == "error":
+        message = f"❌ I couldn't finish checking {folder.name}: {outcome.get('why')}"
+    else:
+        message = report(folder.name, outcome) + f"\n\n📁 {folder}"
+    await _deliver(ctx, task, message)
+    return {"engine": "autofix", "folder": str(folder), "autofix": outcome, "report": message}
+
+
+async def _package(ctx: TaskContext, task: str, folder: Path, log) -> Dict[str, Any]:
+    """"Make my game an exe": PyInstaller, then the .exe is started once to prove it runs."""
+    from ...services.packaging import PackagingError, package_desktop
+    from ...services.pages import PagesError
+
+    if not folder.is_dir():
+        raise ValueError(f"There's no folder at {folder}.")
+    settings = getattr(ctx.engine, "settings", None) or ctx.services.get("settings")
+    cache = Path(getattr(settings, "DATA_DIR", folder.parent)) / "build-cache"
+    try:
+        built = await package_desktop(folder, cache, log)
+    except (PackagingError, PagesError) as exc:
+        message = f"❌ I couldn't package {folder.name} as a Windows app: {exc}"
+        await _deliver(ctx, task, message)
+        return {"engine": "package", "folder": str(folder), "ok": False, "report": message}
+    if built["runs"]:
+        message = (f"🖥️ **{built['name']}.exe is ready** ({built['size_mb']} MB): `{built['exe']}`\n\n"
+                   f"Checked: I {built['how']}."
+                   + ("\n\nDouble-click it to open the app in its own window (it uses Microsoft Edge, which "
+                      "every Windows 11 PC has)." if built["kind"] == "web" else ""))
+    else:
+        message = (f"⚠️ I built `{built['exe']}`, but it doesn't run properly: {built['how']}\n\nSay “fix the "
+                   "project” and I'll fix it and try again.")
+    await _deliver(ctx, task, message)
+    return {"engine": "package", "folder": str(folder), "ok": built["runs"], "report": message, **built}
 
 
 async def _send_to_discord(ctx: TaskContext, task: str, result: Dict[str, Any]) -> None:
@@ -232,7 +378,25 @@ def _finished(task: str, result: Dict[str, Any]) -> str:
     head = (f"✅ **Project done: {truncate(task, 70)}** (Claude Code, {result.get('minutes', 0)} min"
             + (f", {passes} passes" if passes > 1 else "") + ")")
     report = result.get("report") or "It finished without writing a report."
-    return f"{head}\n\n{report}\n\n📁 {result.get('folder', '')}"
+    checked = _checked(Path(result.get("folder") or "").name or "it", result.get("autofix") or {})
+    saved = ""
+    if result.get("snapshot_before"):
+        saved = (f"\n\n📸 Snapshot #{result['snapshot_before']} holds it as it was before; say “go back to "
+                 f"snapshot {result['snapshot_before']}” to undo this job.")
+    return f"{head}\n\n{report}{checked}{saved}\n\n📁 {result.get('folder', '')}"
+
+
+def _checked(name: str, outcome: Dict[str, Any]) -> str:
+    """What JARVIS's own check after the job found: measured, not taken from Claude Code's report."""
+    from ...services.autofix import report
+
+    if not outcome:
+        return ""
+    if outcome.get("status") == "error":
+        return f"\n\n⚠️ My check afterwards couldn't finish: {outcome.get('why')}"
+    if outcome.get("status") == "uncheckable":
+        return f"\n\n(I couldn't check it myself afterwards: {outcome.get('why')}.)"
+    return "\n\n**My check afterwards:** " + report(name, outcome)
 
 
 async def _deliver(ctx: TaskContext, task: str, message: str) -> None:

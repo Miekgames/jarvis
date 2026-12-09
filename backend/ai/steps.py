@@ -54,6 +54,31 @@ _APP_JOB = re.compile(r"^\s*(?:please\s+)?(?:(?:in|on|using)\s+(?:my\s+|the\s+)?
 # "Split my workout into leg day, arm day, chest and back, and add some more": one job.
 _SPLIT_JOB = re.compile(r"\b(?:split|divide|break\s+up|separate)\b.+\binto\b", re.I)
 _CONDITION = re.compile(r"\b(?:if|unless|whenever|every\s+time)\b", re.I)
+# "Get my agents to find what's slowing my PC and look up fixes": one job for the agents, whose
+# Core splits it itself. Split here, the first half went to the wrong command and no agent saw it.
+_TEAM_JOB = re.compile(
+    r"^\s*(?:please\s+|can\s+you\s+|could\s+you\s+)*(?:get|have|ask|let|tell|use|send|put)\s+(?:my|the|your|all\s+the)\s+"
+    r"agents\s+(?:to\s+|on\s+|onto\s+|work(?:ing)?\s+on\s+|together\s+(?:to|on)\s+)?(?P<job>.{6,})$"
+    r"|^\s*(?:hey\s+|ok\s+)?(?:my\s+)?agents\s*[,:]\s*(?P<job2>.{6,})$", re.I)
+_AGENT_NAMES = {"developer": "developer", "dev": "developer", "coder": "developer", "coding": "developer",
+                "research": "research", "researcher": "research", "computer": "computer", "pc": "computer",
+                "memory": "memory", "manager": "manager", "planner": "manager", "core": "core"}
+_ONE_AGENT_JOB = re.compile(
+    r"^\s*(?:please\s+|can\s+you\s+|could\s+you\s+)*(?:get|have|ask|let|tell|use|send|put)\s+(?:my|the|your)\s+"
+    r"(?P<agent>" + "|".join(_AGENT_NAMES) + r")\s+agent\s+(?:to\s+|on\s+|onto\s+|work(?:ing)?\s+on\s+)?"
+    r"(?P<job>.{6,})$", re.I)
+
+
+def agent_job(message: str) -> Optional[Tuple[str, str]]:
+    """("team", job) or (agent, job) when the request is addressed to JARVIS's agents, else None."""
+    text = " ".join((message or "").split()).rstrip(" .!")
+    one = _ONE_AGENT_JOB.match(text)
+    if one:
+        return _AGENT_NAMES[one.group("agent").lower()], one.group("job").strip(" :,")
+    team = _TEAM_JOB.match(text)
+    if team:
+        return "team", (team.group("job") or team.group("job2") or "").strip(" :,")
+    return None
 # Refers to what an earlier step found: "email the results", "send it to Sam".
 _REFERS_BACK = re.compile(r"\b(?:it(?!'s|\s+is)|them|that|those|this|these|the\s+(?:results?|findings?|list|answer|summary|"
                           r"report|links?|info(?:rmation)?|details|best\s+ones?|ones?|picks?))\b", re.I)
@@ -68,6 +93,8 @@ def split_steps(message: str) -> List[str]:
     text = " ".join((message or "").split())
     if not text or len(text.split()) < 5:
         return [text] if text else []
+    if agent_job(text) is not None:
+        return [text]
     if _ONE_PIECE.match(text):
         # "remind me to call Mum and email Dad": one reminder. Only an explicit
         # "once you're done / after that" starts another job.
@@ -237,4 +264,4 @@ def wish_options(registry) -> str:
         for line in section.lines:
             if line.tool in _SETUP_TOOLS and (registry is None or registry.get(line.tool) is not None):
                 lines.append(f"- “{line.say}”: {line.what}")
-    return "Things you can set up:\n" + "\n".join(lines[:24]) if lines else ""
+    return "Things you can set up:\n" + "\n".join(lines[:32]) if lines else ""

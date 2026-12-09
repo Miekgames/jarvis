@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { api, eventStream } from '../lib/api';
 import { useStore } from '../state/store';
+import { TwinCard } from './TwinCard';
 
 interface Suggestion {
   id: string;
@@ -72,7 +73,9 @@ export function Suggestions() {
     }
   };
 
-  if (sleeping || items.length === 0) return null;
+  if (sleeping) return null;
+  // Nothing to suggest: the digital twin's quiet card may use the spot (one card at a time).
+  if (items.length === 0) return <TwinCard />;
   const suggestion = items[0];
 
   return (

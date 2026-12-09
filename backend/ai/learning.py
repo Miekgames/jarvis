@@ -31,9 +31,11 @@ from __future__ import annotations
 import json
 import logging
 import re
+from datetime import datetime
 from typing import Any, Dict, List, Optional
 
 from .memory import CATEGORIES, _tokens
+from .memory_care import candidates_for, compare, replaced_note, until_from
 
 logger = logging.getLogger("jarvis.learning")
 
@@ -64,13 +66,21 @@ _SYSTEM = (
     "- Only facts the USER states about themselves or their life, in the "
     "USER message. Facts about other people's tasks, meetings, documents or "
     "events are not facts about the user.\n"
-    "- Ignore one-off requests, questions, small talk, and temporary states "
-    "(\"I'm tired\", \"I'm at the shops\").\n"
+    "- Ignore one-off requests, questions, small talk and passing moods "
+    "(\"I'm tired\", \"I'm at the shops\"). A situation that holds for a while -- "
+    "travelling, ill, staying somewhere, on holiday -- IS a fact: add \"lasts\" saying how long "
+    "(today, tomorrow, this week, next week, this month, or until YYYY-MM-DD).\n"
+    "- An important life event the user says happened -- a new job, moving house, a new pet, "
+    "an engagement, a wedding, a birth, a death, finishing a course, a big trip -- is ALSO "
+    "given as {\"event\": \"Started a new job at Acme\", \"when\": \"today\"} (when: today, "
+    "yesterday, last week, a month like March, or YYYY-MM-DD).\n"
     "- Never include passwords, keys, codes, account or card numbers.\n"
     "- Write each fact in the third person about the user, under 200 "
     "characters (\"The user is vegetarian\").\n\n"
     "Reply with ONLY a JSON array of objects like "
-    "[{\"fact\": \"...\", \"category\": \"preference\"}], where category is "
+    "[{\"fact\": \"...\", \"category\": \"preference\"}, "
+    "{\"fact\": \"The user is in Paris\", \"category\": \"fact\", \"lasts\": \"this week\"}, "
+    "{\"event\": \"...\", \"when\": \"yesterday\"}], where category is "
     "one of: " + ", ".join(CATEGORIES) + ". If there is nothing worth "
     "remembering, reply with []."
 )
@@ -139,19 +149,51 @@ def parse_facts(reply: str) -> List[Dict[str, str]]:
         return []
     facts: List[Dict[str, str]] = []
     for item in items[:MAX_FACTS * 2]:
+        lasts = ""
         if isinstance(item, str):
             fact, category = item, "general"
         elif isinstance(item, dict):
             fact = str(item.get("fact") or item.get("text") or "")
             category = str(item.get("category") or "general").lower()
+            lasts = " ".join(str(item.get("lasts") or "").split())[:40]
         else:
             continue
         fact = " ".join(fact.split())[:MAX_FACT_CHARS]
         if len(fact) < 8 or _SECRETISH.search(fact):
             continue
-        facts.append({"fact": fact,
-                      "category": category if category in CATEGORIES else "general"})
+        found = {"fact": fact, "category": category if category in CATEGORIES else "general"}
+        if lasts and lasts.lower() not in ("", "none", "lasting", "permanent", "forever", "null"):
+            found["lasts"] = lasts             # only for a while: "this week"
+        facts.append(found)
     return facts[:MAX_FACTS]
+
+
+def parse_events(reply: str) -> List[Dict[str, str]]:
+    """Life events out of the same reply: [{"event": ..., "when": ...}]. Never raises."""
+    text = (reply or "").strip()
+    start, end = text.find("["), text.rfind("]")
+    if start == -1 or end <= start:
+        return []
+    try:
+        items = json.loads(text[start:end + 1])
+    except ValueError:
+        return []
+    events: List[Dict[str, str]] = []
+    for item in items if isinstance(items, list) else []:
+        if not isinstance(item, dict) or not item.get("event"):
+            continue
+        event = " ".join(str(item["event"]).split())[:MAX_FACT_CHARS]
+        if len(event) < 6 or _SECRETISH.search(event):
+            continue
+        events.append({"event": event, "when": " ".join(str(item.get("when") or "").split())[:40]})
+    return events[:3]
+
+
+def grounded(text: str, user_text: str) -> bool:
+    """Something in the owner's own words: shares a meaningful word with what they said."""
+    said = set(_tokens(user_text))
+    return any(t in said or t[:5] in {s[:5] for s in said} for t in _tokens(text)
+               if t not in {"user", "user's", "users", "started", "got"})
 
 
 def overlap(a: str, b: str) -> float:
@@ -161,11 +203,28 @@ def overlap(a: str, b: str) -> float:
     return len(left & right) / min(len(left), len(right))
 
 
+_SELF = {"user", "user's", "users"}
+
+
+def repeats(new: str, old: str) -> bool:
+    """`new` says nothing `old` doesn't: every word of it is already there.
+
+    Not a word-overlap score -- "lives in Denver" shares most words with "lives in
+    Chicago" and is the opposite of a repeat: it's the same thing, changed."""
+    new_words = {t for t in _tokens(new) if t not in _SELF}
+    old_words = {t for t in _tokens(old) if t not in _SELF}
+    if not new_words or not old_words:
+        return False
+    stems = {w[:5] for w in old_words}
+    return all(w in old_words or w[:5] in stems for w in new_words)
+
+
 class FactLearner:
-    def __init__(self, memory, orchestrator, settings_store=None) -> None:
+    def __init__(self, memory, orchestrator, settings_store=None, timeline=None) -> None:
         self.memory = memory
         self.orchestrator = orchestrator
         self.settings_store = settings_store
+        self.timeline = timeline
 
     async def enabled(self) -> bool:
         if self.memory is None or not await self.memory.enabled():
@@ -175,8 +234,13 @@ class FactLearner:
         ai = await self.settings_store.get("ai", {})
         return bool(ai.get("learn_automatically", True))
 
-    async def learn(self, user_text: str, reply_text: str = "") -> List[Dict[str, Any]]:
-        """Keep any durable facts from one exchange. Never raises."""
+    async def learn(self, user_text: str, reply_text: str = "", tell=None) -> List[Dict[str, Any]]:
+        """Keep any durable facts from one exchange. Never raises.
+
+        A fact that makes an earlier one untrue replaces it (the old one becomes
+        history) and `tell(note)` says so; one only true for a while ("this week")
+        expires on its own; an assumption heard again grows surer; one the owner
+        said was wrong isn't picked up again. Life events go on the timeline."""
         try:
             if not worth_listening(user_text) or not await self.enabled():
                 return []
@@ -190,24 +254,61 @@ class FactLearner:
             # Only the owner's statements are sent -- not their questions and
             # not JARVIS's reply, which is where facts about other things
             # (the contents of a document, a web page) would come from.
+            today = datetime.now().astimezone().strftime("%A %d %B %Y")
             reply = await self.orchestrator.ask(
-                f"USER message:\n{said[:2000]}",
-                system=_SYSTEM, purpose="fast", max_tokens=300, temperature=0.0)
+                f"Today is {today}.\nUSER message:\n{said[:2000]}",
+                system=_SYSTEM, purpose="fast", max_tokens=400, temperature=0.0)
 
             kept: List[Dict[str, Any]] = []
-            known = [row["value"] for row in await self.memory.list(limit=500)]
+            notes: List[str] = []
+            current = list(await self.memory.list(limit=500))
+            rejected = (await self.memory.rejected_values()
+                        if hasattr(self.memory, "rejected_values") else [])
+
+            async def ask(prompt: str) -> str:
+                return await self.orchestrator.ask(prompt, system="", purpose="fast", max_tokens=8,
+                                                   temperature=0.0)
+
             for item in parse_facts(reply):
                 if not about_the_owner(item["fact"], said):
                     continue
-                if any(overlap(item["fact"], existing) >= DUPLICATE_OVERLAP
-                       for existing in known):
+                if any(repeats(item["fact"], wrong) or repeats(wrong, item["fact"]) for wrong in rejected):
+                    continue       # the owner said that was wrong
+                same = next((row for row in current if repeats(item["fact"], row["value"])), None)
+                if same is None and hasattr(self.memory, "replace"):
+                    # "Lives in Denver" against "lives in Chicago": the same thing, changed --
+                    # or only said again in other words. The model tells which.
+                    # A lasting fact replaces a lasting one; a passing one ("in Rome now" after
+                    # "in Paris this week") only another passing one.
+                    expires = until_from(item.get("lasts", ""))
+                    pool = [row for row in current if bool(row.get("expires_at")) == bool(expires)]
+                    new = {"value": item["fact"], "category": item["category"]}
+                    old, said_again = await compare(ask, new, candidates_for(new, pool))
+                    same = old if said_again else None
+                else:
+                    old = None
+                if same is not None:
+                    if not same.get("confirmed", True) and same.get("id") and hasattr(self.memory, "reinforce"):
+                        await self.memory.reinforce(same["id"])
                     continue
+                expires = until_from(item.get("lasts", ""))
                 stored = await self.memory.remember(
                     item["fact"], category=item["category"],
                     importance=4 if item["category"] in _CORE_CATEGORIES else 3,
-                    source="learned")
-                known.append(item["fact"])
+                    source="learned", expires_at=expires)
+                if old is not None and stored.get("id"):
+                    await self.memory.replace(old["id"], stored["id"])
+                    current = [row for row in current if row.get("id") != old["id"]]
+                    notes.append(replaced_note(old, stored))
+                current.append(stored)
                 kept.append(stored)
+            if self.timeline is not None:
+                for event in parse_events(reply):
+                    if grounded(event["event"], said):
+                        await self.timeline.add(event["event"], event["when"], source="learned")
+                        logger.info("a life event for the timeline: %s", event["event"][:60])
+            if notes and tell is not None:
+                await tell("\n".join(notes))
             if kept:
                 logger.info("learned %d fact(s) about the owner", len(kept))
             return kept

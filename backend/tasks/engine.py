@@ -281,6 +281,13 @@ class TaskEngine:
             )
         priority = priority if priority in Priority.ORDER else Priority.NORMAL
         task_id = new_id("task")
+        # Started from a phone (or another device): it keeps that device's limits when it runs.
+        from ..security.context import device_key
+        from ..security.device_permissions import TASK_KEY
+
+        device = device_key()
+        if device:                         # always ours: never a value the model passed in
+            params = {**(params or {}), TASK_KEY: device}
 
         await self.db.execute(
             "INSERT INTO tasks (id, name, description, type, status, priority, params, created_at,"
@@ -393,7 +400,12 @@ class TaskEngine:
             return
 
         context = TaskContext(self, record)
-        runner = asyncio.create_task(handler(context), name=f"task:{task_id}")
+        from ..security.context import acting_for
+        from ..security.device_permissions import TASK_KEY
+
+        device = (context.params or {}).get(TASK_KEY)
+        with acting_for(device):          # the task's own context is copied from here
+            runner = asyncio.create_task(handler(context), name=f"task:{task_id}")
         self._running_tasks[task_id] = runner
 
         bus.publish(Events.TASK_STARTED, await self.get(task_id), source="tasks")

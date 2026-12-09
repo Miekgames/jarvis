@@ -225,6 +225,9 @@ export function Conversation() {
           >
             <div className="utterance__who">
               {utterance.role === 'jarvis' ? 'JARVIS' : 'YOU'}
+              {utterance.via === 'discord' && (
+                <span className="utterance__via" title="Said on Discord, in the same conversation">on Discord</span>
+              )}
               {utterance.ts > 0 && (
                 <time className="utterance__time" dateTime={new Date(utterance.ts).toISOString()}
                       title={new Date(utterance.ts).toLocaleString()}>

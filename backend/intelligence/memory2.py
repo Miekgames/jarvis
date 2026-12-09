@@ -180,7 +180,7 @@ class MemoryManager:
         search: Optional[str] = None,
         limit: int = 300,
     ) -> List[Dict[str, Any]]:
-        sql = "SELECT * FROM memory WHERE 1=1"
+        sql = "SELECT * FROM memory WHERE status = 'current'"
         params: List[Any] = []
         if scope:
             sql += " AND scope = ?"
@@ -192,7 +192,7 @@ class MemoryManager:
             sql += " AND project_id = ?"
             params.append(project_id)
         if search:
-            sql += " AND (value LIKE ? OR key LIKE ?)"
+            sql += " AND (reveal(value) LIKE ? OR key LIKE ?)"
             params.extend([f"%{search}%", f"%{search}%"])
         sql += " ORDER BY pinned DESC, importance DESC, updated_at DESC LIMIT ?"
         params.append(limit)
@@ -211,7 +211,7 @@ class MemoryManager:
     async def find_duplicates(self) -> List[Dict[str, Any]]:
         rows = await self.db.fetch_all(
             "SELECT category, key, value, COUNT(*) AS n, GROUP_CONCAT(id) AS ids"
-            " FROM memory GROUP BY category, LOWER(TRIM(value)) HAVING n > 1")
+            " FROM memory WHERE status = 'current' GROUP BY category, LOWER(TRIM(reveal(value))) HAVING n > 1")
         return [{"category": r["category"], "value": truncate(r["value"], 120),
                  "count": r["n"], "ids": (r["ids"] or "").split(",")} for r in rows]
 

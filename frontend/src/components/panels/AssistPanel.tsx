@@ -3,12 +3,16 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError } from '../../lib/api';
 import { useStore } from '../../state/store';
 import { LoopsSection, MailSection } from './AssistSections';
+import { Extension, ExtensionSection, FormDetailsSection } from './BrowserSections';
+import { OvernightSection } from './OvernightSection';
+import { PersonalSections } from './PersonalSections';
 
 /**
  * The assistant layer in one place: screen watching, pictures found by look,
- * the Chrome extension, your own APIs, and JARVIS's self-check. Everything
- * here can also be said ("watch my screen", "index my pictures", "pair the
- * Chrome extension", "run diagnostics").
+ * the browser extension (Chrome and Edge), your details for forms, your own
+ * APIs, and JARVIS's self-check. Everything here can also be said ("watch my
+ * screen", "index my pictures", "pair the browser extension", "run
+ * diagnostics").
  */
 
 interface Finding { area: string; problem: string; fix: string; severity: string; repaired: string }
@@ -18,7 +22,6 @@ interface Status {
   graph?: { nodes: Record<string, number>; links: number };
   doctor?: { checked_at?: string; findings?: Finding[]; passed?: string[] };
 }
-interface Extension { paired: boolean; connected: boolean; browser: string; pairing: boolean }
 interface Api {
   name: string; base_url: string; auth: string; key_name: string; description: string; has_key: boolean;
 }
@@ -29,7 +32,6 @@ export function AssistPanel() {
   const [status, setStatus] = useState<Status>({});
   const [extension, setExtension] = useState<Extension | null>(null);
   const [apis, setApis] = useState<Api[]>([]);
-  const [code, setCode] = useState('');
   const [form, setForm] = useState(BLANK);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
@@ -75,6 +77,8 @@ export function AssistPanel() {
   return (
     <>
       <LoopsSection />
+      <PersonalSections />
+      <OvernightSection />
       <MailSection />
 
       <div className="panel__section">
@@ -113,25 +117,9 @@ export function AssistPanel() {
         </div>
       </div>
 
-      <div className="panel__section">
-        <div className="control__label">Chrome extension</div>
-        <div className="control__help">
-          {extension?.connected ? `Connected (${extension.browser || 'Chrome'}). “Summarise this tab”, “what did I select?” and “what tabs do I have open?” work.`
-            : extension?.paired ? 'Paired, but Chrome isn’t connected right now (open Chrome).'
-            : 'Lets JARVIS read the tab you’re on, your selection and your open tabs when you ask. Load it once: chrome://extensions → Developer mode → Load unpacked → the extensions\\chrome folder in JARVIS.'}
-        </div>
-        {code && <div className="control__help">Type <strong>{code}</strong> into the extension (5 minutes).</div>}
-        <div className="mail-foot">
-          <button className="btn" disabled={busy}
-                  onClick={() => void run(async () => setCode((await api.post<{ code: string }>('/extension/code', {})).code))}>
-            {extension?.paired ? 'Pair again' : 'Get a pairing code'}
-          </button>
-          {extension?.paired && (
-            <button className="mini-action" disabled={busy}
-                    onClick={() => void run(() => api.post('/extension/unpair', {}), 'Unpaired.')}>unpair</button>
-          )}
-        </div>
-      </div>
+      <ExtensionSection extension={extension} reload={load} />
+
+      <FormDetailsSection />
 
       <div className="panel__section">
         <div className="control__label">Your APIs</div>

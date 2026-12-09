@@ -20,9 +20,9 @@ from fastapi.staticfiles import StaticFiles
 from .api import (
     ai_routes, autonomy_routes, business_routes, config_routes, core_routes, skills_routes, mcp_routes, document_routes,
     email_routes, setup_routes, countdown_routes, everyday_routes, reminder_routes, discord_routes, checklist_routes, assist_routes,
-    data_routes,
-    dev_routes, intelligence_routes, os_routes, personal_routes,
-    work_routes,
+    data_routes, security_routes, remote_routes, directions_routes, device_routes,
+    dev_routes, intelligence_routes, os_routes, personal_routes, twin_routes, reliability_routes, command_routes,
+    work_routes, assistant_routes,
 )
 from .api.deps import SESSION_COOKIE
 from .config import settings
@@ -74,6 +74,32 @@ def create_app() -> FastAPI:
 
     # ------------------------------------------------------------------
     @app.middleware("http")
+    async def note_origin(request: Request, call_next):
+        """Where every API request comes from (2.0 stage 8): the PC itself, a paired device (its
+        token), or some other device. Anything it leads to -- a tool, a task, a schedule -- is
+        judged against that device's switches (security/device_permissions.py)."""
+        if request.url.path.startswith("/api/"):
+            from .security.context import set_origin
+
+            local = security_routes.at_the_pc(request)
+            device = None
+            if not local:
+                devices = container.get("devices")
+                if devices is not None and hasattr(devices, "lookup"):
+                    from .remote.devices import COOKIE
+
+                    token = request.headers.get("x-jarvis-device") or request.cookies.get(COOKIE)
+                    try:
+                        device = await devices.lookup(token) if token else None
+                    except Exception:
+                        logger.debug("device lookup failed", exc_info=True)
+            client = request.client.host if request.client else "unknown"
+            set_origin(local=local, device=(device or {}).get("id") or ("" if local else f"ip:{client}"),
+                       authorized=device)
+        return await call_next(request)
+
+    # ------------------------------------------------------------------
+    @app.middleware("http")
     async def attach_auto_session(request: Request, call_next):
         """In local auth mode a loopback request without a token is issued one.
         Hand it back so the browser can reuse it instead of minting a new
@@ -101,7 +127,9 @@ def create_app() -> FastAPI:
     for module in (core_routes, ai_routes, work_routes, data_routes, config_routes,
                    intelligence_routes, os_routes, dev_routes,
                    personal_routes, business_routes, autonomy_routes, skills_routes, mcp_routes, document_routes,
-                   email_routes, setup_routes, countdown_routes, everyday_routes, reminder_routes, discord_routes, checklist_routes, assist_routes):
+                   email_routes, setup_routes, countdown_routes, everyday_routes, reminder_routes, discord_routes, checklist_routes, assist_routes,
+                   security_routes, remote_routes, directions_routes, device_routes, twin_routes,
+                   reliability_routes, command_routes, assistant_routes):
         app.include_router(module.router, prefix="/api")
 
     # ------------------------------------------------------------------

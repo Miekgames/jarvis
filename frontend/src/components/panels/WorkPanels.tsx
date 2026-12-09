@@ -186,6 +186,10 @@ export function GoalsPanel() {
 // ===========================================================================
 export function AgentsPanel() {
   const [data, setData] = useState<any>(null);
+  const [objective, setObjective] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [open, setOpen] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try { setData(await api.get('/agents')); } catch { /* transient */ }
@@ -194,71 +198,248 @@ export function AgentsPanel() {
   useEffect(() => {
     void load();
     return eventStream.subscribe((event) => {
-      if (event.type.startsWith('agent.')) void load();
+      if (event.type.startsWith('agent.') || event.type.startsWith('security.')) void load();
     });
   }, [load]);
 
+  // Every change goes through the server, which decides; the panel only shows what it said.
+  const act = async (work: () => Promise<unknown>) => {
+    setError('');
+    try { await work(); } catch (e: any) { setError(e?.message ?? 'That did not work.'); }
+    await load();
+  };
+
+  const startTeam = async () => {
+    if (!objective.trim()) return;
+    setBusy(true);
+    await act(async () => {
+      await api.post('/agents/team', { objective: objective.trim() });
+      setObjective('');
+    });
+    setBusy(false);
+  };
+
   if (!data) return <p className="empty">Loading…</p>;
-  const active = data.active ?? [];
+  const active: any[] = data.active ?? [];
+  const roster: any[] = data.roster ?? [];
+  const messages: any[] = data.messages ?? [];
+  const atPc: boolean = !!data.at_the_pc;
+  const labels: Record<string, string> = roster.find((a) => a.permission_labels)?.permission_labels ?? {};
+  const nameOf = (perm: string) => labels[perm] ?? perm;
+
+  const grantPicker = (run: any) => {
+    if (!atPc || !['queued', 'running'].includes(run.status) || run.kind === 'team') return null;
+    const agent = roster.find((a) => a.key === run.agent);
+    const has = new Set<string>([...(agent?.allowed ?? []), ...(run.extra_permissions ?? [])]);
+    const options = Object.keys(labels).filter((p) => !has.has(p)).sort();
+    return (
+      <select className="select" style={{ maxWidth: '13rem' }} value=""
+              onChange={(e) => {
+                const permission = e.target.value;
+                if (permission) void act(() => api.post(`/agents/${run.id}/grant`, { permission, allowed: true }));
+              }}>
+        <option value="">Allow for this job only…</option>
+        {options.map((p) => <option key={p} value={p}>{nameOf(p)}</option>)}
+      </select>
+    );
+  };
 
   return (
     <>
       <div className="panel__section">
+        <div className="panel__section-title">Give them a job together</div>
+        <p style={{ fontSize: '0.76rem', color: 'var(--ink-ghost)', marginBottom: '0.8rem' }}>
+          JARVIS Core splits it into parts, hands each to the right agent, runs the parts
+          that don't wait on each other side by side, checks the results and reports back
+          in chat. Your own messages always go first; anything risky still asks you.
+        </p>
+        <input className="text-input" style={{ maxWidth: '100%', width: '100%', marginBottom: '0.5rem' }}
+               placeholder="e.g. Find what's slowing my PC down and look up how to fix it"
+               value={objective} onChange={(e) => setObjective(e.target.value)}
+               onKeyDown={(e) => { if (e.key === 'Enter') void startTeam(); }} />
+        <button className="btn btn--primary" disabled={busy || !objective.trim()} onClick={() => void startTeam()}>
+          {busy ? 'Starting…' : 'Start'}
+        </button>
+        {error && <div className="control__help control__help--bad">{error}</div>}
+      </div>
+
+      <div className="panel__section">
         <div className="panel__section-title">
-          Running — {active.length}
+          Working now — {active.length}
           {active.length > 0 && (
             <button className="mini-action mini-action--danger" style={{ float: 'right' }}
-                    onClick={async () => { await api.post('/agents/stop-all'); await load(); }}>
+                    onClick={() => void act(() => api.post('/agents/stop-all'))}>
               Stop all
             </button>
           )}
         </div>
-        {active.length === 0 && <p className="empty">No agents running.</p>}
+        {active.length === 0 && <p className="empty">No agents are working.</p>}
         {active.map((run: any) => (
           <div className="row" key={run.id}>
             <div className="row__head">
               <span className="row__title">
-                <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 4,
-                               background: run.colour, marginRight: 8 }} />
-                {run.label}
+                <Dot colour={run.colour} />
+                {run.kind === 'team' ? 'Team job' : run.label}
               </span>
               <span className="status-chip status-chip--running">{run.status}</span>
             </div>
-            <div className="row__sub">{truncate(run.objective, 90)}</div>
+            <div className="row__sub">{truncate(run.objective, 110)}</div>
             <div className="progress">
               <div className="progress__bar" style={{ width: `${Math.max(2, run.progress * 100)}%`,
                                                       background: run.colour }} />
             </div>
             <div className="row__actions">
               <span className="row__meta">{run.current_step || 'starting'}</span>
-              <button className="mini-action mini-action--danger" onClick={async () => {
-                await api.post(`/agents/${run.id}/stop`); await load();
-              }}>Stop this one</button>
+              <button className="mini-action mini-action--danger"
+                      onClick={() => void act(() => api.post(`/agents/${run.id}/stop`))}>
+                Stop
+              </button>
             </div>
+            {(run.extra_permissions ?? []).length > 0 && (
+              <div className="row__meta">
+                Also allowed for this job: {run.extra_permissions.map(nameOf).join(', ')}
+              </div>
+            )}
+            {grantPicker(run) && <div className="row__actions">{grantPicker(run)}</div>}
+            {(run.children ?? []).map((step: any) => (
+              <div key={step.id} style={{ marginLeft: '1rem', paddingLeft: '0.6rem',
+                                         borderLeft: `2px solid ${step.colour}`, marginTop: '0.5rem' }}>
+                <div className="row__head">
+                  <span className="row__title" style={{ fontSize: '0.82rem' }}>{step.label}</span>
+                  <span className={`status-chip status-chip--${chipFor(step.status)}`}>
+                    {step.status.replace('_', ' ')}
+                  </span>
+                </div>
+                <div className="row__sub">{truncate(step.objective, 100)}</div>
+                <div className="row__actions">
+                  <span className="row__meta">
+                    {step.error || step.current_step || ''}
+                    {(step.extra_permissions ?? []).length > 0 &&
+                      ` · also allowed: ${step.extra_permissions.map(nameOf).join(', ')}`}
+                  </span>
+                  {['queued', 'running'].includes(step.status) && (
+                    <button className="mini-action mini-action--danger"
+                            onClick={() => void act(() => api.post(`/agents/${step.id}/stop`))}>
+                      Stop
+                    </button>
+                  )}
+                </div>
+                {grantPicker(step) && <div className="row__actions">{grantPicker(step)}</div>}
+              </div>
+            ))}
           </div>
         ))}
       </div>
 
       <div className="panel__section">
-        <div className="panel__section-title">Specialists and their boundaries</div>
-        {data.catalogue?.map((agent: any) => (
-          <div className="row" key={agent.key}>
-            <div className="row__head">
-              <span className="row__title">
-                <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 4,
-                               background: agent.colour, marginRight: 8 }} />
-                {agent.label}
-              </span>
-              <span className="row__meta">{agent.tool_count} tools · {agent.time_limit}</span>
+        <div className="panel__section-title">Your agents</div>
+        <p style={{ fontSize: '0.76rem', color: 'var(--ink-ghost)', marginBottom: '0.8rem' }}>
+          {atPc
+            ? 'Untick to take a permission away, tick to give one. Giving only works here at the PC.'
+            : 'You can take permissions away from here. Giving an agent more only works at the PC itself.'}
+        </p>
+        {roster.map((agent: any) => {
+          if (agent.key === 'guardian') return <GuardianRow key="guardian" agent={agent} />;
+          const perf = agent.performance ?? {};
+          const allowed = new Set<string>(agent.allowed ?? []);
+          const changed = (agent.added ?? []).length + (agent.taken_away ?? []).length > 0;
+          const shown = Array.from(new Set<string>([...(agent.allowed ?? []), ...(agent.taken_away ?? [])])).sort();
+          const others = Object.keys(labels).filter((p) => !allowed.has(p) && !shown.includes(p)).sort();
+          const isOpen = open === agent.key;
+          return (
+            <div className="row" key={agent.key}>
+              <div className="row__head">
+                <button className="row__title" style={{ textAlign: 'left' }}
+                        onClick={() => setOpen(isOpen ? null : agent.key)}>
+                  <Dot colour={agent.colour} />
+                  {agent.label}
+                </button>
+                <span className="row__meta">
+                  {agent.tool_count} tools · up to {agent.time_limit}
+                  {changed && ' · changed'}
+                </span>
+              </div>
+              <div className="row__sub">{agent.description}</div>
+              <div className="row__meta" style={{ marginTop: '0.3rem' }}>
+                {perf.runs
+                  ? <>
+                      {perf.runs} job{perf.runs === 1 ? '' : 's'}
+                      {perf.success_rate != null && ` · ${Math.round(perf.success_rate * 100)}% done well`}
+                      {perf.average_seconds != null && ` · about ${duration(perf.average_seconds)} each`}
+                      {perf.retried > 0 && ` · ${perf.retried} needed a second try`}
+                    </>
+                  : 'No jobs yet'}
+              </div>
+              {perf.last_problem?.error && (
+                <div className="row__meta" style={{ color: 'var(--danger)' }}>
+                  Last problem{perf.last_problem.finished_at ? ` (${relative(perf.last_problem.finished_at)})` : ''}:
+                  {' '}{truncate(perf.last_problem.error, 120)}
+                </div>
+              )}
+              <div className="row__actions">
+                <button className="mini-action" onClick={() => setOpen(isOpen ? null : agent.key)}>
+                  {isOpen ? 'Hide permissions' : `Permissions (${allowed.size})`}
+                </button>
+                {changed && (
+                  <button className="mini-action"
+                          disabled={!atPc && (agent.taken_away ?? []).length > 0}
+                          title={!atPc && (agent.taken_away ?? []).length > 0
+                            ? 'Putting back what you took away only works at the PC' : ''}
+                          onClick={() => void act(() => api.post(`/agents/roster/${agent.key}/reset`))}>
+                    Back to safe defaults
+                  </button>
+                )}
+              </div>
+              {isOpen && (
+                <div style={{ marginTop: '0.5rem' }}>
+                  {shown.length === 0 && <p className="empty">Nothing beyond reading.</p>}
+                  {shown.map((perm) => {
+                    const on = allowed.has(perm);
+                    const mark = (agent.added ?? []).includes(perm) ? ' (added)'
+                      : (agent.taken_away ?? []).includes(perm) ? ' (taken away)' : '';
+                    return (
+                      <label key={perm} className="away__shell" style={{ opacity: !on && !atPc ? 0.6 : 1 }}>
+                        <input type="checkbox" checked={on} disabled={!on && !atPc}
+                               onChange={(e) => void act(() => api.post(
+                                 `/agents/roster/${agent.key}/permissions`, { permission: perm, allowed: e.target.checked }))} />
+                        <span>{nameOf(perm)}<span className="row__meta">{mark}</span></span>
+                      </label>
+                    );
+                  })}
+                  {atPc && others.length > 0 && (
+                    <select className="select" style={{ marginTop: '0.4rem' }} value=""
+                            onChange={(e) => {
+                              const permission = e.target.value;
+                              if (permission) void act(() => api.post(
+                                `/agents/roster/${agent.key}/permissions`, { permission, allowed: true }));
+                            }}>
+                      <option value="">Give it something else…</option>
+                      {others.map((p) => <option key={p} value={p}>{nameOf(p)}</option>)}
+                    </select>
+                  )}
+                </div>
+              )}
             </div>
-            <div className="row__sub">{agent.description}</div>
-            <div className="row__meta" style={{ marginTop: '0.3rem' }}>
-              cannot: {agent.denied_permissions.slice(0, 5).join(', ')}
-              {agent.denied_permissions.length > 5 && ` +${agent.denied_permissions.length - 5}`}
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
+
+      {messages.length > 0 && (
+        <div className="panel__section">
+          <div className="panel__section-title">Between agents</div>
+          {messages.slice(0, 15).map((m: any) => (
+            <div className="row" key={m.id}>
+              <div className="row__head">
+                <span className="row__title" style={{ fontSize: '0.82rem' }}>
+                  {m.from_label || 'JARVIS'} → {m.to_label || 'JARVIS'}
+                </span>
+                <span className="row__meta">{relative(m.ts)}</span>
+              </div>
+              <div className="row__sub">{truncate(m.body, 220)}</div>
+            </div>
+          ))}
+        </div>
+      )}
 
       {data.recent?.length > 0 && (
         <div className="panel__section">
@@ -266,19 +447,51 @@ export function AgentsPanel() {
           {data.recent.slice(0, 12).map((run: any) => (
             <div className="row" key={run.id}>
               <div className="row__head">
-                <span className="row__title" style={{ fontSize: '0.85rem' }}>{run.label}</span>
+                <span className="row__title" style={{ fontSize: '0.85rem' }}>
+                  <Dot colour={run.colour} />
+                  {run.kind === 'team' ? 'Team job' : run.label}
+                </span>
                 <span className={`status-chip status-chip--${chipFor(run.status)}`}>
                   {run.status.replace('_', ' ')}
                 </span>
               </div>
-              <div className="row__sub">{truncate(run.objective, 80)}</div>
-              {run.error && <div className="row__sub" style={{ color: 'var(--danger)' }}>
-                {run.error}</div>}
+              <div className="row__sub">{truncate(run.objective, 90)}</div>
+              {run.error && <div className="row__sub" style={{ color: 'var(--danger)' }}>{run.error}</div>}
+              <div className="row__meta">{relative(run.finished_at || run.created_at)}</div>
             </div>
           ))}
         </div>
       )}
     </>
+  );
+}
+
+function Dot({ colour }: { colour: string }) {
+  return <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 4,
+                        background: colour, marginRight: 8 }} />;
+}
+
+function GuardianRow({ agent }: { agent: any }) {
+  const status = agent.status;
+  const week: Record<string, number> = status?.this_week ?? {};
+  const counts = Object.entries(week).filter(([, n]) => n > 0)
+    .map(([kind, n]) => `${n} ${kind.replace(/_/g, ' ')}`);
+  return (
+    <div className="row">
+      <div className="row__head">
+        <span className="row__title"><Dot colour={agent.colour} />{agent.label}</span>
+        <span className={`status-chip status-chip--${status?.locked ? 'failed' : status ? 'running' : 'queued'}`}>
+          {status ? (status.locked ? 'locked down' : 'watching') : 'unknown'}
+        </span>
+      </div>
+      <div className="row__sub">{agent.description}</div>
+      {status && (
+        <div className="row__meta" style={{ marginTop: '0.3rem' }}>
+          {status.ai ? 'Fixed rules plus the AI check' : 'Fixed rules only'}
+          {' · this week: '}{counts.length ? counts.join(', ') : 'nothing to report'}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -289,6 +502,42 @@ export function ResearchPanel() {
   const [detail, setDetail] = useState<Record<string, any>>({});
   const [question, setQuestion] = useState('');
   const [depth, setDepth] = useState('standard');
+  const [claim, setClaim] = useState('');
+  const [checking, setChecking] = useState(false);
+  const [checked, setChecked] = useState<{ said: string; verdict: string } | null>(null);
+  const [filter, setFilter] = useState('');
+  const [found, setFound] = useState<any[] | null>(null);
+
+  const checkClaim = async () => {
+    if (!claim.trim() || checking) return;
+    setChecking(true);
+    setChecked(null);
+    try {
+      setChecked(await api.post<{ said: string; verdict: string }>('/research/check-claim', { claim }));
+      await load();
+    } catch (error) {
+      setChecked({ said: (error as Error).message, verdict: 'error' });
+    }
+    setChecking(false);
+  };
+
+  const searchSaved = async (text: string) => {
+    setFilter(text);
+    if (text.trim().length < 3) { setFound(null); return; }
+    try {
+      const result = await api.post<{ found: any[] }>('/research/search', { query: text });
+      setFound(result.found);
+    } catch { setFound(null); }
+  };
+
+  const saveAsFile = async (id: string) => {
+    try {
+      const done = await api.post<{ path: string }>(`/research/${id}/export`, {});
+      useStore.getState().notify(`Saved as ${done.path}`);
+    } catch (error) {
+      useStore.getState().notify((error as Error).message);
+    }
+  };
 
   const load = useCallback(async () => {
     try {
@@ -338,7 +587,35 @@ export function ResearchPanel() {
       </div>
 
       <div className="panel__section">
+        <div className="panel__section-title">Check a claim</div>
+        <p className="panel__note">
+          I search, read the pages, and judge each source on its own (supports it, contradicts it, or doesn’t say)
+          with the sentence that decides it. A quote that isn’t really on the page doesn’t count.
+        </p>
+        <input className="text-input" style={{ maxWidth: '100%', width: '100%', marginBottom: '0.5rem' }}
+               placeholder="e.g. Bananas are berries"
+               value={claim} onChange={(e) => setClaim(e.target.value)}
+               onKeyDown={(e) => { if (e.key === 'Enter') void checkClaim(); }} />
+        <button className="btn btn--primary" disabled={checking || !claim.trim()} onClick={() => void checkClaim()}>
+          {checking ? 'Reading sources…' : 'Check it'}
+        </button>
+        {checked && (
+          <div className="confirm__detail" style={{ marginTop: '0.6rem', whiteSpace: 'pre-wrap' }}>{checked.said}</div>
+        )}
+      </div>
+
+      <div className="panel__section">
         <div className="panel__section-title">Projects</div>
+        <input className="text-input" style={{ maxWidth: '100%', width: '100%', marginBottom: '0.5rem' }}
+               placeholder="Search what your research found…"
+               value={filter} onChange={(e) => void searchSaved(e.target.value)} />
+        {found !== null && found.length === 0 && <p className="empty">Nothing saved mentions that.</p>}
+        {found !== null && found.map((f) => (
+          <div className="row__sub" key={f.id} style={{ marginBottom: '0.4rem' }}>
+            <button className="mini-action" onClick={() => void inspect(f.id)}>{truncate(f.question, 60)}</button>
+            {' '}{f.matched}
+          </div>
+        ))}
         {projects.length === 0 && <p className="empty">No research projects yet.</p>}
         {projects.map((project) => {
           const full = detail[project.id];
@@ -393,6 +670,10 @@ export function ResearchPanel() {
                 <button className="mini-action" onClick={() => void inspect(project.id)}>
                   {open === project.id ? 'Collapse' : 'Open'}
                 </button>
+                {project.status === 'complete' && (
+                  <button className="mini-action" title="A Markdown file in Documents\JARVIS Research"
+                          onClick={() => void saveAsFile(project.id)}>Save as file</button>
+                )}
                 <button className="mini-action" onClick={async () => {
                   useStore.getState().notify('Continuing research…');
                   await api.post(`/research/${project.id}/continue`);
@@ -424,7 +705,17 @@ export function SelfEditPanel() {
 
   useEffect(() => { void load(); }, [load]);
 
+  // A change proposed, applied or undone by saying so shows here as it happens.
+  useEffect(() => eventStream.subscribe((event) => {
+    if (event.type.startsWith('selfedit.')
+        || (event.type === 'settings.changed' && event.data?.key === 'selfedit')) {
+      if (event.type !== 'selfedit.proposed') setProposal(null);
+      void load();
+    }
+  }), [load]);
+
   if (!status) return <p className="empty">Loading…</p>;
+  const shown = proposal ?? status.latest;
 
   if (!status.permission_granted) {
     return (
@@ -445,9 +736,32 @@ export function SelfEditPanel() {
       <div className="panel__section">
         <div className="panel__section-title">Code model</div>
         <div className="control">
-          <div className="control__label">{status.model.provider} / {status.model.model}</div>
-          <span className="row__meta">separate from conversation</span>
+          <div className="control__label">
+            {status.model.model ?? 'none'}
+            <div className="control__help">
+              {status.model.why}
+              {status.model.chat_model ? ` · chat model: ${status.model.chat_model}` : ''}
+            </div>
+          </div>
+          {(status.model.installed ?? []).length > 0 && (
+            <select className="text-input" style={{ maxWidth: '11rem' }}
+                    value={status.model.source === 'auto' ? '' : status.model.model}
+                    onChange={async (e) => {
+                      try { await api.put('/selfedit/model', { model: e.target.value }); }
+                      catch (error) { useStore.getState().notify((error as Error).message); }
+                      await load();
+                    }}>
+              <option value="">Automatic</option>
+              {status.model.installed.map((name: string) => (
+                <option key={name} value={name}>{name}</option>
+              ))}
+            </select>
+          )}
         </div>
+        <p className="row__sub" style={{ marginTop: '0.3rem' }}>
+          Or just say it: “use mistral for self-editing”, “edit yourself so …”, “apply it”,
+          “undo that edit”.
+        </p>
         <div className="control">
           <div className="control__label">Protected files</div>
           <span className="row__meta">{status.protected_files.length}</span>
@@ -481,30 +795,30 @@ export function SelfEditPanel() {
         </button>
       </div>
 
-      {proposal?.ok && (
+      {shown?.ok && (
         <div className="panel__section">
           <div className="panel__section-title">
-            Proposed — +{proposal.lines_added}/−{proposal.lines_removed}
+            Proposed — +{shown.lines_added}/−{shown.lines_removed}
           </div>
           <div className="row__sub">
-            {proposal.path} · syntax{' '}
-            <span style={{ color: proposal.validation.valid ? 'var(--ok)' : 'var(--danger)' }}>
-              {proposal.validation.valid ? 'valid' : `invalid — ${proposal.validation.error}`}
+            {shown.path} · syntax{' '}
+            <span style={{ color: shown.validation.valid ? 'var(--ok)' : 'var(--danger)' }}>
+              {shown.validation.valid ? 'valid' : `invalid — ${shown.validation.error}`}
             </span>
-            {proposal.protected && (
+            {shown.protected && (
               <span style={{ color: 'var(--danger)' }}> · PROTECTED FILE</span>
             )}
           </div>
           <pre className="confirm__detail" style={{ marginTop: '0.6rem', maxHeight: '340px' }}>
-            {proposal.diff}
+            {shown.diff}
           </pre>
           <div className="row__actions">
-            <button className="mini-action" disabled={!proposal.validation.valid}
+            <button className="mini-action" disabled={!shown.validation.valid}
                     onClick={async () => {
                       try {
                         const r = await api.post<any>('/selfedit/apply', {
-                          proposal_id: proposal.proposal_id,
-                          allow_protected: proposal.protected,
+                          proposal_id: shown.proposal_id,
+                          allow_protected: shown.protected,
                         });
                         useStore.getState().notify(r.message);
                         setProposal(null); await load();
@@ -515,7 +829,11 @@ export function SelfEditPanel() {
               Apply
             </button>
             <button className="mini-action mini-action--danger"
-                    onClick={() => setProposal(null)}>Discard</button>
+                    onClick={async () => {
+                      try { await api.post('/selfedit/discard', { proposal_id: shown.proposal_id }); }
+                      catch { /* already gone */ }
+                      setProposal(null); await load();
+                    }}>Discard</button>
           </div>
         </div>
       )}

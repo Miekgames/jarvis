@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { copyText } from './Conversation';
-import { search, type Candidate } from '../lib/palette';
+import { api } from '../lib/api';
+import { requestFocus } from '../lib/focus';
+import { search, type Candidate, type Match } from '../lib/palette';
 import { useStore, type Panel, type Utterance } from '../state/store';
 
 /**
@@ -44,6 +46,10 @@ const PANELS: { key: Exclude<Panel, null>; label: string; keywords?: string }[] 
   { key: 'countdowns', label: 'Countdowns', keywords: 'timer days until event release date news' },
   { key: 'everyday', label: 'Everyday lookups', keywords: 'convert units currency exchange time zone world clock wikipedia define dictionary dice coin random' },
   { key: 'automations', label: 'Automations', keywords: 'rules triggers' },
+  { key: 'you', label: 'You (what JARVIS learned)', keywords: 'about me habits routines profile digital twin learned' },
+  { key: 'command', label: 'Command Center', keywords: 'overview dashboard everything status control center' },
+  { key: 'security', label: 'Security', keywords: 'guardian lockdown lock down threats blocked revoke devices' },
+  { key: 'models', label: 'AI and models', keywords: 'ai status model manager ollama gpu loaded coding vision maths' },
   { key: 'memory', label: 'Memory', keywords: 'remember facts' },
   { key: 'developer', label: 'Developer', keywords: 'code git workspace' },
   { key: 'system', label: 'System', keywords: 'cpu memory disk processes' },
@@ -55,7 +61,37 @@ const PANELS: { key: Exclude<Panel, null>; label: string; keywords?: string }[] 
 
 interface Item extends Candidate {
   run: () => void;
+  /** A line under the label: where a search result was found. */
+  detail?: string;
 }
+
+/** One thing GET /api/search found (backend/services/search.py). */
+interface Found {
+  source: string;
+  id?: string;
+  title: string;
+  detail?: string;
+  open?: { panel?: string; id?: string };
+}
+
+interface Searched {
+  results: Found[];
+  failed?: Record<string, string>;
+}
+
+const SOURCE_LABELS: Record<string, string> = {
+  conversations: 'Conversation', notes: 'Note', memory: 'Memory', research: 'Research',
+  checklists: 'Checklist', reminders: 'Reminder', calendar: 'Calendar', contacts: 'Contact',
+  tasks: 'Task', goals: 'Goal', files: 'File', bookmarks: 'Reading list', clips: 'Clipboard',
+  snippets: 'Snippet', code: 'Code', feeds: 'Feed', activity: 'Activity',
+};
+
+/** Search results whose panel shows them; the rest are copied when chosen. */
+const OPENS: Record<string, Exclude<Panel, null>> = {
+  history: 'history', memory: 'memory', research: 'research', checklists: 'checklists',
+  reminders: 'reminders', calendar: 'calendar', tasks: 'tasks', goals: 'goals',
+  activity: 'activity', developer: 'developer',
+};
 
 export function Palette() {
   const [open, setOpen] = useState(false);
@@ -127,7 +163,61 @@ export function Palette() {
     ];
   }, [setPanel, send, sleep, utterances, notify, clearConversation]);
 
-  const results = useMemo(() => search(items, query, 14), [items, query]);
+  // Everything JARVIS holds -- conversations, notes, memory, research... -- searched on
+  // the server once typing pauses. Rows only appear for things that were really found.
+  const [found, setFound] = useState<{ query: string; items: Item[]; failed: string[] } | null>(null);
+  const [searching, setSearching] = useState(false);
+  useEffect(() => {
+    const wanted = query.trim();
+    if (!open || wanted.length < 3) {
+      setFound(null);
+      setSearching(false);
+      return;
+    }
+    let stale = false;
+    setSearching(true);
+    const timer = window.setTimeout(async () => {
+      try {
+        const result = await api.get<Searched>(`/search?q=${encodeURIComponent(wanted)}&limit=10`);
+        if (stale) return;
+        setFound({
+          query: wanted,
+          failed: Object.keys(result.failed ?? {}),
+          items: result.results.map((hit, n) => {
+            const panel = OPENS[hit.open?.panel ?? ''];
+            const where = SOURCE_LABELS[hit.source] ?? hit.source;
+            return {
+              id: `found:${hit.source}:${hit.id ?? n}`,
+              label: hit.title || '(untitled)',
+              group: panel ? where : `${where} · copy`,
+              detail: hit.detail,
+              run: panel
+                ? () => {
+                    if (hit.open?.id) requestFocus(panel, hit.open.id);
+                    setPanel(panel);
+                  }
+                : () => void copyText([hit.title, hit.detail].filter(Boolean).join('\n')).then((worked) =>
+                    notify(worked ? `Copied that ${where.toLowerCase()}.`
+                                  : 'Could not copy — your browser refused clipboard access.')),
+            };
+          }),
+        });
+      } catch {
+        if (!stale) setFound({ query: wanted, items: [], failed: ['everything'] });
+      } finally {
+        if (!stale) setSearching(false);
+      }
+    }, 350);
+    return () => { stale = true; window.clearTimeout(timer); };
+  }, [query, open, setPanel, notify]);
+
+  const results: Match<Item>[] = useMemo(() => {
+    const local = search(items, query, 14) as Match<Item>[];
+    const everywhere = found && found.query === query.trim()
+      ? found.items.map((item) => ({ item, score: 0, hits: [] as number[] }))
+      : [];
+    return [...local, ...everywhere];
+  }, [items, query, found]);
 
   const close = useCallback(() => {
     setOpen(false);
@@ -204,7 +294,7 @@ export function Palette() {
             value={query}
             onChange={(event) => { setQuery(event.target.value); setCursor(0); }}
             onKeyDown={onKeyDown}
-            placeholder="Go to a panel, ask something again, save the conversation…"
+            placeholder="Search everything, go to a panel, ask something again…"
             aria-label="Search panels and commands"
             autoComplete="off"
             spellCheck={false}
@@ -213,9 +303,9 @@ export function Palette() {
         </div>
 
         <div className="palette__list" ref={listRef}>
-          {results.length === 0 && (
+          {results.length === 0 && !searching && (
             <div className="palette__empty">
-              Nothing matches “{query}”.
+              Nothing matches “{query}”{query.trim().length >= 3 ? ' anywhere' : ''}.
             </div>
           )}
           {results.map((match, index) => (
@@ -227,10 +317,17 @@ export function Palette() {
             >
               <span className="palette__label">
                 {highlight(match.item.label, match.hits)}
+                {match.item.detail && <span className="palette__detail">{match.item.detail}</span>}
               </span>
               <span className="palette__group">{match.item.group}</span>
             </button>
           ))}
+          {searching && <div className="palette__empty">Searching everything…</div>}
+          {!searching && found && found.query === query.trim() && found.failed.length > 0 && (
+            <div className="palette__empty">
+              Couldn't search: {found.failed.map((name) => SOURCE_LABELS[name] ?? name).join(', ')}.
+            </div>
+          )}
         </div>
 
         <div className="palette__footer">

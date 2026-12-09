@@ -22,10 +22,14 @@ async def assist_said(message: str, context) -> Optional[Tuple[str, Dict[str, An
     from .knowledge_tools import knowledge_said
     from .loop_tools import loop_said
     from .mail_assistant_tools import mail_assistant_said
+    from .personal_assistant_tools import personal_said
     from .photo_tools import photo_said
     from .brain_tools import brain_said, done_said, progress_said
     from .screen_tools import screen_said
     from .system_extra_tools import system_said
+    from .voice_tools import voice_said
+    from .research_extra_tools import research_said
+    from .search_tools import search_said
 
     # "Done with the landlord email": a to-do finished -- only if one matches, else
     # it's someone else's words (a checklist item, a project).
@@ -42,7 +46,7 @@ async def assist_said(message: str, context) -> Optional[Tuple[str, Dict[str, An
             and await goals.find(progress) is not None):
         return "goal_checkin", {"update": progress}
 
-    for matcher in (loop_said, mail_assistant_said, photo_said, brain_said, screen_said, knowledge_said, automation_said, browser_said, system_said):
+    for matcher in (loop_said, mail_assistant_said, photo_said, brain_said, screen_said, knowledge_said, automation_said, browser_said, personal_said, voice_said, research_said, search_said, system_said):
         found = matcher(message)
         if found is not None:
             return found

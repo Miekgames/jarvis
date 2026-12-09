@@ -5,9 +5,19 @@ Denver in your browser", "what does the page say?", "click Sign up on the
 page", "type Denver in the search box on the page", "go back", "close your
 browser".
 
-Chrome extension: "what's the page I'm on about?", "summarise this tab",
-"what did I select?", "what tabs do I have open?", "open github.com in
-Chrome", "pair the Chrome extension".
+Forms in JARVIS's own browser: "fill in the form on the page" fills
+ordinary fields (name, email, phone, address) from the details the owner
+saved, shows what went where, and "submit the form" asks before sending.
+Never passwords, card numbers or ID numbers.
+
+Chrome and Edge, through the extension: "what's the page I'm on about?",
+"summarise this tab", "what did I select?", "what tabs do I have open?",
+"open github.com in Chrome", "open bbc.co.uk in Edge", "pair the browser
+extension". Bookmarks, history, downloads and site checks are in
+browser_data_tools.
+
+Before opening a link -- in JARVIS's browser or the owner's -- the address
+is checked for look-alikes of well-known sites; a likely fake asks first.
 """
 from __future__ import annotations
 
@@ -16,7 +26,8 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from ...core.permissions import Risk
-from ...integrations.own_browser import address_of, page_summary, search_url
+from ...integrations.own_browser import DETAIL_NAMES, address_of, page_summary, plan_fill, search_url
+from ...services import site_check
 from ...systemmon.uia import risky_target
 from .app_tools import ask_owner
 from .registry import ToolRegistry, fail, ok
@@ -40,9 +51,37 @@ _SAID: List[Tuple[str, "re.Pattern[str]"]] = [
                        r"what(?:'s|\s+is)\s+the\s+page\s+i'?m\s+on(?:\s+about)?", re.I)),
     ("selection", re.compile(r"what\s+(?:did|have)\s+i\s+(?:select(?:ed)?|highlight(?:ed)?)(?:\s+in\s+chrome)?|"
                              r"(?:explain|summari[sz]e|translate)\s+(?:what\s+i\s+selected|the\s+selection|my\s+selection)", re.I)),
-    ("tabs", re.compile(r"what\s+tabs\s+(?:do\s+i\s+have|are)\s+open|(?:list|show)\s+(?:me\s+)?my\s+(?:chrome\s+)?tabs", re.I)),
-    ("chrome_open", re.compile(r"open\s+(?P<where>\S+)\s+in\s+(?:my\s+)?chrome", re.I)),
-    ("pair", re.compile(r"pair\s+(?:the\s+|my\s+)?(?:chrome|browser)\s+extension|connect\s+(?:the\s+)?chrome\s+extension", re.I)),
+    ("tabs", re.compile(r"what\s+tabs\s+(?:do\s+i\s+have|are)\s+open|(?:list|show)\s+(?:me\s+)?my\s+(?:chrome\s+|edge\s+|browser\s+)?tabs", re.I)),
+    ("chrome_open", re.compile(r"open\s+(?P<where>\S+)\s+in\s+(?:my\s+)?(?:microsoft\s+)?(?P<browser>chrome|edge)", re.I)),
+    ("pair", re.compile(r"pair\s+(?:the\s+|my\s+)?(?:chrome|edge|browser)\s+extension|connect\s+(?:the\s+)?(?:chrome|edge|browser)\s+extension", re.I)),
+    # Forms in JARVIS's own browser.
+    ("fill", re.compile(rf"fill\s+(?:in|out)\s+(?:the|this|that)\s+form(?:\s+(?:{_PAGE}|{_YOURS}))?(?:\s+(?:with|using)\s+my\s+(?:details|info(?:rmation)?))?"
+                        r"|fill\s+in\s+my\s+(?:details|info(?:rmation)?)(?:\s+(?:on|in)\s+(?:the|this)\s+(?:page|form))?", re.I)),
+    ("submit", re.compile(rf"(?:submit|send)\s+(?:the|this|that)\s+form(?:\s+(?:{_PAGE}|{_YOURS}))?", re.I)),
+    # Bookmarks, history, downloads, site checks (browser_data_tools).
+    ("bookmark", re.compile(r"bookmark\s+(?:this|this\s+page|this\s+tab|this\s+site|it|the\s+page)"
+                            r"(?:\s+(?:in|into|under|to)\s+(?:my\s+|the\s+)?(?P<folder>[\w '&-]{1,40}?)(?:\s+folder)?)?", re.I)),
+    ("bookmark_find", re.compile(r"(?:find|search|look\s+for|show\s+me)\s+(?:my\s+)?bookmarks?\s+(?:about|for|on|with|called|named)\s+(?P<query>.+)"
+                                 r"|search\s+my\s+bookmarks\s+for\s+(?P<query2>.+)", re.I)),
+    # Only with "bookmark" in it: "what's in my Recipes folder" may mean a folder on disk.
+    ("bookmark_folder", re.compile(r"what'?s\s+in\s+my\s+(?P<folder>[\w '&-]{1,40}?)\s+bookmarks?\s+folder"
+                                   r"|what\s+bookmarks\s+(?:are|do\s+i\s+have)\s+in\s+(?:my\s+)?(?:the\s+)?(?P<folder3>[\w '&-]{1,40}?)(?:\s+folder)?"
+                                   r"|(?:show|list)\s+(?:me\s+)?(?:my\s+)?(?:the\s+)?(?P<folder2>[\w '&-]{1,40}?)\s+bookmarks?\s+folder", re.I)),
+    ("bookmark_folders", re.compile(r"(?:what|which)\s+bookmark\s+folders\s+do\s+i\s+have|(?:list|show)\s+(?:me\s+)?my\s+bookmark\s+folders", re.I)),
+    ("bookmark_remove", re.compile(r"(?:delete|remove)\s+(?:my\s+|the\s+)?bookmark\s+(?:for|to|of|called|named)\s+(?P<match>.+)", re.I)),
+    ("history", re.compile(r"what\s+was\s+(?:that|the)\s+(?:site|website|page|article|video|link)\s+(?:about|on|with)\s+(?P<query>.+?)\s+"
+                           r"(?:i|that\s+i)\s+(?:looked\s+at|visited|saw|was\s+(?:on|reading|looking\s+at)|read|found|opened|had\s+open)"
+                           r"(?P<when>\s+(?:today|yesterday|earlier(?:\s+today)?|last\s+night|this\s+(?:morning|week|month)|last\s+week|"
+                           r"(?:in\s+the\s+)?(?:last|past)\s+\d{1,3}\s+days?))?"
+                           r"|search\s+my\s+(?:browser\s+|browsing\s+|chrome\s+|edge\s+|web\s+)?history\s+for\s+(?P<query2>.+)", re.I)),
+    ("downloads", re.compile(r"what\s+(?:did|have)\s+i\s+(?:just\s+)?download(?:ed)?(?:\s+(?:today|recently|lately))?"
+                             r"|(?:show|list)\s+(?:me\s+)?my\s+(?:recent\s+|latest\s+)?(?:browser\s+)?downloads"
+                             r"|what'?s\s+my\s+(?:last|latest|newest)\s+download", re.I)),
+    ("open_download", re.compile(r"(?P<show>show|reveal|find)?(?:open)?\s*(?:me\s+)?(?:my|the)\s+(?:last|latest|newest|most\s+recent)\s+download"
+                                 r"(?:ed\s+file)?(?P<folder>\s+in\s+(?:its|the)\s+folder)?", re.I)),
+    ("check_site", re.compile(r"is\s+(?:this|that|the)\s+(?:site|website|page|link)\s+(?:safe|legit(?:imate)?|real|a\s+scam|fake|phishing|trustworthy)"
+                              r"|is\s+(?P<site>[\w.-]+\.[a-z]{2,})\s+(?:safe|legit(?:imate)?|real|a\s+scam|fake|phishing|trustworthy)"
+                              r"|check\s+(?:if\s+)?(?:this|that)\s+(?:site|website|page|link)(?:\s+is\s+(?:safe|legit|real))?", re.I)),
 ]
 
 
@@ -74,6 +113,35 @@ def browser_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
             return "browser_back", {}
         if action == "close":
             return "browser_close", {}
+        if action == "fill":
+            return "browser_fill_form", {}
+        if action == "submit":
+            return "browser_submit_form", {}
+        if action == "bookmark":
+            folder = g.get("folder", "")
+            if folder.lower() in ("bookmarks", "favourites", "favorites", "my bookmarks"):
+                folder = ""
+            return "bookmark_page", ({"folder": folder} if folder else {})
+        if action == "bookmark_find":
+            return "bookmarks", {"query": g.get("query") or g.get("query2")}
+        if action == "bookmark_folder":
+            return "bookmarks", {"folder": g.get("folder") or g.get("folder2") or g.get("folder3")}
+        if action == "bookmark_folders":
+            return "bookmarks", {}
+        if action == "bookmark_remove":
+            return "remove_bookmark", {"match": g["match"]}
+        if action == "history":
+            return "browser_history", {"query": g.get("query") or g.get("query2"), "when": g.get("when", "")}
+        if action == "downloads":
+            return "browser_downloads", {}
+        if action == "open_download":
+            if g.get("folder") or (g.get("show") or "").lower() == "reveal":
+                return "open_download", {"show": True}
+            if re.match(r"open\b", said, re.I):
+                return "open_download", {}
+            return "browser_downloads", {"count": 3}
+        if action == "check_site":
+            return "check_site", ({"address": g["site"]} if g.get("site") else {})
         if action == "tab":
             return "chrome_current_tab", {"question": said}
         if action == "selection":
@@ -83,7 +151,8 @@ def browser_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
         if action == "chrome_open":
             if address_of(g["where"]) is None:
                 continue
-            return "chrome_open", {"address": g["where"]}
+            browser = g.get("browser", "").lower()
+            return "chrome_open", {"address": g["where"], **({"browser": "edge"} if browser == "edge" else {})}
         if action == "pair":
             return "pair_chrome_extension", {}
     return None
@@ -125,6 +194,47 @@ async def _site_search(browser, site: str, words: str):
 _WEB_RISKY = re.compile(r"\b(?:sign\s*up|register|subscribe|create\s+(?:an?\s+)?account|join|book|reserve|donate|"
                         r"apply|enrol+|proceed\s+to\s+(?:checkout|payment)|continue\s+to\s+(?:checkout|payment)|"
                         r"one[- ]click|comment|reply|follow|like|upload|share|accept\s+(?:all\s+)?cookies?)\b", re.I)
+
+
+async def _fake_site_ok(ctx, url: str, tool: str) -> Tuple[bool, str]:
+    """Before opening a link: (go ahead?, a warning to show). A likely fake asks the owner first."""
+    verdict = site_check.check(url)
+    if verdict["level"] == "danger":
+        if not await ask_owner(ctx, tool, f"Open {verdict['host']}? {site_check.said(verdict)}"):
+            return False, "You didn't OK it, so I didn't open it. " + site_check.said(verdict)
+        return True, site_check.said(verdict)
+    return True, site_check.said(verdict)
+
+
+async def _form_details(ctx) -> Dict[str, str]:
+    """The owner's details for forms: the ones they saved, and an email or phone number they told JARVIS."""
+    store = ctx.get("settings_store")
+    saved = {}
+    if store is not None:
+        try:
+            saved = dict(await store.get("form_details", {}) or {})
+        except Exception:
+            saved = {}
+    details = {k: str(saved.get(k) or "").strip()[:200] for k in DETAIL_NAMES}
+    memory = ctx.get("memory")
+    if memory is not None:
+        for key, query, pattern in (
+                ("email", "my email address", r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+"),
+                ("phone", "my phone number", r"\+?\d[\d ().-]{6,18}\d")):
+            if details[key]:
+                continue
+            try:
+                for row in await memory.search(query, limit=5):
+                    text = str(row.get("value") or "")
+                    if key not in text.lower() and not (key == "phone" and re.search(r"number|mobile|cell", text, re.I)):
+                        continue
+                    found = re.search(pattern, text)
+                    if found:
+                        details[key] = found.group(0).strip()
+                        break
+            except Exception:
+                pass
+    return details
 
 
 async def _about(ctx, text: str, question: str, what: str) -> str:
@@ -171,11 +281,16 @@ def register(registry: ToolRegistry) -> None:
 
         if blocked_url(url):
             return fail(FILTERED)
+        go, warning = (True, "") if search else await _fake_site_ok(ctx, url, "browser_open")
+        if not go:
+            return fail(warning)
         try:
             view = await browser.open(url)
         except Exception as exc:
             return fail(f"The page didn't open: {type(exc).__name__}: {str(exc)[:200]}")
-        return ok(view, "🌐 " + page_summary(view, 1500))
+        if not warning and any(f.get("type") == "password" for f in view.get("fields") or []):
+            warning = site_check.said(site_check.check(view.get("url") or url, password=True))
+        return ok(view, (warning + "\n" if warning else "") + "🌐 " + page_summary(view, 1500))
 
     @registry.add(
         "browser_read",
@@ -258,6 +373,82 @@ def register(registry: ToolRegistry) -> None:
         return ok(view, f"Typed it into {field or 'the text box'}." + (" Now on: " + page_summary(view, 1200) if submit else ""))
 
     @registry.add(
+        "browser_fill_form",
+        "Fill in the form on the page in JARVIS's own browser with the owner's saved details (name, "
+        "email, phone, address), then show what went where. Never passwords, card numbers or ID "
+        "numbers. Doesn't send it: that's browser_submit_form, which asks first.",
+        {"type": "object", "properties": {}},
+        permission="browser.own",
+        category="browser fill form details name email address phone own page in out",
+        timeout=60.0,
+    )
+    async def browser_fill_form(ctx):
+        browser = _browser(ctx)
+        if browser is None or not browser.is_open:
+            return fail("My browser isn't open. Open the page with the form first: “open <site> in your browser”.")
+        details = await _form_details(ctx)
+        if not any(details.values()):
+            return fail("I don't have your details for forms yet. Add them under Assist → “Your details for "
+                        "forms” (name, email, phone, address); they stay on this PC.")
+        try:
+            fields = await browser.form_fields()
+        except RuntimeError as exc:
+            return fail(str(exc))
+        if not fields:
+            return fail("There's no form to fill on this page.")
+        plan = plan_fill(fields, details)
+        if not plan["fill"]:
+            left = plan["secret"] + plan["unknown"]
+            return fail("Nothing on this form is something I have saved for you"
+                        + (f" (it asks for: {', '.join(left[:10])})." if left else "."))
+        try:
+            view = await browser.fill(plan["fill"])
+        except Exception as exc:
+            return fail(f"Filling it didn't work: {type(exc).__name__}: {str(exc)[:200]}")
+        lines = [f"- {p['label']}: {p['value']}" for p in plan["fill"]]
+        if plan["secret"]:
+            lines.append(f"Left for you to type (I never fill these): {', '.join(plan['secret'][:8])}.")
+        if plan["unknown"]:
+            lines.append(f"Not filled, I don't have it: {', '.join(plan['unknown'][:8])}.")
+        if plan["already"]:
+            lines.append(f"Already filled, left as they were: {', '.join(plan['already'][:8])}.")
+        return ok({"filled": plan["fill"], "url": view.get("url")},
+                  f"✍️ Filled {len(plan['fill'])} field{'s' if len(plan['fill']) != 1 else ''} on {view.get('url')}:\n"
+                  + "\n".join(lines) + "\nNothing is sent yet. Check it in my browser window; say “submit the form” "
+                  "when it's right and I'll ask you once more.")
+
+    @registry.add(
+        "browser_submit_form",
+        "Send the form JARVIS just filled in its own browser. Always asks the owner first, showing what "
+        "was filled; a form with a password or payment field is left for the owner to send.",
+        {"type": "object", "properties": {}},
+        permission="browser.own",
+        category="browser submit send form own page",
+        timeout=60.0,
+    )
+    async def browser_submit_form(ctx):
+        browser = _browser(ctx)
+        last = getattr(browser, "last_fill", None) if browser is not None else None
+        if browser is None or not browser.is_open or not last:
+            return fail("I haven't filled a form to send. Say “fill in the form on the page” first, or "
+                        "“click <the button> on the page”.")
+        try:
+            now = (await browser.read()).get("url")
+        except RuntimeError as exc:
+            return fail(str(exc))
+        if now != last["url"]:
+            browser.last_fill = None
+            return fail("The page has changed since I filled the form, so I won't send anything. Fill it again first.")
+        filled = "; ".join(f"{label}: {value}" for label, value in last["filled"][:12])
+        if not await ask_owner(ctx, "browser_submit_form", f"Send the form on {now} with {filled}"):
+            return fail("You didn't approve it, so nothing was sent.")
+        try:
+            view = await browser.submit_form(int(last["form"]))
+        except (PermissionError, LookupError) as exc:
+            return fail(str(exc))
+        return ok(view, "📨 Sent. Now on: " + page_summary(view, 1200))
+
+    @registry.add(
         "browser_back",
         "Go back a page in JARVIS's own browser.",
         {"type": "object", "properties": {}},
@@ -289,13 +480,13 @@ def register(registry: ToolRegistry) -> None:
     async def _ask(ctx, op: str, **args: Any):
         extension = ctx.get("browser_extension")
         if extension is None:
-            raise ConnectionError("The Chrome extension connection isn't available here.")
+            raise ConnectionError("The browser extension connection isn't available here.")
         return await extension.ask(op, **args)
 
     @registry.add(
         "chrome_current_tab",
-        "Read the tab the owner has open in Chrome (through the JARVIS extension) and answer about "
-        "it: 'summarise this tab', 'what's the page I'm on about?'.",
+        "Read the tab the owner has open in Chrome or Edge (through the JARVIS extension) and answer "
+        "about it: 'summarise this tab', 'what's the page I'm on about?'.",
         {"type": "object", "properties": {"question": {"type": "string"}}},
         permission="browser.extension",
         category="chrome tab current page summarise extension my browser article",
@@ -307,13 +498,13 @@ def register(registry: ToolRegistry) -> None:
         except (ConnectionError, RuntimeError) as exc:
             return fail(str(exc))
         text = tab.get("text") or ""
-        answer = await _about(ctx, text, question or "Summarise it.", f"the owner's Chrome tab {tab.get('url')}")
+        answer = await _about(ctx, text, question or "Summarise it.", f"the owner's {tab.get('via', 'browser')} tab {tab.get('url')}")
         head = f"**{tab.get('title') or 'This tab'}** ({tab.get('url')})"
         return ok(tab, f"{head}\n{answer or text[:2000]}")
 
     @registry.add(
         "chrome_selection",
-        "The text the owner has selected in Chrome, and an answer about it: 'what did I select?', "
+        "The text the owner has selected in Chrome or Edge, and an answer about it: 'what did I select?', "
         "'explain the selection'.",
         {"type": "object", "properties": {"question": {"type": "string"}}},
         permission="browser.extension",
@@ -327,62 +518,83 @@ def register(registry: ToolRegistry) -> None:
             return fail(str(exc))
         text = (got.get("text") or "").strip()
         if not text:
-            return ok(got, "Nothing is selected in your Chrome tab.")
+            return ok(got, f"Nothing is selected in your {got.get('via', 'browser')} tab.")
         wants = question and not re.fullmatch(r"what\s+(?:did|have)\s+i\s+(?:select(?:ed)?|highlight(?:ed)?).*", question, re.I)
         answer = await _about(ctx, text, question, "text the owner selected") if wants else ""
         return ok(got, answer or f"You selected: “{text[:1500]}”")
 
     @registry.add(
         "chrome_tabs",
-        "The tabs the owner has open in Chrome.",
+        "The tabs the owner has open in Chrome and Edge.",
         {"type": "object", "properties": {}},
         permission="browser.extension",
-        category="chrome tabs open list extension",
+        category="chrome edge tabs open list extension",
     )
     async def chrome_tabs(ctx):
+        extension = ctx.get("browser_extension")
         try:
-            got = await _ask(ctx, "tabs")
+            if extension is not None and hasattr(extension, "ask_all"):
+                answers = [a for a in await extension.ask_all("tabs") if "data" in a]
+            else:
+                answers = [{"browser": "Chrome", "data": await _ask(ctx, "tabs")}]
         except (ConnectionError, RuntimeError) as exc:
             return fail(str(exc))
-        tabs = got.get("tabs") or []
-        rows = [f"- {'▶ ' if t.get('active') else ''}{t.get('title') or t.get('url')}" for t in tabs[:40]]
-        return ok(got, f"{len(tabs)} tabs open:\n" + "\n".join(rows))
+        if not answers:
+            return fail("No browser answered.")
+        blocks, everything = [], []
+        for answer in answers:
+            tabs = answer["data"].get("tabs") or []
+            everything += [{**t, "browser": answer["browser"]} for t in tabs]
+            rows = [f"- {'▶ ' if t.get('active') else ''}{t.get('title') or t.get('url')}" for t in tabs[:40]]
+            head = f"{answer['browser']}: " if len(answers) > 1 else ""
+            blocks.append(f"{head}{len(tabs)} tab{'s' if len(tabs) != 1 else ''} open:\n" + "\n".join(rows))
+        return ok({"tabs": everything}, "\n\n".join(blocks))
 
     @registry.add(
         "chrome_open",
-        "Open a website in a new tab in the owner's Chrome: 'open github.com in Chrome'.",
-        {"type": "object", "properties": {"address": {"type": "string"}}, "required": ["address"]},
+        "Open a website in a new tab in the owner's Chrome or Edge: 'open github.com in Chrome', "
+        "'open bbc.co.uk in Edge'. A likely fake site asks first.",
+        {"type": "object", "properties": {
+            "address": {"type": "string"},
+            "browser": {"type": "string", "description": "chrome or edge; default: the one in use"},
+        }, "required": ["address"]},
         permission="browser.extension",
-        category="chrome open tab website new extension",
+        category="chrome edge open tab website new extension",
     )
-    async def chrome_open(ctx, address: str):
+    async def chrome_open(ctx, address: str, browser: str = ""):
         url = address_of(address)
         if url is None:
             return fail(f"“{address}” isn't a web address.")
+        go, warning = await _fake_site_ok(ctx, url, "chrome_open")
+        if not go:
+            return fail(warning)
         try:
-            await _ask(ctx, "open", url=url)
+            done = await _ask(ctx, "open", url=url, **({"browser": browser} if browser else {}))
         except (ConnectionError, RuntimeError) as exc:
             return fail(str(exc))
-        return ok({"url": url}, f"Opened {url} in a new Chrome tab.")
+        return ok({"url": url}, (warning + "\n" if warning else "")
+                  + f"Opened {url} in a new {done.get('via', 'browser') if isinstance(done, dict) else 'browser'} tab.")
 
     @registry.add(
         "pair_chrome_extension",
-        "Pair the JARVIS Chrome extension: gives a code to type into the extension.",
+        "Pair the JARVIS browser extension in Chrome or Edge: gives a code to type into the extension.",
         {"type": "object", "properties": {}},
         permission="browser.extension",
-        category="chrome extension pair connect install",
+        category="chrome edge extension pair connect install",
     )
     async def pair_chrome_extension(ctx):
         extension = ctx.get("browser_extension")
         if extension is None:
-            return fail("The Chrome extension connection isn't available here.")
+            return fail("The browser extension connection isn't available here.")
         code = extension.start_pairing()
         settings = ctx.get("settings")
         folder = Path(__file__).resolve().parents[3] / "extensions" / "chrome"
         port = getattr(settings, "PORT", 8000)
         return ok({"code": code}, (
             f"🧩 Pairing code: **{code}** (good for 5 minutes).\n"
-            f"1. In Chrome, open `chrome://extensions`, turn on Developer mode, click **Load unpacked** and "
-            f"choose `{folder}` (once).\n"
+            f"1. In Chrome open `chrome://extensions` (in Edge, `edge://extensions`), turn on Developer mode, "
+            f"click **Load unpacked** and choose `{folder}` (once per browser).\n"
             f"2. Click the JARVIS extension's icon, check the address is http://127.0.0.1:{port}, type the "
-            f"code and press Pair.\nAfter that it connects by itself whenever Chrome is open."))
+            f"code and press Pair. (Or press “Ask JARVIS to connect” there and say yes on this screen.)\n"
+            f"After that it connects by itself whenever the browser is open. Pair Chrome and Edge one at a "
+            f"time: each gets its own key."))

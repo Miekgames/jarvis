@@ -143,3 +143,32 @@ def test_a_long_run_is_not_treated_as_a_crash(autostart):
     # stopped gets restarted at once, something that dies on startup backs off.
     assert autostart.HEALTHY_RUN_S >= 60
     assert autostart.RESTART_BASE_S <= 10
+
+
+def test_a_slow_first_boot_still_opens_the_browser(autostart, tmp_path, monkeypatch):
+    """A cold boot that takes longer than 90 s still gets its browser tab once it answers."""
+    class Slow:
+        pid = 4242
+        returncode = None
+
+        def poll(self):
+            return None
+
+    waits = []
+
+    def wait_until_healthy(process, port, seconds=90.0):
+        waits.append(seconds)
+        return len(waits) > 1                       # not within 90 s, but within the longer wait
+
+    opened = []
+    monkeypatch.setattr(autostart, "LOG_DIR", tmp_path)
+    monkeypatch.setattr(autostart, "log", lambda message: None)
+    monkeypatch.setattr(autostart, "already_running", lambda port: False)
+    monkeypatch.setattr(autostart, "remote_readiness", lambda: [])
+    monkeypatch.setattr(autostart, "spawn_backend", lambda path: (Slow(), open(tmp_path / "b.log", "w")))
+    monkeypatch.setattr(autostart, "wait_until_healthy", wait_until_healthy)
+    monkeypatch.setattr(autostart.webbrowser, "open", lambda url: opened.append(url))
+
+    assert autostart.run(delay=0, open_browser=True, supervise=False) == 0
+    assert waits == [90.0, 300.0]
+    assert opened and opened[0].startswith("http://127.0.0.1:")

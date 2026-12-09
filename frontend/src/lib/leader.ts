@@ -61,7 +61,10 @@ function write(lease: Lease): boolean {
 }
 
 class SpeakerLease {
+  /** Holds this browser's lease (localStorage, shared by its tabs). */
   private holder = false;
+  /** The server's word between browsers at the same place; true until it says otherwise. */
+  private serverAllows = true;
   private timer = 0;
   private settled = false;
 
@@ -96,6 +99,7 @@ class SpeakerLease {
       // No storage at all: behave as a lone tab rather than going mute.
       this.holder = true;
       this.settled = true;
+      void this.askServer();
       return;
     }
 
@@ -107,16 +111,45 @@ class SpeakerLease {
         const confirmed = read();
         this.holder = !confirmed || confirmed.owner === ME;
         this.settled = true;
+        if (this.holder) void this.askServer();
       }, SETTLE_MS);
     } else {
       this.holder = true;
       this.settled = true;
+      void this.askServer();
+    }
+  }
+
+  /**
+   * This browser's winner also asks the server, which settles it between
+   * browsers at the same place: the desktop window (its own Edge profile) and
+   * a browser tab on the same PC can't see each other's storage. No answer
+   * means keep speaking -- a doubled sentence beats a mute JARVIS.
+   */
+  private async askServer() {
+    try {
+      const response = await fetch('/api/speaker/lease', {
+        method: 'POST', credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: ME }),
+      });
+      if (!response.ok) { this.serverAllows = true; return; }
+      const answer = (await response.json()) as { speaker?: boolean };
+      this.serverAllows = answer.speaker !== false;
+    } catch {
+      this.serverAllows = true;           // server unreachable: the local decision stands
     }
   }
 
   private release() {
     if (!this.holder) return;
     this.holder = false;
+    try {
+      navigator.sendBeacon?.('/api/speaker/lease',
+        new Blob([JSON.stringify({ id: ME, release: true })], { type: 'application/json' }));
+    } catch {
+      /* best effort */
+    }
     try {
       const lease = read();
       if (lease?.owner === ME) window.localStorage.removeItem(KEY);
@@ -133,12 +166,12 @@ class SpeakerLease {
    * silently refuses to talk because an election never resolved.
    */
   get shouldSpeak(): boolean {
-    return this.holder || !this.settled;
+    return (this.holder && this.serverAllows) || !this.settled;
   }
 
   /** Exposed for the diagnostics panel. */
   get debug() {
-    return { me: ME, holder: this.holder, settled: this.settled, lease: read() };
+    return { me: ME, holder: this.holder, serverAllows: this.serverAllows, settled: this.settled, lease: read() };
   }
 }
 

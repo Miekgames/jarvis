@@ -74,7 +74,7 @@ async def _tell_missed(asked: str, final: Dict[str, Any]) -> None:
 
 
 @router.post("/ai/chat", tags=["ai"])
-async def chat(payload: ChatRequest, user: Dict[str, Any] = Depends(current_user)):
+async def chat(payload: ChatRequest, request: Request = None, user: Dict[str, Any] = Depends(current_user)):
     """Server-sent events. Each line is `data: {json}`.
 
     Event types: start, delta, tool_start, tool_end, final, error.
@@ -93,8 +93,30 @@ async def chat(payload: ChatRequest, user: Dict[str, Any] = Depends(current_user
     events: "asyncio.Queue[Optional[Dict[str, Any]]]" = asyncio.Queue()
     listening = {"on": True}
 
+    # Typed at the PC itself, or from another device: the Security Guardian
+    # only lets the PC unlock a lockdown.
+    from ..core.security import is_loopback
+    from ..security.context import set_origin
+
+    client_ip = request.client.host if (request is not None and request.client) else ""
+    # Through a proxy (Tailscale's https for the phone) the request arrives from
+    # 127.0.0.1 but isn't the PC: the proxy says so in its headers.
+    headers = request.headers if request is not None else {}
+    proxied = any(h in headers for h in ("x-forwarded-for", "forwarded", "tailscale-user-login",
+                                         "x-forwarded-host", "x-real-ip"))
+    at_the_pc = is_loopback(client_ip) and not proxied
+    # A paired phone carries its device token: what it may do with the PC.
+    authorized = None
+    devices = container.get("devices")
+    if request is not None and devices is not None and not at_the_pc:
+        from ..remote.devices import COOKIE
+
+        token = request.headers.get("x-jarvis-device") or request.cookies.get(COOKIE)
+        authorized = await devices.by_token(token) if token else None
+
     async def run_turn() -> None:
         final: Optional[Dict[str, Any]] = None
+        set_origin(local=at_the_pc, device=(authorized or {}).get("id", client_ip), authorized=authorized)
         try:
             async for event in orchestrator.chat(
                 payload.message,
@@ -190,12 +212,14 @@ async def timeline(before: Optional[str] = None, limit: int = Query(30, ge=1, le
     """
     orchestrator = container.get("orchestrator")
     discord = container.get("discord")
-    exclude: List[str] = []
+    # One conversation everywhere: Discord's messages are part of it, shown as from Discord.
+    # (Its older threads, from before, are labelled by the chats it kept.)
+    discord_chats: List[str] = []
     if discord is not None:
-        exclude = [c for c in ((await discord.config()).get("conversations") or {}).values() if c]
-    page = await orchestrator.timeline(before, limit, exclude)
+        discord_chats = [c for c in ((await discord.config()).get("conversations") or {}).values() if c]
+    page = await orchestrator.timeline(before, limit, discord_chats=discord_chats)
     if not before:
-        page["current"] = await orchestrator.recent_conversation(exclude)
+        page["current"] = await orchestrator.recent_conversation()
     return page
 
 
@@ -326,7 +350,7 @@ async def commands(
     if favourites_only:
         sql += " AND (favorite = 1 OR pinned = 1)"
     if search:
-        sql += " AND text LIKE ?"
+        sql += " AND reveal(text) LIKE ?"
         params.append(f"%{search}%")
     sql += " ORDER BY id DESC LIMIT ?"
     params.append(limit)
@@ -479,6 +503,8 @@ async def hotword_start(payload: HotwordStartRequest,
     if hotword is None:
         raise HTTPException(status_code=503,
                             detail="The wake-word detector is not available in this build.")
+    # Paused by the owner ("stop listening for an hour"): it stays paused -- the page starting it
+    # on load mustn't undo that. "Start listening again" (/voice/hotword/release) ends the pause.
     status = await hotword.start(device=payload.device, model=payload.model,
                                  threshold=payload.threshold)
     if status["phase"] == "failed":
@@ -495,6 +521,29 @@ async def hotword_stop(user: Dict[str, Any] = Depends(current_user)):
         raise HTTPException(status_code=503,
                             detail="The wake-word detector is not available in this build.")
     return await hotword.stop()
+
+
+class HotwordHoldRequest(BaseModel):
+    minutes: Optional[float] = None            # None: until told
+
+
+@router.post("/voice/hotword/hold", tags=["voice"])
+async def hotword_hold(payload: HotwordHoldRequest, user: Dict[str, Any] = Depends(current_user)):
+    """Pause the wake word: the microphone is let go for a while, or until told (2.0)."""
+    hotword = container.get("hotword")
+    if hotword is None:
+        raise HTTPException(status_code=503, detail="The wake-word detector is not available in this build.")
+    if payload.minutes is not None and not (0 < payload.minutes <= 24 * 60):
+        raise HTTPException(status_code=400, detail="Pause for 1 minute to 24 hours, or leave minutes out.")
+    return await hotword.hold(payload.minutes)
+
+
+@router.post("/voice/hotword/release", tags=["voice"])
+async def hotword_release(user: Dict[str, Any] = Depends(current_user)):
+    hotword = container.get("hotword")
+    if hotword is None:
+        raise HTTPException(status_code=503, detail="The wake-word detector is not available in this build.")
+    return await hotword.release()
 
 
 @router.get("/voice/devices", tags=["voice"])
@@ -649,3 +698,14 @@ async def voice_log(limit: int = 40, user: Dict[str, Any] = Depends(current_user
         "note": ("Each entry is a moment the wake word fired. 'heard' is what was "
                  "transcribed next, or null when nothing followed."),
     }
+
+
+@router.get("/voice/vocabulary", tags=["voice"])
+async def voice_vocabulary(refresh: bool = False, user: Dict[str, Any] = Depends(current_user)):
+    """The owner's own names given to speech recognition as a hint (2.0): projects, checklists, countdowns."""
+    vocabulary = container.get("vocabulary")
+    if vocabulary is None:
+        return {"words": []}
+    if refresh or not vocabulary.words:
+        await vocabulary.refresh()
+    return {"words": list(vocabulary.words)}

@@ -150,84 +150,169 @@ def register(registry: ToolRegistry) -> None:
     # ==================================================================
     @registry.add(
         "run_agent",
-        "Hand work to a specialist agent that runs independently: researcher, coder, planner, "
-        "files, system, comms or meeting. Omit 'agent' and the best one is chosen automatically. "
-        "Each agent has its own tool boundary and time limit, and can be stopped on its own.",
+        "Hand one job to one of JARVIS's agents, which works on it in the background and reports back: "
+        "developer (code, apps, sites), research (web, sources, fact-checking), computer (this PC: apps, "
+        "files, settings, devices, updates, fixing problems), memory (what JARVIS knows), manager (calendar, "
+        "reminders, to-dos, messages). Omit 'agent' and the best one is chosen. For a job that needs more "
+        "than one of them, use team_task instead.",
         {"type": "object", "properties": {
             "objective": {"type": "string"},
-            "agent": {"type": "string",
-                      "enum": ["researcher", "coder", "planner", "files", "system", "comms",
-                               "meeting", "general"]},
+            "agent": {"type": "string", "enum": ["developer", "research", "computer", "memory", "manager", "core"]},
             "time_limit_minutes": {"type": "integer"},
         }, "required": ["objective"]},
         permission="tasks.create",
         risk=Risk.MEDIUM,
         confirm_summary=lambda a: (
-            f"Run the {a.get('agent') or 'best-matched'} agent on: "
-            f"\"{truncate(a.get('objective'), 140)}\"?"
-        ),
-        category="agents",
+            f"Have the {a.get('agent') or 'best-matched'} agent work on: \"{truncate(a.get('objective'), 140)}\"?"),
+        category="agents agent background specialist hand off delegate developer research computer memory manager",
     )
     async def run_agent(ctx, objective: str, agent: str = "", time_limit_minutes: int = 0):
         orchestrator = ctx.get("agent_orchestrator")
         if orchestrator is None:
-            return fail("Agent orchestrator unavailable.")
+            return fail("The agents aren't available here.")
+        conversation = ctx.get("conversation_id") or ""
         result = await orchestrator.dispatch(
             objective, agent=agent or None,
             time_limit_s=time_limit_minutes * 60 if time_limit_minutes else None,
-        )
+            conversation_id=conversation)
         selection = result["selection"]
-        return ok(result,
-                  f"{result['label']} started ({selection['why']}). "
-                  f"It has {result['boundaries']['tool_count']} tools and "
-                  f"{result['boundaries']['time_limit']}. Run id {result['run_id']}.")
+        where = "its answer comes back here when it's done" if conversation else "its answer is in the Agents panel when it's done"
+        return ok(result, f"🤖 The {result['label']} agent is on it ({selection['why']}). It can use "
+                          f"{result['boundaries']['tool_count']} tools for up to {result['boundaries']['time_limit']}; "
+                          f"{where}.")
+
+    @registry.add(
+        "team_task",
+        "Have JARVIS's agents work on a job together: JARVIS Core splits it into parts, gives each to the "
+        "right agent (developer, research, computer, memory, manager), runs parts that don't wait on each "
+        "other at the same time, then checks the results and reports back in this chat. Use for a job with "
+        "several different parts: 'research the best budget GPUs and add a reminder to buy one Friday', "
+        "'find what's slowing my PC and look up fixes'.",
+        {"type": "object", "properties": {"objective": {"type": "string"}}, "required": ["objective"]},
+        permission="tasks.create",
+        risk=Risk.MEDIUM,
+        confirm_summary=lambda a: f"Have your agents work together on: \"{truncate(a.get('objective'), 160)}\"?",
+        category="agents team together split parts parallel coordinate multi-agent delegate",
+    )
+    async def team_task(ctx, objective: str):
+        orchestrator = ctx.get("agent_orchestrator")
+        if orchestrator is None:
+            return fail("The agents aren't available here.")
+        started = await orchestrator.team(objective, conversation_id=ctx.get("conversation_id"))
+        return ok(started, "🤝 Your agents are on it: JARVIS Core is splitting the job between them. Watch them "
+                           "in the Agents panel; the report comes back here when they're done.")
 
     @registry.add(
         "agent_status",
-        "See which agents are running, what they're doing, and what each is allowed to touch.",
-        {"type": "object", "properties": {
-            "run_id": {"type": "string", "description": "Omit for all agents"},
-        }},
-        category="agents",
+        "Which of JARVIS's agents are working, on what, how far along, and how each has been doing.",
+        {"type": "object", "properties": {"run_id": {"type": "string", "description": "Omit for all agents"}}},
+        category="agents status running progress",
     )
     async def agent_status(ctx, run_id: str = ""):
         orchestrator = ctx.get("agent_orchestrator")
+        if orchestrator is None:
+            return fail("The agents aren't available here.")
         if run_id:
             record = await orchestrator.get(run_id)
             if not record:
                 return fail(f"No agent run '{run_id}'.")
-            return ok(record, f"{record['label']}: {record['status']} "
-                              f"({round(record['progress'] * 100)}%) — {record['current_step']}")
-        stats = await orchestrator.stats()
-        active = stats["active"]
-        return ok({**stats, "catalogue": orchestrator.catalogue()},
-                  f"{len(active)} agent(s) running." if active else "No agents running.")
+            return ok(record, f"{record['label']}: {record['status'].replace('_', ' ')} "
+                              f"({round(record['progress'] * 100)}%) — {record['current_step'] or 'starting'}")
+        active = [a for a in await orchestrator.active() if not a.get("parent_id")]
+        lines = [f"- {a['label']}{' (team)' if a.get('kind') == 'team' else ''}: {truncate(a['objective'], 60)} "
+                 f"— {a['current_step'] or a['status']}" for a in active]
+        performance = await orchestrator.performance()
+        done = [f"{k}: {v['completed']}/{v['runs']} done" for k, v in performance.items() if v.get("runs")]
+        return ok({"active": active, "performance": performance},
+                  (f"{len(active)} working:\n" + "\n".join(lines) if active else "No agents are working.")
+                  + (f"\nSo far — {'; '.join(done)}." if done else ""))
 
     @registry.add(
         "stop_agent",
-        "Stop one agent without touching anything else JARVIS is doing.",
+        "Stop one agent's work, or all of them, without touching anything else JARVIS is doing: "
+        "'stop the agents', 'stop the research agent'.",
         {"type": "object", "properties": {
-            "run_id": {"type": "string", "description": "Omit with all=true to stop every agent"},
+            "run_id": {"type": "string", "description": "A run id, or an agent's name"},
             "all": {"type": "boolean"},
         }},
-        permission="tasks.create",
-        risk=Risk.MEDIUM,
-        confirm_summary=lambda a: ("Stop every running agent?" if a.get("all")
-                                   else f"Stop agent {a.get('run_id')}?"),
-        category="agents",
+        category="agents stop cancel halt",
     )
     async def stop_agent(ctx, run_id: str = "", all: bool = False):
         orchestrator = ctx.get("agent_orchestrator")
-        if all:
+        if orchestrator is None:
+            return fail("The agents aren't available here.")
+        if all or not run_id:
             result = await orchestrator.stop_all()
-            return ok(result, f"Stopped {result['count']} agent(s).")
-        if not run_id:
-            return fail("Which agent? Give a run_id, or set all=true.")
+            return ok(result, f"Stopped {result['count']} agent run{'s' if result['count'] != 1 else ''}."
+                      if result["count"] else "No agents were working.")
+        from ...intelligence.agents import resolve
+
+        key = resolve(run_id)
+        targets = [a["id"] for a in await orchestrator.active() if key and a["agent"] == key] if key else [run_id]
+        if not targets:
+            return fail(f"The {run_id} agent isn't working on anything.")
+        for target in targets:
+            try:
+                await orchestrator.stop(target)
+            except KeyError:
+                return fail(f"No agent run '{run_id}'.")
+        return ok({"stopped": targets}, f"Stopped {len(targets)} run{'s' if len(targets) != 1 else ''}.")
+
+    @registry.add(
+        "agent_permissions",
+        "What each of JARVIS's agents is allowed to do, and changing it: 'what can the research agent do?', "
+        "'don't let the computer agent delete files', 'let the developer agent use the terminal'. Taking a "
+        "permission away works from anywhere; giving one works only at the PC. for_run gives it for one "
+        "running job only.",
+        {"type": "object", "properties": {
+            "agent": {"type": "string", "enum": ["developer", "research", "computer", "memory", "manager", "core"]},
+            "permission": {"type": "string", "description": "A permission key, e.g. files.delete, shell.execute"},
+            "allowed": {"type": "boolean"},
+            "for_run": {"type": "string", "description": "A running job's id: allow it for that job only"},
+        }},
+        permission="tasks.create",
+        category="agents permissions allow allowed deny let stop can boundaries",
+    )
+    async def agent_permissions(ctx, agent: str = "", permission: str = "", allowed: Optional[bool] = None,
+                                for_run: str = ""):
+        from ...core.permissions import BY_KEY
+        from ...intelligence.agents import AGENTS, resolve
+        from ...security.context import is_local
+
+        orchestrator = ctx.get("agent_orchestrator")
+        if orchestrator is None:
+            return fail("The agents aren't available here.")
+        key = resolve(agent)
+        if permission and permission not in BY_KEY:
+            close = [p for p in BY_KEY if permission.lower() in p or permission.lower() in BY_KEY[p].label.lower()]
+            if len(close) == 1:
+                permission = close[0]
+            else:
+                return fail(f"There's no permission called {permission}." + (f" Did you mean {', '.join(close[:4])}?"
+                                                                               if close else ""))
         try:
-            result = await orchestrator.stop(run_id)
-        except KeyError:
-            return fail(f"No agent run '{run_id}'.")
-        return ok(result, f"Stopped {run_id}.")
+            if for_run and permission:
+                done = await orchestrator.grant_for_run(for_run, permission, at_pc=is_local())
+                return ok(done, f"That job may use {BY_KEY[permission].label.lower()} until it ends.")
+            if key and permission and allowed is not None:
+                done = await orchestrator.set_permission(key, permission, bool(allowed), at_pc=is_local())
+                label = AGENTS[key].label
+                if not done["changed"]:
+                    return ok(done, f"The {label} agent {'already could' if allowed else 'already couldn’t'} "
+                                    f"{BY_KEY[permission].label.lower()}.")
+                return ok(done, f"The {label} agent {'can now' if allowed else 'can no longer'} "
+                                f"{BY_KEY[permission].label.lower()}.")
+        except PermissionError as exc:
+            return fail(f"{exc} Ask at the PC, or use the Agents panel there.")
+        except LookupError as exc:
+            return fail(str(exc))
+        keys = [key] if key else list(AGENTS)
+        lines = []
+        for k in keys:
+            perms = sorted(await orchestrator.permissions_of(k))
+            lines.append(f"- {AGENTS[k].label}: " + (", ".join(BY_KEY[p].label.lower() for p in perms if p in BY_KEY)
+                                                     or "nothing beyond reading"))
+        return ok({}, "What each agent may do:\n" + "\n".join(lines))
 
     # ==================================================================
     # research that takes its time

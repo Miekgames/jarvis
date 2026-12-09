@@ -233,9 +233,19 @@ class KnowledgeGraph:
 
     async def _from_memories(self, me: Dict[str, Any], use_model: bool, budget: int) -> int:
         done = 0
-        for row in await self.db.fetch_all("SELECT * FROM memory ORDER BY updated_at DESC LIMIT 500"):
+        # A memory that's no longer true ("lived in Chicago") leaves the graph; it's history now.
+        for old in await self.db.fetch_all(
+                "SELECT n.id FROM kg_nodes n JOIN memory m ON m.id = n.ref"
+                " WHERE n.kind = 'memory' AND m.status != 'current'"):
+            await self.db.execute("DELETE FROM kg_edges WHERE src = ? OR dst = ?", (old["id"], old["id"]))
+            await self.db.execute("DELETE FROM kg_nodes WHERE id = ?", (old["id"],))
+        for row in await self.db.fetch_all(
+                "SELECT * FROM memory WHERE status = 'current' ORDER BY updated_at DESC LIMIT 500"):
             existing = await self.db.fetch_one("SELECT * FROM kg_nodes WHERE kind = 'memory' AND ref = ?", (row["id"],))
+            # Picked up and never confirmed reads differently from what the owner said.
+            relation = "remembered" if row.get("confirmed", 1) else "assumed"
             if existing and existing["source"] == f"memory@{row['updated_at']}":
+                await self._owner_edge(me["id"], existing["id"], relation)
                 continue
             node = await self.node("memory", truncate(row["value"], 100) + f" #{row['id'][-6:]}",
                                    row["value"], f"memory@{row['updated_at']}", row["id"])
@@ -243,7 +253,7 @@ class KnowledgeGraph:
                 await self.db.execute("DELETE FROM kg_nodes WHERE id = ?", (existing["id"],))
             await self.db.execute("UPDATE kg_nodes SET source = ? WHERE id = ?",
                                   (f"memory@{row['updated_at']}", node["id"]))
-            await self.link(me["id"], "remembered", node["id"], "memory")
+            await self._owner_edge(me["id"], node["id"], relation)
             # Names already known are linked without asking the model.
             known = await self.db.fetch_all("SELECT id, name, key FROM kg_nodes WHERE kind NOT IN ('memory', 'file')")
             text = key_of(row["value"])
@@ -254,6 +264,12 @@ class KnowledgeGraph:
                 await self._extract(row["value"], node, me)
             done += 1
         return done
+
+    async def _owner_edge(self, me_id: str, node_id: str, relation: str) -> None:
+        """The owner -> memory link, as "remembered" (confirmed) or "assumed" -- one of them."""
+        await self.db.execute("DELETE FROM kg_edges WHERE src = ? AND dst = ? AND relation IN ('remembered', 'assumed')"
+                              " AND relation != ?", (me_id, node_id, relation))
+        await self.link(me_id, relation, node_id, "memory")
 
     async def _extract(self, text: str, memory_node: Dict[str, Any], me: Dict[str, Any]) -> None:
         try:
@@ -303,7 +319,8 @@ def describe_about(found: Dict[str, Any]) -> str:
     lines = [head]
     for link in found["links"][:25]:
         if link["kind"] == "memory":
-            lines.append(f"- remembered: {truncate(link['detail'] or link['name'], 160)}")
+            label = "assumed, not confirmed" if link.get("relation") == "assumed" else "remembered"
+            lines.append(f"- {label}: {truncate(link['detail'] or link['name'], 160)}")
         elif link["direction"] == "out":
             lines.append(f"- {link['relation']} **{link['name']}** ({link['kind']})")
         else:

@@ -55,6 +55,10 @@ async def undo_last(store) -> Tuple[bool, str]:
         name = themes.THEMES.get(preset, {}).get("name", preset.replace("_", " ").title())
         return True, f"Back to the {name} theme."
     name = change["what"]
+    if name == PERSONALITY:
+        before = (change["before"].get("description") or "").strip()
+        return True, (f"My personality is back to: “{before}”." if before
+                      else "My personality description is cleared again.")
     key, field, kind, _details, _others = SETTINGS[name]
     return True, f"{name[:1].upper() + name[1:]} is back to {_shown(key, field, kind, change['before'].get(field))}."
 
@@ -78,6 +82,16 @@ def plain_undo(message: str) -> bool:
 SETTINGS: Dict[str, Tuple[str, str, str, Any, Tuple[str, ...]]] = {
     "wake word": ("voice", "wake_word_enabled", "bool", None,
                   ("hey jarvis", "listening for my voice", "always listening", "hotword")),
+    # On = the wake word waits. Only names that mean the pause itself: "turn off the wake word
+    # during calls" would mean the opposite of switching this off.
+    "pausing the wake word in calls": ("voice", "auto_pause_calls", "bool", None,
+                                       ("wake word pause in calls", "auto pause in calls",
+                                        "pausing the wake word during calls")),
+    "pausing the wake word in games": ("voice", "auto_pause_games", "bool", None,
+                                       ("wake word pause in games", "auto pause in games",
+                                        "pausing the wake word during games")),
+    "speaking over you": ("voice", "interruptible", "bool", None,
+                          ("barge in", "barge-in", "interrupting you", "talking over you", "interrupting")),
     "voice replies": ("voice", "enabled", "bool", None,
                       ("speaking", "talking", "voice", "read replies aloud", "speech")),
     "speaking from the pc": ("voice", "pc_speaks", "bool", None,
@@ -111,6 +125,9 @@ SETTINGS: Dict[str, Tuple[str, str, str, Any, Tuple[str, ...]]] = {
     "particles": ("particles", "count", "int", (800, 9000, 1.5, 4200),
                   ("particle count", "particle field", "dots")),
     "notification sound": ("notifications", "sound", "bool", None, ("sounds", "alert sound")),
+    "learning which notifications matter": ("notifications", "learn", "bool", None,
+                                            ("notification learning", "learning notifications",
+                                             "learning notification priorities")),
     "daily briefing": ("briefing", "enabled", "bool", None, ("morning briefing", "briefing")),
 }
 
@@ -253,6 +270,68 @@ def plain_setting(message: str):
     return None
 
 
+# -- the personality, in the owner's own words ------------------------------------------------------
+PERSONALITY = "personality description"
+PERSONALITY_MAX = 500
+_TONE_WORDS = SETTINGS["tone"][3]
+_PERSONALITY_SET = [
+    re.compile(r"^(?:please\s+)?(?:set|change|make|update)\s+your\s+personality\s+(?:to|into)\s*:?\s+(.+)$"),
+    re.compile(r"^your\s+personality\s+(?:is|should\s+be|will\s+be)\s*:?\s+(.+)$"),
+    re.compile(r"^(?:here's|this\s+is)\s+your\s+(?:new\s+)?personality\s*:\s*(.+)$"),
+    re.compile(r"^from\s+now\s+on,?\s+(?:i\s+want\s+you\s+to\s+)?(?:be|sound|talk|speak|act)\s+(.+)$"),
+    re.compile(r"^(?:i\s+want\s+you\s+to\s+)?(?:be|sound|talk|speak|act)\s+(.+?),?\s+from\s+now\s+on$"),
+]
+_PERSONALITY_CLEAR = re.compile(
+    r"^(?:please\s+)?(?:reset|clear|remove|forget|delete|drop)\s+(?:your\s+)?personality(?:\s+description)?$")
+_PERSONALITY_ASK = re.compile(
+    r"^(?:what(?:'s|\s+is)\s+your\s+personality(?:\s+(?:set\s+to|like))?|describe\s+your\s+personality"
+    r"|how\s+(?:have\s+i|did\s+i)\s+(?:set\s+up|described?)\s+your\s+personality)$")
+
+
+def plain_personality(message: str) -> Optional[Tuple[str, str]]:
+    """("set", words) / ("clear", "") / ("show", "") for a plainly said personality change."""
+    said = " ".join((message or "").replace("’", "'").split()).strip(" .!?")
+    said = re.sub(r"^jarvis,?\s+(?:(?:can|could|would)\s+you\s+)?", "", said, flags=re.IGNORECASE)
+    low = said.lower()
+    if _PERSONALITY_CLEAR.match(low):
+        return "clear", ""
+    if _PERSONALITY_ASK.match(low):
+        return "show", ""
+    for pattern in _PERSONALITY_SET:
+        # Matched without regard to case, so the owner's own capitals are kept.
+        m = re.compile(pattern.pattern, re.IGNORECASE).match(said)
+        if m:
+            words = re.sub(r"^to\s+me\s+", "", m.group(1).strip(" ,:"), flags=re.IGNORECASE)
+            if _NOT_A_PERSONALITY.match(words):
+                return None                     # "from now on, speak slower": the speaking speed
+            return ("set", words) if len(words) >= 3 else None
+    return None
+
+
+_NOT_A_PERSONALITY = re.compile(
+    r"^(?:a\s+(?:bit|little|lot)\s+|much\s+)?(?:slower|faster|louder|quieter|softer|shorter|longer|briefer"
+    r"|quiet|silent|muted)\b", re.IGNORECASE)
+
+
+async def set_personality_text(store, words: str) -> Tuple[bool, str]:
+    """Save the description (or a tone, when that's all it is). Returns (done, what to say)."""
+    words = " ".join((words or "").split())
+    tone = _TONE_WORDS.get(words.lower().strip(" ."))
+    if tone:
+        return await apply(store, "tone", tone)
+    if len(words) > PERSONALITY_MAX:
+        return False, (f"That's {len(words)} characters; keep the personality under {PERSONALITY_MAX} "
+                       "so it fits alongside everything else I have to keep in mind.")
+    current = ((await store.get("personality", {})) or {}).get("description", "")
+    if current == words:
+        return True, f"That's already my personality: “{words}”."
+    await _remember(store, "personality", PERSONALITY)
+    await store.patch("personality", {"description": words})
+    if not words:
+        return True, "Personality description cleared: back to my usual manner. Say “undo that” to put it back."
+    return True, f"From now on: “{words}”. Say “undo that” to put it back, or “reset your personality”."
+
+
 def register(registry: ToolRegistry) -> None:
 
     @registry.add(
@@ -287,6 +366,23 @@ def register(registry: ToolRegistry) -> None:
             return fail("Settings are not available.")
         done, said = await undo_last(store)
         return ok({"undone": done}, said) if done else fail(said)
+
+    @registry.add(
+        "set_personality",
+        "Set how JARVIS comes across, described in the owner's own words: 'set your personality to calm, "
+        "dry wit, a bit like a butler', 'from now on, be more upbeat'. Empty description: back to the "
+        "usual manner. It changes how JARVIS talks, never what it may do.",
+        {"type": "object", "properties": {
+            "description": {"type": "string", "description": "The personality, in the owner's words"},
+        }, "required": ["description"]},
+        category="setting personality manner style tone character talk sound behave",
+    )
+    async def set_personality(ctx, description: str = ""):
+        store = ctx.get("settings_store")
+        if store is None:
+            return fail("Settings are not available.")
+        done, said = await set_personality_text(store, description)
+        return ok({"description": description}, said) if done else fail(said)
 
     # ------------------------------------------------------------------------
     @registry.add(

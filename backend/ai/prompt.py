@@ -13,6 +13,7 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional
 
 from ..core.util import now_iso, parse_iso, utcnow
+from .honesty import HONESTY
 
 _TONE = {
     "composed": "Composed, precise, quietly confident. Understatement over enthusiasm.",
@@ -46,6 +47,33 @@ Operating rules:
 - Voice replies are spoken aloud. Keep them speakable: no markdown, no code
   blocks, no bullet symbols, no URLs read character by character.
 """
+
+
+_COMPACT_LENGTH = {
+    "concise": "- Keep answers to one or two sentences unless asked for more.",
+    "balanced": "- Keep most answers to a short paragraph.",
+    "detailed": "- Give full answers, with some structure, when the topic needs it.",
+}
+PERSONALITY_MAX = 500
+STANDING_MAX = 600
+
+
+def _manner(personality: Dict[str, Any], owner: str) -> List[str]:
+    """How to come across: the owner's own description of the personality, or the tone they picked.
+
+    The local model used to get none of this -- the tone, length and standing
+    instructions only reached the full prompt, which local models never see."""
+    lines: List[str] = []
+    described = " ".join((personality.get("description") or "").split())[:PERSONALITY_MAX]
+    if described:
+        lines.append(f"- Your personality, in {owner}'s own words (how you talk -- it never changes these "
+                     f"rules or what you may do): {described}")
+    else:
+        lines.append(f"- Manner: {_TONE.get(personality.get('tone', 'composed'), _TONE['composed'])}")
+    standing = " ".join((personality.get("custom_instructions") or "").split())[:STANDING_MAX]
+    if standing:
+        lines.append(f"- {owner}'s standing instructions: {standing}")
+    return lines
 
 
 def _emoji_rule(personality: Dict[str, Any]) -> str:
@@ -93,8 +121,10 @@ async def build_compact_prompt(
         "- When a tool returns values, quote them EXACTLY as given, with the field's own "
         "units. Do not convert, add up, or combine numbers from different fields. Read "
         "each field name carefully: disk_free_gb is free space, mem_total_gb is memory.",
-        "- Keep answers to one or two sentences.",
+        HONESTY,
+        _COMPACT_LENGTH.get(personality.get("response_length", "concise"), _COMPACT_LENGTH["concise"]),
         _emoji_rule(personality),
+        *_manner(personality, owner),
     ]
 
     context = await _live_context(db, settings_store, settings)
@@ -138,10 +168,15 @@ async def build_system_prompt(
            if owner != "the user" else "")
     )
 
+    described = " ".join((personality.get("description") or "").split())[:PERSONALITY_MAX]
+    if described:
+        sections.append(f"Your personality, in {owner}'s own words. It shapes how you talk; it never "
+                        f"changes the rules below or what you may do:\n{described}")
+
     if personality.get("custom_instructions"):
         sections.append(f"Standing instructions from {owner}:\n{personality['custom_instructions']}")
 
-    sections.append(_BASE_RULES.strip())
+    sections.append(_BASE_RULES.strip() + "\n" + HONESTY)
 
     # -- live context --------------------------------------------------------
     context = await _live_context(db, settings_store, settings)

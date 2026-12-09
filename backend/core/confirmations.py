@@ -69,6 +69,7 @@ class ConfirmationService:
         task_id: Optional[str] = None,
         timeout: float = DEFAULT_TIMEOUT,
         always: bool = False,
+        source: str = "",
     ) -> bool:
         """Block until the user approves or rejects. Returns the decision.
 
@@ -108,6 +109,7 @@ class ConfirmationService:
                 "conversation_id": conversation_id,
                 "task_id": task_id,
                 "timeout": timeout,
+                "source": source,           # where the request was made: the app, Discord, ...
             },
             source="confirm",
         )
@@ -118,9 +120,11 @@ class ConfirmationService:
         except asyncio.TimeoutError:
             await self._finalise(confirmation_id, "expired")
             logger.info("confirmation %s expired", confirmation_id)
+            self._gone(confirmation_id, "expired", tool)
             return False
         except asyncio.CancelledError:
             await self._finalise(confirmation_id, "cancelled")
+            self._gone(confirmation_id, "cancelled", tool)        # e.g. the automation asking was stopped
             raise
         finally:
             self._pending.pop(confirmation_id, None)
@@ -155,6 +159,12 @@ class ConfirmationService:
             source="confirm",
         )
         return await self.get(confirmation_id)
+
+    @staticmethod
+    def _gone(confirmation_id: str, status: str, tool: str) -> None:
+        """No longer waiting for an answer: every screen (and Discord) takes the question down."""
+        bus.publish(Events.CONFIRMATION_RESOLVED, {"id": confirmation_id, "status": status, "tool": tool},
+                    source="confirm")
 
     async def _finalise(self, confirmation_id: str, status: str) -> None:
         await self.db.execute(

@@ -1,0 +1,60 @@
+# Builds JARVIS.ipa on GitHub's macOS machines (free for public repositories).
+#
+# The .ipa is unsigned: Sideloadly or AltStore signs it with your own Apple ID
+# when you install it (free Apple IDs: re-sign every 7 days).
+#
+#   push to main / run by hand  ->  the .ipa as a workflow artifact
+#   push a tag like v1.0.0      ->  also a GitHub release with the .ipa attached
+name: Build JARVIS.ipa
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-14
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate the Xcode project
+        run: xcodegen generate
+
+      - name: Build (unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild -project JARVIS.xcodeproj -scheme JARVIS -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build | tail -n 60
+
+      - name: Package JARVIS.ipa
+        run: |
+          set -e
+          APP="build/Build/Products/Release-iphoneos/JARVIS.app"
+          test -d "$APP"
+          rm -rf Payload && mkdir Payload
+          cp -R "$APP" Payload/
+          zip -qry JARVIS.ipa Payload
+          ls -l JARVIS.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: JARVIS-ipa
+          path: JARVIS.ipa
+
+      - name: Release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" JARVIS.ipa --title "JARVIS $GITHUB_REF_NAME" --notes "Unsigned .ipa: install with Sideloadly or AltStore using your own Apple ID."

@@ -290,6 +290,8 @@ class GoalPlanner:
                     params.setdefault("agent", task_spec.get("agent", "general"))
                 elif task_type == "research":
                     params.setdefault("query", task_spec.get("title") or milestone["detail"])
+                params.setdefault("goal_id", goal_id)   # a goal's step: the goal reports, not each step
+                params.setdefault("milestone_id", milestone["id"])
 
                 record = await self.tasks.create(
                     name=truncate(task_spec.get("title", milestone["title"]), 80),

@@ -201,9 +201,19 @@ async def automation_schema(user: Dict[str, Any] = Depends(current_user)):
     }
 
 
+def _checked(payload: Dict[str, Any]) -> None:
+    """The builder's steps get the same strict check as an imported file."""
+    from ..automations import sharing
+
+    verdict = sharing.check({"format": sharing.FORMAT, "version": sharing.VERSION, **payload})
+    if not verdict["ok"]:
+        raise HTTPException(status_code=400, detail=" ".join(verdict["errors"]))
+
+
 @router.post("/automations", tags=["automations"])
 async def create_automation(payload: AutomationRequest, user: Dict[str, Any] = Depends(current_user)):
     engine = container.get("automations")
+    _checked({"trigger": payload.trigger, "conditions": payload.conditions, "actions": payload.actions})
     try:
         record = await engine.create(
             name=payload.name, trigger=payload.trigger, actions=payload.actions,
@@ -225,7 +235,14 @@ async def preview_automation(payload: AutomationRequest, user: Dict[str, Any] = 
 async def update_automation(
     automation_id: str, payload: Dict[str, Any], user: Dict[str, Any] = Depends(current_user)
 ):
-    return await container.get("automations").update(automation_id, **payload)
+    engine = container.get("automations")
+    current = await engine.get(automation_id)
+    if not current:
+        raise HTTPException(status_code=404, detail="No such automation.")
+    if any(key in payload for key in ("trigger", "conditions", "actions")):
+        _checked({key: payload.get(key, current[key]) for key in ("trigger", "conditions", "actions")})
+    record = await engine.update(automation_id, **payload)
+    return {**record, "preview": engine.preview(record)}
 
 
 @router.delete("/automations/{automation_id}", tags=["automations"])
@@ -235,15 +252,98 @@ async def delete_automation(automation_id: str, user: Dict[str, Any] = Depends(c
 
 @router.post("/automations/{automation_id}/run", tags=["automations"])
 async def run_automation(automation_id: str, user: Dict[str, Any] = Depends(current_user)):
-    try:
-        return await container.get("automations").run_manually(automation_id)
-    except KeyError:
+    """Starts it and answers at once (an approval step can wait a long time): watch /automations/live."""
+    engine = container.get("automations")
+    record = await engine.get(automation_id)
+    if not record:
         raise HTTPException(status_code=404, detail="No such automation.")
+    return {"status": "started", "run_id": engine.start_run(record, None)}
 
 
 @router.get("/automations/{automation_id}/runs", tags=["automations"])
 async def automation_runs(automation_id: str, user: Dict[str, Any] = Depends(current_user)):
     return {"runs": await container.get("automations").runs(automation_id)}
+
+
+# -- stage 9: watch, stop, test, templates, share ------------------------------
+@router.get("/automations-live", tags=["automations"])
+async def automations_live(user: Dict[str, Any] = Depends(current_user)):
+    return {"running": container.get("automations").live()}
+
+
+@router.post("/automations-live/{run_id}/stop", tags=["automations"])
+async def stop_automation_run(run_id: str, user: Dict[str, Any] = Depends(current_user)):
+    return {"stopped": container.get("automations").stop_run(run_id)}
+
+
+@router.post("/automations/{automation_id}/test", tags=["automations"])
+async def test_saved_automation(automation_id: str, user: Dict[str, Any] = Depends(current_user)):
+    engine = container.get("automations")
+    record = await engine.get(automation_id)
+    if not record:
+        raise HTTPException(status_code=404, detail="No such automation.")
+    return await engine.test(record)
+
+
+@router.post("/automations-test", tags=["automations"])
+async def test_draft_automation(payload: AutomationRequest, user: Dict[str, Any] = Depends(current_user)):
+    """A test run of the builder's draft, before it's saved: nothing is done or asked."""
+    _checked({"trigger": payload.trigger, "conditions": payload.conditions, "actions": payload.actions})
+    return await container.get("automations").test(payload.dict())
+
+
+@router.get("/automations-templates", tags=["automations"])
+async def automation_templates(user: Dict[str, Any] = Depends(current_user)):
+    from ..automations import sharing
+
+    return {"templates": sharing.templates()}
+
+
+@router.get("/automations/{automation_id}/export", tags=["automations"])
+async def export_automation(automation_id: str, user: Dict[str, Any] = Depends(current_user)):
+    from ..automations import sharing
+
+    record = await container.get("automations").get(automation_id)
+    if not record:
+        raise HTTPException(status_code=404, detail="No such automation.")
+    file, removed = sharing.export(record)
+    return {"file": file, "removed": removed}
+
+
+class ImportRequest(BaseModel):
+    file: Dict[str, Any]
+    size: int = 0
+
+
+@router.post("/automations-import/check", tags=["automations"])
+async def check_import(payload: ImportRequest, user: Dict[str, Any] = Depends(current_user)):
+    from ..automations import sharing
+
+    return sharing.check(payload.file, payload.size)
+
+
+@router.post("/automations-import", tags=["automations"])
+async def import_automation(payload: ImportRequest, user: Dict[str, Any] = Depends(current_user)):
+    """Saved switched OFF: someone else's steps get looked at and tested before they run."""
+    from ..automations import sharing
+
+    verdict = sharing.check(payload.file, payload.size)
+    if not verdict["ok"]:
+        raise HTTPException(status_code=400, detail=" ".join(verdict["errors"]))
+    item = verdict["automation"]
+    engine = container.get("automations")
+    record = await engine.create(item["name"], item["trigger"], item["actions"], item["conditions"],
+                                 description=item["description"] or "Imported from a file.",
+                                 enabled=False, cooldown=item["cooldown"])
+    return {**record, "preview": engine.preview(record)}
+
+
+@router.get("/automations-suggestions", tags=["automations"])
+async def automation_suggestions(user: Dict[str, Any] = Depends(current_user)):
+    """Routines JARVIS noticed and offered to automate, still unanswered (answer at /suggestions/{id})."""
+    proactive = container.get("proactive")
+    pending = await proactive.pending(limit=10) if proactive is not None else []
+    return {"suggestions": [s for s in pending if s.get("kind") == "workflow"]}
 
 
 # ===========================================================================

@@ -58,7 +58,6 @@ from .intelligence.codeaudit import CodeAudit
 from .scheduler.service import SchedulerService
 from .services.clipboard import ClipboardService
 from .services.customise import CustomiseService
-from .services.devices import DeviceService
 from .services.fileops import FileOpsService
 from .services.focus import FocusService
 from .services.notes import NotesService
@@ -156,6 +155,7 @@ class Container:
         settings_store = SettingsStore(db)
         await settings_store.bootstrap()
         self.services["settings_store"] = settings_store
+        await self._open_vault(db, settings_store)
         # The web content filter's categories, as the owner last set them.
         from .services import web_safety
 
@@ -208,6 +208,14 @@ class Container:
 
         orchestrator = Orchestrator(db, self.settings, settings_store, registry, memory, activity)
         self.services["orchestrator"] = orchestrator
+        # What JARVIS learns when the owner corrects it ("no, I meant ...").
+        from .ai.lessons import Lessons
+
+        orchestrator.lessons = self.services["lessons"] = Lessons(db)
+        # The owner's important events (stage 4 memory).
+        from .intelligence.timeline import Timeline
+
+        orchestrator.life_events = self.services["timeline"] = Timeline(db)
         # The tool context is built from the same dict, so late additions are visible.
         registry.context._services.update(self.services)
         for key, value in self.services.items():
@@ -226,7 +234,17 @@ class Container:
                     provider = orchestrator.providers.get("ollama")
                     if provider is None:
                         return
-                    result = await provider.warm()
+                    # The model that will actually answer: the owner's choice
+                    # ("use gemma4 for conversation") over the .env default.
+                    # Warming the default instead kept it on the graphics card
+                    # for good, crowding out the model really in use.
+                    if hasattr(provider, "set_override"):
+                        for purpose, chosen in (await settings_store.get("local_routing", {}) or {}).items():
+                            provider.set_override(purpose, chosen)
+                    target = ""
+                    if hasattr(provider, "resolve_for"):
+                        target = await provider.resolve_for("conversation") or ""
+                    result = await provider.warm(target)
                     logger.info("model warmup: %s", result.get("detail", ""))
                 except Exception:
                     logger.debug("model warmup failed", exc_info=True)
@@ -252,6 +270,15 @@ class Container:
                            "no AI chosen yet -- finish setup, or install Ollama for local models")
 
         self._step("tools", "TOOL SYSTEM", "online", f"{len(registry.names())} tools registered")
+
+        # ---- overnight work (2.0): before the engine, so a job resumed at boot finds its cloud copy
+        from .services.overnight import Overnight
+        self.services["overnight"] = Overnight(self.services, settings_store,
+                                               Path(getattr(self.settings, "DATA_DIR", "data")), audit)
+        try:
+            await self.services["overnight"].start()
+        except Exception:
+            logger.exception("overnight work couldn't start")
 
         # ---- task engine --------------------------------------------
         tasks = TaskEngine(db, self.settings, activity, notifications, self.services)
@@ -325,17 +352,17 @@ class Container:
         planning = PlanningService(db, settings_store, calendar, tasks, orchestrator,
                                    awareness, notifications)
         goals = GoalService(db, orchestrator, tasks, activity, reasoning)
-        devices = DeviceService(db, self.settings, activity, audit)
-        await devices.bootstrap()
-
+        # "devices" is the one device registry (remote/devices.py), set up with remote control below.
+        # The older device mesh (services/devices.py) was shadowed by it since stage 2 and is retired.
         self.services.update({
             "patterns": patterns, "reasoning": reasoning, "vision": vision,
-            "planning": planning, "goals": goals, "devices": devices,
+            "planning": planning, "goals": goals,
         })
 
         # ---- Update 3: the operating environment -----------------------
         agent_orchestrator = AgentOrchestrator(db, orchestrator, registry, permissions,
-                                               activity, notifications, reasoning)
+                                               activity, notifications, reasoning,
+                                               settings_store=settings_store, audit=audit)
         await agent_orchestrator.recover()
 
         research = ResearchService(db, orchestrator, web, activity, tasks, notifications)
@@ -361,6 +388,12 @@ class Container:
         await proactive.expire_stale()
         await proactive.start()
 
+        # The digital twin (2.0 stage 10): what JARVIS learns about how you work, on the You page.
+        from .intelligence.twin import DigitalTwin
+        twin = DigitalTwin(db, settings_store, activity, self.services)
+        self.services["twin"] = twin
+        await twin.start()
+
         # The orchestrator gained context sources, so let it see them.
         orchestrator.attach_intelligence(awareness=awareness, patterns=patterns,
                                          reasoning=reasoning)
@@ -369,8 +402,7 @@ class Container:
         self._step(
             "intelligence", "INTELLIGENCE", "online",
             f"learning {'on' if awareness_settings.get('learning', True) else 'off'}, "
-            f"proactive {'on' if awareness_settings.get('proactive') else 'off'}, "
-            f"{len(await devices.list())} device(s)",
+            f"proactive {'on' if awareness_settings.get('proactive') else 'off'}",
         )
 
         # ---- voice ---------------------------------------------------
@@ -383,6 +415,7 @@ class Container:
         # continuous microphone capture waits for the user to ask for it.
         hotword = HotwordService(self.settings, settings_store, voice, activity, audit)
         hotword.run_command = self._run_spoken_command
+        hotword.why_quiet = self._why_wake_quiet       # 2.0: waits during calls and games
         self.services["hotword"] = hotword
         try:
             self._wire_pc_speaker(hotword)
@@ -512,6 +545,19 @@ class Container:
         fileops = FileOpsService(db, self.settings, activity, confirmations)
         self.services["fileops"] = fileops
 
+        from .services.updates import Updates
+        self.services["updates"] = Updates(audit)          # winget: checked weekly, installed when asked
+
+        # Stage 7: local git snapshots of a project, and fix-and-retest when its tests or build fail.
+        from .services.autofix import AutoFix
+        from .services.snapshots import Snapshots
+        self.services["snapshots"] = Snapshots(audit)
+        self.services["autofix"] = AutoFix(self.services["snapshots"], audit)
+        from .services.pages import Pages
+        self.services["pages"] = Pages(self.services.get("integrations"), audit)  # GitHub Pages, asked each time
+        from .services.ios_build import IosBuilder
+        self.services["ios_build"] = IosBuilder(self.services["pages"], audit)    # .ipa on GitHub's Macs, asked each time
+
         netdiag = NetDiagService(self.settings, activity)
         self.services["netdiag"] = netdiag
 
@@ -552,6 +598,47 @@ class Container:
         self.services["health"] = health
         await health.start()
 
+        # Reliability (2.0 stage 11): daily backups on another drive, the daily integrity
+        # check, and a Discord DM + notification for what restarting can't fix.
+        from .systemmon.reliability import Reliability
+        reliability = Reliability(db, self.settings, settings_store, activity,
+                                  self.services.get("notifications"), self.services)
+        self.services["reliability"] = reliability
+        await reliability.start()
+
+        # ---- the Security Guardian (2.0): every action passes through it --
+        await self._start_guardian()
+
+        # Personal assistant (2.0): reaching the owner on Discord when something big happens,
+        # important mail and packages from the inbox, and calendar clashes.
+        from .services.reach_out import ReachOut
+        from .services.mail_watch import MailWatch
+        from .services.clashes import ClashWatch
+        reach_out = ReachOut(self.services, settings_store, self.services.get("audit"), activity)
+        self.services["reach_out"] = reach_out
+        if self.services.get("discord") is not None:
+            self.services["discord"].reach_out = reach_out       # it leaves these texts to reach-out
+        await reach_out.start()
+        self.services["mail_watch"] = MailWatch(self.services, settings_store, activity)
+        await self.services["mail_watch"].start()
+        self.services["clash_watch"] = ClashWatch(self.services, settings_store)
+        await self.services["clash_watch"].start()
+
+        # Speech recognition hears the owner's own names (2.0): projects, checklists, countdowns.
+        from .voice.vocabulary import Vocabulary
+        self.services["vocabulary"] = Vocabulary(self.services, registry.context)
+        await self.services["vocabulary"].start()
+
+        # Overnight work (2.0): when Windows shuts down, save where things are and hand
+        # unfinished project jobs to the cloud (if the owner set that up).
+        from .systemmon.shutdown_watch import ShutdownWatch
+        watch = ShutdownWatch(asyncio.get_running_loop(), self._on_windows_shutdown)
+        self.services["shutdown_watch"] = watch
+        try:
+            watch.start()
+        except Exception:
+            logger.exception("the shutdown watch couldn't start")
+
         # Late wiring: services created after the registry context was built.
         registry.context._services.update(self.services)
         for key, value in self.services.items():
@@ -576,6 +663,142 @@ class Container:
         return summary
 
     # ==================================================================
+    async def _why_wake_quiet(self) -> str:
+        """Why the wake word should wait right now: a call, or a game (each can be switched off)."""
+        settings_store = self.get("settings_store")
+        prefs = (await settings_store.get("voice", {}) or {}) if settings_store is not None else {}
+        if prefs.get("auto_pause_calls", True):
+            calls = getattr(self.get("discord"), "calls", None)
+            if calls is not None and getattr(calls, "active", False):
+                return "on a Discord call with JARVIS"
+            from .voice.hotword import apps_using_microphone, call_app
+
+            app = call_app(await asyncio.get_running_loop().run_in_executor(None, apps_using_microphone))
+            if app:
+                return f"on a {app} call"
+        if prefs.get("auto_pause_games", True):
+            gaming = self.get("gaming")
+            if gaming is not None:
+                try:
+                    playing = await gaming.current()
+                except Exception:
+                    playing = None
+                if playing:
+                    return f"playing {playing.get('game') or 'a game'}"
+        return ""
+
+    async def _on_windows_shutdown(self) -> Dict[str, Any]:
+        """Windows is ending the session: project jobs go to the cloud if that's set up; either
+        way their Claude Code sessions are already checkpointed, so they pick up at the next start."""
+        outcome: Dict[str, Any] = {}
+        overnight = self.get("overnight")
+        if overnight is not None:
+            try:
+                outcome = await overnight.on_shutdown()
+            except Exception:
+                logger.exception("overnight hand-off at shutdown failed")
+        activity = self.get("activity")
+        if activity is not None:
+            try:
+                handed = len(outcome.get("handed") or [])
+                await activity.record("Windows is shutting down: work saved"
+                                      + (f", {handed} project job(s) carried on in the cloud" if handed else "")
+                                      + ".", source="system")
+            except Exception:
+                pass
+        return outcome
+
+    async def _open_vault(self, db, settings_store) -> None:
+        """Encrypt personal text at rest (security/vault.py): conversations, memories,
+        notes, notifications and kept emails. Anything still in plain text is
+        encrypted now, and the file is compacted so no plain copy lingers in it."""
+        from .security import vault as vault_module
+
+        try:
+            vault = await vault_module.open_vault(settings_store)
+        except Exception:
+            logger.exception("the vault couldn't open; personal text stays as it is")
+            return
+        vault_module.activate(vault)
+        if vault is None:
+            self._step("vault", "ENCRYPTION", "degraded", "Windows DPAPI unavailable: personal text not encrypted")
+            return
+        swept = await vault_module.sweep(db)
+        if swept:
+            logger.info("encrypted existing personal text: %s", swept)
+            try:
+                await db.execute("VACUUM")
+                await db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            except Exception:
+                logger.warning("couldn't compact the database after encrypting", exc_info=True)
+        self._step("vault", "ENCRYPTION", "online",
+                   "personal text encrypted" + (f" ({sum(swept.values())} rows just now)" if swept else ""))
+
+    async def _start_guardian(self) -> None:
+        """The Guardian, and what a lockdown stops."""
+        from .security.guardian import Guardian
+
+        orchestrator = self.get("orchestrator")
+
+        async def ask(prompt: str, system: str) -> str:
+            return await orchestrator.ask(prompt, system, purpose="fast", max_tokens=80, temperature=0.0)
+
+        guardian = Guardian(self.get("db"), self.get("settings_store"), self.get("notifications"),
+                            self.get("audit"), ask if orchestrator is not None else None)
+        await guardian.boot()
+
+        async def stop_tasks(_why: str):
+            tasks = self.get("tasks")
+            if tasks is not None:
+                result = await tasks.stop_all()
+                count = int((result or {}).get("count") or 0)
+                return f"{count} background task(s)" if count else ""
+
+        async def stop_away_work(_why: str):
+            autonomy = self.get("autonomy")
+            if autonomy is not None:
+                result = await autonomy.cancel()
+                return "the work it was doing while you were away" if result.get("cancelled") else ""
+
+        async def hang_up(_why: str):
+            bridge = self.get("discord")
+            calls = getattr(bridge, "calls", None) if bridge is not None else None
+            if calls is not None and await calls.hang_up("locked down"):
+                return "a Discord call"
+
+        async def stop_agents(_why: str):
+            agents = self.get("agent_orchestrator")
+            if agents is not None:
+                result = await agents.stop_all()
+                return f"{result['count']} agent run(s)" if result.get("count") else ""
+
+        agents = self.get("agent_orchestrator")
+        if agents is not None:
+            agents.guardian = guardian                    # shown with the agents it watches
+
+        for hook in (stop_tasks, stop_away_work, hang_up, stop_agents):
+            guardian.on_lockdown(hook)
+        self.services["guardian"] = guardian
+
+        # The Remote Control Engine (2.0 stage 2): the real desktop, for tasks the owner starts.
+        from .remote import desktop as remote_desktop
+        from .remote.engine import RemoteControl
+
+        remote = RemoteControl(self.get("db"), self.get("settings_store"), Path(self.settings.DATA_DIR),
+                               self.get("notifications"))
+        await remote.boot(guardian)
+        self.services["remote"] = remote
+        from .remote.devices import Devices
+
+        self.services["devices"] = Devices(self.get("db"), self.get("audit"))
+        screens = len(remote_desktop.monitors()) if remote.available else 0
+        self._step("remote", "REMOTE CONTROL", "online" if remote.available else "degraded",
+                   (("on" if remote.enabled else "off until you switch it on at the PC") + f" · {screens} screen(s)")
+                   if remote.available else "Windows only")
+        self._step("guardian", "SECURITY GUARDIAN", "online",
+                   "LOCKED DOWN: " + guardian.locked_reason if guardian.locked
+                   else "watching every action" + ("" if guardian.ai_enabled else " (rules only)"))
+
     async def _run_spoken_command(self, text: str) -> None:
         """Run a command the wake word heard, here rather than in the browser.
 
@@ -667,6 +890,8 @@ class Container:
         s["api_hub"] = ApiHub(data_dir, s.get("audit"))
         s["own_browser"] = OwnBrowser(data_dir, s.get("audit"))
         s["browser_extension"] = BrowserExtension(data_dir, s.get("audit"))
+        from .services.browser_watch import BrowserWatch
+        BrowserWatch(s).wire(s["browser_extension"])      # download notes, fake-site warnings
         s["doctor"] = Doctor(s, self.settings)
         from .services.loops import Loops
         s["loops"] = Loops(s["db"], s["scheduler"], s["settings_store"])
@@ -795,7 +1020,8 @@ class Container:
         if confirmations:
             confirmations.cancel_all()
 
-        for name in ("proactive", "gaming", "watchers", "awareness",
+        for name in ("overnight", "shutdown_watch", "vocabulary", "reach_out", "mail_watch", "clash_watch",
+                     "reliability", "twin", "proactive", "gaming", "watchers", "awareness",
                      "health", "calendar", "metrics", "automations", "scheduler"):
             service = self.get(name)
             if service is not None:

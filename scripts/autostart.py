@@ -364,6 +364,12 @@ def run(delay: float = 8.0, open_browser: bool = True, supervise: bool = True) -
             # pulls a model is not a crash, and killing it would turn a slow
             # start into no start at all.
             log("! the backend has not answered in 90s -- leaving it to carry on")
+            # A cold boot can take a little longer: still open the browser once it answers.
+            if open_browser and not opened and wait_until_healthy(process, port, 300.0):
+                log(f"backend is up on {port} (pid {process.pid}), after a slow start")
+                webbrowser.open(url)
+                opened = True
+                log(f"opened {url}")
         # else: it exited during startup; the code below reports it.
 
         if not supervise:

@@ -32,7 +32,7 @@ HANDLERS: Dict[str, Dict[str, Any]] = {
     },
     "project": {
         "handler": project_handler,
-        "resumable": False,
+        "resumable": True,              # 2.0: the Claude Code session is checkpointed; a shutdown resumes it
         "label": "Coding project",
         "description": "A coding or app-building project, done by Claude Code in its own folder "
                        "(the local coder if Claude Code can't). Params: task, minutes, folder, "

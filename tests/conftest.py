@@ -156,3 +156,14 @@ async def automations(db, activity, settings_store, notifications):
 def registry(permissions, confirmations, audit):
     context = ToolContext(permissions=permissions, confirmations=confirmations, audit=audit)
     return ToolRegistry(context)
+
+
+@pytest.fixture
+def everything_granted(monkeypatch):
+    """Every capability on, for tests of a feature rather than of the permission gate.
+
+    The private copy grants everything already; the public edition starts with the
+    risky switches off, and the gate itself is tested in test_security.py."""
+    from backend.core import permissions as gate
+
+    monkeypatch.setattr(gate, "ALL_GRANTED", True)

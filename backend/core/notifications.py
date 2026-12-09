@@ -9,6 +9,8 @@ suppresses delivery instead of merely hiding a badge.
 from __future__ import annotations
 
 import logging
+import re
+from datetime import timedelta
 from typing import Any, Dict, List, Optional
 
 from ..db.database import dumps, loads
@@ -23,6 +25,26 @@ _RANK = {name: index for index, name in enumerate(PRIORITIES)}
 
 # Time-sensitive whatever the owner is doing: a reminder is useless an hour late.
 _URGENT_SOURCES = {"reminder", "reminders", "timer", "security", "calendar"}
+
+# -- learning what matters (2.0) ----------------------------------------------------------
+LEARN_DAYS = 45          # how far back it looks
+LEARN_LAST = 10          # the most recent this many of a kind decide
+LEARN_MIN = 6            # fewer than this and nothing is learned
+LEARN_SETTLED_HOURS = 12  # a notification younger than this hasn't had its chance yet
+
+
+def kind_of(source: str, title: str) -> str:
+    """What sort of notification this is: its source and the shape of its title, without
+    the particulars -- "Task finished: build the site" and "Task finished: tidy Downloads"
+    are the same kind."""
+    shape = re.split(r":|\s[—–-]\s", (title or "").lower(), maxsplit=1)[0]
+    shape = re.sub(r"[\d\"'“”‘’()\[\]#%$£€]+", " ", shape)
+    words = shape.split()[:5]
+    return f"{(source or 'jarvis').lower()}:{' '.join(words) or 'untitled'}"
+
+
+def _said_kind(kind: str) -> str:
+    return kind.split(":", 1)[-1]
 
 
 class NotificationService:
@@ -65,10 +87,14 @@ class NotificationService:
     ) -> Dict[str, Any]:
         priority = priority if priority in _RANK else "normal"
         notification_id = new_id("ntf")
+        kind, asked = kind_of(source, title), ""
+        learned = await self._learned_change(kind, source, title, priority)
+        if learned and learned != priority:
+            asked, priority = priority, learned
         await self.db.execute(
-            "INSERT INTO notifications (id, ts, priority, title, body, source, action)"
-            " VALUES (?,?,?,?,?,?,?)",
-            (notification_id, now_iso(), priority, title, body, source, dumps(action or {})),
+            "INSERT INTO notifications (id, ts, priority, title, body, source, action, kind, asked_priority)"
+            " VALUES (?,?,?,?,?,?,?,?,?)",
+            (notification_id, now_iso(), priority, title, body, source, dumps(action or {}), kind, asked),
         )
         record = await self.get(notification_id)
 
@@ -177,30 +203,118 @@ class NotificationService:
         )
 
     # ------------------------------------------------------------------
+    # Read, dismissed or snoozed on one device: every other open screen updates too (2.0 stage 8).
+    @staticmethod
+    def _changed(what: str, notification_id: str = "") -> None:
+        bus.publish("notifications.changed", {"what": what, "id": notification_id}, source="notifications")
+
     async def mark_read(self, notification_id: str) -> Dict[str, Any]:
-        await self.db.execute("UPDATE notifications SET read = 1 WHERE id = ?", (notification_id,))
+        await self.db.execute("UPDATE notifications SET read = 1, answered = CASE WHEN answered = '' THEN 'read'"
+                              " ELSE answered END WHERE id = ?", (notification_id,))
+        self._changed("read", notification_id)
         return await self.get(notification_id)
 
     async def mark_all_read(self) -> int:
-        return await self.db.execute("UPDATE notifications SET read = 1 WHERE read = 0")
+        count = await self.db.execute("UPDATE notifications SET read = 1 WHERE read = 0")
+        self._changed("all_read")
+        return count
 
     async def dismiss(self, notification_id: str) -> Dict[str, Any]:
+        # Dismissed without being read first: the one signal that says "not this kind".
         await self.db.execute(
-            "UPDATE notifications SET dismissed = 1, read = 1 WHERE id = ?", (notification_id,)
+            "UPDATE notifications SET answered = CASE WHEN answered = '' AND read = 0 THEN 'dismissed'"
+            " ELSE answered END, dismissed = 1, read = 1 WHERE id = ?", (notification_id,)
         )
+        self._changed("dismissed", notification_id)
         return await self.get(notification_id)
 
     async def snooze(self, notification_id: str, minutes: int = 15) -> Dict[str, Any]:
         await self.db.execute(
-            "UPDATE notifications SET snoozed_until = ? WHERE id = ?",
+            "UPDATE notifications SET snoozed_until = ?, answered = CASE WHEN answered = '' THEN 'snoozed'"
+            " ELSE answered END WHERE id = ?",
             (ahead(minutes * 60), notification_id),
         )
+        self._changed("snoozed", notification_id)
         return await self.get(notification_id)
 
     async def clear(self, before_iso: Optional[str] = None) -> int:
         if before_iso:
-            return await self.db.execute("DELETE FROM notifications WHERE ts < ?", (before_iso,))
-        return await self.db.execute("DELETE FROM notifications")
+            count = await self.db.execute("DELETE FROM notifications WHERE ts < ?", (before_iso,))
+        else:
+            count = await self.db.execute("DELETE FROM notifications")
+        self._changed("cleared")
+        return count
+
+    # ------------------------------------------------------------------
+    # Learning what matters (2.0). Only from what the owner did one by one; never for
+    # critical ones or the time-sensitive sources; never above normal; always shown and
+    # undoable (forget_learned), and switched off with notifications.learn.
+    async def learned(self, kind: str) -> Dict[str, Any]:
+        """What the last few of this kind say about it: {"change": "lower"|"raise"|None, "why"}."""
+        rules = await self.settings_store.get("notifications", {}) or {}
+        since = (utcnow() - timedelta(days=LEARN_DAYS)).isoformat()
+        forgot = (rules.get("learn_reset") or {}).get(kind)
+        if forgot and forgot > since:
+            since = forgot
+        settled = (utcnow() - timedelta(hours=LEARN_SETTLED_HOURS)).isoformat()
+        rows = await self.db.fetch_all(
+            "SELECT read, dismissed, answered FROM notifications WHERE kind = ? AND ts > ? AND ts < ?"
+            " ORDER BY ts DESC LIMIT ?", (kind, since, settled, LEARN_LAST))
+        engaged = sum(1 for r in rows if r["answered"] in ("read", "snoozed"))
+        brushed = sum(1 for r in rows if r["answered"] == "dismissed"
+                      or (not r["answered"] and not r["read"] and not r["dismissed"]))
+        seen = len(rows)
+        out = {"kind": kind, "what": _said_kind(kind), "seen": seen, "engaged": engaged, "brushed": brushed,
+               "change": None, "why": ""}
+        if seen < LEARN_MIN:
+            return out
+        if engaged == 0 and brushed >= 0.8 * seen:
+            out.update(change="lower", why=f"you dismissed or ignored {brushed} of the last {seen} "
+                                           f"“{out['what']}” notifications without reading them")
+        elif engaged >= 0.8 * seen:
+            out.update(change="raise", why=f"you read {engaged} of the last {seen} “{out['what']}” notifications")
+        return out
+
+    async def _learned_change(self, kind: str, source: str, title: str, priority: str) -> Optional[str]:
+        """The priority this one should come in at, if what was learned changes it."""
+        if priority == "critical" or (source or "").lower() in _URGENT_SOURCES or title == "Reminder":
+            return None
+        rules = await self.settings_store.get("notifications", {}) or {}
+        if not rules.get("learn", True):
+            return None
+        try:
+            verdict = await self.learned(kind)
+        except Exception:
+            logger.debug("couldn't read what was learned about %s", kind, exc_info=True)
+            return None
+        if verdict["change"] == "lower" and _RANK[priority] > 0:
+            return PRIORITIES[_RANK[priority] - 1]
+        if verdict["change"] == "raise" and priority == "low":
+            return "normal"
+        return None
+
+    async def learned_all(self) -> List[Dict[str, Any]]:
+        """Every kind whose priority is being changed, and why -- for the screen."""
+        since = (utcnow() - timedelta(days=LEARN_DAYS)).isoformat()
+        kinds = await self.db.fetch_all(
+            "SELECT kind, MAX(source) AS source, MAX(title) AS title FROM notifications WHERE kind != '' AND ts > ?"
+            " GROUP BY kind", (since,))
+        out = []
+        for row in kinds:
+            if (row["source"] or "").lower() in _URGENT_SOURCES:
+                continue
+            verdict = await self.learned(row["kind"])
+            if verdict["change"]:
+                out.append(verdict)
+        return out
+
+    async def forget_learned(self, kind: str) -> Dict[str, Any]:
+        """Start this kind afresh: what was learned about it no longer counts."""
+        await self.settings_store.patch("notifications", {
+            "learn_reset": {**((await self.settings_store.get("notifications", {}) or {}).get("learn_reset") or {}),
+                            kind: utcnow().isoformat()}}, actor="owner")
+        self._changed("learned", "")
+        return {"kind": kind, "what": _said_kind(kind), "forgotten": True}
 
     # ------------------------------------------------------------------
     async def summarise(self, orchestrator=None) -> Dict[str, Any]:

@@ -54,6 +54,8 @@ class VoiceService:
         self.activity = activity
         self._whisper = None
         self._whisper_error: Optional[str] = None
+        # The owner's own names (voice/vocabulary.py), added to the hint (2.0).
+        self.extra_words: List[str] = []
         self._loading = False
         self._speaking = False
         # When speech last finished. The wake-word detector uses this to
@@ -156,7 +158,7 @@ class VoiceService:
         def _run() -> Dict[str, Any]:
             segments, info = model.transcribe(temp_path, language="en", beam_size=1,
                                               condition_on_previous_text=False, vad_filter=True,
-                                              initial_prompt=VOCABULARY)
+                                              initial_prompt=self.prompt())
             pieces = [segment.text for segment in segments]
             return {
                 "text": "".join(pieces).strip(),
@@ -171,6 +173,12 @@ class VoiceService:
 
         logger.info("transcribed %.1fs of audio", result.get("duration", 0))
         return result
+
+    def prompt(self) -> str:
+        """The hint given to Whisper: JARVIS's common words, then the owner's own names."""
+        if not self.extra_words:
+            return VOCABULARY
+        return VOCABULARY + " " + ", ".join(self.extra_words) + "."
 
     async def preload(self) -> None:
         """Warm the speech-to-text model in the background.
@@ -209,7 +217,7 @@ class VoiceService:
                 samples, language="en", beam_size=1,
                 vad_filter=False,            # the capture already did this
                 condition_on_previous_text=False,
-                initial_prompt=VOCABULARY,
+                initial_prompt=self.prompt(),
             )
             return " ".join(segment.text for segment in segments).strip()
 

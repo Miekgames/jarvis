@@ -1,0 +1,57 @@
+# XcodeGen spec: the GitHub macOS runner turns this into JARVIS.xcodeproj
+# (.github/workflows/build-ipa.yml). Nothing here names a server: the app asks
+# for your JARVIS address on first launch.
+name: JARVIS
+options:
+  bundleIdPrefix: app.jarvis.shell
+  deploymentTarget:
+    iOS: "15.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    CODE_SIGNING_ALLOWED: "NO"
+    CODE_SIGNING_REQUIRED: "NO"
+    CODE_SIGN_IDENTITY: ""
+targets:
+  JARVIS:
+    type: application
+    platform: iOS
+    sources:
+      - path: JARVIS
+        excludes: ["bridge.js", "Info.plist"]
+      - path: JARVIS/bridge.js
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.jarvis.shell
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: "NO"
+        INFOPLIST_FILE: JARVIS/Info.plist
+    info:
+      path: JARVIS/Info.plist
+      properties:
+        CFBundleDisplayName: JARVIS
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UIRequiredDeviceCapabilities: [arm64]
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UIStatusBarStyle: UIStatusBarStyleLightContent
+        UIViewControllerBasedStatusBarAppearance: true
+        ITSAppUsesNonExemptEncryption: false
+        # JARVIS is reached over Tailscale at a plain http:// address, inside your own tailnet.
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+          NSAllowsArbitraryLoadsInWebContent: true
+          NSAllowsLocalNetworking: true
+        NSMicrophoneUsageDescription: "JARVIS listens when you tap the microphone, so you can talk to it."
+        NSLocationWhenInUseUsageDescription: "Directions use your location to start from where you are and to follow you along the route."
+        NSCameraUsageDescription: "Take a photo for JARVIS to look at."
+        NSPhotoLibraryUsageDescription: "Pick a photo for JARVIS to look at."
+        NSPhotoLibraryAddUsageDescription: "Save pictures JARVIS made for you."
+        NSLocalNetworkUsageDescription: "JARVIS runs on your own computer, reached over your network."
+        UIBackgroundModes: [audio]

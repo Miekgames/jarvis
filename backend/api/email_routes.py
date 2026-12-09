@@ -12,6 +12,7 @@ from typing import Any, Dict, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
+from .device_guard import device_may
 from ..container import container
 from .deps import current_user
 
@@ -130,7 +131,7 @@ async def read(message_id: str, user: Dict[str, Any] = Depends(current_user)):
         raise _bad(exc)
 
 
-@router.post("/email/send", tags=["email"])
+@router.post("/email/send", tags=["email"], dependencies=[device_may("email")])
 async def send(payload: Outgoing, user: Dict[str, Any] = Depends(current_user)):
     try:
         return await _account().send(**payload.dict())

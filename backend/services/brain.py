@@ -20,6 +20,7 @@ are put together from those rows, not imagined by a model.
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
 from datetime import datetime, timedelta, timezone
@@ -201,18 +202,32 @@ class Brain:
         any_like = " OR ".join(["lower({col}) LIKE ?"] * len(likes))
         for row in await self.db.fetch_all(
                 "SELECT id, title, body, kind, updated_at FROM notes WHERE archived = 0 AND ("
-                + any_like.format(col="title || ' ' || body") + ") ORDER BY updated_at DESC LIMIT 80", likes):
+                + any_like.format(col="title || ' ' || reveal(body)") + ") ORDER BY updated_at DESC LIMIT 80", likes):
             add(row["kind"], f"{row['title']}: {row['body']}", row["updated_at"], f"note {row['id']}")
         for row in await self.db.fetch_all(
                 "SELECT text, status, created_at FROM open_loops WHERE " + any_like.format(col="text") + " LIMIT 40", likes):
             add("to-do" + ("" if row["status"] == "open" else f" ({row['status']})"), row["text"], row["created_at"])
         for row in await self.db.fetch_all(
-                "SELECT value, updated_at FROM memory WHERE " + any_like.format(col="value") + " LIMIT 40", likes):
-            add("memory", row["value"], row["updated_at"])
-        since = (datetime.now(timezone.utc) - timedelta(days=180)).isoformat()
+                "SELECT value, updated_at, status FROM memory WHERE " + any_like.format(col="reveal(value)")
+                + " LIMIT 40", likes):
+            # "Where did I use to live?" -- history answers that, labelled as no longer true.
+            status = row.get("status") or "current"
+            add("memory" if status == "current" else f"memory, no longer current ({status})",
+                row["value"], row["updated_at"])
+        try:
+            # "When did I start at Acme?" -- the timeline knows the day.
+            for row in await self.db.fetch_all(
+                    "SELECT title, detail, happened_on, kind FROM timeline WHERE "
+                    + any_like.format(col="reveal(title) || ' ' || reveal(detail)")
+                    + " ORDER BY happened_on DESC LIMIT 40", likes):
+                add(f"timeline ({row['kind']})", f"{row['title']} {row['detail']}".strip(), row["happened_on"])
+        except Exception:
+            pass
+        # Every conversation, however old: what was said is the record.
+        since = (datetime.now(timezone.utc) - timedelta(days=3650)).isoformat()
         for row in await self.db.fetch_all(
                 "SELECT text, role, created_at, conversation_id FROM messages WHERE created_at >= ? AND role = 'user' "
-                "AND text != '' AND (" + any_like.format(col="text") + ") ORDER BY created_at DESC LIMIT 120",
+                "AND text != '' AND (" + any_like.format(col="reveal(text)") + ") ORDER BY created_at DESC LIMIT 120",
                 [since] + likes):
             add("you said", row["text"], row["created_at"], f"conversation {row['conversation_id']}")
         try:
@@ -264,7 +279,7 @@ class Brain:
         likes = [f"%{w}%" for w in words[:5]]
         rows = await self.db.fetch_all(
             "SELECT title, body, updated_at FROM notes WHERE archived = 0 AND kind != 'journal' AND ("
-            + " OR ".join(["lower(title || ' ' || body) LIKE ?"] * len(likes)) + ") ORDER BY updated_at DESC LIMIT 30",
+            + " OR ".join(["lower(title || ' ' || reveal(body)) LIKE ?"] * len(likes)) + ") ORDER BY updated_at DESC LIMIT 30",
             likes)
         scored = []
         for row in rows:
@@ -299,6 +314,7 @@ class Brain:
                     parts.append("📅 " + "; ".join(f"{e['title']} at {_clock(e['start_at'])}" for e in events))
             except Exception:
                 pass
+        parts.extend(await self._personal_lines())
         reminders = await self._reminders_between(now, now.replace(hour=23, minute=59))
         if reminders:
             parts.append("⏰ Today: " + "; ".join(reminders[:6]))
@@ -380,11 +396,59 @@ class Brain:
         parts.append("Anything to remember from today? Say “note: …” or “journal: …”.")
         text = "\n\n".join(parts)
         if keep:
+            await self._highlights_to_timeline(now, [r["text"] for r in closed], [n["title"] for n in noted])
             try:
                 await self.notes.journal_append(text.replace("**", ""))
             except Exception:
                 logger.debug("journal not written", exc_info=True)
+            # What JARVIS picked up about the owner on its own, put to them in one short
+            # batch -- here, never in the middle of a conversation.
+            asking = await self._assumptions_to_check()
+            if asking:
+                text = f"{text}\n\n{asking}"
         return text
+
+    async def _assumptions_to_check(self) -> str:
+        memory = self.services.get("memory")
+        if memory is None or not hasattr(memory, "to_confirm"):
+            return ""
+        try:
+            if await memory.awaiting_answer():
+                return ""                  # the last batch is still open
+            batch = await memory.to_confirm(5)
+            if not batch:
+                return ""
+            from ..ai.memory_care import batch_text
+
+            await memory.mark_asked([m["id"] for m in batch])
+            return batch_text(batch)
+        except Exception:
+            logger.debug("couldn't put assumptions to the owner", exc_info=True)
+            return ""
+
+    async def _highlights_to_timeline(self, now: datetime, done: List[str], noted: List[str]) -> None:
+        """The day's journal highlights on the timeline: what the owner wrote in their
+        journal, what got done, what they noted. Nothing on a day with none of those."""
+        timeline = self.services.get("timeline")
+        if timeline is None:
+            return
+        try:
+            day = now.strftime("%Y-%m-%d")
+            written: List[str] = []
+            journal = await self.notes.by_title("Journal " + day) if hasattr(self.notes, "by_title") else None
+            for line in ((journal or {}).get("body") or "").splitlines():
+                found = re.match(r"-\s+\d{1,2}:\d{2}\s+(.+)", line.strip())
+                if found and not found.group(1).startswith(("🌙", "🗓")):
+                    written.append(found.group(1).strip())
+            lines = [f"📓 {truncate(w, 120)}" for w in written[-3:]]
+            lines += [f"✅ {truncate(d, 80)}" for d in done[:3]]
+            lines += [f"🧠 {truncate(n, 80)}" for n in noted[:3]]
+            if not lines:
+                return
+            await timeline.add(f"Your day, {now.strftime('%A %d %B')}", day, "\n".join(lines), kind="journal",
+                               source="journal", ref=day)
+        except Exception:
+            logger.debug("journal highlights not added to the timeline", exc_info=True)
 
     async def weekly(self, keep: bool = True) -> str:
         now = datetime.now().astimezone()
@@ -421,6 +485,22 @@ class Brain:
                     parts.append("🎯 Goals:\n" + "\n".join(f"- {r}" for r in rows))
             except Exception:
                 logger.debug("goals unavailable for the review", exc_info=True)
+        try:
+            from .time_spent import said as time_said, where_time_went
+
+            found = await asyncio.wait_for(where_time_went(self.services, hours=24 * 7), timeout=20)
+            if found.get("on"):
+                line = time_said(found)
+                if line:
+                    parts.append(line)
+        except Exception:
+            logger.debug("time per app/project unavailable for the review", exc_info=True)
+        updates = self.services.get("updates")
+        if updates is not None and keep:
+            # The owner's rule: checked weekly, installed only when they say.
+            line = await updates.weekly_line()
+            if line:
+                parts.append(line)
         text = "\n\n".join(parts)
         if keep:
             try:
@@ -443,6 +523,41 @@ class Brain:
             "SELECT id, title, created_at FROM notes WHERE archived = 0 AND kind IN ('idea', 'note') AND updated_at < ? "
             "ORDER BY (kind = 'idea') DESC, RANDOM() LIMIT 1", (cutoff,))
         return dict(row) if row else None
+
+    async def _personal_lines(self) -> List[str]:
+        """For the morning: big emails, packages coming today, calendar clashes (2.0)."""
+        lines: List[str] = []
+        mail = self.services.get("mail_watch")
+        if mail is not None and mail.connected():
+            try:
+                found = await asyncio.wait_for(mail.important(refresh=True), timeout=25)
+                recent = [e for e in found.get("emails") or []
+                          if e.get("unread") or e.get("due") or e.get("urgent")][:4]
+                if recent:
+                    lines.append("📬 Email worth a look:\n" + "\n".join(mail.line(e) for e in recent))
+            except Exception:
+                logger.debug("important mail unavailable for the morning", exc_info=True)
+            try:
+                found = await asyncio.wait_for(mail.packages(), timeout=25)
+                today = datetime.now().date().isoformat()
+                coming = [p for p in found.get("packages") or []
+                          if p.get("status") != "delivered" and (p.get("eta") == today or p.get("status") == "out for delivery")]
+                if coming:
+                    lines.append("📦 Arriving today: " + "; ".join(
+                        f"{truncate(p.get('shop') or p.get('carrier') or 'a package', 40)} ({p.get('status')})" for p in coming[:4]))
+            except Exception:
+                logger.debug("packages unavailable for the morning", exc_info=True)
+        clashes = self.services.get("clash_watch")
+        if clashes is not None:
+            try:
+                from .clashes import said as clash_said
+
+                soon = await clashes.upcoming(days=2)
+                if soon:
+                    lines.append("⚠️ Calendar clash: " + "; ".join(clash_said(c) for c in soon[:3]))
+            except Exception:
+                logger.debug("clashes unavailable for the morning", exc_info=True)
+        return lines
 
     async def _reminders_between(self, start: datetime, end: datetime) -> List[str]:
         if self.reminders is None:
@@ -506,7 +621,13 @@ class Brain:
         notifications = self.services.get("notifications")
         if notifications is not None:
             title = {"morning": "Good morning", "evening": "Your day", "weekly": "Your week"}[which]
-            await notifications.create(title=title, body=text[:1800], priority="normal", source="brain",
+            body = text
+            if len(body) > 1800:
+                # Shortened from the middle, so the question at the end ("are these right?") survives.
+                head, mark, question = text.rpartition("\n\n🤔 ")
+                body = (f"{head[:1790 - len(question)]}…{mark}{question}" if mark and len(question) < 1200
+                        else text[:1800])
+            await notifications.create(title=title, body=body, priority="normal", source="brain",
                                        action={"panel": "brain"})
         return {"which": which, "text": text}
 

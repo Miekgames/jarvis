@@ -214,7 +214,7 @@ class IntegrationRegistry:
         bus.publish(Events.INTEGRATION_CHANGED, {"key": key, "status": Status.NEEDS_CONFIG},
                     source="integrations")
         note = " The saved credentials were deleted." if forgot else ""
-        if integration.required_env:
+        if integration.required_env and not forgot:
             note = (
                 f" The credentials themselves live in your .env file "
                 f"({', '.join(integration.required_env)}) -- remove them there to revoke access fully."

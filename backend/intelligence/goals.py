@@ -145,6 +145,7 @@ class GoalService:
                                   if step.get("agent") in AGENT_PROFILES else "general")
             elif task_type == "research":
                 params.setdefault("query", step.get("detail") or step.get("title", ""))
+            params.setdefault("goal_id", goal_id)       # a goal's step: the goal reports, not each step
 
             record = await self.tasks.create(
                 name=truncate(step.get("title", f"Step {index + 1}"), 80),

@@ -55,6 +55,7 @@ DEFAULTS: Dict[str, Any] = {
         "humour": 0.2,
         "response_length": "concise",
         "custom_instructions": "",
+        "description": "",          # the personality in the owner's own words
         "emojis": True,             # an emoji now and then where it adds meaning
     },
     "ai": {
@@ -71,6 +72,9 @@ DEFAULTS: Dict[str, Any] = {
         "memory_enabled": True,
         # Keep durable facts the owner states, without being asked to.
         "learn_automatically": True,
+        # Typed maths, science, coding and health questions go to the local model
+        # made for the subject (ai/specialists.py), saying so.
+        "specialists": True,
         # An OpenAI-compatible local server (LM Studio, llama.cpp, vLLM...)
         # used ahead of Ollama when enabled.
         "local_server": {"enabled": False, "base_url": "", "model": "", "label": ""},
@@ -85,8 +89,11 @@ DEFAULTS: Dict[str, Any] = {
         "stt_engine": "browser",     # browser | whisper
         "wake_word_enabled": False,
         "push_to_talk_key": "Space",
-        "interruptible": True,
+        "interruptible": True,       # talk mode: speak over JARVIS to stop it (2.0)
         "continuous": False,
+        "auto_pause_calls": True,    # the wake word waits during calls (2.0)
+        "auto_pause_games": True,    # ... and while a game is running
+        "wake_hold_until": 0,        # the owner's pause: 0, a time, or -1 (until told)
     },
     # -- safety --------------------------------------------------------------
     "confirmation_policy": {"low": False, "medium": False, "high": True, "critical": True},
@@ -104,6 +111,9 @@ DEFAULTS: Dict[str, Any] = {
         "min_priority": "low",
         "quiet_modes": ["sleep", "focus", "meeting"],
         "quiet_allows": ["critical"],
+        # 2.0: notifications you always dismiss unread come in quieter; ones you always
+        # read come in at normal. Never critical ones, reminders, timers, security or calendar.
+        "learn": True,
     },
     # -- system --------------------------------------------------------------
     "monitoring": {
@@ -126,6 +136,7 @@ DEFAULTS: Dict[str, Any] = {
         "sleep": "ctrl+shift+s",
         "stop_all": "ctrl+shift+x",
         "history": "ctrl+h",
+        "command_center": "ctrl+shift+j",
     },
     # -- the intelligence layer ---------------------------------------------
     "awareness": {

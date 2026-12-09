@@ -293,6 +293,19 @@ class VoiceCalls:
         conversation = self.conversation or (
             await bridge._conversation(dm.id, await bridge.config()) if dm is not None else None)
         self.last_conversation = conversation
+        # The call is Discord, not the PC: Discord's device switches apply (2.0 stage 8).
+        from ..security.context import set_origin
+
+        owner_id = str(owners[0]["id"]) if owners else ""
+        registry_ctx = getattr(getattr(bridge.orchestrator, "registry", None), "context", None)
+        devices = registry_ctx.get("devices") if registry_ctx is not None else None
+        authorized = None
+        if devices is not None and owner_id and hasattr(devices, "find_discord"):
+            try:
+                authorized = await devices.find_discord(owner_id)
+            except Exception:
+                logger.debug("couldn't look up the Discord device", exc_info=True)
+        set_origin(local=False, device=f"discord:{owner_id}", authorized=authorized)
         reply = ""
         async for event in bridge.orchestrator.chat(words, conversation_id=conversation,
                                                     source="discord-call", extra_context=CALL_STYLE):

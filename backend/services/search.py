@@ -15,8 +15,17 @@ from typing import Any, Callable, Dict, List, Optional
 
 logger = logging.getLogger("services.search")
 
-SOURCE_ORDER = ["notes", "tasks", "goals", "files", "bookmarks", "clips", "snippets",
-                "code", "memory", "activity", "feeds"]
+# 2.0: conversations, research, checklists, reminders, calendar and contacts joined the
+# search; memory and the activity log were fixed (they queried tables that don't exist,
+# so they always came back "failed").
+SOURCE_ORDER = ["conversations", "notes", "memory", "research", "checklists", "reminders", "calendar",
+                "contacts", "tasks", "goals", "files", "bookmarks", "clips", "snippets", "code", "feeds",
+                "activity"]
+SOURCE_LABELS = {"conversations": "Conversations", "notes": "Notes", "memory": "Memory", "research": "Research",
+                 "checklists": "Checklists", "reminders": "Reminders", "calendar": "Calendar",
+                 "contacts": "Contacts", "tasks": "Tasks", "goals": "Goals", "files": "Files",
+                 "bookmarks": "Reading list", "clips": "Clipboard", "snippets": "Snippets", "code": "Code",
+                 "feeds": "Feeds", "activity": "Activity log"}
 
 
 def score(query: str, title: str, body: str = "") -> float:
@@ -63,6 +72,9 @@ class SearchService:
             "files": self._files, "bookmarks": self._bookmarks, "clips": self._clips,
             "snippets": self._snippets, "code": self._code, "memory": self._memory,
             "activity": self._activity, "feeds": self._feeds,
+            "conversations": self._conversations, "research": self._research,
+            "checklists": self._checklists, "reminders": self._reminders,
+            "calendar": self._calendar, "contacts": self._contacts,
         }
 
         gathered = await asyncio.gather(
@@ -211,24 +223,96 @@ class SearchService:
         } for hit in hits[:12]]
 
     async def _memory(self, query: str) -> List[Dict[str, Any]]:
+        memory = self._need("memory")
+        found = [m for m in await memory.search(query, limit=10)
+                 if score(query, m.get("value", ""), f"{m.get('key', '')} {m.get('category', '')}") > 0]
+        return [{
+            "source": "memory", "id": row["id"], "title": truncate(row.get("value", ""), 90),
+            "detail": row.get("category", ""), "score": score(query, row.get("value", "")),
+            "open": {"panel": "memory", "id": row["id"]},
+        } for row in found]
+
+    async def _conversations(self, query: str) -> List[Dict[str, Any]]:
+        if not self.db:
+            raise _Unavailable("db")
+        like = "%" + query + "%"
+        # Messages are encrypted at rest; reveal() reads them inside the query (2.0 stage 1).
+        rows = await self.db.fetch_all(
+            "SELECT m.conversation_id AS cid, reveal(m.text) AS text, m.created_at AS at,"
+            " reveal(c.title) AS title FROM messages m JOIN conversations c ON c.id = m.conversation_id"
+            " WHERE reveal(m.text) LIKE ? ORDER BY m.created_at DESC LIMIT 30", (like,))
+        seen, out = set(), []
+        for row in rows:
+            if row["cid"] in seen:
+                continue
+            seen.add(row["cid"])
+            out.append({"source": "conversations", "id": row["cid"],
+                        "title": truncate(row["title"] or "Conversation", 80),
+                        "detail": _around(row["text"] or "", query), "when": row["at"],
+                        "score": max(score(query, row["title"] or ""), score(query, "", row["text"] or "")),
+                        "open": {"panel": "history", "id": row["cid"]}})
+        return out[:10]
+
+    async def _research(self, query: str) -> List[Dict[str, Any]]:
         if not self.db:
             raise _Unavailable("db")
         like = "%" + query + "%"
         rows = await self.db.fetch_all(
-            "SELECT id, content, kind FROM memories WHERE content LIKE ? "
-            "ORDER BY updated_at DESC LIMIT 10", (like,))
-        return [{
-            "source": "memory", "id": row["id"], "title": row["content"][:90],
-            "detail": row["kind"], "score": score(query, row["content"]),
-            "open": {"panel": "memory", "id": row["id"]},
-        } for row in rows]
+            "SELECT id, question, summary, report, updated_at FROM research_projects WHERE question LIKE ?"
+            " OR summary LIKE ? OR report LIKE ? ORDER BY updated_at DESC LIMIT 10", (like, like, like))
+        return [{"source": "research", "id": row["id"], "title": truncate(row["question"], 90),
+                 "detail": _around(f"{row['summary']} {row['report']}", query) or truncate(row["summary"], 160),
+                 "when": row["updated_at"],
+                 "score": score(query, row["question"], f"{row['summary']} {row['report']}"),
+                 "open": {"panel": "research", "id": row["id"]}} for row in rows]
+
+    async def _checklists(self, query: str) -> List[Dict[str, Any]]:
+        if not self.db:
+            raise _Unavailable("db")
+        like = "%" + query + "%"
+        rows = await self.db.fetch_all(
+            "SELECT c.id, c.title, (SELECT i.text FROM checklist_items i WHERE i.checklist_id = c.id AND"
+            " i.text LIKE ? LIMIT 1) AS item FROM checklists c WHERE c.title LIKE ? OR EXISTS (SELECT 1 FROM"
+            " checklist_items i WHERE i.checklist_id = c.id AND i.text LIKE ?) LIMIT 10", (like, like, like))
+        return [{"source": "checklists", "id": row["id"], "title": row["title"],
+                 "detail": f"has “{row['item']}”" if row["item"] else "",
+                 "score": max(score(query, row["title"]), score(query, row["item"] or "") * 0.9),
+                 "open": {"panel": "checklists", "id": row["id"]}} for row in rows]
+
+    async def _reminders(self, query: str) -> List[Dict[str, Any]]:
+        reminders = self._need("reminders")
+        needle = query.lower()
+        return [{"source": "reminders", "id": r["id"], "title": truncate(r["message"], 90),
+                 "detail": r.get("next_said") or "", "score": score(query, r["message"]),
+                 "open": {"panel": "reminders", "id": r["id"]}}
+                for r in await reminders.list() if needle in (r.get("message") or "").lower()][:10]
+
+    async def _calendar(self, query: str) -> List[Dict[str, Any]]:
+        calendar = self._need("calendar")
+        return [{"source": "calendar", "id": e.get("id", ""), "title": truncate(e.get("title") or "", 90),
+                 "detail": (e.get("start_at") or "")[:16].replace("T", " ") + (f" · {e['location']}" if e.get("location") else ""),
+                 "when": e.get("start_at"), "score": score(query, e.get("title") or "", e.get("description") or ""),
+                 "open": {"panel": "calendar", "id": e.get("id", "")}}
+                for e in await calendar.search(query, 10)]
+
+    async def _contacts(self, query: str) -> List[Dict[str, Any]]:
+        if not self.db:
+            raise _Unavailable("db")
+        like = "%" + query + "%"
+        rows = await self.db.fetch_all(
+            "SELECT id, name, email, organization FROM contacts WHERE name LIKE ? OR email LIKE ?"
+            " OR organization LIKE ? LIMIT 10", (like, like, like))
+        return [{"source": "contacts", "id": row["id"], "title": row["name"],
+                 "detail": " · ".join(x for x in (row["email"], row["organization"]) if x),
+                 "score": score(query, row["name"], f"{row['email']} {row['organization']}"),
+                 "open": {"panel": "contacts", "id": row["id"]}} for row in rows]
 
     async def _activity(self, query: str) -> List[Dict[str, Any]]:
         if not self.db:
             raise _Unavailable("db")
         like = "%" + query + "%"
         rows = await self.db.fetch_all(
-            "SELECT ts, level, source, message FROM activity WHERE message LIKE ? "
+            "SELECT ts, level, source, message FROM activity_log WHERE message LIKE ? "
             "ORDER BY ts DESC LIMIT 10", (like,))
         return [{
             "source": "activity", "id": row["ts"], "title": row["message"][:100],
@@ -250,6 +334,43 @@ class SearchService:
             "score": score(query, item["title"], item["summary"]),
             "open": {"panel": "reading", "id": item["id"]},
         } for item in matched]
+
+
+def truncate(text: str, limit: int) -> str:
+    text = " ".join(str(text or "").split())
+    return text if len(text) <= limit else text[:limit - 1].rstrip() + "…"
+
+
+def _around(text: str, query: str, width: int = 70) -> str:
+    """The words around the first place the query appears."""
+    flat = " ".join(str(text or "").split())
+    at = flat.lower().find((query or "").lower())
+    if at < 0:
+        return ""
+    start, end = max(0, at - width), min(len(flat), at + len(query) + width)
+    return ("…" if start else "") + flat[start:end] + ("…" if end < len(flat) else "")
+
+
+def said(found: Dict[str, Any]) -> str:
+    """The search in words, grouped by where things were found."""
+    if not found.get("results"):
+        text = f"Nothing anywhere matches “{found.get('query', '')}”."
+    else:
+        groups: Dict[str, List[Dict[str, Any]]] = {}
+        for item in found["results"]:
+            groups.setdefault(item["source"], []).append(item)
+        lines = [f"“{found['query']}” turns up in:"]
+        for source in SOURCE_ORDER:
+            items = groups.get(source)
+            if not items:
+                continue
+            lines.append(f"{SOURCE_LABELS.get(source, source)}:")
+            for item in items[:4]:
+                lines.append(f"- {item['title']}" + (f" — {item['detail']}" if item.get("detail") else ""))
+        text = "\n".join(lines)
+    if found.get("failed"):
+        text += "\n(Couldn't search: " + ", ".join(SOURCE_LABELS.get(n, n) for n in found["failed"]) + ".)"
+    return text
 
 
 class _Unavailable(Exception):

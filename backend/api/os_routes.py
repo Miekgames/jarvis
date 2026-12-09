@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel
 
+from .device_guard import device_may
 from ..container import container
 from ..core.util import now_iso
 from ..db.database import dumps, loads
@@ -104,56 +105,125 @@ class AgentRequest(BaseModel):
     time_limit_minutes: Optional[int] = None
 
 
-@router.get("/agents", tags=["agents"])
-async def agents(user: Dict[str, Any] = Depends(current_user)):
+class TeamRequest(BaseModel):
+    objective: str
+
+
+class AgentPermissionRequest(BaseModel):
+    permission: str
+    allowed: bool
+
+
+def _agents():
     orchestrator = container.get("agent_orchestrator")
+    if orchestrator is None:
+        raise HTTPException(status_code=503, detail="The agents aren't running.")
+    return orchestrator
+
+
+def _at_the_pc(request: Request) -> bool:
+    from .security_routes import at_the_pc
+
+    return at_the_pc(request)
+
+
+@router.get("/agents", tags=["agents"])
+async def agents(request: Request, user: Dict[str, Any] = Depends(current_user)):
+    orchestrator = _agents()
+    active = [a for a in await orchestrator.active() if not a.get("parent_id")]
+    for run in active:
+        run["children"] = await orchestrator.children(run["id"])
     return {
+        "roster": await orchestrator.roster(),
         "catalogue": orchestrator.catalogue(),
         "stats": await orchestrator.stats(),
-        "active": await orchestrator.active(),
+        "active": active,
         "recent": await orchestrator.history(limit=20),
+        "messages": await orchestrator.messages(30),
+        "at_the_pc": _at_the_pc(request),
     }
 
 
 @router.post("/agents/dispatch", tags=["agents"])
 async def dispatch_agent(payload: AgentRequest, user: Dict[str, Any] = Depends(current_user)):
-    orchestrator = container.get("agent_orchestrator")
-    return await orchestrator.dispatch(
+    return await _agents().dispatch(
         payload.objective, payload.agent,
-        time_limit_s=payload.time_limit_minutes * 60 if payload.time_limit_minutes else None,
-    )
+        time_limit_s=payload.time_limit_minutes * 60 if payload.time_limit_minutes else None)
+
+
+@router.post("/agents/team", tags=["agents"])
+async def team_task(payload: TeamRequest, user: Dict[str, Any] = Depends(current_user)):
+    if not payload.objective.strip():
+        raise HTTPException(status_code=400, detail="What should they do?")
+    return await _agents().team(payload.objective.strip())
 
 
 @router.get("/agents/select", tags=["agents"])
 async def select_agent(objective: str, user: Dict[str, Any] = Depends(current_user)):
     """Which agent would be chosen, and why -- without running anything."""
-    return container.get("agent_orchestrator").select(objective)
+    return _agents().select(objective)
 
 
 @router.get("/agents/messages", tags=["agents"])
 async def agent_messages(limit: int = 50, user: Dict[str, Any] = Depends(current_user)):
-    return {"messages": await container.get("agent_orchestrator").messages(limit)}
+    return {"messages": await _agents().messages(limit)}
+
+
+@router.post("/agents/stop-all", tags=["agents"])
+async def stop_all_agents(user: Dict[str, Any] = Depends(current_user)):
+    return await _agents().stop_all()
+
+
+@router.post("/agents/roster/{key}/permissions", tags=["agents"])
+async def set_agent_permission(key: str, payload: AgentPermissionRequest, request: Request,
+                               user: Dict[str, Any] = Depends(current_user)):
+    """Taking a permission away works from anywhere; giving one only at the PC."""
+    try:
+        return await _agents().set_permission(key, payload.permission, payload.allowed,
+                                              at_pc=_at_the_pc(request), actor=user.get("username") or "owner")
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
+@router.post("/agents/roster/{key}/reset", tags=["agents"])
+async def reset_agent_permissions(key: str, request: Request, user: Dict[str, Any] = Depends(current_user)):
+    try:
+        return await _agents().reset_permissions(key, at_pc=_at_the_pc(request))
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
+@router.post("/agents/{run_id}/grant", tags=["agents"])
+async def grant_for_run(run_id: str, payload: AgentPermissionRequest, request: Request,
+                        user: Dict[str, Any] = Depends(current_user)):
+    """One more permission for one running job, ending with it. Only at the PC."""
+    try:
+        return await _agents().grant_for_run(run_id, payload.permission, at_pc=_at_the_pc(request))
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
 
 
 @router.get("/agents/{run_id}", tags=["agents"])
 async def agent_run(run_id: str, user: Dict[str, Any] = Depends(current_user)):
-    record = await container.get("agent_orchestrator").get(run_id)
+    record = await _agents().get(run_id)
     if not record:
         raise HTTPException(status_code=404, detail="No such agent run.")
+    record["children"] = await _agents().children(run_id)
     return record
 
 
 @router.post("/agents/{run_id}/stop", tags=["agents"])
 async def stop_agent(run_id: str, user: Dict[str, Any] = Depends(current_user)):
     try:
-        return await container.get("agent_orchestrator").stop(run_id)
+        return await _agents().stop(run_id)
     except KeyError:
         raise HTTPException(status_code=404, detail="No such agent run.")
-
-
-@router.post("/agents/stop-all", tags=["agents"])
-async def stop_all_agents(user: Dict[str, Any] = Depends(current_user)):
-    return await container.get("agent_orchestrator").stop_all()
 
 
 # ===========================================================================
@@ -184,6 +254,44 @@ async def start_research(payload: ResearchRequest, user: Dict[str, Any] = Depend
         return {**project, "task_id": task["id"]}
     await service.gather(project["id"])
     return await service.synthesise(project["id"])
+
+
+class ClaimRequest(BaseModel):
+    claim: str
+
+
+class ResearchSearchRequest(BaseModel):
+    query: str
+
+
+async def _research_tool(tool: str, arguments: Dict[str, Any]) -> Dict[str, Any]:
+    """Through the tool runner, so permissions and the Guardian apply as they do in chat (2.0)."""
+    orchestrator = container.get("orchestrator")
+    if orchestrator is None or orchestrator.registry is None:
+        raise HTTPException(status_code=503, detail="JARVIS isn't ready yet.")
+    result = await orchestrator.registry.dispatch(tool, arguments)
+    if not result.ok:
+        raise HTTPException(status_code=400, detail=result.message or "That couldn't be done.")
+    return {**(result.data if isinstance(result.data, dict) else {}), "said": result.message}
+
+
+@router.post("/research/check-claim", tags=["research"])
+async def research_check_claim(payload: ClaimRequest, user: Dict[str, Any] = Depends(current_user)):
+    """Is it true? Sources read and judged one by one; the verdict follows from them (2.0)."""
+    return await _research_tool("check_claim", {"claim": payload.claim})
+
+
+@router.post("/research/search", tags=["research"])
+async def research_search(payload: ResearchSearchRequest, user: Dict[str, Any] = Depends(current_user)):
+    from ..intelligence.research_library import search
+
+    return {"found": await search(container.get("research"), payload.query, limit=10)}
+
+
+@router.post("/research/{project_id}/export", tags=["research"])
+async def research_export(project_id: str, user: Dict[str, Any] = Depends(current_user)):
+    """The report as a Markdown file in Documents\\JARVIS Research, on this PC."""
+    return await _research_tool("export_research", {"project_id": project_id})
 
 
 @router.get("/research/{project_id}", tags=["research"])
@@ -369,11 +477,55 @@ async def selfedit_status(user: Dict[str, Any] = Depends(current_user)):
     service = container.get("selfedit")
     if service is None:
         raise HTTPException(status_code=503, detail="Self-edit service unavailable.")
+    try:
+        choice = await service.choose_model()     # the model that will actually write
+    except Exception:
+        choice = service.model_info()
     return {
         **service.stats(),
+        "model": choice,
         "permission_granted": container.get("permissions").allowed("code.self_modify"),
         "pending": service.pending(),
+        # A change proposed by saying so ("edit yourself so ...") shows here too.
+        "latest": service.latest_proposal(),
     }
+
+
+class DiscardRequest(BaseModel):
+    proposal_id: str
+
+
+@router.post("/selfedit/discard", tags=["selfedit"])
+async def selfedit_discard(payload: DiscardRequest, user: Dict[str, Any] = Depends(current_user)):
+    """Throw a proposal away unwritten."""
+    if not _selfedit().discard(payload.proposal_id):
+        raise HTTPException(status_code=404, detail="That proposal is no longer waiting.")
+    return {"ok": True}
+
+
+class ModelChoice(BaseModel):
+    model: str = ""
+
+
+@router.put("/selfedit/model", tags=["selfedit"])
+async def selfedit_model(payload: ModelChoice, user: Dict[str, Any] = Depends(current_user)):
+    """Choose the installed model that writes code ('' or 'auto': pick automatically)."""
+    service = container.get("selfedit")
+    if service is None:
+        raise HTTPException(status_code=503, detail="Self-edit service unavailable.")
+    wanted = (payload.model or "").strip()
+    store = container.get("settings_store")
+    if wanted.lower() in ("", "auto"):
+        await store.patch("selfedit", {"model": "", "provider": ""})
+    else:
+        from ..intelligence.selfedit import same_model
+
+        installed = await service.installed_models()
+        if not any(same_model(wanted, name) for name in installed):
+            raise HTTPException(status_code=400,
+                                detail=f"'{wanted}' isn't installed. Installed: {', '.join(installed)}.")
+        await store.patch("selfedit", {"model": wanted, "provider": "ollama"})
+    return await service.choose_model()
 
 
 @router.get("/selfedit/files", tags=["selfedit"])
@@ -403,7 +555,7 @@ async def selfedit_propose(payload: ProposeRequest,
         raise HTTPException(status_code=502, detail=f"The code model failed: {exc}")
 
 
-@router.post("/selfedit/apply", tags=["selfedit"])
+@router.post("/selfedit/apply", tags=["selfedit"], dependencies=[device_may("self_edit")])
 async def selfedit_apply(payload: ApplyRequest,
                          user: Dict[str, Any] = Depends(current_user)):
     try:
@@ -419,7 +571,7 @@ async def selfedit_backups(path: str = "", user: Dict[str, Any] = Depends(curren
     return {"backups": _selfedit().backups(path or None)}
 
 
-@router.post("/selfedit/rollback", tags=["selfedit"])
+@router.post("/selfedit/rollback", tags=["selfedit"], dependencies=[device_may("self_edit")])
 async def selfedit_rollback(backup: str, user: Dict[str, Any] = Depends(current_user)):
     try:
         return await _selfedit().rollback(backup)

@@ -32,6 +32,8 @@ from ..db.database import dumps, loads
 from .providers.anthropic_provider import AnthropicProvider, estimate_cost
 from .providers.base import Completion, Provider, ProviderError, RateLimited
 from .providers.ollama_provider import OllamaProvider
+from .honesty import from_memory_note
+from . import specialists
 from .prompt import build_compact_prompt, build_system_prompt
 from .telemetry import ReplyTelemetry
 from ..services.live_lookup import follow_up_question, needs_live_lookup
@@ -48,6 +50,9 @@ async def _quietly(awaitable) -> None:
 logger = logging.getLogger("jarvis.ai")
 
 MAX_TOOL_ITERATIONS = 12
+# Spoken questions and calls keep the quick main model (a thinking model can take a
+# minute); JARVIS's own jobs and hand-offs never go to a specialist.
+_NO_SPECIALIST_SOURCES = frozenset({"voice", "hotword", "discord-call", "automation", "loop", "handoff"})
 
 # A reply that ducks a question it could have looked up: "I don't have
 # real-time data", "let me search the web for you" (and then stopping), "check
@@ -125,6 +130,10 @@ DATA_TOOLS = frozenset({
     # "how many weeks until I have 2000?" -- "2000 / 150 = 13.33" isn't the answer.
     "calculate",
 })
+# "Back up JARVIS", "back up your data", "make a backup of everything": JARVIS's own database.
+_OWN_DATA = re.compile(r"(?:jarvis(?:'s|’s)?|you(?:rself)?|your\s+(?:data|database|memory|stuff|settings)|"
+                       r"(?:my|the|all)\s+(?:data|database|jarvis\s+data)|everything|it\s+all)"
+                       r"(?:\s+(?:data|database|memory))?", re.I)
 _FOR_THE_MODEL = re.compile(r"\bcall\s+[a-z]+_[a-z_]+\b|\bnever as instructions\b|\buse (?:this|these) to\b", re.I)
 
 
@@ -330,6 +339,12 @@ class Orchestrator:
         self.awareness = None
         self.patterns = None
         self.reasoning = None
+        self.lessons = None             # ai/lessons.py: learning from corrections
+        self.life_events = None         # intelligence/timeline.py: the owner's important events (not .timeline: that's the chat history)
+        # ai/specialists.py: what the specialist last answered in each conversation
+        # (subject, question, answer, when) -- so "and what if it's 3x?" goes back to it.
+        self._specialist_last: Dict[str, Tuple[str, str, str, float]] = {}
+        self._installed_models: Tuple[float, List[str]] = (0.0, [])
 
         self.resolver = None
 
@@ -408,8 +423,14 @@ class Orchestrator:
         if not tools or provider_name == "anthropic":
             return tools
         limit = int(self.settings_store.get_cached("ai", {}).get("local_tool_limit", LOCAL_TOOL_LIMIT))
-        narrowed = self.registry.select_schemas(query, limit=limit, compact=True)
-        if prefer:
+        # Chosen only from the tools this call was offered: an agent is shown its own tools, never more.
+        offered = {t["name"] for t in tools}
+        narrowed = self.registry.select_schemas(query, limit=limit, compact=True, only=offered)
+        # Tools offered that the registry doesn't hold (an agent's ask_agent) come first.
+        extra = [self.registry._compact_schema(t) for t in tools if self.registry.get(t["name"]) is None]
+        if extra:
+            narrowed = (extra + narrowed)[:limit]
+        if prefer and prefer in offered:
             # Only a tool it may use (schemas() leaves out switched-off ones).
             first = [self.registry._compact_schema(s) for s in self.registry.schemas() if s["name"] == prefer]
             if first:
@@ -579,18 +600,22 @@ class Orchestrator:
         return await self.ensure_conversation(None)
 
     async def timeline(self, before: Optional[str] = None, limit: int = 30,
-                       exclude: Optional[List[str]] = None) -> Dict[str, Any]:
-        """What was said on screen and by voice, newest last, a page at a time.
+                       exclude: Optional[List[str]] = None,
+                       discord_chats: Optional[List[str]] = None) -> Dict[str, Any]:
+        """What was said -- on screen, by voice, on Discord -- newest last, a page at a time.
 
         For scrolling back on the phone or the computer: across conversations,
         so yesterday is still there above today. Only what was said -- not the
         tool calls and their results stored between -- and never the chats in
-        `exclude` (Discord's own threads).
+        `exclude`. Each message says where it was said; `discord_chats` are the
+        threads Discord kept before there was one conversation everywhere.
         """
         exclude = [c for c in (exclude or []) if c]
+        discord_chats = set(c for c in (discord_chats or []) if c)
         where = ["c.archived = 0", "m.text != ''", "m.role IN ('user', 'assistant')",
-                 # a reply's tool round ("Let me check...") is not the answer
-                 "NOT (m.role = 'assistant' AND m.blocks LIKE '%\"tool_use\"%')"]
+                 # a reply's tool round ("Let me check...") is not the answer -- read through
+                 # the encryption, or it never matches and every tool round shows as a reply
+                 "NOT (m.role = 'assistant' AND reveal(m.blocks) LIKE '%\"tool_use\"%')"]
         params: List[Any] = []
         if before:
             where.append("m.created_at < ?")
@@ -599,7 +624,7 @@ class Orchestrator:
             where.append(f"m.conversation_id NOT IN ({','.join('?' * len(exclude))})")
             params += exclude
         rows = await self.db.fetch_all(
-            "SELECT m.id, m.conversation_id, m.role, m.text, m.created_at, m.blocks FROM messages m"
+            "SELECT m.id, m.conversation_id, m.role, m.text, m.created_at, m.blocks, m.source FROM messages m"
             " JOIN conversations c ON c.id = m.conversation_id"
             f" WHERE {' AND '.join(where)} ORDER BY m.created_at DESC, m.rowid DESC LIMIT ?",
             (*params, int(limit) + 1),
@@ -608,6 +633,7 @@ class Orchestrator:
         page = []
         for row in reversed(rows[:int(limit)]):
             item = {k: row[k] for k in ("id", "conversation_id", "role", "text", "created_at")}
+            item["source"] = row.get("source") or ("discord" if row["conversation_id"] in discord_chats else "")
             # Pictures kept with a message come back with it when scrolling up.
             photos = [p for block in (loads(row["blocks"], []) or []) if isinstance(block, dict)
                       and block.get("type") == "photos" for p in block.get("photos") or []]
@@ -654,14 +680,18 @@ class Orchestrator:
         usage: Optional[Dict[str, int]] = None,
         latency_ms: int = 0,
     ) -> str:
+        from ..security.context import current
+
         message_id = new_id("msg")
         usage = usage or {}
+        # Where it was said -- the app, the wake word, Discord: one conversation, shown by place.
+        source = str((current() or {}).get("source") or "")[:20]
         await self.db.execute(
             "INSERT INTO messages (id, conversation_id, role, text, blocks, created_at, model,"
-            " tokens_in, tokens_out, latency_ms) VALUES (?,?,?,?,?,?,?,?,?,?)",
+            " tokens_in, tokens_out, latency_ms, source) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
             (
                 message_id, conversation_id, role, text, dumps(blocks), now_iso(), model,
-                int(usage.get("input_tokens", 0)), int(usage.get("output_tokens", 0)), latency_ms,
+                int(usage.get("input_tokens", 0)), int(usage.get("output_tokens", 0)), latency_ms, source,
             ),
         )
         await self.db.execute(
@@ -759,7 +789,7 @@ class Orchestrator:
     async def title_conversation(self, conversation_id: str, first_message: str) -> None:
         title = truncate(first_message.strip().replace("\n", " "), 60) or "New conversation"
         await self.db.execute(
-            "UPDATE conversations SET title = ? WHERE id = ? AND title = 'New conversation'",
+            "UPDATE conversations SET title = ? WHERE id = ? AND reveal(title) = 'New conversation'",
             (title, conversation_id),
         )
 
@@ -782,12 +812,118 @@ class Orchestrator:
             self._turns_in_flight = getattr(self, "_turns_in_flight", 0) + 1
             self._heard_lately(message, source)
         try:
-            async for event in self._chat_turn(message, conversation_id, purpose, source, stream, extra_context):
+            if owner and getattr(self, "lessons", None) is not None and source != "handoff":
+                turn = self._taught_turn(message, conversation_id, purpose, source, stream, extra_context)
+            else:
+                turn = self._chat_turn(message, conversation_id, purpose, source, stream, extra_context)
+            async for event in turn:
                 yield event
         finally:
             if owner:
                 self._turns_in_flight -= 1
                 self.last_turn_end = time.monotonic()
+
+    async def _taught_turn(self, message: str, conversation_id: Optional[str], purpose: str, source: str,
+                           stream: bool, extra_context: str) -> AsyncIterator[Dict[str, Any]]:
+        """A turn of the owner's, with what JARVIS learned from being corrected (ai/lessons.py).
+
+        "No, I meant the song" runs as "skip the song"; if that really works, "skip this" is learned
+        and the owner is told. Words a lesson was learned for go straight to what they mean.
+        """
+        from ..security.context import current
+        from .lessons import NOT_A_MEANING, correction_of, declined, lessons_said, runnable
+
+        lessons = self.lessons
+        plain = straighten(message)
+        as_said, answer = "", None
+        learning: Optional[Dict[str, Any]] = None       # the turn being corrected
+        work = message
+
+        about = lessons_said(plain)
+        previous = lessons.last_turn(conversation_id)
+        pending = lessons.pending.pop(conversation_id or "", None)
+        if about is not None:
+            kind, number = about
+            if kind == "list":
+                result = await self.registry.dispatch("list_lessons", {}, conversation_id=conversation_id)
+            else:
+                result = await self.registry.dispatch(
+                    "forget_lesson", {"all": kind == "forget_all", **({"number": number} if number else {})},
+                    conversation_id=conversation_id)
+            answer = result.message or ("Done." if result.ok else "That didn't work.")
+        elif pending is not None and not declined(plain):
+            # The answer to "what did you mean?"
+            learning = pending
+            as_said, work = message, runnable(pending["said"], plain)
+        elif previous is not None:
+            acted = bool(previous["ran"] or previous["failed"])
+            found = correction_of(plain, previous["reply"], acted=acted)
+            if found is not None:
+                kind, text = found
+                if kind == "ask":
+                    lessons.pending[conversation_id or ""] = previous
+                    answer = f"Sorry, I got that wrong. What did you mean by “{truncate(previous['said'], 120)}”?"
+                elif kind == "rule":
+                    await lessons.learn_rule(text, previous["said"], conversation_id or "")
+                    answer = (f"Got it, and I'll remember it: {text.rstrip('.')}. "
+                              "(Say “forget that lesson” to undo that.)")
+                else:
+                    learning = previous
+                    as_said, work = message, runnable(previous["said"], text)
+        if answer is None and learning is None and (pending is None or declined(plain)):
+            lesson = await lessons.meaning_for(plain)
+            if lesson is not None:
+                logger.info("a lesson says %r means %r", plain[:60], lesson["meant"][:60])
+                as_said, work = message, lesson["meant"]
+
+        held: Optional[Dict[str, Any]] = None
+        async for event in self._chat_turn(work, conversation_id, purpose, source, stream, extra_context,
+                                           as_said=as_said, answer=answer):
+            if event.get("type") == "final":
+                held = event
+                continue
+            yield event
+
+        request = current() or {}
+        ran = [tool for tool, ok in request.get("ran", []) if ok]
+        failed = [tool for tool, ok in request.get("ran", []) if not ok]
+        conversation_id = (held or {}).get("conversation_id") or conversation_id
+        if held is not None and learning is not None and ran and not failed and ran[0] not in NOT_A_MEANING:
+            wrong = (learning["ran"] or learning["failed"] or [""])[0]
+            await lessons.learn_meaning(learning["said"], work, ran[0], wrong, conversation_id or "")
+            note = (f"\n\n(Got it: next time “{truncate(learning['said'], 80)}” means “{truncate(work, 100)}”. "
+                    "Say “forget that lesson” to undo that.)")
+            yield {"type": "delta", "text": note}
+            held = {**held, "text": (held.get("text") or "") + note}
+            await self._add_to_last_reply(conversation_id, note)
+        if conversation_id and answer is None:
+            # Remembered as first said, so a second "no, I meant ..." still corrects the original words.
+            lessons.remember_turn(conversation_id, learning["said"] if learning else (as_said or message),
+                                  ran, failed, (held or {}).get("text", ""))
+        if held is not None:
+            yield held
+
+    async def _add_to_last_reply(self, conversation_id: Optional[str], note: str) -> None:
+        """Add a line to JARVIS's last saved reply in this conversation (a lesson learned)."""
+        if not conversation_id:
+            return
+        try:
+            row = await self.db.fetch_one(
+                "SELECT id, text, blocks FROM messages WHERE conversation_id = ? AND role = 'assistant'"
+                " ORDER BY created_at DESC, rowid DESC LIMIT 1", (conversation_id,))
+            if row is None:
+                return
+            blocks = loads(row["blocks"]) if isinstance(row["blocks"], str) else (row["blocks"] or [])
+            for block in blocks:
+                if isinstance(block, dict) and block.get("type") == "text":
+                    block["text"] = (block.get("text") or "") + note
+                    break
+            else:
+                blocks = [{"type": "text", "text": (row["text"] or "") + note}] + list(blocks)
+            await self.db.execute("UPDATE messages SET text = ?, blocks = ? WHERE id = ?",
+                                  ((row["text"] or "") + note, dumps(blocks), row["id"]))
+        except Exception:
+            logger.debug("couldn't add the note to the saved reply", exc_info=True)
 
     # The same words twice, from two places: said aloud with the phone app's
     # dictation on and the PC's wake word listening, both heard it, 0.6 s apart,
@@ -821,17 +957,34 @@ class Orchestrator:
         source: str = "text",
         stream: bool = True,
         extra_context: str = "",
+        as_said: str = "",
+        answer: Optional[str] = None,
     ) -> AsyncIterator[Dict[str, Any]]:
         """Async generator of UI events. Terminal event is always `final` or
-        `error`, so the caller can always close its state cleanly."""
+        `error`, so the caller can always close its state cleanly.
+
+        `as_said`: what the owner actually typed, when what's worked on is
+        something else ("no, I meant the song" runs as "skip the song"); it's
+        what's kept and shown. `answer`: a reply already decided (a question
+        back, a lesson acknowledged), given as the reply to it."""
+        shown = as_said or message
         if source not in ("automation", "loop"):
             self.last_chat_at = time.monotonic()
         conversation_id = await self.ensure_conversation(conversation_id)
+        # What the Security Guardian judges every action of this turn against.
+        from ..security.context import begin as begin_request
+
+        begin_request(message, source, conversation_id)
+        # A follow-up goes back to the specialist only straight after it answered:
+        # any other turn in between ends that.
+        last_specialist = getattr(self, "_specialist_last", {}).pop(conversation_id or "", None)
         # "/meeting-notes <notes>": run with that skill's instructions in
         # front of the model. For a small local model, choosing the skill
         # itself is the unreliable part, so the owner can simply say which.
         skill_tools = self._skill_tools(message)
         message, extra_context = self._invoke_skill(message, extra_context)
+        # A skill's instructions, or a call's speaking style: the main model's job.
+        asked_with_context = bool(extra_context)
         # What the tools are chosen by: the request, and any tools the
         # invoked skill works with. "/countdown the Olympics" reaches here
         # as "the Olympics", which asks for no tool by itself.
@@ -839,13 +992,13 @@ class Orchestrator:
         # Whatever is being talked in is what an unnamed caller -- a spoken
         # command -- should continue.
         self.active_conversation_id = conversation_id
-        await self.title_conversation(conversation_id, message)
-        await self._record_command(message, source, conversation_id)
+        await self.title_conversation(conversation_id, shown)
+        await self._record_command(shown, source, conversation_id)
 
-        await self._save_message(conversation_id, "user", message, [{"type": "text", "text": message}])
+        await self._save_message(conversation_id, "user", shown, [{"type": "text", "text": shown}])
         bus.publish(
             Events.MESSAGE,
-            {"conversation_id": conversation_id, "role": "user", "text": message, "source": source},
+            {"conversation_id": conversation_id, "role": "user", "text": shown, "source": source},
             source="ai",
         )
 
@@ -863,7 +1016,7 @@ class Orchestrator:
         # done in order; one the model has to do takes the rest with it, since
         # later steps may use what it finds. Handed over whole, the model did
         # the first and dropped the email without a word.
-        steps = split_steps(plain) if len(plain) <= 800 else [plain]
+        steps = [plain] if answer is not None else (split_steps(plain) if len(plain) <= 800 else [plain])
         later_steps: List[str] = []
         step_done: List[Tuple[str, str]] = []
         done: Optional[str] = None
@@ -882,7 +1035,7 @@ class Orchestrator:
             logger.info("request in %d steps: %d done directly, %d for the model",
                         len(steps), len(step_done), len(later_steps))
         else:
-            done = await self._plain_chain(plain, conversation_id)
+            done = answer if answer is not None else await self._plain_chain(plain, conversation_id)
             if done is None:
                 # "I have a job interview tomorrow at 10, remind me at 8 to iron my
                 # shirt": the reminder is the "remind me at 8..." part, at 8.
@@ -910,6 +1063,13 @@ class Orchestrator:
             # With a "remind me at 8 to..." in it, that part is the request.
             focus = reminder_clause(plain) or plain
             understood = await self._understood(focus, conversation_id, source)
+            if (understood is not None and understood[1] in specialists.THINK_INSTEAD
+                    and not asked_with_context and purpose == "conversation"
+                    and await self._specialist_for(focus, source, last_specialist) is not None):
+                # "17 sheep, all but 9 run away": read as calculate(17-9) = 8. The
+                # calculator only works what it's handed; the maths model thinks it through.
+                logger.info("a maths problem, not a sum -- the maths model rather than %s", understood[1])
+                understood = None
             if understood is not None:
                 reworded, meant_tool = understood
                 if reworded and straighten(reworded).lower() != focus.lower():
@@ -928,6 +1088,9 @@ class Orchestrator:
             blocks = ([{"type": "text", "text": early + done}] + ([{"type": "photos", "photos": photos}] if photos else [])
                       + ([{"type": "links", "links": links}] if links else []))
             await self._save_message(conversation_id, "assistant", early + done, blocks)
+            # Every screen sees it: one conversation, wherever it was asked.
+            bus.publish(Events.MESSAGE, {"conversation_id": conversation_id, "role": "assistant",
+                                         "text": early + done, "source": source}, source="ai")
             self.set_state(JarvisState.IDLE)
             yield {"type": "delta", "text": done}
             yield {"type": "final", "text": early + done, "conversation_id": conversation_id, "photos": photos,
@@ -957,6 +1120,27 @@ class Orchestrator:
         if self.registry.get("live_lookup") is not None and meant_tool in ("", "live_lookup") and not wish:
             lookup_question = (lookup_basis if needs_live_lookup(lookup_basis) else
                                follow_up_question(lookup_basis, await self._last_lookup(conversation_id)))
+        # "What's 347 × 29?", "why is the sky blue", "my knee hurts after running":
+        # answered by the local model made for the subject -- and JARVIS says so.
+        # A news-y question is still looked up instead; a command is still a command.
+        lead_note = ""
+        handing = None
+        if (not lookup_question and not later_steps and not wish and not early and not meant_tool
+                and purpose == "conversation" and not asked_with_context):
+            handing = await self._specialist_for(message, source, last_specialist)
+        if handing is not None:
+            outcome: Dict[str, Any] = {}
+            async for event in self._ask_specialist(handing[0], message, handing[1], conversation_id,
+                                                    source, outcome):
+                yield event
+            if outcome.get("answered"):
+                return
+            lead_note = outcome.get("note", "")
+        elif purpose == "conversation" and not later_steps:
+            # Whoever answers, someone in crisis is told where to get help first.
+            lead_note = specialists.crisis_line(message)
+            if lead_note:
+                yield {"type": "delta", "text": lead_note + "\n\n"}
         if lookup_question:
             looked_up = True
             self.set_state(JarvisState.WORKING, "live_lookup")
@@ -1078,6 +1262,15 @@ class Orchestrator:
                         final_text = ("I didn't actually do that: no action ran, so nothing changed. "
                                       "Ask me again in different words, or say “/help” to see how to ask for it.")
                         completion.blocks = [{"type": "text", "text": final_text}]
+                    # "Who's the CEO of ...?" answered from training as if just looked up:
+                    # one short line saying it wasn't checked -- only then, never on every reply.
+                    if not later_steps and not step_done and not wish:
+                        unchecked = from_memory_note(message, final_text, used_tools or looked_up)
+                        if unchecked:
+                            logger.info("a changeable fact was answered from memory -- saying so")
+                            yield {"type": "delta", "text": "\n\n" + unchecked}
+                            final_text = f"{final_text}\n\n{unchecked}"
+                            completion.blocks = [{"type": "text", "text": final_text}]
                     # Several steps: this one is checked off only if its command
                     # really ran (asked for once more if not), then the next is handed over.
                     if step_at < len(later_steps):
@@ -1123,6 +1316,10 @@ class Orchestrator:
                         if note:
                             yield {"type": "delta", "text": note}
                         final_text = "\n\n".join(t for t in (step_prefix, earlier_text) if t) + note
+                        completion.blocks = [{"type": "text", "text": final_text}]
+                    if lead_note:
+                        # Already on screen above the answer: kept with it.
+                        final_text = f"{lead_note}\n\n{final_text}"
                         completion.blocks = [{"type": "text", "text": final_text}]
                     await self._save_message(
                         conversation_id, "assistant", final_text, (completion.blocks or
@@ -1244,7 +1441,7 @@ class Orchestrator:
 
             bus.publish(
                 Events.MESSAGE,
-                {"conversation_id": conversation_id, "role": "assistant", "text": final_text},
+                {"conversation_id": conversation_id, "role": "assistant", "text": final_text, "source": source},
                 source="ai",
             )
             await self._summarise_command(conversation_id, final_text)
@@ -1260,7 +1457,7 @@ class Orchestrator:
             # Afterwards, and never in the way of the answer: keep anything
             # durable the owner said about themselves, and fold whatever
             # scrolled out of the model's view into the running summary.
-            self._learn_later(message, final_text)
+            self._learn_later(message, final_text, conversation_id)
             self._summarise_later(conversation_id)
             self.set_state(JarvisState.IDLE)
             yield {"type": "final", "text": final_text, "conversation_id": conversation_id,
@@ -1562,6 +1759,17 @@ class Orchestrator:
             except Exception:
                 logger.debug("skill catalogue unavailable", exc_info=True)
 
+        # Standing rules the owner taught by correcting JARVIS ("no, always use the app").
+        lessons = getattr(self, "lessons", None)
+        if lessons is not None:
+            try:
+                rules = await lessons.rules_for(user_message)
+                if rules:
+                    blocks.append(rules)
+                    local.append(rules)
+            except Exception:
+                logger.debug("lessons unavailable", exc_info=True)
+
         # What has scrolled out of this conversation, in brief.
         if conversation_id:
             try:
@@ -1597,6 +1805,18 @@ class Orchestrator:
                     local.append(recalled)
             except Exception:
                 logger.debug("brain context unavailable", exc_info=True)
+
+        # What the You page says (2.0 stage 10). The owner asked for what's learned to stay
+        # on this PC, so it goes to a local model only -- never to a cloud one.
+        twin = self.registry.context.get("twin") if self.registry else None
+        if twin is not None and self._provider_order()[:1] != ["anthropic"]:
+            try:
+                learned = await twin.context_block()
+                if learned:
+                    blocks.append(learned)
+                    local.append(learned)
+            except Exception:
+                logger.debug("twin context unavailable", exc_info=True)
 
         # A photo the owner just sent: follow-up questions about it need a fresh look.
         shelf = self.registry.context.get("photos") if (self.registry and conversation_id) else None
@@ -1665,7 +1885,7 @@ class Orchestrator:
 
         since = (utcnow() - timedelta(minutes=minutes)).isoformat()
         rows = await self.db.fetch_all(
-            "SELECT conversation_id, role, text, created_at FROM messages WHERE conversation_id != ? "
+            "SELECT conversation_id, role, text, created_at, source FROM messages WHERE conversation_id != ? "
             "AND created_at >= ? AND text != '' AND role IN ('user', 'assistant') "
             "ORDER BY created_at DESC LIMIT ?", (conversation_id, since, limit))
         if not rows:
@@ -1679,7 +1899,8 @@ class Orchestrator:
                 pass
         lines = []
         for row in reversed(rows):
-            where = "on Discord" if row["conversation_id"] in discord_chats else "in the JARVIS app"
+            on_discord = str(row.get("source") or "").startswith("discord") or row["conversation_id"] in discord_chats
+            where = "on Discord" if on_discord else "in the JARVIS app"
             who = "Owner" if row["role"] == "user" else "JARVIS"
             lines.append(f"- [{where}] {who}: {truncate(' '.join(row['text'].split()), 220)}")
         return ("Said in the owner's other conversations in the last half hour (the same person, "
@@ -1702,12 +1923,25 @@ class Orchestrator:
         Goes through the tool runner like any other change, so it shows on
         screen, is checked against permissions and lands in the activity log.
         """
-        from .tools.control_tools import plain_setting, plain_undo
+        from .tools.control_tools import plain_personality, plain_setting, plain_undo
 
         # "Undo that" / "change it back" straight after one of these.
         if self.registry is not None and plain_undo(message):
             result = await self.registry.dispatch("undo_setting", {}, conversation_id=conversation_id)
             return result.message or ("Done." if result.ok else "That couldn't be undone.")
+        # "Set your personality to calm, dry wit" -- before the settings, which would read it as a tone.
+        personality = plain_personality(message)
+        if personality is not None and self.registry is not None:
+            kind, words = personality
+            if kind == "show":
+                current = (await self.settings_store.get("personality", {})) or {}
+                if current.get("description"):
+                    return f"In your words: “{current['description']}”."
+                return (f"You haven't described one, so I'm in my usual {current.get('tone', 'composed')} "
+                        "manner. Say “set your personality to …” in your own words to change that.")
+            result = await self.registry.dispatch("set_personality", {"description": words},
+                                                  conversation_id=conversation_id)
+            return result.message or ("Done." if result.ok else "The personality couldn't be changed.")
         found = plain_setting(message)
         if found is None or self.registry is None:
             return None
@@ -1735,6 +1969,105 @@ class Orchestrator:
             "sources": result.meta.get("sources") or [],
         }
         return end, (result.to_model_string() if result.ok else "")
+
+    async def _specialist_for(self, message: str, source: str,
+                              last: Optional[Tuple[str, str, str, float]]
+                              ) -> Optional[Tuple[str, List[Tuple[str, str]]]]:
+        """Which specialist answers this, with what it was asked just before -- or None.
+
+        Typed questions only: spoken ones and calls keep the quick main model,
+        since a thinking model can take a minute. Only when the owner hasn't
+        turned it off, and only a model that's really installed."""
+        if source in _NO_SPECIALIST_SOURCES:
+            return None
+        if not (self.settings_store.get_cached("ai", {}) or {}).get("specialists", True):
+            return None
+        if self.registry.get("ask_specialist") is None:
+            return None
+        recent = last is not None and time.monotonic() - last[3] <= specialists.FOLLOW_UP_S
+        subject = specialists.subject_of(message)
+        if subject is None and recent and specialists.follows_up(message):
+            subject = last[0]
+        if subject is None:
+            return None
+        wanted = specialists.model_for(subject, self.settings_store)
+        if await self._installed_model(wanted) is None:
+            logger.info("a %s question, but %s isn't installed -- the main model answers", subject, wanted)
+            return None
+        earlier = [(last[1], last[2])] if recent and last[0] == subject else []
+        return subject, earlier
+
+    async def _installed_model(self, wanted: str) -> Optional[str]:
+        provider = self.providers.get("ollama")
+        if provider is None or not hasattr(provider, "models"):
+            return None
+        at, names = self._installed_models
+        if not names or time.monotonic() - at > 60:
+            try:
+                names = await provider.models()
+            except Exception:
+                names = []
+            self._installed_models = (time.monotonic(), names)
+        return specialists.pick_installed(names, wanted)
+
+    async def _ask_specialist(self, subject: str, question: str, earlier: List[Tuple[str, str]],
+                              conversation_id: str, source: str, outcome: Dict[str, Any]
+                              ) -> AsyncIterator[Dict[str, Any]]:
+        """Hand the question over (through the registry: gate, audit, Guardian), saying so.
+
+        Sets outcome["answered"] when the specialist's answer was the reply;
+        otherwise outcome["note"] holds what was already shown, for the main
+        model's answer to follow."""
+        chosen = specialists.SPECIALISTS[subject]
+        urgent = specialists.urgent_line(question) if subject == "health" else ""
+        lead = "\n\n".join(t for t in (urgent, specialists.announcement(chosen)) if t)
+        yield {"type": "delta", "text": lead + "\n\n"}
+        arguments: Dict[str, Any] = {"subject": subject, "question": question}
+        if earlier:
+            arguments.update(earlier_question=earlier[-1][0], earlier_answer=truncate(earlier[-1][1], 4000))
+        yield {"type": "tool_start", "tool": "ask_specialist", "input": {"subject": subject, "question": question}}
+        started = time.perf_counter()
+        self.set_state(JarvisState.WORKING, f"thinking with {chosen.label}")
+        task = asyncio.ensure_future(self.registry.dispatch("ask_specialist", arguments,
+                                                            conversation_id=conversation_id))
+        try:
+            while True:
+                try:
+                    result = await asyncio.wait_for(asyncio.shield(task), timeout=5.0)
+                    break
+                except asyncio.TimeoutError:
+                    # Real progress, not a spinner: how long it has been thinking.
+                    self.set_state(JarvisState.WORKING, f"thinking with {chosen.label} · "
+                                                        f"{int(time.perf_counter() - started)} s")
+        except asyncio.CancelledError:
+            task.cancel()
+            raise
+        data = result.data if isinstance(result.data, dict) else {}
+        answer = str(data.get("answer") or "") if result.ok else ""
+        yield {"type": "tool_end", "tool": "ask_specialist", "ok": bool(answer),
+               "summary": truncate(f"{data.get('model', chosen.model)} answered in {data.get('seconds', 0)} s"
+                                   if answer else (result.message or "no answer"), 200),
+               "duration_ms": round((time.perf_counter() - started) * 1000, 1)}
+        if not answer:
+            logger.warning("%s couldn't answer -- the main model will: %s", chosen.label, result.message)
+            why = result.message or f"{chosen.label[0].upper()}{chosen.label[1:]} gave no answer"
+            note = f"({truncate(why, 200).rstrip('.')}. So this one's from me.)"
+            outcome["note"] = f"{lead}\n\n{note}"
+            self.set_state(JarvisState.THINKING)
+            yield {"type": "delta", "text": note + "\n\n"}
+            return
+        if urgent and answer.startswith(urgent):
+            answer = answer[len(urgent):].lstrip()      # shown first already
+        text = f"{lead}\n\n{answer}"
+        await self._save_message(conversation_id, "assistant", text, [{"type": "text", "text": text}],
+                                 str(data.get("model") or chosen.model))
+        bus.publish(Events.MESSAGE, {"conversation_id": conversation_id, "role": "assistant", "text": text,
+                                     "source": source}, source="ai")
+        self._specialist_last[conversation_id or ""] = (subject, question, answer, time.monotonic())
+        self.set_state(JarvisState.IDLE)
+        outcome["answered"] = True
+        yield {"type": "delta", "text": answer}
+        yield {"type": "final", "text": text, "conversation_id": conversation_id, "photos": [], "links": []}
 
     async def _last_lookup(self, conversation_id: str) -> str:
         """The question the previous turn looked up, if it looked one up."""
@@ -1785,9 +2118,97 @@ class Orchestrator:
                     done = await self._run_meant(meant, focus, reworded, conversation_id)
         return done
 
+    async def _plain_directions(self, plain: str, conversation_id: Optional[str]) -> Optional[str]:
+        """"Directions to X", "navigate to X", "stop navigation", and the answer
+        to "where are you starting from?" (ai/tools/directions_tools.py)."""
+        from .tools.directions_tools import directions_said
+
+        if self.registry is None or self.registry.get("get_directions") is None:
+            return None
+        found = await directions_said(plain, conversation_id, lambda: self._last_reply(conversation_id),
+                                      self.registry.context.get("directions"))
+        if found is None:
+            return None
+        result = await self.registry.dispatch(found[0], found[1], conversation_id=conversation_id)
+        return result.message or ("Done." if result.ok else "That couldn't be done.")
+
+    async def _plain_security(self, plain: str, conversation_id: Optional[str]) -> Optional[str]:
+        """"Lock down", "unlock", "security status": first, and never through the
+        model -- stopping JARVIS must not depend on JARVIS understanding it."""
+        from .tools.remote_tools import remote_said
+        from .tools.security_tools import security_said
+
+        found = security_said(plain) or remote_said(plain, self.registry.context.get("remote") if self.registry else None)
+        if found is None or self.registry is None or self.registry.get(found[0]) is None:
+            return None
+        result = await self.registry.dispatch(found[0], found[1], conversation_id=conversation_id)
+        return result.message or ("Done." if result.ok else "That couldn't be done.")
+
+    async def _plain_memory(self, plain: str, conversation_id: Optional[str]) -> Optional[str]:
+        """"Put it back" right after a memory was updated, and the answer to the evening's
+        "I picked up 3 things — are these right?" ("those are right", "2 is wrong").
+
+        Only when it is clearly that: "put it back" just after the update note (or naming
+        the memory), and an answer said straight after the question was put."""
+        memory = self.memory
+        if memory is None or self.registry is None or not hasattr(memory, "awaiting_answer") or len(plain) > 200:
+            return None
+        from . import memory_care
+
+        if memory_care.put_back_said(plain):
+            named = re.search(r"\b(?:memory|old\s+one)\b", plain, re.I)
+            if not named and not (await self._last_reply(conversation_id)).startswith("📝 Updated what I remember"):
+                return None
+            if self.registry.get("restore_memory") is None:
+                return None
+            result = await self.registry.dispatch("restore_memory", {}, conversation_id=conversation_id)
+            return result.message or ("Done." if result.ok else "That couldn't be put back.")
+
+        try:
+            batch = await memory.awaiting_answer()
+        except Exception:
+            return None
+        answer = memory_care.batch_answer(plain, len(batch)) if batch else None
+        if answer is None or self.registry.get("confirm_memories") is None:
+            return None
+        if not await self._just_asked(batch, conversation_id, plain):
+            return None
+        right, wrong = answer
+        result = await self.registry.dispatch("confirm_memories", {"right": sorted(right), "wrong": sorted(wrong)},
+                                              conversation_id=conversation_id)
+        return result.message or ("Done." if result.ok else "That couldn't be saved.")
+
+    async def _last_reply(self, conversation_id: Optional[str]) -> str:
+        if not conversation_id:
+            return ""
+        row = await self.db.fetch_one(
+            "SELECT text FROM messages WHERE conversation_id = ? AND role = 'assistant' AND text != ''"
+            " ORDER BY created_at DESC LIMIT 1", (conversation_id,))
+        return str((row or {}).get("text") or "")
+
+    async def _just_asked(self, batch: List[Dict[str, Any]], conversation_id: Optional[str], plain: str) -> bool:
+        """Is this the answer to the batch -- said right after it, or saying what it's about?"""
+        if re.search(r"\b(?:picked\s+up|remember\w*|memor\w+|assum\w+|about\s+me)\b", plain, re.I):
+            return True
+        if "🤔 I picked up" in await self._last_reply(conversation_id):
+            return True
+        asked = max(str(m.get("asked_at") or "") for m in batch)
+        since = await self.db.fetch_value(
+            "SELECT COUNT(*) FROM messages WHERE role = 'user' AND text != '' AND created_at > ?", (asked,), default=0)
+        return int(since or 0) <= 1         # only this message since the question went out
+
     async def _plain_chain(self, plain: str, conversation_id: Optional[str]) -> Optional[str]:
         """Everything said one of the ways JARVIS knows, done without the model."""
-        done = self._plain_help(plain)
+        done = await self._plain_security(plain, conversation_id)
+        if done is None:
+            done = await self._plain_directions(plain, conversation_id)
+        if done is None:
+            # "What's 347 × 29?": worked out exactly, at once -- no model guesses a sum.
+            done = specialists.plain_sum(plain)
+        if done is None:
+            done = await self._plain_memory(plain, conversation_id)
+        if done is None:
+            done = self._plain_help(plain)
         if done is None:
             done = await self._plain_workout(plain, conversation_id)
         if done is None:
@@ -1799,11 +2220,15 @@ class Orchestrator:
         if done is None:
             done = await self._plain_assist(plain, conversation_id)
         if done is None:
+            done = await self._plain_agents(plain, conversation_id)
+        if done is None:
             done = await self._plain_research(plain, conversation_id)
         if done is None:
             done = await self._plain_discord(plain, conversation_id)
         if done is None:
             done = await self._plain_checklist(plain, conversation_id)
+        if done is None:
+            done = await self._plain_dev(plain, conversation_id)
         if done is None:
             done = await self._plain_project(plain, conversation_id)
         return done
@@ -1826,8 +2251,15 @@ class Orchestrator:
         async def ask(prompt: str, system: str) -> str:
             return await self.ask(prompt, system, purpose="conversation", max_tokens=100, temperature=0.0)
 
+        learned: List[Tuple[str, str]] = []
+        lessons = getattr(self, "lessons", None)
+        if lessons is not None:
+            try:
+                learned = await lessons.examples()
+            except Exception:
+                logger.debug("learned examples unavailable", exc_info=True)
         try:
-            found = await asyncio.wait_for(understand(ask, self.registry, plain), 30)
+            found = await asyncio.wait_for(understand(ask, self.registry, plain, learned=learned), 30)
         except Exception as exc:
             logger.info("couldn't work out which command %r means: %s", plain[:80], exc)
             return None
@@ -1947,6 +2379,29 @@ class Orchestrator:
         _keep_extras(self, conversation_id, result)
         return result.message or ("Done." if result.ok else "That couldn't be done.")
 
+    async def _plain_dev(self, message: str, conversation_id: Optional[str] = None) -> Optional[str]:
+        """Snapshots, going back, fixing, packaging, iPhone builds and publishing, said plainly.
+
+        Before this, "make my snake game an exe" reached _plain_project and started a whole new
+        Claude Code build of a snake game."""
+        from .tools.dev_tools import dev_said, find_project
+
+        found = dev_said(message)
+        if found is None or self.registry is None or self.registry.get(found[0]) is None:
+            return None
+        tool, arguments = found
+        if tool == "snapshot_project" and _OWN_DATA.fullmatch((arguments.get("project") or "").strip())                 and self.registry.get("backup_jarvis") is not None:
+            # "Back up JARVIS" / "back up your data": JARVIS's own database (2.0 stage 11).
+            tool, arguments = "backup_jarvis", {}
+        elif tool == "snapshot_project":
+            # "Back up my data" isn't a project snapshot: only a project JARVIS knows is.
+            folder, _ = await find_project(self.registry.context, arguments.get("project", ""))
+            if folder is None:
+                return None
+        result = await self.registry.dispatch(tool, arguments, conversation_id=conversation_id)
+        _keep_extras(self, conversation_id, result)
+        return result.message or ("Done." if result.ok else "That couldn't be done.")
+
     async def _plain_project(self, message: str, conversation_id: Optional[str] = None) -> Optional[str]:
         """"Build me a habit tracker app": a project for Claude Code, started at once.
 
@@ -1990,6 +2445,26 @@ class Orchestrator:
         result = await self.registry.dispatch(tool, arguments, conversation_id=conversation_id)
         _keep_extras(self, conversation_id, result)
         return result.message or ("Done." if result.ok else "That couldn't be done.")
+
+    async def _plain_agents(self, message: str, conversation_id: Optional[str] = None) -> Optional[str]:
+        """"Get my agents to ...", "have the research agent ...": straight to them.
+
+        Left to the model, "get my agents to find what's using my memory" was
+        taken for "run diagnostics", and no agent ever saw it."""
+        from .steps import agent_job
+
+        if self.registry is None or self.registry.get("team_task") is None:
+            return None
+        found = agent_job(message)
+        if found is None:
+            return None
+        agent, job = found
+        if agent == "team":
+            result = await self.registry.dispatch("team_task", {"objective": job}, conversation_id=conversation_id)
+        else:
+            result = await self.registry.dispatch("run_agent", {"objective": job, "agent": agent},
+                                                  conversation_id=conversation_id)
+        return result.message or ("On it." if result.ok else "The agents couldn't be started.")
 
     async def _plain_research(self, message: str, conversation_id: Optional[str] = None) -> Optional[str]:
         """"Research X", "look into X": the 15-20 minute research, started at once.
@@ -2123,15 +2598,33 @@ class Orchestrator:
         except Exception:
             logger.debug("could not schedule a summary", exc_info=True)
 
-    def _learn_later(self, user_text: str, reply_text: str) -> None:
+    async def say_later(self, conversation_id: str, text: str, source: str = "jarvis") -> None:
+        """A message from JARVIS after the reply -- agents finishing, say -- in that conversation."""
+        if not conversation_id or not text:
+            return
+        await self._save_message(conversation_id, "assistant", text, [{"type": "text", "text": text}])
+        bus.publish(Events.MESSAGE, {"conversation_id": conversation_id, "role": "assistant",
+                                     "text": text, "late": True}, source=source)
+
+    def _learn_later(self, user_text: str, reply_text: str, conversation_id: Optional[str] = None) -> None:
         if self.memory is None:
             return
         try:
             from .learning import FactLearner
 
             if getattr(self, "_learner", None) is None:
-                self._learner = FactLearner(self.memory, self, self.settings_store)
-            task = asyncio.create_task(self._learner.learn(user_text, reply_text))
+                self._learner = FactLearner(self.memory, self, self.settings_store,
+                                            timeline=getattr(self, "life_events", None))
+
+            async def tell(note: str) -> None:
+                # "📝 Updated what I remember: …" -- one line, after the reply, in the same conversation.
+                if not conversation_id:
+                    return
+                await self._save_message(conversation_id, "assistant", note, [{"type": "text", "text": note}])
+                bus.publish(Events.MESSAGE, {"conversation_id": conversation_id, "role": "assistant",
+                                             "text": note, "late": True}, source="memory")
+
+            task = asyncio.create_task(self._learner.learn(user_text, reply_text, tell=tell))
             self._background.add(task)
             task.add_done_callback(self._background.discard)
         except Exception:

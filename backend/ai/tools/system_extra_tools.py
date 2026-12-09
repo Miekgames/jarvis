@@ -61,6 +61,33 @@ def system_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     return None
 
 
+async def choose_model(ollama, store, purpose: str, model: str = "") -> Tuple[bool, str, Dict[str, Any]]:
+    """Point a kind of work at an installed model ("" = back to automatic). Used by the
+    use_model tool and by the Models screen, so both behave the same.
+    Returns (ok, what to say, data)."""
+    if purpose not in PURPOSES:
+        return False, f"Which kind of work: {', '.join(PURPOSES)}?", {}
+    if model:
+        installed = await ollama.models()
+        match = next((m for m in installed if m == model or m == f"{model}:latest" or m.split(":")[0] == model), None)
+        if match is None:
+            return False, (f"{model} isn't installed. You have: {', '.join(sorted(installed))}. "
+                           f"(`ollama pull {model}` would install it.)"), {}
+        model = match
+    ollama.set_override(purpose, model)
+    if store is not None:
+        routing = dict(await store.get("local_routing", {}) or {})
+        if model:
+            routing[purpose] = model
+        else:
+            routing.pop(purpose, None)
+        await store.set("local_routing", routing)
+    if not model:
+        return True, (f"{purpose.capitalize()} goes back to automatic: "
+                      f"{await ollama.resolve_for(purpose)}."), {"purpose": purpose}
+    return True, f"From now on {purpose} uses **{model}**.", {"purpose": purpose, "model": model}
+
+
 def _ollama(ctx):
     orchestrator = ctx.get("orchestrator")
     return getattr(orchestrator, "providers", {}).get("ollama") if orchestrator is not None else None
@@ -119,28 +146,8 @@ def register(registry: ToolRegistry) -> None:
         ollama = _ollama(ctx)
         if ollama is None:
             return fail("Local models (Ollama) aren't set up here.")
-        if purpose not in PURPOSES:
-            return fail(f"Which kind of work: {', '.join(PURPOSES)}?")
-        if model:
-            installed = await ollama.models()
-            match = next((m for m in installed if m == model or m == f"{model}:latest" or m.split(":")[0] == model), None)
-            if match is None:
-                return fail(f"{model} isn't installed. You have: {', '.join(sorted(installed))}. "
-                            f"(`ollama pull {model}` would install it.)")
-            model = match
-        ollama.set_override(purpose, model)
-        store = ctx.get("settings_store")
-        if store is not None:
-            routing = dict(await store.get("local_routing", {}) or {})
-            if model:
-                routing[purpose] = model
-            else:
-                routing.pop(purpose, None)
-            await store.set("local_routing", routing)
-        if not model:
-            return ok({"purpose": purpose}, f"{purpose.capitalize()} goes back to automatic: "
-                                            f"{await ollama.resolve_for(purpose)}.")
-        return ok({"purpose": purpose, "model": model}, f"From now on {purpose} uses **{model}**.")
+        done, message, data = await choose_model(ollama, ctx.get("settings_store"), purpose, model)
+        return ok(data, message) if done else fail(message)
 
     @registry.add(
         "phone_https",

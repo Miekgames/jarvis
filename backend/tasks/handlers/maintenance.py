@@ -145,6 +145,15 @@ async def backup_handler(ctx: TaskContext) -> Dict[str, Any]:
     db = services["db"]
     settings = services["settings"]
 
+    # 2.0 stage 11: backups go where the daily ones go (another drive), checked, 14 kept.
+    reliability = services.get("reliability")
+    if reliability is not None:
+        await ctx.progress(0.2, "Copying and checking the database")
+        result = await reliability.backup_now(note=ctx.params.get("note", ""))
+        await ctx.progress(1.0, "Done")
+        return {"path": result["path"], "size_bytes": result["size"], "verified": result["verified"],
+                "pruned": result["pruned"]}
+
     await ctx.progress(0.1, "Preparing")
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     destination = Path(settings.BACKUP_DIR) / f"jarvis_backup_{stamp}.db"

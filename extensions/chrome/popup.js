@@ -9,13 +9,12 @@ async function show() {
   $("ask").hidden = paired;
   if (!paired && got.asking) {
     $("state").innerHTML = '<span class="ok">Asked JARVIS to connect.</span> Allow it on the JARVIS screen.';
+  } else if (!paired && got.lastClose === 4401) {
+    $("state").innerHTML = '<span class="bad">JARVIS forgot this browser.</span> Press “Ask JARVIS to connect”, or use a code, to pair it again.';
   } else if (!paired) {
     $("state").innerHTML = '<span class="bad">Not connected.</span> Press “Ask JARVIS to connect”, or use a code.';
   } else if (got.connected) {
     $("state").innerHTML = '<span class="ok">Connected to JARVIS.</span>';
-  } else if (got.lastClose === 4401) {
-    $("state").innerHTML = '<span class="bad">JARVIS doesn\'t know this extension any more.</span> Pair it again.';
-    $("pairing").hidden = false;
   } else {
     $("state").innerHTML = '<span class="bad">Paired, but JARVIS isn\'t reachable.</span> Is it running?';
   }
@@ -29,7 +28,7 @@ $("pair").addEventListener("click", async () => {
     const response = await fetch(address + "/api/extension/pair", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ code, name: "Chrome" }),
+      body: JSON.stringify({ code, name: /Edg\//.test(navigator.userAgent) ? "Edge" : "Chrome" }),
     });
     const body = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(body.detail || "Pairing failed.");

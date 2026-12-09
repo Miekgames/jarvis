@@ -38,10 +38,13 @@ const GROUPS: Group[] = [
   {
     title: 'Now',
     entries: [
+      { key: 'command', label: 'Command Center', say: 'open command center' },
       { key: 'brain', label: 'Second brain', say: 'what’s on my plate?' },
       { key: 'tasks', label: 'Tasks', say: 'what’s running?' },
       { key: 'email', label: 'Email', say: 'any new emails?' },
       { key: 'discord', label: 'Discord', say: 'pair Discord' },
+      { key: 'remote', label: 'Remote control', say: 'authorize my phone' },
+      { key: 'devices', label: 'Devices', say: 'open Devices' },
       { key: 'assist', label: 'Assistant', say: 'watch my screen' },
       { key: 'away', label: 'While away', say: 'while I’m away for an hour, build me a habit tracker' },
       { key: 'agents', label: 'Agents', say: 'what are the agents doing?' },
@@ -53,6 +56,7 @@ const GROUPS: Group[] = [
     entries: [
       { key: 'research', label: 'Research', say: 'research the best budget headphones' },
       { key: 'workshop', label: 'Workshop', say: 'make me a wallpaper pack of mountains' },
+      { key: 'apps', label: 'Your apps', say: 'make my snake game an exe' },
       { key: 'developer', label: 'Developer', say: 'what’s changed in my code?' },
       { key: 'selfedit', label: 'Self-edit', say: 'show me how your reminders code works' },
       { key: 'skills', label: 'Skills', say: 'what skills do you have?' },
@@ -61,6 +65,7 @@ const GROUPS: Group[] = [
   {
     title: 'Remember',
     entries: [
+      { key: 'you', label: 'You', say: 'what have you learned about me?' },
       { key: 'memory', label: 'Memory', say: 'what do you remember about me?' },
       { key: 'documents', label: 'Documents', say: 'search my documents for the warranty' },
       { key: 'history', label: 'History', say: 'open History' },
@@ -77,6 +82,7 @@ const GROUPS: Group[] = [
       { key: 'calendar', label: 'Calendar', say: 'what’s on my calendar today?' },
       { key: 'goals', label: 'Goals', say: 'how are my goals going?' },
       { key: 'everyday', label: 'Everyday', say: 'what time is it in Tokyo?' },
+      { key: 'directions', label: 'Directions', say: 'open directions' },
       { key: 'automations', label: 'Automations', say: 'every morning at 8 tell me the weather' },
     ],
   },
@@ -84,6 +90,8 @@ const GROUPS: Group[] = [
     title: 'System',
     entries: [
       { key: 'system', label: 'System', say: 'how’s my PC doing?' },
+      { key: 'security', label: 'Security', say: 'open Security' },
+      { key: 'models', label: 'AI and models', say: 'which models do you use?' },
       { key: 'integrations', label: 'Integrations', say: 'open Integrations' },
       { key: 'plugins', label: 'Plug-ins', say: 'open Plug-ins' },
       { key: 'settings', label: 'Settings', say: 'make your answers shorter' },

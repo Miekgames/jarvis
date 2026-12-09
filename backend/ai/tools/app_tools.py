@@ -76,9 +76,11 @@ async def ask_owner(ctx, tool: str, summary: str, risk: str = Risk.HIGH) -> bool
     confirmations = ctx.get("confirmations")
     if confirmations is None:
         return False
+    from .registry import _request_source
+
     return await confirmations.request(tool=tool, summary=summary, risk=risk,
                                        conversation_id=ctx.get("conversation_id"),
-                                       task_id=ctx.get("task_id"))
+                                       task_id=ctx.get("task_id"), source=_request_source())
 
 
 async def _record(ctx, event: str, subject: str, detail: Dict[str, Any]) -> None:

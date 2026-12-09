@@ -270,35 +270,90 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "control_automation",
-        "Enable, disable, run or delete an automation.",
+        "Enable, disable, run, stop (while it's running), test (a dry run that does nothing) or delete "
+        "an automation. `automation` is its id or its name.",
         {"type": "object", "properties": {
-            "automation_id": {"type": "string"},
-            "action": {"type": "string", "enum": ["enable", "disable", "run", "delete"]},
-        }, "required": ["automation_id", "action"]},
+            "automation": {"type": "string", "description": "The automation's id or (part of) its name"},
+            "action": {"type": "string", "enum": ["enable", "disable", "run", "stop", "test", "delete"]},
+        }, "required": ["automation", "action"]},
         permission="automation.manage",
         risk=Risk.MEDIUM,
-        risk_for=lambda ctx, a: Risk.HIGH if a.get("action") == "delete" else None,
-        confirm_summary=lambda a: f"{a.get('action', '').capitalize()} automation {a.get('automation_id')}?",
+        risk_for=lambda ctx, a: (Risk.HIGH if a.get("action") == "delete"
+                                 else Risk.LOW if a.get("action") in ("stop", "test", "disable") else None),
+        confirm_summary=lambda a: f"{a.get('action', '').capitalize()} the automation “{a.get('automation')}”?",
         category="automation",
     )
-    async def control_automation(ctx, automation_id: str, action: str):
+    async def control_automation(ctx, automation: str = "", action: str = "", automation_id: str = ""):
         engine = ctx.get("automations")
-        try:
-            if action == "enable":
-                record = await engine.update(automation_id, enabled=True)
-                return ok({"enabled": True}, f"'{record['name']}' enabled.")
-            if action == "disable":
-                record = await engine.update(automation_id, enabled=False)
-                return ok({"enabled": False}, f"'{record['name']}' disabled.")
-            if action == "run":
-                result = await engine.run_manually(automation_id)
-                return ok(result, f"Automation ran: {result['status']}.")
-            if action == "delete":
-                deleted = await engine.delete(automation_id)
-                return ok({"deleted": deleted}, "Automation deleted." if deleted else "No such automation.")
-        except KeyError:
-            return fail(f"No automation with id '{automation_id}'.")
+        record = await _find_automation(engine, automation or automation_id)
+        running = engine.live()
+        if record is None and action == "stop" and len(running) == 1:
+            record = await engine.get(running[0]["automation_id"])      # "stop that automation"
+        if record is None:
+            if action == "stop" and len(running) > 1:
+                return fail("More than one automation is running: "
+                            + ", ".join(f"“{r['name']}”" for r in running) + ". Which one?")
+            return fail(f"I don't have an automation called “{automation or automation_id}”.")
+        name = record["name"]
+        if action == "enable":
+            await engine.update(record["id"], enabled=True)
+            return ok({"enabled": True}, f"“{name}” is on.")
+        if action == "disable":
+            await engine.update(record["id"], enabled=False)
+            return ok({"enabled": False}, f"“{name}” is off.")
+        if action == "stop":
+            stopped = engine.stop_automation(record["id"])
+            return ok({"stopped": stopped}, f"Stopped “{name}”." if stopped else f"“{name}” isn't running.")
+        if action == "test":
+            report = await engine.test(record)
+            return ok(report, _test_words(name, report))
+        if action == "run":
+            result = await engine.run_manually(record["id"], wait=60)
+            if result["status"] == "running":
+                return ok(result, f"“{name}” is running; it's waiting on a step (maybe your OK). "
+                                  "You can watch or stop it in Automations.")
+            return ok(result, f"“{name}” {_RAN.get(result['status'], result['status'])}.")
+        if action == "delete":
+            deleted = await engine.delete(record["id"])
+            return ok({"deleted": deleted}, f"Deleted “{name}”." if deleted else "It was already gone.")
         return fail(f"Unknown action '{action}'.")
+
+    @registry.add(
+        "automation_history",
+        "What an automation did when it last ran, step by step (what each step did, which way each "
+        "If went, what failed and why, whether it was stopped or not approved), and which automations "
+        "are running right now. Use for 'why didn't my automation work', 'what did X do', 'is anything running'.",
+        {"type": "object", "properties": {
+            "automation": {"type": "string", "description": "Its id or name; empty for what's running now"},
+            "runs": {"type": "integer", "description": "How many recent runs (default 3)"},
+        }},
+        permission="automation.manage",
+        category="automation",
+    )
+    async def automation_history(ctx, automation: str = "", runs: int = 3):
+        engine = ctx.get("automations")
+        running = engine.live()
+        if not automation:
+            if not running:
+                return ok({"running": []}, "No automation is running right now.")
+            return ok({"running": running}, "Running now: " + "; ".join(
+                f"“{r['name']}” ({r.get('step') or 'starting'})" for r in running))
+        record = await _find_automation(engine, automation)
+        if record is None:
+            return fail(f"I don't have an automation called “{automation}”.")
+        history = await engine.runs(record["id"], limit=max(1, min(int(runs or 3), 10)))
+        if not history:
+            return ok({"runs": []}, f"“{record['name']}” hasn't run yet.")
+        lines = []
+        for run in history:
+            detail = run.get("detail") or {}
+            head = f"{run['ts'][:16].replace('T', ' ')} UTC: {_RAN.get(run['status'], run['status'])}"
+            if detail.get("reason"):
+                head += f" ({detail['reason']})"
+            steps = _trace(detail.get("results") or [])
+            lines.append(head + ("\n" + "\n".join(steps) if steps else ""))
+        return ok({"runs": history, "running": [r for r in running if r["automation_id"] == record["id"]]},
+                  f"“{record['name']}”:\n" + "\n\n".join(lines))
 
     # ==================================================================
     # memory
@@ -313,16 +368,57 @@ def register(registry: ToolRegistry) -> None:
                          "enum": ["preference", "project", "person", "command", "fact", "routine", "general"]},
             "key": {"type": "string", "description": "Optional short key; reusing one updates that memory"},
             "importance": {"type": "integer", "description": "1-5"},
+            "lasts": {"type": "string",
+                      "description": "Only for something true for a while ('I'm in Paris this week'): how long -- "
+                                     "today, tomorrow, this week, next week, this month, or until YYYY-MM-DD. "
+                                     "Empty for lasting facts."},
         }, "required": ["value"]},
         permission="memory.write",
         category="memory",
     )
-    async def remember(ctx, value: str, category: str = "general", key: str = "", importance: int = 3):
+    async def remember(ctx, value: str, category: str = "general", key: str = "", importance: int = 3,
+                       lasts: str = ""):
+        from ..learning import repeats
+        from ..memory_care import candidates_for, compare, replaced_note, said_back, until_from
+
+        memory = ctx.get("memory")
+        expires = until_from(lasts) if lasts else None
+        old = None
         try:
-            record = await ctx.get("memory").remember(value, category, key, importance, source="jarvis")
+            if not key and await memory.enabled():
+                # Something that makes an earlier memory untrue ("I moved to Denver") replaces
+                # it -- the old one is kept in history and can be put back. Something already
+                # remembered isn't kept twice; if it was only assumed, the owner just said it.
+                before = await memory.list(limit=500)
+                same = next((r for r in before if repeats(value, r["value"])), None)
+                orchestrator = ctx.get("orchestrator")
+                if same is None and orchestrator is not None:
+                    async def ask(prompt: str) -> str:
+                        return await orchestrator.ask(prompt, system="", purpose="fast", max_tokens=8,
+                                                      temperature=0.0)
+
+                    pool = [r for r in before if bool(r.get("expires_at")) == bool(expires)]
+                    found, said_again = await compare(ask, {"value": value, "category": category},
+                                                      candidates_for({"value": value, "category": category}, pool))
+                    same, old = (found, None) if said_again else (None, found)
+                if same is not None and not expires:
+                    if not same.get("confirmed", True):
+                        await memory.confirm([same["id"]])
+                    return ok({"id": same["id"], "category": same["category"], "replaced": "", "until": ""},
+                              f"I already had that: {said_back(same['value'])}.")
+            record = await memory.remember(value, category, key, importance, source="jarvis", expires_at=expires)
         except PermissionError as exc:
             return fail(str(exc))
-        return ok({"id": record["id"], "category": record["category"]}, "Noted.")
+        old = record.get("replaced") or old
+        if old is not None and not record.get("replaced"):
+            await memory.replace(old["id"], record["id"])
+        message = "Noted."
+        if expires:
+            message = f"Noted, until {parse_iso(expires).astimezone().strftime('%a %d %b')}."
+        if old:
+            message += " " + replaced_note(old, record)
+        return ok({"id": record["id"], "category": record["category"], "replaced": (old or {}).get("id", ""),
+                   "until": expires or ""}, message)
 
     @registry.add(
         "recall",
@@ -497,3 +593,50 @@ def _parse_when(text: str) -> Optional[datetime]:
         return now.replace(hour=20, minute=0, second=0, microsecond=0)
 
     return None
+
+
+_RAN = {"fired": "ran", "partial": "ran, but some steps failed", "failed": "failed", "stopped": "was stopped",
+        "not_approved": "stopped because it wasn't approved", "skipped": "was skipped (its conditions weren't met)"}
+_MARK = {"ok": "✓", "error": "✗", "stopped": "■", "dry": "·"}
+
+
+async def _find_automation(engine, wanted: str) -> Optional[Dict[str, Any]]:
+    """By id, then by name (exact, then the only one containing the words)."""
+    wanted = (wanted or "").strip()
+    if not wanted:
+        return None
+    record = await engine.get(wanted)
+    if record:
+        return record
+    everything = await engine.list()
+    low = wanted.lower().removesuffix(" automation").strip() if hasattr(str, "removesuffix") else wanted.lower()
+    exact = [a for a in everything if a["name"].lower() == low]
+    if exact:
+        return exact[0]
+    partial = [a for a in everything if low in a["name"].lower()]
+    return partial[0] if len(partial) == 1 else None
+
+
+def _trace(results: List[Dict[str, Any]], depth: int = 0) -> List[str]:
+    lines = []
+    for result in results:
+        mark = _MARK.get(result.get("status", ""), "?")
+        text = result.get("says") or result.get("kind", "?")
+        if result.get("kind") == "if":
+            text = f"{text} → went the “{'if' if result.get('branch') == 'then' else 'otherwise'}” way"
+        if result.get("status") in ("error", "stopped") and result.get("message"):
+            text += f" — {result['message']}"
+        lines.append(f"{'  ' * depth}{mark} {text}")
+        if isinstance(result.get("results"), list):
+            lines.extend(_trace(result["results"], depth + 1))
+    return lines
+
+
+def _test_words(name: str, report: Dict[str, Any]) -> str:
+    lines = [f"Test run of “{name}” (nothing was done): {report['when']}."]
+    if report["conditions"]:
+        lines.append(("Its conditions are met right now: " if report["conditions_met"]
+                      else "Its conditions are NOT met right now, so it wouldn't run: ")
+                     + "; ".join(f"{c['says']} ({'yes' if c['met'] else 'no'})" for c in report["conditions"]))
+    lines.extend(_trace(report["results"]))
+    return "\n".join(lines)

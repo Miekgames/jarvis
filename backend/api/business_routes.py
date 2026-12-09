@@ -15,6 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
+from .device_guard import device_may
 from ..container import container
 from ..core.events import bus
 from .deps import current_user
@@ -69,7 +70,7 @@ class BuildRequest(PlanRequest):
     overwrite: bool = False
 
 
-@router.post("/business/build", tags=["business"])
+@router.post("/business/build", tags=["business"], dependencies=[device_may("coding")])
 async def build(payload: BuildRequest,
                 user: Dict[str, Any] = Depends(current_user)):
     """Start a build and return at once.

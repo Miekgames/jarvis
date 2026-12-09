@@ -1805,6 +1805,10 @@ a { color: var(--accent); }
 }
 .palette__row--on { background: var(--accent-faint); color: var(--ink); }
 .palette__label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.palette__detail {
+  display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--ink-ghost); font-size: 0.72rem; margin-top: 0.1rem;
+}
 .palette__hit { background: none; color: var(--accent); font-weight: 600; }
 .palette__group {
   flex: none;
@@ -2462,6 +2466,18 @@ a { color: var(--accent); }
   margin-left: 0.6rem;
   letter-spacing: 0.06em;
   opacity: 0.75;
+}
+
+/* Said on Discord, in the same conversation: a small quiet tag beside the name. */
+.utterance__via {
+  margin-left: 0.6rem;
+  padding: 0 0.35rem;
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.18));
+  border-radius: 3px;
+  font-size: 0.62rem;
+  letter-spacing: 0.06em;
+  text-transform: none;
+  color: var(--ink-faint);
 }
 
 /* While away is working: the mark breathes, so "busy" is visible from across
@@ -3172,3 +3188,123 @@ a { color: var(--accent); }
 .goal__fill { height: 100%; border-radius: 3px; background: var(--accent); box-shadow: 0 0 10px var(--accent-soft); }
 .goal__now { position: absolute; top: -3px; width: 2px; height: 12px; background: var(--ink-soft); opacity: 0.7; }
 .goal__step { display: flex; gap: 0.5rem; align-items: center; font-size: 0.76rem; color: var(--ink-soft); }
+
+/* ---- remote control of the PC ---------------------------------------- */
+.remote { display: flex; flex-direction: column; gap: 0.4rem; }
+.remote__row { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; margin: 0.4rem 0; }
+.remote__input { flex: 1; min-width: 0; padding: 0.55rem 0.75rem; border-radius: 10px; background: rgba(10, 18, 30, 0.72);
+  border: 1px solid var(--surface-line); color: var(--ink); font-size: 0.88rem; }
+.remote__screen { width: 100%; border-radius: 10px; border: 1px solid var(--surface-line); margin-top: 0.5rem; display: block; }
+.remote__screen--tap { cursor: crosshair; outline: 2px solid var(--accent-soft); }
+.remote__buttons { display: flex; gap: 0.6rem; margin: 0.4rem 0; }
+.remote__stop { min-width: 7rem; font-weight: 700; }
+.remote__steps { margin: 0.3rem 0 0 1.1rem; font-size: 0.78rem; color: var(--ink-soft); }
+.remote__keys { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.remote__hint { font-size: 0.76rem; color: var(--ink-soft); line-height: 1.5; }
+.remote__problem { font-size: 0.78rem; color: var(--warn); }
+.remote__code { font-size: 0.85rem; color: var(--ink); }
+.remote__toggle { display: flex; gap: 0.35rem; align-items: center; font-size: 0.8rem; color: var(--ink-soft); }
+.remote__devices { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.8rem; }
+.remote__devices li { display: flex; gap: 0.6rem; align-items: center; justify-content: space-between; }
+
+/* ---- Automations (2.0 stage 9): step-list builder, traces, live runs ---- */
+.auto-center .row__actions, .auto-builder .row__actions { flex-wrap: wrap; gap: 0.4rem; }
+.auto-builder { display: flex; flex-direction: column; gap: 0.7rem; }
+.auto-name { max-width: none; width: 100%; }
+.auto-card { border: 1px solid var(--surface-line); border-radius: 10px; padding: 0.6rem 0.7rem; }
+.auto-card__title { font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); margin-bottom: 0.45rem; }
+.auto-when, .auto-conds, .auto-steps { display: flex; flex-direction: column; gap: 0.45rem; }
+.auto-inline { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; font-size: 0.82rem; color: var(--ink-soft); }
+.auto-cond { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.auto-time { width: 7.2rem; min-width: 0; color-scheme: dark; }
+.auto-num { width: 4.6rem; min-width: 0; }
+.auto-step { border: 1px solid var(--surface-line); border-left: 3px solid var(--accent-soft); border-radius: 8px; padding: 0.45rem 0.55rem; }
+.auto-step--approve { border-left-color: var(--warn); }
+.auto-step--if { border-left-color: var(--secondary); }
+.auto-step__head { display: flex; align-items: center; gap: 0.45rem; margin-bottom: 0.35rem; }
+.auto-step__n { font-family: var(--mono); font-size: 0.7rem; color: var(--ink-ghost); }
+.auto-step__label { font-size: 0.82rem; color: var(--ink); flex: 1; }
+.auto-step__tools { display: inline-flex; gap: 0.2rem; }
+.auto-step__body { display: flex; flex-direction: column; gap: 0.4rem; }
+.auto-step__body .text-input { max-width: none; width: 100%; min-width: 0; }
+.auto-inline .text-input { width: auto; }
+.auto-branch { margin-left: 0.4rem; padding-left: 0.6rem; border-left: 1px dashed var(--surface-line); }
+.auto-branch__label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--ink-ghost); margin: 0.2rem 0; }
+.auto-summary { font-size: 0.8rem; color: var(--ink-soft); }
+.auto-error { color: var(--danger); font-size: 0.8rem; }
+.auto-note { color: var(--ok); font-size: 0.8rem; }
+.auto-box { border: 1px solid var(--surface-line); border-radius: 8px; padding: 0.5rem 0.6rem; margin-top: 0.5rem; }
+.auto-box__title { font-size: 0.75rem; color: var(--accent); margin-bottom: 0.3rem; }
+.auto-trace { list-style: none; margin: 0.25rem 0; font-size: 0.78rem; }
+.auto-trace__item { margin: 0.15rem 0; color: var(--ink-soft); }
+.auto-trace__item--error > span, .auto-trace__why { color: var(--danger); }
+.auto-trace__item--stopped > span { color: var(--warn); }
+.auto-trace__item--ok > span { color: var(--ok); }
+.auto-trace__why { font-size: 0.74rem; margin-left: 1rem; }
+.auto-list { margin: 0.3rem 0 0.3rem 1.1rem; font-size: 0.78rem; color: var(--ink-soft); }
+.auto-warn { list-style: none; font-size: 0.78rem; color: var(--warn); margin: 0.3rem 0; }
+.auto-run summary { cursor: pointer; font-size: 0.8rem; color: var(--ink-soft); }
+.auto-running { border-left: 3px solid var(--ok); }
+
+/* -- the You page and the twin's quiet card (2.0 stage 10) ----------------- */
+.you-page { display: flex; flex-direction: column; gap: 0.6rem; }
+.you-source__head { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; }
+.you-item { display: flex; flex-direction: column; gap: 0.3rem; }
+.you-item__label { font-size: 0.66rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent-soft); }
+.you-item__text { font-size: 0.86rem; color: var(--ink); line-height: 1.45; }
+.you-item__input { flex: 1; min-width: 0; }
+.you-question__ask { font-size: 0.82rem; color: var(--accent); }
+.you-confirm { display: flex; flex-direction: column; gap: 0.4rem; padding: 0.5rem 0.6rem; margin: 0.4rem 0;
+  border: 1px solid var(--warn); border-radius: 8px; font-size: 0.8rem; color: var(--ink-soft); }
+.you-page .row__actions { flex-wrap: wrap; gap: 0.4rem; }
+/* The You page's "where it came from" lines are sentences: wrap them, and keep them readable. */
+.you-page .row__meta { white-space: normal; overflow-wrap: anywhere; text-transform: none;
+  letter-spacing: 0.02em; font-family: inherit; font-size: 0.74rem; line-height: 1.45; color: var(--ink-faint); }
+
+/* Reliability (2.0 stage 11): long backup paths wrap instead of pushing the panel wide. */
+.reliability__folder { overflow-wrap: anywhere; }
+
+/* The Command Center (2.0): a wider panel with a live tile per part. */
+.panel--wide { width: min(64rem, 94vw); }
+@media (max-width: 860px) { .panel--wide { width: 100vw; } }
+.cc__head { display: flex; justify-content: space-between; gap: 1rem; align-items: baseline; margin-bottom: 0.9rem; }
+.cc__time { white-space: nowrap; }
+.cc__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr)); gap: 0.7rem; }
+.cc__tile {
+  display: flex; flex-direction: column; gap: 0.3rem; text-align: left; cursor: pointer;
+  padding: 0.85rem 0.95rem; min-height: 6.2rem; border-radius: 10px; font: inherit; color: var(--ink);
+  background: rgba(90, 210, 255, 0.04); border: 1px solid var(--surface-line);
+  border-left: 3px solid rgba(120, 220, 160, 0.7);
+  transition: background 160ms ease, border-color 160ms ease;
+}
+.cc__tile:hover, .cc__tile:focus-visible { background: rgba(90, 210, 255, 0.1); border-color: rgba(90, 210, 255, 0.45); }
+.cc__tile--warn { border-left-color: rgba(255, 196, 90, 0.85); }
+.cc__tile--bad { border-left-color: var(--danger); background: rgba(255, 107, 107, 0.07); }
+.cc__tile--unknown { border-left-color: rgba(160, 170, 190, 0.5); }
+.cc__title { font-size: 0.68rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-faint); }
+.cc__value { font-size: 0.95rem; line-height: 1.3; overflow-wrap: anywhere; }
+.cc__detail { font-size: 0.74rem; line-height: 1.4; color: var(--ink-faint); overflow-wrap: anywhere; }
+@media (max-width: 860px) { .cc__grid { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 420px) { .cc__grid { grid-template-columns: 1fr; } .cc__tile { min-height: 0; } }
+.models__pick {
+  max-width: 17rem; min-width: 9rem; font: inherit; font-size: 0.8rem; color: var(--ink); background: rgba(4, 8, 15, 0.9);
+  border: 1px solid var(--surface-line); border-radius: 6px; padding: 0.3rem 0.4rem;
+}
+
+
+/* Browser extension rows and the form details (Assist panel) */
+.extension__row { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: 13px; }
+.extension__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-dim, #6b7f92); flex: none; }
+.extension__dot--on { background: var(--ok, #6fe3a1); }
+.extension__name { font-weight: 600; }
+.extension__state { flex: 1; opacity: .75; }
+.form-details { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px 10px; margin-top: 8px; }
+.form-details__field { display: flex; flex-direction: column; gap: 3px; font-size: 11px; opacity: .95; }
+.form-details__field .text-input { width: 100%; box-sizing: border-box; }
+
+/* Personal assistant (Assist panel): reaching you, important email, packages, clashes */
+.personal__list { list-style: none; margin: 6px 0; padding: 0; font-size: 13px; display: flex; flex-direction: column; gap: 5px; }
+.personal__list li { line-height: 1.35; overflow-wrap: anywhere; }
+.personal__when { opacity: .6; font-variant-numeric: tabular-nums; margin-right: 4px; }
+.personal__meta { opacity: .65; }
+.personal__urgent { border-left: 2px solid var(--warn, #ffcf6b); padding-left: 6px; }

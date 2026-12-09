@@ -31,6 +31,89 @@ _SECRET_FIELDS = re.compile(r"password|passcode|card\s*number|cc-?num|cvv|cvc|se
                             r"social\s+security|iban|routing|account\s*number|one.time|otp", re.I)
 
 
+# Never filled, whatever the owner has saved: passwords, card and bank details, ID numbers.
+_NEVER_FILL = re.compile(r"password|passcode|passwd|\bpin\b|card|\bcc-|cc-?(?:num|exp|csc)|cvv|cvc|csc\b|expir|security\s*code|"
+                         r"ssn|social\s*security|national\s*(?:id|insurance)|\bnin\b|passport|licen[cs]e|tax\s*(?:id|number)|"
+                         r"\btin\b|\bsin\b|iban|routing|sort\s*code|account\s*(?:number|no)|one.time|otp|verification\s*code|"
+                         r"captcha|username|user\s*name|login", re.I)
+
+# What saved detail goes in a field: by its autocomplete name first, then its wording.
+_AUTOCOMPLETE = {"name": "name", "given-name": "first", "family-name": "last", "email": "email", "tel": "phone",
+                 "tel-national": "phone", "street-address": "address", "address-line1": "address",
+                 "address-line2": "address2", "address-level2": "city", "address-level1": "region",
+                 "postal-code": "postcode", "country": "country", "country-name": "country"}
+_WORDED = [
+    ("email", re.compile(r"e-?mail", re.I)),
+    ("phone", re.compile(r"phone|mobile|\btel\b|telephone|\bcell\b", re.I)),
+    ("first", re.compile(r"first|given|fname|forename", re.I)),
+    ("last", re.compile(r"last\s*_?name|surname|family|lname", re.I)),
+    ("address2", re.compile(r"address\s*_?(?:line)?\s*_?2|\bapt\b|apartment|suite|\bunit\b", re.I)),
+    ("postcode", re.compile(r"\bzip|postal|post\s*_?code", re.I)),
+    ("address", re.compile(r"address|street|\baddr", re.I)),
+    ("city", re.compile(r"\bcity|\btown|locality|suburb", re.I)),
+    ("region", re.compile(r"\bstate\b|province|region|county", re.I)),
+    ("country", re.compile(r"country", re.I)),
+    ("name", re.compile(r"(?<![a-z])(?:full\s*_?)?name(?![a-z])", re.I)),
+]
+_NOT_THE_OWNER = re.compile(r"company|business|organi[sz]ation|employer|file|nick|card|domain|pet|maiden|middle|"
+                            r"recipient|friend|gift|guest|child|emergency|contact\s*person|referr", re.I)
+DETAIL_NAMES = {"name": "Name", "email": "Email", "phone": "Phone", "address": "Address", "address2": "Address line 2",
+                "city": "City", "region": "State or region", "postcode": "Postcode or ZIP", "country": "Country"}
+
+
+def field_kind(field: Dict[str, Any]) -> str:
+    """'secret', one of the saved details ('email', 'first', ...), or '' for anything else."""
+    hints = " ".join(str(field.get(k) or "") for k in ("type", "name", "id", "autocomplete", "label"))
+    if (field.get("type") or "") == "password" or _NEVER_FILL.search(hints):
+        return "secret"
+    tokens = str(field.get("autocomplete") or "").split()
+    for token in reversed(tokens):                 # "shipping street-address": the last word says what
+        if token in _AUTOCOMPLETE:
+            return _AUTOCOMPLETE[token]
+    if field.get("type") == "email":
+        return "email"
+    if field.get("type") == "tel":
+        return "phone"
+    if _NOT_THE_OWNER.search(hints):
+        return ""
+    for kind, pattern in _WORDED:
+        if pattern.search(hints):
+            return kind
+    return ""
+
+
+def plan_fill(fields: List[Dict[str, Any]], details: Dict[str, str]) -> Dict[str, Any]:
+    """Which field gets what: {'fill': [{n, label, kind, value}], 'secret': [labels], 'unknown': [labels]}."""
+    name = " ".join((details.get("name") or "").split())
+    values = {**{k: (v or "").strip() for k, v in details.items()},
+              "first": name.split(" ")[0] if name else "",
+              "last": name.split(" ", 1)[1] if " " in name else ""}
+    plan: Dict[str, Any] = {"fill": [], "secret": [], "unknown": [], "already": []}
+    for field in fields:
+        label = field.get("label") or field.get("name") or field.get("type") or "a field"
+        kind = field_kind(field)
+        if kind == "secret":
+            plan["secret"].append(label)
+            continue
+        value = values.get(kind, "") if kind else ""
+        if not value:
+            plan["unknown"].append(label)
+            continue
+        if field.get("filled"):
+            plan["already"].append(label)
+            continue
+        if field.get("options"):
+            choices = [o for o in field["options"] if o.strip().lower() == value.lower()] or \
+                      [o for o in field["options"] if o.strip().lower().startswith(value.lower())]
+            if not choices:
+                plan["unknown"].append(label)
+                continue
+            value = choices[0]
+        plan["fill"].append({"n": field["n"], "label": label, "kind": kind, "value": value,
+                             "form": field.get("form", -1)})
+    return plan
+
+
 def address_of(text: str) -> Optional[str]:
     """'bbc.co.uk', 'https://example.com/x' -> a URL; anything else -> None."""
     text = (text or "").strip().strip("<>\"'")
@@ -68,6 +151,7 @@ class OwnBrowser:
         self._pw = None
         self._context = None
         self._page = None
+        self.last_fill: Optional[Dict[str, Any]] = None     # what was filled, until it's sent
 
     def available(self) -> Dict[str, Any]:
         try:
@@ -249,6 +333,70 @@ class OwnBrowser:
             pass
         return self._view(page)
 
+    def _form(self) -> List[Dict[str, Any]]:
+        """The page's fillable fields, each marked so it can be found again."""
+        if self._context is None:
+            raise RuntimeError("My browser isn't open. Say “open <a website> in your browser”.")
+        page = self._ensure()
+        return page.evaluate("""() => {
+            const visible = el => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el);
+                return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none'; };
+            const label = el => (el.getAttribute('aria-label') || (el.labels && el.labels[0] && el.labels[0].innerText)
+                || el.getAttribute('placeholder') || el.getAttribute('name') || el.id || '').replace(/\\s+/g, ' ').trim();
+            const skip = ['hidden', 'submit', 'button', 'image', 'reset', 'file', 'checkbox', 'radio', 'range', 'color'];
+            const out = [];
+            for (const el of document.querySelectorAll('input, textarea, select')) {
+                const type = (el.tagName === 'SELECT' ? 'select' : (el.type || el.tagName)).toLowerCase();
+                if (skip.includes(type) || !visible(el) || el.disabled || el.readOnly) continue;
+                const n = out.length;
+                el.setAttribute('data-jarvis-field', String(n));
+                out.push({n, type, name: el.name || '', id: el.id || '',
+                          autocomplete: (el.getAttribute('autocomplete') || '').toLowerCase(),
+                          label: label(el).slice(0, 80), filled: type !== 'password' && type !== 'select' && !!el.value,
+                          options: el.tagName === 'SELECT' ? [...el.options].slice(0, 300).map(o => o.text.trim()) : [],
+                          form: el.form ? [...document.forms].indexOf(el.form) : -1});
+                if (out.length >= 60) break;
+            }
+            return out;
+        }""")
+
+    def _fill(self, plan: List[Dict[str, Any]]) -> Dict[str, Any]:
+        page = self._ensure()
+        for item in plan:
+            element = page.locator(f"[data-jarvis-field='{int(item['n'])}']").first
+            # Checked again as it's filled: the page may have changed since it was read.
+            seen = element.evaluate("""el => ({type: (el.tagName === 'SELECT' ? 'select' : (el.type || '')).toLowerCase(),
+                name: el.name || '', id: el.id || '', autocomplete: (el.getAttribute('autocomplete') || '').toLowerCase(),
+                label: (el.getAttribute('aria-label') || (el.labels && el.labels[0] && el.labels[0].innerText) || '')})""")
+            if field_kind(seen) == "secret":
+                continue
+            if seen["type"] == "select":
+                element.select_option(label=item["value"], timeout=5000)
+            else:
+                element.fill(item["value"], timeout=5000)
+        return self._view(page)
+
+    def _submit(self, form: int) -> Dict[str, Any]:
+        page = self._ensure()
+        result = page.evaluate("""index => {
+            const form = document.forms[index];
+            if (!form) return 'none';
+            const secret = [...form.querySelectorAll('input')].some(i => i.type === 'password'
+                || /cc-|card|cvc|cvv/i.test((i.name || '') + ' ' + (i.autocomplete || '')));
+            if (secret) return 'secret';
+            if (form.requestSubmit) form.requestSubmit(); else form.submit();
+            return 'sent';
+        }""", form)
+        if result == "secret":
+            raise PermissionError("That form has a password or payment field in it, so pressing its button is yours to do.")
+        if result == "none":
+            raise LookupError("I can't find that form's send button. Say “click <the button> on the page”; I'll ask first.")
+        try:
+            page.wait_for_load_state("domcontentloaded", timeout=10000)
+        except Exception:
+            pass
+        return self._view(page)
+
     def _back(self) -> Dict[str, Any]:
         page = self._ensure()
         page.go_back(timeout=15000)
@@ -286,6 +434,23 @@ class OwnBrowser:
             raise RuntimeError("My browser isn't open. Say “open <a website> in your browser”.")
         view = await self._run(self._type, target, text, submit)
         await self._record("browser.type", target or "text box", {"submitted": submit})
+        return view
+
+    async def form_fields(self) -> List[Dict[str, Any]]:
+        return await self._run(self._form)
+
+    async def fill(self, plan: List[Dict[str, Any]]) -> Dict[str, Any]:
+        view = await self._run(self._fill, plan)
+        forms = [p.get("form", -1) for p in plan if p.get("form", -1) >= 0]
+        self.last_fill = {"url": view.get("url"), "form": max(set(forms), key=forms.count) if forms else -1,
+                          "filled": [(p["label"], p["value"]) for p in plan]}
+        await self._record("browser.fill", view.get("url") or "", {"fields": [p["label"] for p in plan]})
+        return view
+
+    async def submit_form(self, form: int) -> Dict[str, Any]:
+        view = await self._run(self._submit, form)
+        self.last_fill = None
+        await self._record("browser.submit", view.get("url") or "")
         return view
 
     async def back(self) -> Dict[str, Any]:

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { api } from '../lib/api';
+import { takeFocus } from '../lib/focus';
 import { speakerLease } from '../lib/leader';
 import { voice } from '../lib/voice';
 import { matchWakeWord } from '../lib/wakeword';
@@ -17,10 +18,20 @@ import { EverydayPanel } from './panels/EverydayPanel';
 import { DocumentsPanel } from './panels/DocumentsPanel';
 import { EmailPanel } from './panels/EmailPanel';
 import { DiscordPanel } from './panels/DiscordPanel';
+import { RemotePanel } from './panels/RemotePanel';
+import { AutomationCenter } from './panels/AutomationCenter';
+import { DevicesPanel } from './panels/DevicesPanel';
 import { AssistPanel } from './panels/AssistPanel';
 import { BrainPanel } from './panels/BrainPanel';
 import { ChecklistsPanel } from './panels/ChecklistsPanel';
 import { WorkshopPanel } from './panels/WorkshopPanel';
+import { GitHubToken } from './panels/GitHubToken';
+import { YourAppsPanel } from './panels/YourApps';
+import { YouPanel } from './panels/YouPanel';
+import { Reliability } from './panels/Reliability';
+import { CommandCenter } from './panels/CommandCenter';
+import { SecurityCenter } from './panels/SecurityCenter';
+import { ModelsPanel } from './panels/ModelsPanel';
 import { AgentsPanel, GoalsPanel, ResearchPanel, SelfEditPanel } from './panels/WorkPanels';
 import { useStore } from '../state/store';
 
@@ -73,6 +84,13 @@ export function Panels() {
     checklists: 'Checklists',
     assist: 'Assistant',
     brain: 'Second brain',
+    remote: 'Remote control',
+    devices: 'Devices',
+    you: 'You',
+    apps: 'Your apps',
+    command: 'Command Center',
+    security: 'Security',
+    models: 'AI and models',
   };
 
   const bodies: Record<string, JSX.Element> = {
@@ -80,7 +98,7 @@ export function Panels() {
     notifications: <NotificationsPanel />,
     activity: <ActivityPanel />,
     calendar: <CalendarPanel />,
-    automations: <AutomationsPanel />,
+    automations: <AutomationCenter />,
     memory: <MemoryPanel />,
     system: <SystemPanel />,
     integrations: <IntegrationsPanel />,
@@ -105,10 +123,18 @@ export function Panels() {
     checklists: <ChecklistsPanel />,
     assist: <AssistPanel />,
     brain: <BrainPanel />,
+    remote: <RemotePanel />,
+    devices: <DevicesPanel />,
+    you: <YouPanel />,
+    apps: <YourAppsPanel />,
+    command: <CommandCenter />,
+    security: <SecurityCenter />,
+    models: <ModelsPanel />,
   };
 
   return (
-    <aside className="panel" role="complementary" aria-label={titles[panel]}>
+    <aside className={`panel${panel === 'command' ? ' panel--wide' : ''}`} role="complementary"
+           aria-label={titles[panel]}>
       <header className="panel__head">
         <h2 className="panel__title">{titles[panel]}</h2>
         <button className="panel__close" onClick={() => setPanel(null)} aria-label="Close panel">×</button>
@@ -264,16 +290,54 @@ function NotificationsPanel() {
   );
 }
 
+interface LearnedKind { kind: string; what: string; change: 'lower' | 'raise'; why: string; seen: number }
+
 function JarvisNotifications() {
   const notifications = useStore((s) => s.notifications);
   const refresh = useStore((s) => s.refreshNotifications);
+  const notify = useStore((s) => s.notify);
+  // Kinds of notification whose priority JARVIS now changes, from how you dealt with the last few.
+  const [learned, setLearned] = useState<LearnedKind[]>([]);
+
+  const loadLearned = useCallback(async () => {
+    try {
+      setLearned((await api.get<{ learned: LearnedKind[] }>('/notifications/learned')).learned);
+    } catch { /* transient */ }
+  }, []);
+  useEffect(() => { void loadLearned(); }, [loadLearned, notifications.length]);
 
   const act = async (id: string, action: string) => {
     await api.post(`/notifications/${id}/${action}`);
     await refresh();
   };
 
-  if (!notifications.length) return <p className="empty">Nothing pending.</p>;
+  const forget = async (kind: string, what: string) => {
+    try {
+      await api.post('/notifications/learned/forget', { kind });
+      notify(`“${what}” notifications will come in as their sender asks again.`);
+      await loadLearned();
+    } catch {
+      notify('Could not change that just now.');
+    }
+  };
+
+  const learnedList = learned.length > 0 && (
+    <div className="panel__section">
+      <div className="panel__section-title">What JARVIS learned</div>
+      {learned.map((item) => (
+        <div className="row" key={item.kind}>
+          <div className="row__sub">
+            “{item.what}” now come in {item.change === 'lower' ? 'quieter' : 'at normal'}: {item.why}.
+          </div>
+          <div className="row__actions">
+            <button className="mini-action" onClick={() => void forget(item.kind, item.what)}>Stop that</button>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+
+  if (!notifications.length) return <>{learnedList}<p className="empty">Nothing pending.</p></>;
 
   return (
     <>
@@ -291,6 +355,11 @@ function JarvisNotifications() {
             <span className={`risk-tag risk-tag--${riskOf(item.priority)}`}>{item.priority}</span>
           </div>
           {item.body && <div className="row__sub">{item.body}</div>}
+          {item.asked_priority && (
+            <div className="row__sub" style={{ opacity: 0.7 }}>
+              Came in as {item.priority} instead of {item.asked_priority}, from how you dealt with others like it.
+            </div>
+          )}
           <div className="row__actions">
             <span className="row__meta">{relative(item.ts)} · {item.source}</span>
             {!item.read && <button className="mini-action" onClick={() => void act(item.id, 'read')}>Read</button>}
@@ -300,6 +369,7 @@ function JarvisNotifications() {
           </div>
         </div>
       ))}
+      {learnedList}
     </>
   );
 }
@@ -408,119 +478,266 @@ function CalendarPanel() {
 }
 
 // ===========================================================================
-function AutomationsPanel() {
-  const [automations, setAutomations] = useState<any[]>([]);
+// ===========================================================================
+// What JARVIS remembers, in four views:
+//   Memories   -- what it uses now; assumptions are marked, temporary ones show their end.
+//   To confirm -- what it picked up on its own and hasn't had confirmed.
+//   History    -- replaced, ran out, or said to be wrong; any of it can be put back.
+//   Timeline   -- the owner's important events, newest first.
+type MemoryView = 'current' | 'assumed' | 'history' | 'timeline';
+
+const ENDED: Record<string, string> = {
+  outdated: 'replaced', expired: 'ran out', rejected: 'you said it was wrong',
+};
+const TIMELINE_ICON: Record<string, string> = {
+  life: '🌟', journal: '📓', goal: '🎯', project: '🏁', task: '✅', calendar: '📅',
+};
+
+function shortDay(iso?: string | null): string {
+  if (!iso) return '';
+  const date = new Date(iso.length === 10 ? `${iso}T12:00:00` : iso);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function MemoryPanel() {
+  const [view, setView] = useState<MemoryView>('current');
+  const [memories, setMemories] = useState<any[]>([]);
+  const [events, setEvents] = useState<any[]>([]);
+  const [stats, setStats] = useState<any>({});
+  const [search, setSearch] = useState('');
+  const [period, setPeriod] = useState('');
+  const [draft, setDraft] = useState('');
+  const [lasts, setLasts] = useState('');
+  const [when, setWhen] = useState('');
+  const [editing, setEditing] = useState<{ id: string; value: string } | null>(null);
+  const [error, setError] = useState('');
 
   const load = useCallback(async () => {
+    setError('');
     try {
-      const result = await api.get<{ automations: any[] }>('/automations');
-      setAutomations(result.automations);
-    } catch { /* transient */ }
-  }, []);
+      if (view === 'timeline') {
+        const query = new URLSearchParams();
+        if (period.trim()) query.set('period', period.trim());
+        if (search.trim()) query.set('about', search.trim());
+        const result = await api.get<{ events: any[] }>(`/timeline?${query}`);
+        setEvents(result.events);
+      } else {
+        const query = new URLSearchParams({ status: view });
+        if (search.trim()) query.set('search', search.trim());
+        const result = await api.get<{ memories: any[]; stats: any }>(`/memory?${query}`);
+        setMemories(result.memories);
+        setStats(result.stats);
+      }
+    } catch (failure) {
+      setError((failure as Error).message);
+    }
+  }, [view, search, period]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void load(); }, 250);
+    return () => window.clearTimeout(timer);
+  }, [load]);
 
-  const toggle = async (automation: any) => {
-    await api.patch(`/automations/${automation.id}`, { enabled: !automation.enabled });
+  const act = async (work: () => Promise<unknown>) => {
+    try { await work(); } catch (failure) { setError((failure as Error).message); }
     await load();
   };
 
-  return (
-    <>
-      {automations.length === 0 && (
-        <p className="empty">
-          No automations yet. Try telling JARVIS: &ldquo;when a task fails, notify me and
-          say it out loud&rdquo; — it will build the automation and show you exactly what it
-          will do before enabling it.
-        </p>
-      )}
-      {automations.map((automation) => (
-        <div className="row" key={automation.id}>
-          <div className="row__head">
-            <span className="row__title">{automation.name}</span>
-            <button className={`switch ${automation.enabled ? 'switch--on' : ''}`}
-                    onClick={() => void toggle(automation)}
-                    aria-label={`${automation.enabled ? 'Disable' : 'Enable'} ${automation.name}`} />
-          </div>
-          <div className="row__sub">{automation.preview?.summary}</div>
-          <div className="row__actions">
-            <span className="row__meta">
-              fired {automation.fire_count}× {automation.last_fired && `· ${relative(automation.last_fired)}`}
-            </span>
-            <button className="mini-action"
-                    onClick={async () => { await api.post(`/automations/${automation.id}/run`); await load(); }}>
-              Run now
-            </button>
-            <button className="mini-action mini-action--danger"
-                    onClick={async () => { await api.del(`/automations/${automation.id}`); await load(); }}>
-              Delete
-            </button>
-          </div>
-        </div>
-      ))}
-    </>
+  const tab = (key: MemoryView, label: string) => (
+    <button key={key} className={`btn btn--small ${view === key ? 'btn--primary' : ''}`}
+            aria-pressed={view === key} onClick={() => { setView(key); setEditing(null); }}>
+      {label}
+    </button>
   );
-}
-
-// ===========================================================================
-function MemoryPanel() {
-  const [memories, setMemories] = useState<any[]>([]);
-  const [stats, setStats] = useState<any>({});
-  const [draft, setDraft] = useState('');
-
-  const load = useCallback(async () => {
-    try {
-      const result = await api.get<{ memories: any[]; stats: any }>('/memory');
-      setMemories(result.memories);
-      setStats(result.stats);
-    } catch { /* transient */ }
-  }, []);
-
-  useEffect(() => { void load(); }, [load]);
 
   return (
     <>
       <div className="panel__section">
         <div className="panel__section-title">
-          {stats.total ?? 0} stored · memory {stats.enabled ? 'on' : 'off'}
+          {stats.total ?? 0} in use · memory {stats.enabled ? 'on' : 'off'}
         </div>
-        <p style={{ fontSize: '0.78rem', color: 'var(--ink-ghost)', marginBottom: '1rem' }}>
-          Everything JARVIS remembers about you is listed here. Nothing is hidden, and you can
-          delete any of it.
+        <p style={{ fontSize: '0.78rem', color: 'var(--ink-ghost)', marginBottom: '0.8rem' }}>
+          Everything JARVIS remembers about you is listed here. Nothing is hidden: what it picked up on
+          its own is marked as assumed until you confirm it, and anything replaced or out of date is kept
+          in History, where you can put it back.
         </p>
-        <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.2rem' }}>
-          <input className="text-input" style={{ flex: 1, maxWidth: 'none' }}
-                 placeholder="Add something to remember…"
-                 value={draft} onChange={(e) => setDraft(e.target.value)} />
-          <button className="btn btn--primary" onClick={async () => {
-            if (!draft.trim()) return;
-            await api.post('/memory', { value: draft, category: 'general' });
-            setDraft('');
-            await load();
-          }}>Add</button>
+        <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginBottom: '0.8rem' }}>
+          {tab('current', 'Memories')}
+          {tab('assumed', `To confirm${stats.assumed ? ` (${stats.assumed})` : ''}`)}
+          {tab('history', `History${stats.history ? ` (${stats.history})` : ''}`)}
+          {tab('timeline', 'Timeline')}
         </div>
+        <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.8rem' }}>
+          <input className="text-input" style={{ flex: 1, maxWidth: 'none' }}
+                 placeholder={view === 'timeline' ? 'Look for…' : 'Search memories…'}
+                 value={search} onChange={(e) => setSearch(e.target.value)} />
+          {view === 'timeline' && (
+            <input className="text-input" style={{ width: '9rem' }} placeholder="When: March, 2025…"
+                   title="A month, “last month”, “this year”, a year, or “last 30 days”"
+                   value={period} onChange={(e) => setPeriod(e.target.value)} />
+          )}
+        </div>
+        {view === 'current' && (
+          <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem' }}>
+            <input className="text-input" style={{ flex: 1, maxWidth: 'none' }}
+                   placeholder="Add something to remember…"
+                   value={draft} onChange={(e) => setDraft(e.target.value)} />
+            <select className="text-input" style={{ width: '8.5rem' }} value={lasts}
+                    title="Something only true for a while stops being used when it ends"
+                    onChange={(e) => setLasts(e.target.value)}>
+              <option value="">For good</option>
+              <option value="today">Just today</option>
+              <option value="this week">This week</option>
+              <option value="next week">Until next week</option>
+              <option value="this month">This month</option>
+            </select>
+            <button className="btn btn--primary" onClick={() => {
+              if (!draft.trim()) return;
+              void act(async () => {
+                await api.post('/memory', { value: draft, category: 'general', lasts });
+                setDraft(''); setLasts('');
+              });
+            }}>Add</button>
+          </div>
+        )}
+        {view === 'timeline' && (
+          <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem' }}>
+            <input className="text-input" style={{ flex: 1, maxWidth: 'none' }}
+                   placeholder="Add an event: “Started at Acme”…"
+                   value={draft} onChange={(e) => setDraft(e.target.value)} />
+            <input className="text-input" style={{ width: '8.5rem' }} placeholder="When (today)"
+                   value={when} onChange={(e) => setWhen(e.target.value)} />
+            <button className="btn btn--primary" onClick={() => {
+              if (!draft.trim()) return;
+              void act(async () => {
+                await api.post('/timeline', { title: draft, when });
+                setDraft(''); setWhen('');
+              });
+            }}>Add</button>
+          </div>
+        )}
+        {view === 'assumed' && (
+          <p style={{ fontSize: '0.76rem', color: 'var(--ink-ghost)', marginBottom: '0.8rem' }}>
+            Picked up from things you said, without being asked to remember them. JARVIS treats these as
+            assumptions and asks about a few at a time in the evening wrap-up.
+          </p>
+        )}
+        {error && <p className="empty" style={{ color: 'var(--danger)' }}>{error}</p>}
       </div>
 
-      {memories.length === 0 && <p className="empty">Nothing remembered yet.</p>}
-      {memories.map((memory) => (
+      {view !== 'timeline' && memories.length === 0 && (
+        <p className="empty">
+          {search ? 'Nothing matches that.' : view === 'assumed' ? 'Nothing waiting to be confirmed.'
+            : view === 'history' ? 'Nothing in history yet.' : 'Nothing remembered yet.'}
+        </p>
+      )}
+      {view !== 'timeline' && memories.map((memory) => (
         <div className="row" key={memory.id}>
           <div className="row__head">
-            <span className="row__title" style={{ fontSize: '0.86rem' }}>{memory.value}</span>
+            {editing && editing.id === memory.id ? (
+              <input className="text-input" style={{ flex: 1, maxWidth: 'none' }} autoFocus
+                     value={editing.value} onChange={(e) => setEditing({ id: memory.id, value: e.target.value })}
+                     onKeyDown={(e) => { if (e.key === 'Escape') setEditing(null); }} />
+            ) : (
+              <span className="row__title" style={{ fontSize: '0.86rem' }}>{memory.value}</span>
+            )}
             <span className="row__meta">{memory.category}</span>
           </div>
-          <div className="row__actions">
+          <div className="row__actions" style={{ flexWrap: 'wrap' }}>
             <span className="row__meta">
-              {memory.source === 'learned' && (
-                <span title="Picked up from something you said, without being asked to remember it">
-                  learned ·{' '}
+              {memory.status !== 'current' && (
+                <span style={{ color: 'var(--warn)' }}>
+                  {ENDED[memory.status] ?? memory.status}
+                  {memory.ended_at ? ` ${relative(memory.ended_at)}` : ''} ·{' '}
                 </span>
               )}
+              {memory.status === 'current' && !memory.confirmed && (
+                <span title="Picked up on its own; not confirmed by you" style={{ color: 'var(--warn)' }}>
+                  assumed · {memory.confidence}% sure ·{' '}
+                </span>
+              )}
+              {memory.status === 'current' && memory.expires_at && memory.scope !== 'short_term' && (
+                <span title="Only true for a while: it moves to History when this ends">
+                  until {shortDay(memory.expires_at)} ·{' '}
+                </span>
+              )}
+              {memory.source === 'learned' ? 'learned · ' : ''}
               importance {memory.importance} · {relative(memory.updated_at)}
             </span>
-            <button className="mini-action mini-action--danger" onClick={async () => {
-              await api.del(`/memory/${memory.id}`);
-              await load();
+            {editing && editing.id === memory.id ? (
+              <>
+                <button className="mini-action" onClick={() => {
+                  const value = editing.value.trim();
+                  if (!value) return;
+                  void act(async () => { await api.patch(`/memory/${memory.id}`, { value }); setEditing(null); });
+                }}>Save</button>
+                <button className="mini-action" onClick={() => setEditing(null)}>Cancel</button>
+              </>
+            ) : (
+              <button className="mini-action" onClick={() => setEditing({ id: memory.id, value: memory.value })}>
+                Edit
+              </button>
+            )}
+            {memory.status === 'current' && !memory.confirmed && (
+              <>
+                <button className="mini-action" title="It's right: keep it as confirmed"
+                        onClick={() => void act(() => api.post(`/memory/${memory.id}/answer`, { right: true }))}>
+                  Right
+                </button>
+                <button className="mini-action mini-action--danger"
+                        title="It's wrong: stop using it, and don't pick it up again"
+                        onClick={() => void act(() => api.post(`/memory/${memory.id}/answer`, { right: false }))}>
+                  Wrong
+                </button>
+              </>
+            )}
+            {memory.status !== 'current' && (
+              <button className="mini-action" title="Use this again; whatever replaced it goes to History"
+                      onClick={() => void act(() => api.post(`/memory/${memory.id}/restore`))}>
+                Put back
+              </button>
+            )}
+            <button className="mini-action mini-action--danger" onClick={() => {
+              if (!window.confirm('Forget this for good? It is deleted, not moved to History.')) return;
+              void act(() => api.del(`/memory/${memory.id}`));
             }}>Forget</button>
+          </div>
+        </div>
+      ))}
+
+      {view === 'timeline' && events.length === 0 && (
+        <p className="empty">
+          {search || period ? 'Nothing on your timeline for that.'
+            : 'Your timeline is empty so far. Life events you mention, finished goals and projects, past '
+              + 'calendar events and each evening’s highlights appear here.'}
+        </p>
+      )}
+      {view === 'timeline' && events.map((event) => (
+        <div className="row" key={event.id}>
+          <div className="row__head">
+            <span className="row__title" style={{ fontSize: '0.86rem' }}>
+              {TIMELINE_ICON[event.kind] ?? '•'} {event.title}
+            </span>
+            <span className="row__meta">{shortDay(event.date)}</span>
+          </div>
+          {event.detail && (
+            <div style={{ fontSize: '0.78rem', color: 'var(--ink-faint)', whiteSpace: 'pre-line',
+                          marginTop: '0.3rem' }}>
+              {event.detail}
+            </div>
+          )}
+          <div className="row__actions">
+            <span className="row__meta">
+              {event.kind === 'life' ? (event.source === 'learned' ? 'picked up from what you said' : 'added by you')
+                : event.kind === 'journal' ? 'evening wrap-up' : `from your ${event.source}`}
+            </span>
+            {event.removable && (
+              <button className="mini-action mini-action--danger" onClick={() => {
+                if (!window.confirm('Remove this from your timeline for good?')) return;
+                void act(() => api.del(`/timeline/${event.id}`));
+              }}>Remove</button>
+            )}
           </div>
         </div>
       ))}
@@ -591,6 +808,8 @@ function SystemPanel() {
           </div>
         ))}
       </div>
+
+      <Reliability />
 
       <div className="panel__section">
         <div className="panel__section-title">Machine</div>
@@ -876,7 +1095,8 @@ function IntegrationsPanel() {
               {integration.message}
             </div>
           )}
-          {integration.missing_env?.length > 0 && (
+          {integration.key === 'github' && <GitHubToken onChange={() => void load()} />}
+          {integration.missing_env?.length > 0 && integration.key !== 'github' && (
             <div className="row__sub" style={{ fontFamily: 'var(--mono)', fontSize: '0.7rem' }}>
               Add to .env: {integration.missing_env.join(', ')}
               {integration.docs_url && (
@@ -915,6 +1135,10 @@ function HistoryPanel() {
         setConversations(result.conversations);
       } catch { /* transient */ }
     })();
+    // Opened from a search result (Ctrl+K): go straight to that conversation.
+    const wanted = takeFocus('history');
+    if (wanted) void open(wanted).catch(() => setSelected(null));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const open = async (id: string) => {
@@ -1174,6 +1398,13 @@ function SettingsPanel() {
 
       <div className="panel__section">
         <div className="panel__section-title">Personality</div>
+        <div className="control" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
+          <div className="control__label" style={{ marginBottom: '0.4rem' }}>In your own words</div>
+          <textarea className="text-input" rows={2} maxLength={500} style={{ maxWidth: '100%', width: '100%' }}
+                    defaultValue={personality.description ?? ''}
+                    onBlur={(e) => patch('personality', { description: e.target.value.trim() })}
+                    placeholder="e.g. Calm, dry wit, a bit like a butler. Used instead of the tone below." />
+        </div>
         <div className="control">
           <div className="control__label">Tone</div>
           <select className="select" value={personality.tone ?? 'composed'}
@@ -1200,6 +1431,10 @@ function SettingsPanel() {
                     onBlur={(e) => patch('personality', { custom_instructions: e.target.value })}
                     placeholder="e.g. Always give me the short answer first." />
         </div>
+        <Toggle label="Hand hard questions to specialist models"
+                help="Typed maths, science, coding and health questions go to the local model made for that subject (when it's installed), and JARVIS says so. Spoken questions keep the quicker main model."
+                value={aiSettings.specialists !== false}
+                onChange={(v) => patch('ai', { specialists: v })} />
       </div>
 
       <div className="panel__section">

@@ -56,6 +56,9 @@ class Orchestrator:
     async def ensure_conversation(self, conversation_id=None):
         return conversation_id or "conv_discord"
 
+    async def current_conversation(self):
+        return "conv_discord"           # one conversation everywhere: the app's, carried on here
+
     async def chat(self, text, conversation_id=None, source="text"):
         self.asked.append((text, conversation_id, source))
         yield {"type": "start"}
@@ -188,16 +191,22 @@ async def test_only_the_owner_can_approve(bridge):
 async def test_the_confirmation_is_asked_in_the_chat_it_came_from(bridge, settings_store):
     channel = Channel(cid=1)
     bridge.client.get_channel = lambda cid: channel if cid == 1 else None
-    await settings_store.patch("discord", {"conversations": {"1": "conv_discord"}})
+    await _pair(bridge)
+    await bridge.handle(Message("delete report.docx", channel=channel))      # said here: this chat
     event = SimpleNamespace(data={"id": "cfm_9", "summary": "Delete report.docx", "risk": "high",
-                                  "conversation_id": "conv_discord", "timeout": 120})
+                                  "conversation_id": "conv_discord", "timeout": 120, "source": "discord"})
     await bridge._on_confirmation(event)
     assert bridge._waiting[1] == "cfm_9"
     assert "Delete report.docx" in channel.sent[0] and "yes" in channel.sent[0]
 
-    other = SimpleNamespace(data={"id": "cfm_10", "conversation_id": "conv_screen"})
+    # The same conversation goes on in the app: what's asked there is approved there.
+    other = SimpleNamespace(data={"id": "cfm_10", "conversation_id": "conv_discord", "source": "text"})
     await bridge._on_confirmation(other)
     assert len(channel.sent) == 1, "a confirmation from the screen stays on the screen"
+    during_a_call = SimpleNamespace(data={"id": "cfm_11", "conversation_id": "conv_discord",
+                                          "source": "discord-call", "summary": "Send it"})
+    await bridge._on_confirmation(during_a_call)
+    assert bridge._waiting[1] == "cfm_11"
 
 
 async def test_sources_come_as_links_that_do_not_unfurl(bridge):

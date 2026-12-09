@@ -7,7 +7,9 @@ from typing import Any, Dict, Optional
 from fastapi import APIRouter, Depends, HTTPException, Request, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel
 
+from .device_guard import device_may
 from ..container import container
+from ..integrations.browser_extension import origin_ok
 from .deps import current_user
 
 router = APIRouter()
@@ -47,7 +49,7 @@ async def extension_pair(body: Pairing, request: Request):
         raise HTTPException(status_code=403, detail=str(exc))
     audit = container.get("audit")
     if audit is not None:
-        await audit.record("extension.paired", subject=body.name or "Chrome extension")
+        await audit.record("extension.paired", subject=body.name or "browser extension")
     return {"token": token}
 
 
@@ -74,8 +76,10 @@ async def extension_request(body: PairAsk, request: Request):
         async def ask_owner():
             approved = await confirmations.request(
                 tool="pair_chrome_extension",
-                summary=(f"Let the JARVIS Chrome extension connect ({origin})? It can then read your current "
-                         "tab, selected text and open tabs, and open tabs, when you ask JARVIS to."),
+                summary=(f"Let the JARVIS extension in {asked['name']} connect ({origin})? When you ask JARVIS, "
+                         "it can then read your current tab, selection, open tabs, bookmarks, history and "
+                         "downloads, and open tabs and add bookmarks; it also has the addresses of sites you "
+                         "open checked for fakes."),
                 risk=Risk.HIGH, always=True, timeout=300)
             extension.decide(asked["request_id"], approved)
             audit = container.get("audit")
@@ -93,9 +97,14 @@ async def extension_request_status(request_id: str, request: Request):
 
 
 @router.post("/extension/unpair", tags=["extension"])
-async def extension_unpair(user: Dict[str, Any] = Depends(current_user)):
-    _need("browser_extension").unpair()
-    return {"paired": False}
+async def extension_unpair(id: str = "", user: Dict[str, Any] = Depends(current_user)):
+    """Forget one browser (?id=...) or every browser; their connections close now."""
+    extension = _need("browser_extension")
+    gone = extension.unpair(id)
+    audit = container.get("audit")
+    if audit is not None:
+        await audit.record("extension.unpaired", subject=id or "all", detail={"forgotten": gone})
+    return extension.status()
 
 
 @router.websocket("/extension/ws")
@@ -103,12 +112,17 @@ async def extension_socket(websocket: WebSocket):
     extension = container.get("browser_extension")
     origin = websocket.headers.get("origin")
     token = websocket.query_params.get("token", "")
-    if extension is None or not extension.check(token, origin):
+    pairing = extension.which(token, origin) if extension is not None else None
+    if pairing is None:
+        # Accepted only to say why: a close before accepting reaches the browser as a bare
+        # failure, and the extension would keep retrying a key JARVIS has forgotten.
+        if extension is not None and origin_ok(origin):
+            await websocket.accept()
         await websocket.close(code=4401)
         return
     await websocket.accept()
     try:
-        await extension.serve(websocket, websocket.query_params.get("browser", ""))
+        await extension.serve(websocket, websocket.query_params.get("browser", ""), pairing["id"])
     except WebSocketDisconnect:
         pass
 
@@ -428,7 +442,7 @@ async def mail_check(user: Dict[str, Any] = Depends(current_user)):
     return {"new": len(made)}
 
 
-@router.post("/assist/mail/drafts/{draft_id}/send", tags=["assist"])
+@router.post("/assist/mail/drafts/{draft_id}/send", tags=["assist"], dependencies=[device_may("email")])
 async def mail_send(draft_id: str, body: DraftText, user: Dict[str, Any] = Depends(current_user)):
     """The owner pressed Send on this exact text: that is the approval."""
     mail = _need("assistant_mail")

@@ -231,6 +231,10 @@ class SchedulerService:
         elif kind == Kind.INTERVAL and interval_seconds <= 0:
             raise ValueError("An interval schedule needs a positive 'interval_seconds'.")
 
+        from ..security.context import device_key
+        from ..security.device_permissions import stamp
+
+        action = stamp(action, device_key())          # runs later with that device's limits, nested steps too
         schedule_id = new_id("sch")
         row = {
             "id": schedule_id, "kind": kind, "cron": cron,

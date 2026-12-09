@@ -12,13 +12,15 @@ from __future__ import annotations
 import logging
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Body, HTTPException, Query
+from fastapi import APIRouter, Body, Depends, HTTPException, Query
 
 from ..services import toolkit
-from .deps import container
+from .deps import container, current_user
 
 logger = logging.getLogger("api.personal")
-router = APIRouter()
+# Every route here needs the owner's session, like every other part of the API. (Until 2.0 none of
+# these checked it: anything that could reach the server could read notes or rename files.)
+router = APIRouter(dependencies=[Depends(current_user)])
 
 
 def _service(name: str):
@@ -534,11 +536,7 @@ async def reading_digest(limit: int = 12):
 # ======================================================================
 # universal search
 # ======================================================================
-@router.get("/search", tags=["search"])
-async def universal_search(q: str = Query(""), sources: str = "", limit: int = 40):
-    wanted: Optional[List[str]] = [s.strip() for s in sources.split(",") if s.strip()] \
-        if sources else None
-    return await _service("search").search(q, wanted, limit)
+# Universal search is GET /api/search in data_routes.py (one copy; this one was shadowed by it).
 
 
 # ======================================================================

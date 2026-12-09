@@ -9,6 +9,7 @@ import { Conversation } from './components/Conversation';
 import { AtmosphereFX } from './components/AtmosphereFX';
 import { HudFrame } from './components/HudFrame';
 import { Login } from './components/Login';
+import { Navigation } from './components/Navigation';
 import { Panels } from './components/Panels';
 import { SetupScreen } from './components/SetupScreen';
 import { ParticleStage } from './components/ParticleStage';
@@ -76,6 +77,10 @@ export default function App() {
       } else if (combo === (shortcuts.history ?? 'ctrl+h')) {
         event.preventDefault();
         useStore.getState().setPanel('history');
+      } else if (combo === (shortcuts.command_center ?? 'ctrl+shift+j')) {
+        // While the JARVIS tab is in front (the owner's choice, 2026-12-05). setPanel toggles it.
+        event.preventDefault();
+        useStore.getState().setPanel('command');
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -102,6 +107,7 @@ export default function App() {
           <CommandBar />
           <Sidebar />
           <Panels />
+          <Navigation />
         </>
       )}
 

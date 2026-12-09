@@ -1,0 +1,503 @@
+"""
+Reliability (2.0 stage 11): daily backups kept on another drive, a daily check
+that the database is sound, and telling the owner -- by Discord DM and on
+screen -- about problems JARVIS can't fix by restarting the part that broke.
+
+The owner's answers (2026-12-05):
+
+  * Backups: every day, the last 14 kept, on ANOTHER drive (C:, since JARVIS's
+    data lives on M:), each copy checked after it's written.
+  * Problems restarting can't fix -- JARVIS crashing again and again, a part of
+    it that stays down, a drive nearly full, a damaged database: a Discord DM
+    and a notification on screen. Each is said once (and again every 12 hours
+    while it lasts), and when it clears, that's said too.
+
+The health monitor (systemmon/health.py) already restarts JARVIS's own stopped
+parts; this is what comes after it gives up. The autostart supervisor
+(scripts/autostart.py) restarts a crashed backend; this notices when that keeps
+happening. Backups contain the encrypted parts as they are, so they can only be
+read by the owner's Windows account on this PC.
+"""
+from __future__ import annotations
+
+import asyncio
+import logging
+import re
+import shutil
+import sqlite3
+import time
+from datetime import datetime, timedelta
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+from ..core.util import new_id, now_iso, parse_iso
+
+logger = logging.getLogger("jarvis.reliability")
+
+SETTING = "reliability"
+CHECK_SECONDS = 600                  # how often it looks
+FIRST_CHECK_SECONDS = 90
+BACKUP_EVERY_HOURS = 24
+RETRY_BACKUP_SECONDS = 3600          # after a failed backup, try again in an hour
+KEEP = 14
+INTEGRITY_EVERY_HOURS = 24
+DOWN_FOR_SECONDS = 600               # a part down this long, after the restarts: tell the owner
+REMIND_SECONDS = 12 * 3600
+LOW_DISK_GB = 5.0
+LOW_DISK_SHARE = 0.05
+LOW_DISK_CAP_GB = 20.0               # under 5% only counts while it's also under 20 GB (big drives)
+CRASH_WINDOW_MINUTES = 15
+CRASHES_FOR_A_LOOP = 2               # quick deaths in a row (the supervisor's own "crash n/6" count)
+
+# The parts worth a message when they stay down. ("No dashboard connected" and
+# a wake word that's off are not faults.)
+WATCHED = {
+    "database": "JARVIS's database",
+    "tasks": "the task engine",
+    "scheduler": "the scheduler",
+    "automations": "automations",
+    "ai": "the AI model (Ollama)",
+}
+# Only the supervisor's quick deaths count: a backend that stops after running a
+# while is how the owner (or an update) restarts it, and its exit code is the same.
+_CRASHED = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\s+backend exited with code -?\d+ after \d+s \(crash (\d+)/")
+_GAVE_UP = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\s+! the backend has died (\d+) times in a row")
+
+
+class BackupError(Exception):
+    pass
+
+
+def default_folder() -> Path:
+    return Path.home() / "JARVIS Backups"
+
+
+def _drive(path: Path) -> str:
+    anchor = Path(path).resolve().anchor or str(path)
+    return anchor.rstrip("\\/") or anchor
+
+
+def _gb(value: float) -> float:
+    return round(value / (1024 ** 3), 1)
+
+
+def _size(value: float) -> str:
+    return f"{_gb(value)} GB" if value >= 1024 ** 3 else f"{max(0.1, round(value / 1024 ** 2, 1))} MB"
+
+
+def verify(path: Path) -> Tuple[bool, str]:
+    """Open the copy on its own and make sure it's a whole, readable JARVIS database."""
+    try:
+        connection = sqlite3.connect(f"file:{Path(path).as_posix()}?mode=ro", uri=True)
+        try:
+            result = connection.execute("PRAGMA integrity_check").fetchone()
+            if not result or result[0] != "ok":
+                return False, f"the copy failed its integrity check ({result[0] if result else 'no answer'})"
+            version = connection.execute("SELECT MAX(version) FROM schema_version").fetchone()[0]
+            settings = connection.execute("SELECT COUNT(*) FROM settings").fetchone()[0]
+            return True, f"checked: sound, schema v{version}, {settings} settings"
+        finally:
+            connection.close()
+    except Exception as exc:
+        return False, f"the copy couldn't be opened ({exc})"
+
+
+def _standalone(path: Path) -> None:
+    """Make the copy one self-contained file. A copy of a WAL database is WAL
+    too, and opening it leaves -wal and -shm files beside it."""
+    connection = sqlite3.connect(str(path))
+    try:
+        connection.execute("PRAGMA journal_mode=DELETE").fetchone()
+    finally:
+        connection.close()
+    for extra in _sidecars(path):
+        extra.unlink(missing_ok=True)
+
+
+def _sidecars(path: Path) -> List[Path]:
+    return [Path(f"{path}{suffix}") for suffix in ("-wal", "-shm", "-journal")]
+
+
+class Reliability:
+    def __init__(self, db, settings, settings_store, activity=None, notifications=None,
+                 services: Optional[Dict[str, Any]] = None):
+        self.db = db
+        self.settings = settings
+        self.settings_store = settings_store
+        self.activity = activity
+        self.notifications = notifications
+        self.services = services if services is not None else {}
+        self.problems: Dict[str, Dict[str, Any]] = {}
+        self.integrity: Dict[str, Any] = {}
+        self._down_since: Dict[str, float] = {}
+        self._backup_failed_at = 0.0
+        self._offline_checks = 0
+        self._lock = asyncio.Lock()
+        self._task: Optional[asyncio.Task] = None
+
+    # ==================================================================
+    async def start(self) -> None:
+        if self._task is None:
+            self._task = asyncio.create_task(self._loop(), name="reliability")
+
+    async def stop(self) -> None:
+        if self._task is not None:
+            self._task.cancel()
+            try:
+                await self._task
+            except (asyncio.CancelledError, Exception):
+                pass
+            self._task = None
+
+    async def _loop(self) -> None:
+        await asyncio.sleep(FIRST_CHECK_SECONDS)
+        while True:
+            try:
+                await self.check()
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                logger.exception("reliability check failed")
+            await asyncio.sleep(CHECK_SECONDS)
+
+    async def check(self, now: Optional[datetime] = None) -> Dict[str, Any]:
+        """One pass: backup if due, the integrity check if due, drives, parts that
+        stay down, and JARVIS crashing repeatedly."""
+        now = now or datetime.now().astimezone()
+        done: Dict[str, Any] = {}
+        done["backup"] = await self._backup_if_due(now)
+        done["integrity"] = await self._integrity_if_due(now)
+        done["disks"] = await self._disks()
+        done["down"] = await self._parts_down()
+        done["crashes"] = await self._crash_loop(now)
+        return done
+
+    # ==================================================================
+    # backups
+    # ==================================================================
+    async def folder(self) -> Path:
+        stored = (await self.settings_store.get(SETTING, {}) or {}).get("folder")
+        return Path(stored) if stored else default_folder()
+
+    async def backup_now(self, note: str = "") -> Dict[str, Any]:
+        async with self._lock:
+            folder = await self.folder()
+            try:
+                folder.mkdir(parents=True, exist_ok=True)
+            except OSError as exc:
+                raise BackupError(f"I couldn't make the backup folder {folder}: {exc}")
+            size_now = Path(self.settings.DB_PATH).stat().st_size if Path(self.settings.DB_PATH).exists() else 0
+            free = shutil.disk_usage(folder).free
+            if free < size_now * 2 + 256 * 1024 ** 2:
+                raise BackupError(f"There isn't room on {_drive(folder)} for a backup: {_gb(free)} GB free.")
+
+            destination = folder / f"jarvis_{datetime.now():%Y-%m-%d_%H%M%S}.db"
+            await self.db.backup_to(destination)
+            loop = asyncio.get_event_loop()
+            try:
+                await loop.run_in_executor(None, _standalone, destination)
+            except Exception:
+                logger.warning("couldn't make the backup a single file", exc_info=True)
+            size = destination.stat().st_size
+            ok, detail = await loop.run_in_executor(None, verify, destination)
+            backup_id = new_id("bkp")
+            await self.db.execute(
+                "INSERT INTO backups (id, ts, path, size, verified, note) VALUES (?,?,?,?,?,?)",
+                (backup_id, now_iso(), str(destination), size, 1 if ok else 0, note or detail))
+            pruned = await self._prune() if ok else 0
+            if not ok:
+                raise BackupError(f"The backup in {destination} was written but {detail}.")
+            await self._record(f"Backed up JARVIS's database to {folder} ({_size(size)}, checked)", "reliability.backup",
+                               {"path": str(destination), "size": size, "pruned": pruned})
+            return {"id": backup_id, "path": str(destination), "size": size, "verified": ok,
+                    "detail": detail, "pruned": pruned}
+
+    async def _prune(self) -> int:
+        """Keep the newest KEEP checked copies; copies that failed their check go
+        too. Only JARVIS's own backup files (jarvis*.db) are ever removed."""
+        rows = await self.db.fetch_all("SELECT id, path, verified FROM backups ORDER BY ts DESC")
+        kept, removed = 0, 0
+        for row in rows:
+            path = Path(row["path"] or "")
+            if row["verified"] and kept < KEEP and path.exists():
+                kept += 1
+                continue
+            if path.suffix.lower() == ".db" and path.name.lower().startswith("jarvis"):
+                try:
+                    path.unlink(missing_ok=True)
+                    for extra in _sidecars(path):
+                        extra.unlink(missing_ok=True)
+                except OSError:
+                    continue
+            await self.db.execute("DELETE FROM backups WHERE id = ?", (row["id"],))
+            removed += 1
+        return removed
+
+    async def last_backup(self) -> Optional[Dict[str, Any]]:
+        row = await self.db.fetch_one("SELECT * FROM backups WHERE verified = 1 ORDER BY ts DESC LIMIT 1")
+        return dict(row) if row else None
+
+    async def _backup_if_due(self, now: datetime) -> str:
+        last = await self.last_backup()
+        when = parse_iso(last["ts"]) if last else None
+        if when is not None and now - when.astimezone(now.tzinfo) < timedelta(hours=BACKUP_EVERY_HOURS):
+            return "not due"
+        if self._backup_failed_at and time.time() - self._backup_failed_at < RETRY_BACKUP_SECONDS:
+            return "waiting to retry"
+        try:
+            await self.backup_now(note="daily")
+        except Exception as exc:
+            self._backup_failed_at = time.time()
+            folder = await self.folder()
+            await self.alert("backup", "JARVIS's daily backup failed",
+                             f"{exc} It'll try again in an hour. The backups are kept in {folder}.")
+            return "failed"
+        self._backup_failed_at = 0.0
+        await self.resolved("backup", "JARVIS's backups are working again.")
+        return "done"
+
+    # ==================================================================
+    # integrity
+    # ==================================================================
+    async def _integrity_if_due(self, now: datetime) -> str:
+        checked = parse_iso(self.integrity.get("checked_at"))
+        if checked is not None and now - checked.astimezone(now.tzinfo) < timedelta(hours=INTEGRITY_EVERY_HOURS):
+            return "not due"
+        try:
+            result = await self.db.integrity_check()
+        except Exception as exc:
+            result = f"the check couldn't run ({exc})"
+        self.integrity = {"checked_at": now_iso(), "result": result}
+        if result == "ok":
+            await self.resolved("database", "JARVIS's database checks out as sound again.")
+            return "ok"
+        last = await self.last_backup()
+        backup = (f" The last good backup is from {_local(last['ts'])}, in {Path(last['path']).parent}."
+                  if last else " There's no good backup to go back to yet.")
+        await self.alert("database", "JARVIS's database is damaged",
+                         f"The daily check found: {str(result)[:300]}.{backup}")
+        return "damaged"
+
+    # ==================================================================
+    # drives
+    # ==================================================================
+    async def _disks(self) -> List[Dict[str, Any]]:
+        drives: Dict[str, Path] = {}
+        drives.setdefault(_drive(Path(self.settings.DATA_DIR)), Path(self.settings.DATA_DIR))
+        folder = await self.folder()
+        drives.setdefault(_drive(folder), folder if folder.exists() else Path(folder.anchor or folder))
+        out = []
+        for drive, path in drives.items():
+            try:
+                usage = shutil.disk_usage(path)
+            except OSError:
+                continue
+            free_gb = _gb(usage.free)
+            low = usage.free < LOW_DISK_GB * 1024 ** 3 or (usage.free / max(1, usage.total) < LOW_DISK_SHARE
+                                                           and usage.free < LOW_DISK_CAP_GB * 1024 ** 3)
+            out.append({"drive": drive, "free_gb": free_gb, "total_gb": _gb(usage.total), "low": low})
+            key = f"disk:{drive}"
+            if low:
+                what = ("JARVIS's data" if path == Path(self.settings.DATA_DIR) else "the backups")
+                await self.alert(key, f"Drive {drive} is nearly full",
+                                 f"Only {free_gb} GB free of {_gb(usage.total)} GB. It holds {what}; "
+                                 f"when it fills up, JARVIS can't save anything.")
+            else:
+                await self.resolved(key, f"Drive {drive} has room again ({free_gb} GB free).")
+        return out
+
+    # ==================================================================
+    # parts that stay down, after the health monitor's restarts
+    # ==================================================================
+    async def _parts_down(self) -> List[str]:
+        health = self.services.get("health")
+        if health is None:
+            return []
+        checks = (health.last() or {}).get("checks") or {}
+        down = []
+        for key, label in WATCHED.items():
+            check = checks.get(key)
+            if not check:
+                continue
+            if check.get("status") in ("offline", "error"):
+                since = self._down_since.setdefault(key, time.time())
+                if time.time() - since >= DOWN_FOR_SECONDS:
+                    down.append(key)
+                    detail = (check.get("detail") or "It stopped responding").strip()
+                    detail = detail[:1].upper() + detail[1:]
+                    if detail[-1:] not in (".", "?", "!"):
+                        detail += "."
+                    extra = (" JARVIS can't answer until it's running again." if key == "ai"
+                             else " Restarting it didn't help.")
+                    await self.alert(f"down:{key}", f"{label[0].upper()}{label[1:]} has stopped working",
+                                     f"{detail}{extra}")
+            else:
+                self._down_since.pop(key, None)
+                await self.resolved(f"down:{key}", f"{label[0].upper()}{label[1:]} is working again.")
+        return down
+
+    # ==================================================================
+    # crashing again and again
+    # ==================================================================
+    async def _crash_loop(self, now: datetime) -> int:
+        """JARVIS dying again and again right after starting. While that's happening
+        nothing can be sent, so it's said once JARVIS is running again: a run of
+        quick crashes in the last few minutes, or the supervisor having given up
+        (it stops after 6) since the last time this was said."""
+        log = Path(self.settings.DATA_DIR) / "logs" / "autostart.log"
+        crashes, gave_up = await asyncio.get_event_loop().run_in_executor(None, _crash_lines, log, now)
+        said = (await self.settings_store.get(SETTING, {}) or {}).get("crash_said", "")
+        recent = f"{now.astimezone().replace(tzinfo=None) - timedelta(days=3):%Y-%m-%d %H:%M:%S}"
+        if gave_up and gave_up[0] > said and gave_up[0] >= recent:
+            at, times = gave_up
+            await self._remember_crash(at)
+            self.problems.pop("crashes", None)
+            await self.alert("crashes", "JARVIS kept crashing and stopped",
+                             f"On {_when(at)} it died {times} times in a row right after starting, so it "
+                             f"stopped trying until it was started again. It's running now; the reason is "
+                             f"at the end of data/logs/backend.log.")
+            return times
+        if len(crashes) < CRASHES_FOR_A_LOOP:
+            self.problems.pop("crashes", None)          # quiet again: nothing more to say
+            return len(crashes)
+        latest = crashes[-1]
+        if latest <= said:
+            return len(crashes)
+        await self._remember_crash(latest)
+        self.problems.pop("crashes", None)              # each run of crashes is said once
+        await self.alert("crashes", "JARVIS keeps crashing",
+                         f"It died {len(crashes)} times right after starting in the last "
+                         f"{CRASH_WINDOW_MINUTES} minutes (the last at {latest[11:16]}). It's running again "
+                         f"now; the reason is at the end of data/logs/backend.log.")
+        return len(crashes)
+
+    async def _remember_crash(self, at: str) -> None:
+        await self.settings_store.patch(SETTING, {"crash_said": at}, actor="jarvis")
+
+    # ==================================================================
+    # telling the owner
+    # ==================================================================
+    async def alert(self, key: str, title: str, body: str) -> bool:
+        """Discord DM and on screen. Once, then again every 12 hours while it lasts."""
+        known = self.problems.get(key)
+        if known and time.time() - known["said_at"] < REMIND_SECONDS:
+            known["body"] = body
+            return False
+        self.problems[key] = problem = {"key": key, "title": title, "body": body, "said_at": time.time(),
+                                        "since": (known or {}).get("since") or now_iso(), "dm": False}
+        if self.notifications is not None:
+            try:
+                await self.notifications.create(title=title, body=body, priority="high", source="reliability")
+            except Exception:
+                logger.warning("couldn't put up a notification about %s", key, exc_info=True)
+        problem["dm"] = await self._dm(f"⚠️ **{title}**\n{body}") > 0 or bool((known or {}).get("dm"))
+        await self._record(f"{title}: {body}", "reliability.problem", {"key": key}, level="warn")
+        return True
+
+    async def resolved(self, key: str, message: str) -> bool:
+        if key not in self.problems:
+            return False
+        self.problems.pop(key)
+        if self.notifications is not None:
+            try:
+                await self.notifications.create(title=message, body="", priority="normal", source="reliability")
+            except Exception:
+                logger.debug("couldn't note a fix", exc_info=True)
+        await self._dm(f"✅ {message}")
+        await self._record(message, "reliability.fixed", {"key": key})
+        return True
+
+    async def _dm(self, text: str) -> int:
+        """How many paired owners it reached (0 when Discord isn't connected)."""
+        discord = self.services.get("discord")
+        if discord is None or not hasattr(discord, "dm_owners"):
+            return 0
+        try:
+            return int(await discord.dm_owners(text) or 0)
+        except Exception:
+            logger.info("couldn't send a Discord DM about a problem", exc_info=True)
+            return 0
+
+    async def _record(self, what: str, event: str, detail: Dict[str, Any], level: str = "info") -> None:
+        if self.activity is not None:
+            try:
+                await self.activity.record(what, level=level, source="reliability")
+            except Exception:
+                logger.debug("activity record failed", exc_info=True)
+        audit = self.services.get("audit")
+        if audit is not None:
+            try:
+                await audit.record(event, subject="reliability", detail=detail)
+            except Exception:
+                logger.debug("audit record failed", exc_info=True)
+
+    # ==================================================================
+    async def status(self) -> Dict[str, Any]:
+        folder = await self.folder()
+        rows = await self.db.fetch_all("SELECT * FROM backups ORDER BY ts DESC LIMIT ?", (KEEP + 5,))
+        backups = [{"id": r["id"], "ts": r["ts"], "path": r["path"], "size": r["size"],
+                    "verified": bool(r["verified"]), "note": r["note"], "exists": Path(r["path"]).exists()}
+                   for r in rows]
+        last = next((b for b in backups if b["verified"] and b["exists"]), None)
+        due = None
+        if last and parse_iso(last["ts"]):
+            due = (parse_iso(last["ts"]) + timedelta(hours=BACKUP_EVERY_HOURS)).isoformat()
+        data_drive = _drive(Path(self.settings.DATA_DIR))
+        return {
+            "folder": str(folder), "drive": _drive(folder), "data_drive": data_drive,
+            "other_drive": _drive(folder).lower() != data_drive.lower(),
+            "keep": KEEP, "every_hours": BACKUP_EVERY_HOURS, "last": last, "next_due": due,
+            "backups": backups, "integrity": self.integrity,
+            "problems": [{k: v for k, v in p.items() if k != "said_at"} for p in self.problems.values()],
+            "disks": await self._disks_quiet(),
+        }
+
+    async def _disks_quiet(self) -> List[Dict[str, Any]]:
+        folder = await self.folder()
+        drives: Dict[str, Path] = {}
+        for path in (Path(self.settings.DATA_DIR), folder if folder.exists() else Path(folder.anchor or folder)):
+            drives.setdefault(_drive(path).upper(), path)
+        out = []
+        for drive, path in drives.items():
+            try:
+                usage = shutil.disk_usage(path)
+            except OSError:
+                continue
+            out.append({"drive": drive, "free_gb": _gb(usage.free), "total_gb": _gb(usage.total)})
+        return sorted(out, key=lambda d: d["drive"])
+
+
+def _local(iso_text: str) -> str:
+    moment = parse_iso(iso_text)
+    return f"{moment.astimezone():%A %d %B, %H:%M}" if moment else iso_text
+
+
+def _when(stamp: str) -> str:
+    try:
+        return f"{datetime.strptime(stamp, '%Y-%m-%d %H:%M:%S'):%A %d %B at %H:%M}"
+    except ValueError:
+        return stamp
+
+
+def _crash_lines(log: Path, now: datetime) -> Tuple[List[str], Optional[Tuple[str, int]]]:
+    """From the supervisor's log: when the backend died right after starting in
+    the last few minutes, and the last time the supervisor gave up on it."""
+    try:
+        with open(log, "rb") as handle:
+            handle.seek(0, 2)
+            handle.seek(max(0, handle.tell() - 40000))
+            lines = handle.read().decode("utf-8", "replace").splitlines()
+    except OSError:
+        return [], None
+    cutoff = f"{now.astimezone().replace(tzinfo=None) - timedelta(minutes=CRASH_WINDOW_MINUTES):%Y-%m-%d %H:%M:%S}"
+    crashes: List[str] = []
+    gave_up: Optional[Tuple[str, int]] = None
+    for line in lines:
+        matched = _CRASHED.match(line)
+        if matched and matched.group(1) >= cutoff:
+            crashes.append(matched.group(1))
+            continue
+        matched = _GAVE_UP.match(line)
+        if matched:
+            gave_up = (matched.group(1), int(matched.group(2)))
+    return crashes, gave_up

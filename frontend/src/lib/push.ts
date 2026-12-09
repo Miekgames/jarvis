@@ -37,6 +37,10 @@ async function registration(): Promise<ServiceWorkerRegistration | null> {
 
 export async function pushState(): Promise<PushState> {
   const off = (reason: string): PushState => ({ supported: false, reason, subscribed: false });
+  if ((window as any).JarvisNative) {
+    return off('In the JARVIS iPhone app, important notifications show as banners while the app is open. '
+      + 'Notifications while it\'s closed need Apple\'s push service, which needs a paid Apple developer account.');
+  }
   if (!window.isSecureContext) {
     return off('This page is on a plain http address, so the browser won\'t allow notifications. Ask JARVIS to '
       + '“set up https for my phone” and open the address it gives.');

@@ -297,10 +297,13 @@ class ProactiveEngine:
         return record
 
     async def _recently_dismissed(self, kind: str, title: str) -> bool:
+        # An offer to automate a routine is answered once: a no is remembered for good
+        # (the owner's choice, 2.0 stage 9), and a yes has already made it.
+        cutoff = "" if kind == "workflow" else since(DISMISSAL_COOLDOWN_HOURS * 3600)
         row = await self.db.fetch_one(
             "SELECT id FROM suggestions WHERE kind = ? AND title = ?"
             " AND status IN ('dismissed','accepted') AND ts > ?",
-            (kind, title, since(DISMISSAL_COOLDOWN_HOURS * 3600)),
+            (kind, title, cutoff),
         )
         if row:
             return True

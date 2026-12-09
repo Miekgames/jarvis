@@ -103,6 +103,8 @@ class DiscordBridge:
         self._strangers: Dict[str, float] = {}
         self._locks: Dict[int, asyncio.Lock] = {}
         self._waiting: Dict[int, str] = {}        # channel -> confirmation awaiting a yes/no
+        # conversation -> the Discord chat the owner last spoke in, for asking their OK there
+        self._channels: Dict[str, int] = {}
         self._unsubscribe: List[Any] = []
         from .discord_voice import VoiceCalls
 
@@ -345,6 +347,27 @@ class DiscordBridge:
             await message.add_reaction("✅" if approved else "✋")
             return
 
+        # "Stop" while JARVIS is using the PC: never queued behind the job it stops.
+        from ..ai.tools.remote_tools import remote_said
+        from ..ai.tools.security_tools import security_said
+
+        urgent = security_said(text) or remote_said(text, self._remote())
+        if urgent is not None and urgent[0] in ("remote_stop", "remote_pause", "remote_resume", "security_lockdown",
+                                                     "remote_disconnect"):
+            registry = getattr(self.orchestrator, "registry", None)
+            if registry is not None:
+                result = await registry.dispatch(urgent[0], urgent[1])
+                await message.reply(result.message or "Done.", mention_author=False)
+                return
+
+        # What this Discord account may do with the PC (authorized at the PC, or nothing).
+        from ..security.context import set_origin
+
+        devices = getattr(getattr(self.orchestrator, "registry", None), "context", None)
+        devices = devices.get("devices") if devices is not None else None
+        authorized = await devices.find_discord(str(message.author.id)) if devices is not None else None
+        set_origin(local=False, device=f"discord:{message.author.id}", authorized=authorized)
+
         lock = self._locks.setdefault(channel_id, asyncio.Lock())
         async with lock:
             await self._record("discord.message", f"Discord message from {message.author}",
@@ -381,6 +404,10 @@ class DiscordBridge:
             if self.calls.active:
                 asyncio.create_task(self.calls.speak(reply))
 
+    def _remote(self):
+        registry = getattr(self.orchestrator, "registry", None)
+        return registry.context.get("remote") if registry is not None else None
+
     def _shelf(self):
         registry = getattr(self.orchestrator, "registry", None)
         return registry.context.get("photos") if registry is not None else None
@@ -394,6 +421,13 @@ class DiscordBridge:
         from ..autonomy.packing import UPLOAD_LIMIT
 
         paths = [p for p in await shelf.paths(photos) if p.stat().st_size <= UPLOAD_LIMIT][:10]
+        # Screenshots of the PC (remote control) live in their own folder.
+        remote = self._remote()
+        if remote is not None:
+            for photo in photos:
+                found = remote.shot_path(str(photo.get("id") or ""))
+                if found is not None and found not in paths:
+                    paths.append(found)
         if paths:
             try:
                 await channel.send(files=[discord.File(str(p), filename=p.name) for p in paths])
@@ -544,12 +578,10 @@ class DiscordBridge:
                             mention_author=False)
 
     async def _conversation(self, channel_id: int, config: Dict[str, Any]) -> str:
-        """Each Discord chat is its own JARVIS conversation, kept across restarts."""
-        known = (config.get("conversations") or {}).get(str(channel_id))
-        conversation = await self.orchestrator.ensure_conversation(known)
-        if conversation != known:
-            await self._save(conversations={**(config.get("conversations") or {}),
-                                            str(channel_id): conversation})
+        """One conversation everywhere: what's going on in the app (on the PC or the phone)
+        carries on here, and what's said here carries on there."""
+        conversation = await self.orchestrator.current_conversation()
+        self._channels[conversation] = channel_id
         return conversation
 
     # -- confirmations ------------------------------------------------------------
@@ -557,8 +589,14 @@ class DiscordBridge:
         """A tool wants the owner's OK during a Discord chat: ask in that chat."""
         data = event.data or {}
         config = await self.config()
-        channel_id = next((int(c) for c, conv in (config.get("conversations") or {}).items()
-                           if conv and conv == data.get("conversation_id")), None)
+        # Only for what was asked on Discord: the same conversation goes on in the app too,
+        # and a request made there is approved there -- except what the owner wants to
+        # approve from their phone wherever it was asked (commands that change the PC).
+        if not str(data.get("source") or "").startswith("discord"):      # a chat or a call
+            if (data.get("detail") or {}).get("approve_on") == "discord":
+                await self._ask_by_dm(data, config)
+            return
+        channel_id = self._channels.get(data.get("conversation_id") or "")
         if channel_id is None or self.client is None:
             return
         channel = self.client.get_channel(channel_id)
@@ -572,6 +610,54 @@ class DiscordBridge:
         await channel.send(f"Before I do this I need your OK: **{data.get('summary', data.get('tool'))}** "
                            f"(risk: {data.get('risk', 'medium')}). Reply **yes** or **no** "
                            f"within {minutes} minute{'s' if minutes != 1 else ''}.")
+
+    async def can_dm(self) -> bool:
+        """Connected, allowed, and paired with someone to text."""
+        client = self.client
+        if client is None or client.is_closed() or not getattr(client, "user", None) or not self.allowed():
+            return False
+        return bool((await self.config())["owners"])
+
+    async def dm_owners(self, text: str) -> int:
+        """A message to each paired owner's DMs, whatever the "notifications to
+        Discord" switch says: for problems the owner asked to hear about there
+        (reliability, 2.0 stage 11). Returns how many it reached."""
+        client = self.client
+        if client is None or client.is_closed() or not self.allowed():
+            return 0
+        config = await self.config()
+        sent = 0
+        for owner in config["owners"]:
+            try:
+                user = client.get_user(int(owner["id"])) or await client.fetch_user(int(owner["id"]))
+                channel = user.dm_channel or await user.create_dm()
+                for part in chunks(text):
+                    await channel.send(part)
+                sent += 1
+            except Exception as exc:
+                logger.warning("couldn't send a DM to Discord: %s", exc)
+        return sent
+
+    async def _ask_by_dm(self, data: Dict[str, Any], config: Dict[str, Any]) -> None:
+        """Text each paired owner the request; their "yes" or "no" in that DM answers it."""
+        client = self.client
+        if client is None or client.is_closed() or not self.allowed() or not config["owners"]:
+            return
+        minutes = max(1, int((data.get("timeout") or 600) // 60))
+        text = (f"🖥️ JARVIS wants your OK to do this on your PC:\n**{data.get('summary') or data.get('tool')}**\n"
+                f"Reply **yes** or **no** within {minutes} minute{'s' if minutes != 1 else ''} "
+                f"(or answer in the JARVIS app).")
+        for owner in config["owners"]:
+            try:
+                user = client.get_user(int(owner["id"])) or await client.fetch_user(int(owner["id"]))
+                channel = user.dm_channel or await user.create_dm()
+                for part in chunks(text):
+                    await channel.send(part)
+                self._waiting[channel.id] = data.get("id")
+            except Exception as exc:
+                logger.warning("couldn't text an approval request to Discord: %s", exc)
+        await self._record("discord.approval_asked", f"Asked on Discord for OK: {str(data.get('tool'))}",
+                           {"confirmation": data.get("id")})
 
     async def _on_resolved(self, event) -> None:
         resolved = (event.data or {}).get("id")
@@ -598,6 +684,15 @@ class DiscordBridge:
                 logger.warning("couldn't call about a reminder: %s", exc)
         if not config["notify"] or not config["owners"]:
             return
+        if data.get("source") == "reliability":
+            return                      # already sent as its own DM (dm_owners), whatever "notify" says
+        reach_out = getattr(self, "reach_out", None)       # set by the container
+        if reach_out is not None:
+            try:
+                if await reach_out.claims(data):
+                    return              # project work, deploys, big emails, lockdowns: texted by reach-out
+            except Exception:
+                logger.debug("reach-out claim check failed", exc_info=True)
         text = f"🔔 **{data.get('title') or 'JARVIS'}**"
         if data.get("body"):
             text += "\n" + str(data["body"])

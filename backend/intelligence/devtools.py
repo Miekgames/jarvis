@@ -599,3 +599,12 @@ def _parse_build_errors(output: str) -> List[Dict[str, Any]]:
                 "message": truncate(groups[-1], 300),
             })
     return errors
+
+
+def discover(root: Path) -> Dict[str, Any]:
+    """How a project folder is tested and built, for code outside a registered workspace."""
+    return DevTools._discover(None, Path(root))  # type: ignore[arg-type]  # uses nothing of self
+
+
+def parse_test_output(output: str) -> Dict[str, Any]:
+    return _parse_test_output(output)

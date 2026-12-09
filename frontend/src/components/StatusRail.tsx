@@ -33,6 +33,7 @@ export function StatusRail() {
   const focus = useStore((s) => s.focus);
   const wake = useStore((s) => s.wakeStatus);
   const wakeWord = useStore((s) => s.settings?.wake_word);
+  const hotword = useStore((s) => s.hotword);
   const screenWatch = useStore((s) => s.screenWatch);
 
   const active = tasks.filter((t) => ['running', 'queued', 'paused', 'waiting'].includes(t.status));
@@ -77,14 +78,23 @@ export function StatusRail() {
       {/* ---------------- work in progress ---------------- */}
       {/* Wake word: visible on the main screen, not buried in settings.
           An always-listening microphone should be something you can see. */}
+      {hotword?.held && (
+        // The owner's pause (2.0): said plainly, with how to undo it.
+        <div className="rail rail--wake" title={hotword.detail}>
+          <span className="pulse-dot" />
+          <span className="rail__value">WAKE WORD PAUSED — SAY “START LISTENING AGAIN”</span>
+        </div>
+      )}
       {wake.phase !== 'off' && (
-        <div className="rail rail--wake" title={wake.detail || wake.heard}>
+        <div className="rail rail--wake" title={hotword?.auto_paused
+          ? `Not reacting to the wake word while you're ${hotword.auto_paused}.` : (wake.detail || wake.heard)}>
           <span className={`pulse-dot ${wake.phase === 'failed' ? 'pulse-dot--danger'
             : wake.phase === 'triggered' ? 'pulse-dot--live' : 'pulse-dot--live'}`} />
           <span className="rail__value">
             {wake.phase === 'failed' ? 'WAKE WORD OFF'
               : wake.phase === 'triggered' ? 'HEARD YOU'
               : wake.phase === 'starting' ? 'WAKE WORD STARTING'
+              : hotword?.auto_paused ? `WAKE WORD WAITING — ${hotword.auto_paused.toUpperCase()}`
               : `LISTENING FOR "${(wakeWord || 'jarvis').toUpperCase()}"`}
           </span>
         </div>

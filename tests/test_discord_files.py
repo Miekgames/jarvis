@@ -13,6 +13,10 @@ from backend.integrations.discord_bridge import DiscordBridge
 pytest.importorskip("discord")
 
 
+async def _noop(*args, **kwargs):
+    return None
+
+
 def _project(root, name):
     folder = root / name
     (folder / "node_modules" / "big").mkdir(parents=True)
@@ -109,7 +113,7 @@ async def test_a_finished_project_is_sent_only_if_the_request_asked(tmp_path, mo
     folder = _project(tmp_path, "tip")
     sent = []
 
-    async def run_job(task, folder_, minutes, log, cancelled):
+    async def run_job(task, folder_, minutes, log, cancelled, **kwargs):
         return {"engine": "claude-code", "report": "Built it.", "folder": str(folder), "files": [],
                 "passes": 1, "minutes": 1.0}
 
@@ -129,6 +133,7 @@ async def test_a_finished_project_is_sent_only_if_the_request_asked(tmp_path, mo
             logs.append(message)
         ctx = SimpleNamespace(params={"task": "tip calculator", "folder": str(folder), "send_files": asked},
                               services={"discord": bridge}, engine=SimpleNamespace(settings=SimpleNamespace(DATA_DIR=tmp_path)),
-                              cancelled=False, log=log, checkpoint_now=lambda: None)
+                              cancelled=False, paused=False, log=log, checkpoint_now=lambda: None,
+                              task_id="task_tip", load_checkpoint=lambda: {}, save_checkpoint=_noop)
         await project.project_handler(ctx)
     assert sent == [["tip.zip", "index-390x844.png"]], "once: only the run that asked"

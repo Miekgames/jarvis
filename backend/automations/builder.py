@@ -17,7 +17,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 _WHEN = r"(?:when(?:ever)?|each\s+time|every\s+time|if)"
 
@@ -164,6 +164,33 @@ def parse(sentence: str) -> Optional[Plan]:
     text = _clean(sentence)
     if not text:
         return None
+    text, ask_first = _asks_first(text)
+    plan = _parse(text, parse_time)
+    if plan is None or not ask_first:
+        return plan
+    # "..., but ask me first": an approval step (Discord and the screen) before it does anything.
+    first = plan.actions[0] if plan.actions else {}
+    doing = (first.get("text") if first.get("kind") == "command" else "") or plan.says.split(" → ", 1)[-1]
+    approve = {"kind": "approve", "question": f"{doing[:1].upper()}{doing[1:]} now?"}
+    plan.actions = [approve, *plan.actions]
+    plan.says = f"{plan.says} (after asking you)"
+    plan.name = plan.says[:80]
+    return plan
+
+
+# "..., but ask me first" / "ask me first, then ..." / "check with me before"
+_ASK_FIRST = re.compile(r"\s*,?\s*(?:but\s+|and\s+)?(?:ask|check\s+with)\s+me\s+(?:first|before(?:hand)?)\b"
+                        r"\s*,?\s*(?:(?:and\s+)?then\s+)?", re.I)
+
+
+def _asks_first(text: str) -> Tuple[str, bool]:
+    if not _ASK_FIRST.search(text):
+        return text, False
+    out = _ASK_FIRST.sub(", ", text).strip(" ,")
+    return re.sub(r"\s*,\s*(?:,\s*)+", ", ", out), True
+
+
+def _parse(text: str, parse_time) -> Optional[Plan]:
     # "When X, do Y" / "Do Y when X"
     m = re.fullmatch(rf"{_WHEN}\s+(?P<cond>.+?)\s*,\s*(?:then\s+)?(?P<act>.+)", text, re.I) or \
         re.fullmatch(rf"(?P<act>.+?)\s+{_WHEN}\s+(?P<cond>.+)", text, re.I)

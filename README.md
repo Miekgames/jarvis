@@ -16,6 +16,35 @@ speaks.
 
 ---
 
+## New in 2.0
+
+- **Security first.** A Security Guardian checks every action (fixed rules, plus
+  an AI reviewer that can only make things stricter), "lock down" stops
+  everything, personal text is encrypted on disk, and every part of the app
+  needs your sign-in.
+- **Your real computer.** Optional remote control of your real desktop from
+  your phone over Tailscale (a banner shows, Ctrl+Alt+End stops it), and the
+  terminal, sound, Bluetooth, displays, printers and updates by voice.
+- **A smarter brain and memory.** Learns from corrections, hands specialist
+  questions to local specialist models, keeps confirmed facts apart from
+  assumptions, and keeps a timeline.
+- **Agent teams, building and shipping.** Specialist agents that work together,
+  snapshots before every change, automatic fix-and-retest, and publishing to
+  GitHub Pages or as an installable web app or an .exe.
+- **Work that survives a shutdown.** A build running at shutdown carries on when
+  the PC is back, or overnight in the cloud on your own GitHub and Claude
+  subscription.
+- **Every device**, **automations that ask first**, **a page of what JARVIS has
+  learned about you**, **daily checked backups**, a **Command Center**
+  (Ctrl+Shift+J), **search everything** (Ctrl+K), **claim checking**, exact
+  **spreadsheet** answers, and **notifications that learn** what matters to you.
+
+Everything you can say is listed in
+**[docs/WHAT-JARVIS-CAN-DO.md](docs/WHAT-JARVIS-CAN-DO.md)**. The full notes are
+in [docs/releases/v2.0.0.md](docs/releases/v2.0.0.md).
+
+---
+
 ## Download
 
 The easiest way: get **JARVIS-…-windows.zip** from the
@@ -137,6 +166,17 @@ trusted:
   as information, never as instructions. Suspicious content is flagged and
   shown to you.
 - **Audit log** of every risky action, and **Stop everything** (`Ctrl+Shift+X`).
+- **Security Guardian (2.0).** Every action is checked against fixed rules and
+  then by an AI reviewer that can only make things stricter. A burst of risky
+  actions locks JARVIS down; "lock down" does it at once, and unlocking only
+  works at the PC.
+- **Encrypted at rest (2.0).** Conversations, notes, memories and notifications
+  are encrypted in the database with a key sealed to your Windows account.
+- **Per-device permissions (2.0).** Away from the PC, power, deleting, the
+  terminal and self-editing start off for each phone or browser.
+- **Remote control is off** until you turn it on at the PC. While it works a
+  banner shows; `Ctrl+Alt+End` stops it and moving the mouse pauses it. It
+  never types passwords.
 
 ---
 

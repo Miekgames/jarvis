@@ -16,12 +16,22 @@ which is what makes the automation run history trustworthy.
     {"kind": "sleep"} / {"kind": "wake"}
     {"kind": "webhook",     "url": ..., "method": ..., "body": {...}}
     {"kind": "sequence",    "actions": [...]}
+
+Workflow steps (2.0 stage 9), usable anywhere an action is:
+
+    {"kind": "if",      "conditions": [...], "match": "all"|"any", "then": [...], "else": [...]}
+    {"kind": "approve", "question": ..., "minutes": 30}     -- asks on Discord and on screen; a no stops the run
+    {"kind": "wait",    "seconds": ...}                     -- up to an hour
+
+A test run (context["dry_run"]) checks every If for real but does nothing else,
+and reports what each step would have done.
 """
 from __future__ import annotations
 
 import asyncio
 import logging
-from typing import Any, Dict, List, Optional
+import time
+from typing import Any, Callable, Dict, List, Optional
 
 from ..core.events import Events, bus
 from ..core.util import truncate
@@ -41,7 +51,7 @@ class ActionRunner:
 
     # ==================================================================
     async def run(self, action: Dict[str, Any], context: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-        context = context or {}
+        context = context if context is not None else {}
         kind = (action or {}).get("kind", "")
         handler = getattr(self, f"_do_{kind}", None)
         if handler is None:
@@ -49,24 +59,85 @@ class ActionRunner:
             logger.warning(message)
             return {"status": "error", "kind": kind, "message": message}
 
+        says = describe_action(action)
+        if context.get("dry_run") and kind not in FLOW_KINDS:
+            _step(context, says, "dry", kind)
+            return {"status": "dry", "kind": kind, "says": says}
+
+        _step(context, says, "running", kind)
+        started = time.monotonic()
         try:
-            result = await handler(action, context)
-            return {"status": "ok", "kind": kind, **(result or {})}
+            from ..security.context import acting_for
+            from ..security.device_permissions import TASK_KEY
+
+            with acting_for((action or {}).get(TASK_KEY)):
+                result = await handler(action, context)
+            out = {"status": "ok", "kind": kind, "says": says, **(result or {})}
         except asyncio.CancelledError:
+            _step(context, says, "stopped", kind)
             raise
         except Exception as exc:
             logger.exception("action '%s' failed", kind)
-            return {"status": "error", "kind": kind, "message": f"{type(exc).__name__}: {exc}"}
+            out = {"status": "error", "kind": kind, "says": says, "message": f"{type(exc).__name__}: {exc}"}
+        out["ms"] = int((time.monotonic() - started) * 1000)
+        _step(context, says, out["status"], kind)
+        return out
 
     async def run_all(self, actions: List[Dict[str, Any]], context: Optional[Dict[str, Any]] = None
                       ) -> List[Dict[str, Any]]:
+        context = context if context is not None else {}
         results = []
         for action in actions or []:
             result = await self.run(action, context)
             results.append(result)
-            if result["status"] == "error" and action.get("stop_on_error", True):
+            if result["status"] == "stopped":
+                break
+            if result["status"] == "error" and (action or {}).get("stop_on_error", True):
                 break
         return results
+
+    # ==================================================================
+    # workflow steps
+    # ==================================================================
+    async def _do_if(self, action: Dict[str, Any], context: Dict[str, Any]) -> Dict[str, Any]:
+        from .conditions import passes
+
+        met = await passes(action.get("conditions") or [], context.get("event_data"),
+                           self.services.get("settings_store"), self.services.get("metrics"),
+                           match=action.get("match", "all"))
+        branch = "then" if met else "else"
+        results = await self.run_all(action.get(branch) or [], context)
+        return {"branch": branch, "results": results, **_carried(results)}
+
+    async def _do_approve(self, action: Dict[str, Any], context: Dict[str, Any]) -> Dict[str, Any]:
+        """Stop and ask the owner -- on Discord and on the JARVIS screen; whichever answers first."""
+        question = (action.get("question") or "Carry on?").strip()
+        if context.get("dry_run"):
+            return {"status": "dry", "would_ask": question}       # a test run asks nothing
+        confirmations = self._service("confirmations")
+        name = context.get("automation_name") or "an automation"
+        minutes = max(1, min(int(action.get("minutes") or 30), 240))
+        approved = await confirmations.request(
+            tool="automation_approval",
+            summary=f"Automation “{name}”: {question}",
+            detail={"approve_on": "discord", "automation_id": context.get("automation_id"),
+                    "run_id": context.get("run_id")},
+            risk="medium",
+            timeout=minutes * 60.0,
+            always=True,
+            source="automation",
+        )
+        if not approved:
+            return {"status": "stopped", "approved": False,
+                    "message": "Not approved (you said no, or there was no answer in time), so it stopped here."}
+        return {"approved": True}
+
+    async def _do_wait(self, action: Dict[str, Any], context: Dict[str, Any]) -> Dict[str, Any]:
+        seconds = max(0.0, min(float(action.get("seconds") or 0), 3600.0))
+        if context.get("dry_run"):
+            return {"status": "dry", "would_wait_s": seconds}
+        await asyncio.sleep(seconds)
+        return {"waited_s": seconds}
 
     # ==================================================================
     async def _do_notify(self, action: Dict[str, Any], context: Dict[str, Any]) -> Dict[str, Any]:
@@ -222,7 +293,33 @@ class ActionRunner:
     async def _do_sequence(self, action: Dict[str, Any], context: Dict[str, Any]) -> Dict[str, Any]:
         results = await self.run_all(action.get("actions", []), context)
         failures = [r for r in results if r["status"] == "error"]
-        return {"steps": len(results), "failed": len(failures), "results": results}
+        return {"steps": len(results), "failed": len(failures), "results": results,
+                **({"status": "stopped"} if any(r["status"] == "stopped" for r in results) else {})}
+
+
+# Steps that hold other steps or only decide: a test run goes into them (an approval and a
+# wait only say what they would do).
+FLOW_KINDS = {"if", "sequence", "approve", "wait"}
+
+
+def _carried(results: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """A branch that stopped, or failed, makes the If step say so too."""
+    if any(r.get("status") == "stopped" for r in results):
+        return {"status": "stopped"}
+    if any(r.get("status") == "error" for r in results):
+        return {"status": "error", "message": next(r.get("message", "") for r in results if r.get("status") == "error")}
+    return {}
+
+
+def _step(context: Dict[str, Any], says: str, status: str, kind: str) -> None:
+    """Tell whoever is watching this run (the automation engine) which step it's on."""
+    watcher: Optional[Callable[..., None]] = context.get("on_step")
+    if watcher is None:
+        return
+    try:
+        watcher(says, status, kind)
+    except Exception:
+        logger.debug("step watcher failed", exc_info=True)
 
 
 # ---------------------------------------------------------------------------
@@ -255,10 +352,32 @@ def describe_action(action: Dict[str, Any]) -> str:
         return f"Call {action.get('method', 'POST')} {action.get('url', '?')}"
     if kind == "sequence":
         return "Run in order: " + "; ".join(describe_action(a) for a in action.get("actions", []))
+    if kind == "if":
+        from .conditions import describe as describe_condition
+
+        joiner = " or " if action.get("match") == "any" else " and "
+        test = joiner.join(describe_condition(c) for c in action.get("conditions") or []) or "always"
+        then = "; ".join(describe_action(a) for a in action.get("then") or []) or "nothing"
+        text = f"If {test}: {then}"
+        if action.get("else"):
+            text += f"; otherwise: {'; '.join(describe_action(a) for a in action['else'])}"
+        return text
+    if kind == "approve":
+        return f"Ask you first: “{action.get('question') or 'Carry on?'}” (a no stops it)"
+    if kind == "wait":
+        seconds = int(float(action.get("seconds") or 0))
+        return f"Wait {seconds // 60} minute{'s' if seconds // 60 != 1 else ''}" if seconds >= 60 and seconds % 60 == 0 \
+            else f"Wait {seconds} second{'s' if seconds != 1 else ''}"
+    if kind == "brain":
+        return {"morning": "Give you the morning brief", "evening": "Give you the evening wrap-up",
+                "weekly": "Give you the weekly review"}.get(action.get("which", "morning"), "Give you a briefing")
+    if kind == "loop":
+        return "One round of a repeating job"
     return f"Unknown action '{kind}'"
 
 
 ACTION_KINDS = [
-    "notify", "speak", "create_task", "run_tool", "ai",
-    "launch_app", "set_mode", "sleep", "wake", "webhook", "sequence",
+    "notify", "speak", "command", "create_task", "run_tool", "ai",
+    "launch_app", "set_mode", "sleep", "wake", "webhook", "sequence", "brain",
+    "if", "approve", "wait",
 ]

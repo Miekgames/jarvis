@@ -6,6 +6,7 @@ from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
+from .device_guard import device_may
 from ..container import container
 from ..core.util import new_id, now_iso, truncate
 from ..db.database import dumps, loads
@@ -24,27 +25,61 @@ class MemoryRequest(BaseModel):
     key: str = ""
     importance: int = 3
     pinned: bool = False
+    lasts: str = ""          # "this week", "until 2026-12-10": only true for a while
+
+
+class MemoryAnswer(BaseModel):
+    right: bool = True       # false: "this is wrong" -- out of use, and not picked up again
 
 
 @router.get("/memory", tags=["memory"])
 async def list_memory(
     category: Optional[str] = None,
     search: Optional[str] = None,
+    status: str = Query("current", pattern="^(current|assumed|history|all)$"),
     user: Dict[str, Any] = Depends(current_user),
 ):
+    """`status`: current (what JARVIS uses), assumed (picked up, not confirmed),
+    history (replaced, expired or said to be wrong), or all."""
     store = container.get("memory")
-    return {"memories": await store.list(category, 500, search), "stats": await store.stats()}
+    return {"memories": await store.list(category, 500, search, status=None if status == "all" else status),
+            "stats": await store.stats()}
 
 
 @router.post("/memory", tags=["memory"])
 async def create_memory(payload: MemoryRequest, user: Dict[str, Any] = Depends(current_user)):
+    from ..ai.memory_care import until_from
+
     try:
         return await container.get("memory").remember(
             payload.value, payload.category, payload.key, payload.importance,
-            source="user", pinned=payload.pinned,
+            source="user", pinned=payload.pinned, expires_at=until_from(payload.lasts) if payload.lasts else None,
         )
     except PermissionError as exc:
         raise HTTPException(status_code=403, detail=str(exc))
+
+
+@router.post("/memory/{memory_id}/restore", tags=["memory"])
+async def restore_memory(memory_id: str, user: Dict[str, Any] = Depends(current_user)):
+    """Back from history; whatever had replaced it goes to history in turn."""
+    restored, demoted = await container.get("memory").restore(memory_id)
+    if restored is None:
+        raise HTTPException(status_code=404, detail="No such memory.")
+    await container.get("audit").record("memory.restored", subject=memory_id,
+                                        detail={"demoted": (demoted or {}).get("id", "")})
+    return {"restored": restored, "demoted": demoted}
+
+
+@router.post("/memory/{memory_id}/answer", tags=["memory"])
+async def answer_memory(memory_id: str, payload: MemoryAnswer, user: Dict[str, Any] = Depends(current_user)):
+    """The owner says an assumption is right (confirmed) or wrong (rejected)."""
+    store = container.get("memory")
+    changed = await (store.confirm([memory_id]) if payload.right else store.reject([memory_id]))
+    if not changed:
+        raise HTTPException(status_code=404, detail="No such current memory.")
+    await container.get("audit").record("memory.confirmed" if payload.right else "memory.rejected",
+                                        subject=memory_id)
+    return await store.get(memory_id)
 
 
 @router.patch("/memory/{memory_id}", tags=["memory"])
@@ -71,6 +106,53 @@ async def clear_memory(
         "data.deleted", subject="memory", detail={"category": category, "rows": removed}
     )
     return {"removed": removed}
+
+
+# ===========================================================================
+# timeline
+# ===========================================================================
+class TimelineRequest(BaseModel):
+    title: str
+    when: str = ""           # "yesterday", "March 4", "2026-03-04"; today when empty
+    detail: str = ""
+
+
+@router.get("/timeline", tags=["memory"])
+async def list_timeline(
+    period: str = "",
+    about: str = "",
+    kinds: str = "",
+    user: Dict[str, Any] = Depends(current_user),
+):
+    """Newest first. `period`: "March", "last month", "2025"...; `kinds`: comma-separated
+    life, journal, goal, project, task, calendar."""
+    from ..ai.memory_care import period_range
+    from ..intelligence.timeline import KINDS
+
+    start, end = period_range(period) if period else (None, None)
+    wanted = [k for k in kinds.split(",") if k in KINDS] or None
+    events = await container.get("timeline").events(start, end, wanted, about, limit=300)
+    return {"events": events, "from": start, "to": end, "kinds": list(KINDS)}
+
+
+@router.post("/timeline", tags=["memory"])
+async def add_timeline(payload: TimelineRequest, user: Dict[str, Any] = Depends(current_user)):
+    try:
+        return await container.get("timeline").add(payload.title, payload.when, payload.detail,
+                                                   kind="life", source="said")
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.delete("/timeline/{event_id}", tags=["memory"])
+async def delete_timeline(event_id: str, user: Dict[str, Any] = Depends(current_user)):
+    """Only events kept on the timeline itself; goals, projects and calendar events
+    are removed where they live."""
+    removed = await container.get("timeline").remove(event_id)
+    if not removed:
+        raise HTTPException(status_code=404, detail="No such timeline entry.")
+    await container.get("audit").record("data.deleted", subject="timeline", detail={"id": event_id})
+    return {"deleted": True}
 
 
 # ===========================================================================
@@ -107,6 +189,25 @@ async def create_notification(
     return await container.get("notifications").create(
         payload.title, payload.body, payload.priority, source="user"
     )
+
+
+@router.get("/notifications/learned", tags=["notifications"])
+async def notifications_learned(user: Dict[str, Any] = Depends(current_user)):
+    """Kinds of notification that now come in quieter (or at normal) because of how you
+    dealt with the last few, and why."""
+    service = container.get("notifications")
+    rules = await container.get("settings_store").get("notifications", {}) or {}
+    return {"learning": bool(rules.get("learn", True)), "learned": await service.learned_all()}
+
+
+class ForgetLearnedRequest(BaseModel):
+    kind: str
+
+
+@router.post("/notifications/learned/forget", tags=["notifications"])
+async def notifications_forget_learned(payload: ForgetLearnedRequest,
+                                       user: Dict[str, Any] = Depends(current_user)):
+    return await container.get("notifications").forget_learned(payload.kind)
 
 
 @router.post("/notifications/{notification_id}/{action}", tags=["notifications"])
@@ -381,7 +482,7 @@ async def trash(user: Dict[str, Any] = Depends(current_user)):
     return {"items": await container.get("files").trash_contents()}
 
 
-@router.delete("/files/trash", tags=["files"])
+@router.delete("/files/trash", tags=["files"], dependencies=[device_may("delete")])
 async def empty_trash(user: Dict[str, Any] = Depends(current_user)):
     removed = await container.get("files").empty_trash()
     await container.get("audit").record("data.deleted", subject="trash", detail={"items": removed})
@@ -394,45 +495,15 @@ async def empty_trash(user: Dict[str, Any] = Depends(current_user)):
 @router.get("/search", tags=["search"])
 async def universal_search(
     q: str = Query(..., min_length=1),
-    limit: int = Query(8, le=25),
+    sources: str = "",
+    limit: int = Query(40, le=200),
     user: Dict[str, Any] = Depends(current_user),
 ):
-    """Search everything JARVIS knows about: conversations, tasks, memory,
-    projects, calendar, contacts, commands and files."""
-    db = container.get("db")
-    like = f"%{q}%"
-    results: Dict[str, List[Dict[str, Any]]] = {}
-
-    results["conversations"] = await db.fetch_all(
-        "SELECT DISTINCT c.id, c.title, c.updated_at FROM conversations c"
-        " JOIN messages m ON m.conversation_id = c.id"
-        " WHERE c.title LIKE ? OR m.text LIKE ? ORDER BY c.updated_at DESC LIMIT ?",
-        (like, like, limit),
-    )
-    results["tasks"] = await db.fetch_all(
-        "SELECT id, name, status, type FROM tasks WHERE name LIKE ? OR description LIKE ?"
-        " ORDER BY created_at DESC LIMIT ?", (like, like, limit),
-    )
-    results["memory"] = await container.get("memory").list(search=q, limit=limit)
-    results["projects"] = await db.fetch_all(
-        "SELECT id, name, description FROM projects WHERE name LIKE ? OR description LIKE ? LIMIT ?",
-        (like, like, limit),
-    )
-    results["calendar"] = await container.get("calendar").search(q, limit)
-    results["contacts"] = await db.fetch_all(
-        "SELECT id, name, email, organization FROM contacts WHERE name LIKE ? OR email LIKE ?"
-        " OR organization LIKE ? LIMIT ?", (like, like, like, limit),
-    )
-    results["commands"] = await db.fetch_all(
-        "SELECT id, text, ts FROM commands WHERE text LIKE ? ORDER BY id DESC LIMIT ?", (like, limit)
-    )
-    try:
-        results["files"] = await container.get("files").search(q, limit=limit)
-    except Exception:
-        results["files"] = []
-
-    return {
-        "query": q,
-        "results": results,
-        "total": sum(len(v) for v in results.values()),
-    }
+    """Search everything JARVIS holds: conversations, notes, memory, research, checklists,
+    reminders, calendar, contacts, tasks, files and more (services/search.py). A source that
+    couldn't be searched is named, never silently empty."""
+    service = container.get("search")
+    if service is None:
+        raise HTTPException(status_code=503, detail="Search isn't available.")
+    wanted = [x.strip() for x in sources.split(",") if x.strip()] or None
+    return await service.search(q, wanted, limit)

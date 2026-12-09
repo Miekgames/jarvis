@@ -1,42 +1,49 @@
 """
-Automation engine: TRIGGER -> CONDITIONS -> ACTIONS.
+Automation engine: TRIGGER -> CONDITIONS -> STEPS.
 
 Automations subscribe to the event bus, so anything the system publishes can be
-a trigger. Conditions are evaluated against both the event payload and live
-state (time of day, active mode, metrics), and every run -- fired, skipped or
-failed -- is recorded so the user can see why something did or didn't happen.
+a trigger; a "schedule" trigger fires on a cron time instead. Conditions are
+evaluated against both the event payload and live state (time of day, active
+mode, metrics). The steps are a workflow (2.0 stage 9): actions, If/otherwise
+branches, "ask me first" approvals and waits.
+
+Each run happens in the background with an id: it can be watched step by step
+(automation.step events, `live()`), stopped (`stop_run`), and every run --
+fired, skipped, failed, stopped or not approved -- is recorded with a trace of
+what each step did, so the owner can see why something did or didn't happen.
+A test run (`test`) checks the conditions and Ifs for real and does nothing else.
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
 from ..core.events import Event, Events, bus
-from ..core.util import as_float, new_id, now_iso, parse_iso, utcnow
+from ..core.util import as_float, new_id, now_iso
 from ..db.database import dumps, loads
 from .actions import describe_action
+from .conditions import CONDITION_KINDS, compare as _compare, describe as describe_condition  # noqa: F401
+from .conditions import parse_time as _parse_time, passes  # noqa: F401
 
 logger = logging.getLogger("jarvis.automations")
 
 
 TRIGGER_KINDS = {
     "event": "Any system event (task.completed, notification.new, system.alert, ...)",
+    "schedule": "At set times (a cron expression: minute hour day month weekday)",
     "metric": "A system metric crossing a threshold",
     "calendar_before": "N minutes before a calendar event starts",
     "mode_change": "When the active mode changes",
     "manual": "Only when run by hand",
 }
 
-CONDITION_KINDS = {
-    "time_between": "Local time is between start and end (HH:MM)",
-    "day_of_week": "Today is one of the listed days (0=Monday)",
-    "mode_is": "The active mode is one of the listed modes",
-    "metric_above": "A live metric is above a value",
-    "metric_below": "A live metric is below a value",
-    "field": "A field of the triggering event compares as specified",
-    "not_sleeping": "JARVIS is awake",
+# How a finished run is filed.
+_STATUS_WORDS = {
+    "fired": "ran", "partial": "ran, with some steps failing", "failed": "failed",
+    "stopped": "was stopped", "not_approved": "stopped: not approved", "skipped": "skipped",
 }
 
 
@@ -50,6 +57,9 @@ class AutomationEngine:
         self._unsubscribe = None
         self._last_fired: Dict[str, float] = {}
         self._running = False
+        self._clock: Optional[asyncio.Task] = None
+        self._live: Dict[str, Dict[str, Any]] = {}          # run id -> what it's doing now
+        self._minute_done: Dict[str, str] = {}               # schedule: the minute it last fired
 
     # ==================================================================
     async def start(self) -> None:
@@ -57,6 +67,7 @@ class AutomationEngine:
             return
         self._unsubscribe = bus.subscribe("*", self._on_event)
         self._running = True
+        self._clock = asyncio.create_task(self._schedule_loop())
         count = int(await self.db.fetch_value("SELECT COUNT(*) FROM automations WHERE enabled = 1", default=0))
         logger.info("automation engine started (%s enabled)", count)
 
@@ -64,6 +75,13 @@ class AutomationEngine:
         if self._unsubscribe:
             self._unsubscribe()
             self._unsubscribe = None
+        if self._clock is not None:
+            self._clock.cancel()
+            self._clock = None
+        for run in list(self._live.values()):
+            task = run.get("task")
+            if task is not None and not task.done():
+                task.cancel()
         self._running = False
 
     @property
@@ -72,10 +90,9 @@ class AutomationEngine:
 
     # ==================================================================
     async def _on_event(self, event: Event) -> None:
-        # Ignore our own events to avoid feedback loops.
-        if event.type in (Events.AUTOMATION_FIRED, Events.ACTIVITY, Events.METRICS):
-            if event.type != Events.METRICS:
-                return
+        # Ignore our own events (fired, each step, finished) to avoid feedback loops.
+        if event.type.startswith("automation.") or event.type == Events.ACTIVITY:
+            return
 
         rows = await self.db.fetch_all("SELECT * FROM automations WHERE enabled = 1")
         for row in rows:
@@ -91,9 +108,44 @@ class AutomationEngine:
                 if cooldown and time.monotonic() - self._last_fired.get(automation["id"], 0) < cooldown:
                     continue
                 self._last_fired[automation["id"]] = time.monotonic()
-                await self.fire(automation, event)
+                self.start_run(automation, event)
             except Exception:
                 logger.exception("automation %s failed while handling %s", automation["id"], event.type)
+
+    async def _schedule_loop(self) -> None:
+        """Once a minute: fire the automations whose time it is."""
+        while True:
+            try:
+                await asyncio.sleep(60.5 - datetime.now().second - datetime.now().microsecond / 1e6)
+                await self.tick(datetime.now())
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                logger.exception("automation schedule check failed")
+
+    async def tick(self, moment: datetime) -> List[str]:
+        """Fire every enabled schedule automation whose cron matches this minute (once per minute)."""
+        from ..scheduler.cron import CronError, CronExpression
+
+        minute = moment.strftime("%Y-%m-%d %H:%M")
+        fired: List[str] = []
+        for row in await self.db.fetch_all("SELECT * FROM automations WHERE enabled = 1"):
+            automation = _decode(row)
+            trigger = automation["trigger"]
+            if trigger.get("kind") != "schedule" or self._minute_done.get(automation["id"]) == minute:
+                continue
+            try:
+                if not CronExpression(trigger.get("cron", "")).matches(moment):
+                    continue
+            except CronError:
+                continue
+            self._minute_done[automation["id"]] = minute
+            if not await passes(automation["conditions"], {}, self.settings_store, self.metrics):
+                await self._record_run(automation["id"], "skipped", {"reason": "conditions not met", "event": "schedule"})
+                continue
+            self.start_run(automation, None, via="schedule")
+            fired.append(automation["id"])
+        return fired
 
     # ==================================================================
     def _trigger_matches(self, trigger: Dict[str, Any], event: Event) -> bool:
@@ -136,96 +188,124 @@ class AutomationEngine:
         return False
 
     async def _conditions_pass(self, conditions: List[Dict[str, Any]], event: Event) -> bool:
-        for condition in conditions or []:
-            if not await self._evaluate(condition, event):
-                return False
-        return True
-
-    async def _evaluate(self, condition: Dict[str, Any], event: Event) -> bool:
-        kind = condition.get("kind", "")
-        negate = bool(condition.get("negate"))
-        result = await self._evaluate_inner(kind, condition, event)
-        return (not result) if negate else result
-
-    async def _evaluate_inner(self, kind: str, condition: Dict[str, Any], event: Event) -> bool:
-        if kind == "time_between":
-            now = datetime.now().time()
-            start = _parse_time(condition.get("start", "00:00"))
-            end = _parse_time(condition.get("end", "23:59"))
-            if start <= end:
-                return start <= now <= end
-            return now >= start or now <= end  # window crosses midnight
-
-        if kind == "day_of_week":
-            days = condition.get("days") or []
-            return datetime.now().weekday() in [int(d) for d in days]
-
-        if kind == "mode_is":
-            modes = condition.get("modes") or ([condition["mode"]] if condition.get("mode") else [])
-            active = await self.settings_store.get("active_mode", "normal")
-            return active in modes
-
-        if kind in ("metric_above", "metric_below"):
-            if self.metrics is None:
-                return False
-            latest = self.metrics.latest()
-            value = latest.get(condition.get("metric", "cpu"))
-            if value is None:
-                return False
-            threshold = as_float(condition.get("value"), 0)
-            return float(value) > threshold if kind == "metric_above" else float(value) < threshold
-
-        if kind == "field":
-            value = event.data.get(condition.get("field", ""))
-            expected = condition.get("value")
-            operator = condition.get("op", "eq")
-            return _compare(value, operator, expected)
-
-        if kind == "not_sleeping":
-            return not bool(await self.settings_store.get("sleeping", False))
-
-        logger.warning("unknown condition kind '%s'", kind)
-        return False
+        return await passes(conditions, event.data if event else {}, self.settings_store, self.metrics)
 
     # ==================================================================
-    async def fire(self, automation: Dict[str, Any], event: Optional[Event] = None) -> Dict[str, Any]:
+    # runs
+    # ==================================================================
+    def start_run(self, automation: Dict[str, Any], event: Optional[Event] = None, via: str = "") -> str:
+        """Run it in the background (an approval or a wait mustn't hold anything else up)."""
+        run_id = new_id("run")
+        self._live[run_id] = {"run_id": run_id, "automation_id": automation["id"], "name": automation["name"],
+                              "started": now_iso(), "step": "", "status": "running", "done": 0}
+        self._live[run_id]["task"] = asyncio.create_task(self.fire(automation, event, run_id=run_id, via=via))
+        return run_id
+
+    def live(self) -> List[Dict[str, Any]]:
+        """The runs going on now, and the step each is on."""
+        return [{k: v for k, v in run.items() if k != "task"} for run in self._live.values()]
+
+    def stop_run(self, run_id: str) -> bool:
+        run = self._live.get(run_id)
+        task = run.get("task") if run else None
+        if task is None or task.done():
+            return False
+        task.cancel()
+        return True
+
+    def stop_automation(self, automation_id: str) -> int:
+        """Stop every run of one automation that's going on now."""
+        return sum(self.stop_run(r["run_id"]) for r in list(self._live.values())
+                   if r["automation_id"] == automation_id)
+
+    async def fire(self, automation: Dict[str, Any], event: Optional[Event] = None,
+                   run_id: str = "", via: str = "") -> Dict[str, Any]:
+        run_id = run_id or new_id("run")
+        live = self._live.setdefault(run_id, {"run_id": run_id, "automation_id": automation["id"],
+                                              "name": automation["name"], "started": now_iso(),
+                                              "step": "", "status": "running", "done": 0})
+        trigger = event.type if event else (via or "manual")
+
+        def on_step(says: str, status: str, kind: str) -> None:
+            if status == "running":
+                live["step"] = says
+            else:
+                live["done"] = live.get("done", 0) + (0 if kind in ("if", "sequence") else 1)
+            bus.publish("automation.step", {"run_id": run_id, "automation_id": automation["id"],
+                                            "name": automation["name"], "step": says, "status": status,
+                                            "kind": kind}, source="automations")
+
         context = {
             "automation_id": automation["id"],
             "automation_name": automation["name"],
-            "event": event.type if event else "manual",
+            "event": trigger,
+            "event_data": dict(event.data or {}) if event else {},
             "source": "automation",
+            "run_id": run_id,
+            "on_step": on_step,
         }
-        logger.info("automation '%s' firing", automation["name"])
+        logger.info("automation '%s' firing (%s)", automation["name"], run_id)
         bus.publish(
             Events.AUTOMATION_FIRED,
-            {"id": automation["id"], "name": automation["name"], "trigger": event.type if event else "manual"},
+            {"id": automation["id"], "name": automation["name"], "trigger": trigger, "run_id": run_id},
             source="automations",
         )
 
-        results = await self.actions.run_all(automation["actions"], context)
-        failures = [r for r in results if r["status"] == "error"]
-        status = "failed" if failures and len(failures) == len(results) else (
-            "partial" if failures else "fired"
-        )
+        results: List[Dict[str, Any]] = []
+        started = time.monotonic()
+        try:
+            results = await self.actions.run_all(automation["actions"], context)
+            status = _status_of(results)
+        except asyncio.CancelledError:
+            status = "stopped"
+        finally:
+            self._live.pop(run_id, None)
 
         await self.db.execute(
             "UPDATE automations SET last_fired = ?, fire_count = fire_count + 1 WHERE id = ?",
             (now_iso(), automation["id"]),
         )
-        await self._record_run(automation["id"], status, {"results": results})
+        detail = {"results": results, "trigger": trigger, "run_id": run_id,
+                  "seconds": round(time.monotonic() - started, 1)}
+        if status == "stopped" and not any(r.get("status") == "stopped" for r in results):
+            detail["reason"] = "Stopped by you while it was running."
+        await self._record_run(automation["id"], status, detail)
+        failures = [r for r in _flat(results) if r.get("status") == "error"]
         await self.activity.record(
-            f"Automation '{automation['name']}' {status}"
-            + (f" ({len(failures)} action(s) failed)" if failures else ""),
+            f"Automation '{automation['name']}' {_STATUS_WORDS.get(status, status)}"
+            + (f" ({len(failures)} step(s) failed)" if failures else ""),
             level="error" if status == "failed" else "info",
             source="automations",
         )
-        return {"status": status, "results": results}
+        bus.publish("automation.finished", {"run_id": run_id, "automation_id": automation["id"],
+                                            "name": automation["name"], "status": status}, source="automations")
+        return {"status": status, "results": results, "run_id": run_id}
 
-    async def run_manually(self, automation_id: str) -> Dict[str, Any]:
+    async def run_manually(self, automation_id: str, wait: Optional[float] = None) -> Dict[str, Any]:
+        """Run it now. wait=None: until it finishes; a number: at most that long, then it carries on."""
         record = await self.get(automation_id)
         if not record:
             raise KeyError(automation_id)
-        return await self.fire(record, None)
+        run_id = self.start_run(record, None)
+        task = self._live[run_id]["task"]
+        try:
+            return await asyncio.wait_for(asyncio.shield(task), timeout=wait)
+        except asyncio.TimeoutError:
+            return {"status": "running", "run_id": run_id,
+                    "message": "Still running (it may be waiting for your OK). It's in the Automations panel."}
+
+    async def test(self, automation: Dict[str, Any]) -> Dict[str, Any]:
+        """A test run: are the conditions met right now, which way each If goes, and what each
+        step would do. Nothing is done, nothing is asked, nothing is recorded."""
+        conditions = []
+        for condition in automation.get("conditions") or []:
+            met = await passes([condition], {}, self.settings_store, self.metrics)
+            conditions.append({"says": describe_condition(condition), "met": met})
+        context = {"automation_id": automation.get("id", ""), "automation_name": automation.get("name", ""),
+                   "event": "test", "event_data": {}, "source": "automation", "dry_run": True}
+        results = await self.actions.run_all(automation.get("actions") or [], context)
+        return {"conditions_met": all(c["met"] for c in conditions), "conditions": conditions,
+                "when": self.preview(automation)["when"], "results": results}
 
     async def _record_run(self, automation_id: str, status: str, detail: Dict[str, Any]) -> None:
         await self.db.execute(
@@ -248,6 +328,7 @@ class AutomationEngine:
     ) -> Dict[str, Any]:
         if not actions:
             raise ValueError("An automation needs at least one action.")
+        actions = _stamped(actions)
         automation_id = new_id("auto")
         await self.db.execute(
             "INSERT INTO automations (id, name, description, enabled, trigger, conditions, actions,"
@@ -273,6 +354,8 @@ class AutomationEngine:
         updates = {k: v for k, v in fields.items() if k in allowed}
         if not updates:
             return await self.get(automation_id)
+        if isinstance(updates.get("actions"), list):
+            updates["actions"] = _stamped(updates["actions"])
         for json_field in ("trigger", "conditions", "actions"):
             if json_field in updates:
                 updates[json_field] = dumps(updates[json_field])
@@ -303,7 +386,9 @@ class AutomationEngine:
         trigger = automation.get("trigger", {})
         kind = trigger.get("kind", "event")
         if kind == "event":
-            when = f"When the event '{trigger.get('event', '?')}' occurs"
+            when = _EVENT_WORDS.get(trigger.get("event", ""), f"When the event '{trigger.get('event', '?')}' occurs")
+        elif kind == "schedule":
+            when = _cron_words(trigger.get("cron", ""))
         elif kind == "metric":
             when = f"When {trigger.get('metric', 'cpu')} goes {trigger.get('op', 'above')} {trigger.get('value')}"
         elif kind == "calendar_before":
@@ -313,19 +398,7 @@ class AutomationEngine:
         else:
             when = "Only when run manually"
 
-        conditions = automation.get("conditions") or []
-        condition_text = [
-            {
-                "time_between": lambda c: f"the time is between {c.get('start')} and {c.get('end')}",
-                "day_of_week": lambda c: f"it is a {', '.join(str(d) for d in c.get('days', []))} (0=Monday)",
-                "mode_is": lambda c: f"the mode is {', '.join(c.get('modes', []) or [c.get('mode', '')])}",
-                "metric_above": lambda c: f"{c.get('metric')} is above {c.get('value')}",
-                "metric_below": lambda c: f"{c.get('metric')} is below {c.get('value')}",
-                "field": lambda c: f"{c.get('field')} {c.get('op', 'eq')} {c.get('value')}",
-                "not_sleeping": lambda c: "JARVIS is awake",
-            }.get(c.get("kind", ""), lambda c: f"condition '{c.get('kind')}'")(c)
-            for c in conditions
-        ]
+        condition_text = [describe_condition(c) for c in automation.get("conditions") or []]
 
         return {
             "when": when,
@@ -350,30 +423,61 @@ def _decode(row: Dict[str, Any]) -> Dict[str, Any]:
     return item
 
 
-def _parse_time(text: str):
-    from datetime import time as time_cls
+def _flat(results: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Every step that ran, steps inside If and sequence steps included."""
+    out: List[Dict[str, Any]] = []
+    for result in results or []:
+        inner = result.get("results")
+        if isinstance(inner, list):
+            out.extend(_flat(inner))
+        else:
+            out.append(result)
+    return out
 
-    try:
-        hour, _, minute = str(text).partition(":")
-        return time_cls(int(hour), int(minute or 0))
-    except (ValueError, TypeError):
-        return time_cls(0, 0)
+
+def _status_of(results: List[Dict[str, Any]]) -> str:
+    flat = _flat(results)
+    if any(r.get("status") == "stopped" and r.get("approved") is False for r in flat):
+        return "not_approved"
+    if any(r.get("status") == "stopped" for r in flat):
+        return "stopped"
+    failures = [r for r in flat if r.get("status") == "error"]
+    if failures and len(failures) == len(flat):
+        return "failed"
+    return "partial" if failures else "fired"
 
 
-def _compare(value: Any, operator: str, expected: Any) -> bool:
-    try:
-        if operator == "eq":
-            return str(value) == str(expected)
-        if operator == "ne":
-            return str(value) != str(expected)
-        if operator == "contains":
-            return str(expected).lower() in str(value).lower()
-        if operator == "gt":
-            return float(value) > float(expected)
-        if operator == "lt":
-            return float(value) < float(expected)
-        if operator == "in":
-            return value in (expected or [])
-    except (TypeError, ValueError):
-        return False
-    return False
+_EVENT_WORDS = {
+    "app.launched": "When an app opens", "app.closed": "When an app closes", "app.crashed": "When an app crashes",
+    "awareness.idle": "When you step away", "awareness.active": "When you come back",
+    "gaming.started": "When you start a game", "gaming.ended": "When you stop playing",
+    "network.offline": "When the internet drops", "network.online": "When the internet comes back",
+    "file.changed": "When a file arrives in a watched folder", "task.completed": "When a task finishes",
+    "task.failed": "When a task fails", "notification.new": "When a notification arrives",
+}
+_DAY_NAMES = ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"]
+
+
+def _cron_words(cron: str) -> str:
+    """"0 8 * * 1-5" -> "Weekdays at 08:00"; anything fancier is shown as it is."""
+    parts = (cron or "").split()
+    if len(parts) != 5 or not parts[0].isdigit() or not parts[1].isdigit() or parts[2] != "*" or parts[3] != "*":
+        return f"At the times “{cron}” (cron)"
+    clock = f"{int(parts[1]):02d}:{int(parts[0]):02d}"
+    days = parts[4]
+    if days == "*":
+        return f"Every day at {clock}"
+    if days == "1-5":
+        return f"Weekdays at {clock}"
+    if days in ("0,6", "6,0"):
+        return f"Weekends at {clock}"
+    names = [_DAY_NAMES[int(d) % 7] for d in days.split(",") if d.isdigit()]
+    return f"{', '.join(names) or days} at {clock}"
+
+
+def _stamped(actions: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Set up from a phone (or another device): each step keeps that device's limits when it runs."""
+    from ..security.context import device_key
+    from ..security.device_permissions import stamp
+
+    return stamp(actions, device_key())

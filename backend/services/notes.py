@@ -228,7 +228,7 @@ class NotesService:
         like = "%" + query + "%"
         rows = await self.db.fetch_all(
             "SELECT *, (CASE WHEN title LIKE ? THEN 0 ELSE 1 END) AS rank FROM notes "
-            "WHERE title LIKE ? OR body LIKE ? OR tags LIKE ? "
+            "WHERE title LIKE ? OR reveal(body) LIKE ? OR tags LIKE ? "
             "ORDER BY rank, updated_at DESC LIMIT ?",
             (like, like, like, like, max(1, min(int(limit), 200))))
 

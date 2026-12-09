@@ -1,0 +1,464 @@
+# Everything you can do with JARVIS
+
+JARVIS runs on your PC and you use it in the browser (on the PC, or on your phone as a home-screen web app). Almost everything can be done by saying it or typing it; the screens are there to look and to click when that's quicker.
+
+Say **“help”** in the app for this list, or **“help <area>”** (“help email”) for one part of it. **Ctrl+K** opens the command palette (go to any screen, search everything). **Ctrl+Shift+J** opens the Command Center.
+
+## New in 2.0
+
+- **Search everything**: one search across past chats, notes, memory, research, checklists, reminders, calendar, contacts, tasks and files. Say “search everything for passport” or “where did I mention the landlord?”, or press Ctrl+K and type: results from everywhere appear as you type.
+- **Work that survives a shutdown**: a project build that's running when the PC shuts down is saved first and carries on by itself when the PC is back. Optionally it can carry on in the cloud overnight (on your own private GitHub repository, with your Claude subscription) and the results are brought home next morning.
+- **Voice and listening**: pause the wake word (“stop listening for an hour”), it waits by itself during calls and games, you can talk over a reply to stop it, it learns the names of your projects and lists so it spells them right, and it can measure which speech model hears you best.
+- **Research**: check a claim against real sources (each one judged with its own words), work out answers from spreadsheets exactly, search the research you've already done, and save a report as a file.
+- **Notifications that learn**: kinds of notification you always dismiss unread come in quieter; ones you always read come in at normal. It never touches critical ones, reminders, timers, security or calendar, the Notifications screen says what it changed and why, and “Stop that” or “turn off notification learning” undoes it.
+- **Security Guardian**: every action is checked against fixed rules plus an AI reviewer that can only make things stricter; “lock down” stops everything at once. Personal text is encrypted on disk, and every part of the app needs your sign-in.
+- **Remote control of your real PC**: from your phone over Tailscale: a banner shows while it works, Ctrl+Alt+End or moving the mouse stops it, and it never types passwords.
+- **A smarter brain**: it learns from your corrections at once, hands maths, science, coding and health questions to specialist local models when they're installed, and tells you when something came from memory rather than a lookup.
+- **Memory you can trust**: facts are confirmed or marked as assumptions, old facts are kept as history when they change, temporary facts expire, and there's a timeline of your life events.
+- **Your computer, by voice**: terminal commands (look-only ones run straight away, the rest ask), sound output, Bluetooth, displays, night light, printers, updates and troubleshooting.
+- **Agent teams**: six specialist agents plus the Guardian, each with only the tools its job needs, working together on bigger jobs and reporting honestly what was and wasn't done.
+- **Building and shipping**: snapshots before every change, automatic fix-and-retest, publishing a site to GitHub Pages, making a project an installable web app or an .exe, and an iPhone app build.
+- **Every device**: per-device permissions (power, deleting, terminal and self-editing are off away from the PC), a Devices screen, notifications in step on every screen, and only one screen speaks at a time.
+- **Automations**: if / ask-me-first / wait steps, schedules, a Stop button for running ones, a history of each run, templates, and export / import.
+- **You**: a page of what JARVIS has learned about how you work, each with its evidence; correct or delete any of it, and it asks once before turning one into an automation.
+- **Reliability**: a checked daily backup, a daily database check, and alerts for low disk space, crashes or a part that stopped.
+- **Command Center**: every part of JARVIS on one page with a live tile each (Ctrl+Shift+J).
+
+## Everything, area by area
+
+Each line is something to say that really works, and what it does.
+
+### Your second brain
+
+Note anything in one breath, find it again (or search everything at once), keep track of what you need to do, and a daily brief.
+
+- “note: the spare key is under the blue pot” — kept at once, tagged and linked to people and projects
+- “idea: an app that sorts my socks” — ideas, kept apart so they come back up
+- “I need to email the landlord tomorrow at 3” — onto your plate, with a reminder when a time is said
+- “brain dump: call the bank; buy milk; idea: a games podcast” — many thoughts at once, each filed as what it is
+- “what did I say about the spare key?” — answers from your notes, to-dos, memories and past chats, with dates
+- “search everything for passport” — one search across past chats, notes, memory, research, checklists, reminders, calendar, contacts, tasks and files (Ctrl+K searches it as you type)
+- “where did I mention the landlord?” — the same search, grouped by where it was found
+- “what's on my plate?” — everything you said you need to do
+- “done with the landlord email” — ticks it off (“drop …” to let it go)
+- “good morning” — your brief: weather, calendar, reminders, your plate, a note worth a second look
+- “good night” — the day's wrap-up, kept as your journal
+- “send my morning brief at 7am” — the brief comes by itself every day (evening wrap-up at 9pm, review on Sundays)
+
+### Ask and look things up
+
+Today's facts with sources, web search, weather, units and currency, world clock, Wikipedia, definitions, maths, dice.
+
+- “who's projected to win tonight's game?” — today's facts, read from the day's articles, with sources
+- “search the web for cheap flights to Denver” — a web search
+- “what does your filter block?” — the web content filter and how strict it is
+- “turn on the gambling filter” — block another kind of site; turning one off asks first
+- “make the filter strict” — light, standard or strict; going down a level asks first
+- “weather in Chicago” — conditions and the forecast
+- “70 F in C” — unit conversions
+- “50 dollars in euros” — currency, at the published rate
+- “time in Tokyo” — the time anywhere
+- “tell me about the Eiffel Tower” — a Wikipedia summary
+- “define serendipity” — a word's meaning
+- “what's 15% of 240?” — exact maths
+- “roll two dice” — coin flips, dice and random picks
+
+### Directions and navigation
+
+Driving routes on OpenStreetMap, with live spoken turn-by-turn on your phone.
+
+- “directions to the airport” — asks where from, then shows the route and every turn
+- “navigate to Central Park from here” — from this device's GPS (the phone needs https for GPS)
+- “open directions” — type a start and a destination yourself
+- “stop navigation” — ends live navigation
+
+### Research
+
+Long research reports with sources and what's next, a quick answer, checking a claim, spreadsheets worked out exactly, and the research you've already done.
+
+- “is it true that bananas are berries?” — each source judged with its own words: supported, contradicted, disagreeing or unclear
+- “what did I spend most on in budget.xlsx?” — the sums are done in code, not guessed, and it says how many rows
+- “what did my research say about heat pumps?” — searches the research already done
+- “save the research on heat pumps as a file” — a Markdown file with its sources, in Documents\JARVIS Research
+- “research Switch 2 emulators for Android” — 15 to 20 minutes of reading, then a report with sources and what's next
+- “quick research on tide times” — a few minutes, a short answer
+- “stop the research” — stops it
+- “research AI news every Monday at 9 and tell me what changed” — research on a schedule, reporting only what changed since last time
+- “what topics are you watching?” — the scheduled research
+- “stop watching AI news” — ends a scheduled research
+
+### Using your apps
+
+Read, click and type in your other apps, and move things between them.
+
+- “what windows are open?” — every app window open now
+- “what's in my Notepad window?” — an app's buttons, fields and text
+- “click Save in Notepad” — presses a button or menu item by its name (asks first for send, delete, buy…)
+- “type hello there into Notepad” — types into a field or the main text area (never passwords)
+- “press ctrl+s in Notepad” — keys and shortcuts
+- “copy the selection from Chrome into Word” — moves text between apps
+- “in the test pad, put Ada in the Name box and press Say hello” — a job of several steps in another app: look, act, check, until it is done
+
+### Screen watching and pictures
+
+What just happened on your screen, and pictures found by what they look like.
+
+- “watch my screen” — notes what changes on screen, kept on this PC for two hours
+- “what was that error?” — what happened on screen, from what it noted
+- “stop watching my screen” — turns it off and deletes what it noted
+- “(the camera button, or a photo in a Discord DM) what plant is this?” — send JARVIS a photo and ask about it; the local vision model looks
+- “send me a screenshot” — a picture of your screen, here or “…on Discord”
+- “show me your browser” — what JARVIS's own browser has open
+- “send me the photo of my dog on the beach” — one of your pictures, found by what is in it
+- “index my pictures” — the local vision model describes your pictures in the background
+- “find the screenshot with the blue error box” — finds pictures by what they look like
+
+### What JARVIS knows, joined up
+
+People, projects, events, files and memories, and how they connect.
+
+- “what do you know about Sam?” — everything tied to a person, project or place
+- “Sam works on the board game app” — notes how two things connect
+- “how is Brightwater connected?” — what a project links to
+
+### Browsing
+
+JARVIS's own browser, and your Chrome and Edge through the JARVIS extension.
+
+- “open bbc.co.uk in your browser” — opens it in JARVIS's own browser window (not your Chrome)
+- “search for flights to Denver in your browser” — a web search there
+- “click Sign up on the page” — clicks on the page (asks before submitting anything)
+- “type Denver in the search box on the page” — fills a field (never passwords or card numbers)
+- “fill in the form on the page” — your saved name, email, phone and address; never passwords, cards or ID numbers
+- “submit the form” — sends what was filled, after asking you
+- “summarise this tab” — reads the tab you have open in Chrome or Edge
+- “what did I select?” — the text you selected
+- “go to my YouTube tab” — switches to a tab, in either browser
+- “close my YouTube tabs” — closes matching tabs (asks when it is more than 3)
+- “bookmark this in Recipes” — adds the page you are on to a bookmark folder
+- “find my bookmark about tax forms” — searches your bookmarks
+- “what was that site about standing desks I looked at yesterday?” — searches your history, on this PC
+- “what did I just download?” — your latest downloads and where they came from
+- “open my last download” — opens it (a program is only shown in its folder)
+- “is paypa1.com legit?” — checks an address for look-alikes of well-known sites
+- “pair the browser extension” — a code to connect the JARVIS extension in Chrome or Edge
+
+### Projects: apps, sites, games and code
+
+Big coding jobs handed to Claude Code, which builds, tests and reports back; snapshots to go back to, fixing what fails, phone and Windows apps, and publishing.
+
+- “build me a habit tracker app” — Claude Code builds it in its own folder and reports back
+- “while I'm away for two hours, build me a budgeting website” — keeps testing and improving until the time is used
+- “work on my snake game for an hour” — carries on with a project
+- “the tests are failing in my snake game, fix them” — fixes and retests up to three times, keeps only a version that passes, then reports
+- “snapshot my tip calculator” — a local backup of its files, taken before and after every job too
+- “go back to before the last change” — always asks first; what is there now is saved first
+- “what's changed in my game since this morning?” — file by file, from its snapshots
+- “make the tip calculator installable” — a phone app that works offline, checked in a browser
+- “make my snake game an exe” — a Windows app, started once to check it runs
+- “make my snake game an iPhone app” — an .ipa built on GitHub’s Macs, for Sideloadly or AltStore; asks first
+- “put my tip calculator online” — GitHub Pages; asks first, and refuses if it finds a secret
+- “stop the project” — stops it
+
+### Reminders and timers
+
+One-off and repeating reminders, timers.
+
+- “remind me at 7 to call Dad” — a reminder, also as a Windows notification
+- “every weekday at 7:30 tell me to stretch” — a repeating reminder
+- “set a timer for 10 minutes” — a timer
+- “remind me to drink water every hour” — a loop: again and again, 8am to 10pm unless you say otherwise
+- “every 30 minutes, check my email and tell me if anything is urgent” — a loop that does any job; it only speaks up when there’s something to say
+- “every morning at 8, summarise my unread emails” — loops on any schedule
+- “check if my website is up every 2 hours until 5pm” — loops that end by themselves (“until 5pm”, “for 3 hours”, “10 times”)
+- “pause the water loop” — pause, resume (“resume the water loop”) or stop a loop
+- “what loops do I have?” — the list
+- “what reminders do I have?” — the list
+- “cancel the 7 o'clock reminder” — cancels one
+
+### Checklists
+
+Grocery lists, workouts, anything to tick off.
+
+- “show me my checklists” — opens them: pick one, tap to check and uncheck
+- “make a grocery list: eggs, milk and bread” — a new checklist
+- “add butter to my grocery list” — adds items
+- “check off eggs” — ticks one off (“uncheck eggs” to undo)
+- “what's on my grocery list?” — reads it out
+- “reset my workout list” — unticks everything to use it again
+- “clear the checked items from my grocery list” — removes what you got
+- “delete my packing list” — deletes a whole list (asks first)
+
+### Countdowns
+
+Countdowns on the main screen, how long until anything.
+
+- “countdown to the World Cup” — a countdown on the main screen
+- “how long until Christmas?” — days, hours and minutes to go
+- “remove the World Cup countdown” — takes one off
+
+### Calendar and your day
+
+Your calendar, free time, new events, a plan for the day.
+
+- “what's on today?” — your calendar
+- “plan my day” — a plan from your calendar, tasks and goals
+- “when am I free tomorrow afternoon?” — free time
+- “add lunch with Sam on Friday at 1” — a new event (asks first)
+- “any calendar clashes this week?” — events that overlap, or leave under 15 minutes to get between places
+- “where did my time go this week?” — time per app and per project, from activity on this PC
+- “what should I do next?” — a suggestion from what's due
+
+### Email
+
+What's new, search, read, and reply (only after you approve).
+
+- “any new emails?” — what's new, without marking anything read
+- “any important emails?” — people you write back to, money, deadlines and deliveries; watched every 10 minutes
+- “summarise my inbox” — by the local model on this PC; mail never leaves it
+- “where are my packages?” — from your shipping emails: status and expected day
+- “find the email from my landlord” — searches your mailbox
+- “read me the latest one” — reads a message
+- “reply and say I'll be there” — sends only after you approve it
+- “any replies waiting?” — JARVIS's own mailbox (optional): mail you forward to it gets a drafted reply
+- “send the reply to Sam” — sends it from JARVIS’s mailbox, always after you approve the exact text
+- “make the reply to Sam shorter” — rewrites a waiting reply
+
+### Files and documents
+
+Find, list, move and tidy files; questions about your documents; summaries.
+
+- “find my resume” — finds files
+- “what's in my Downloads folder?” — lists a folder
+- “what does my lease say about pets?” — answers from your documents, citing them
+- “summarise this PDF” — a summary of a document
+- “move the invoices into a folder called Taxes” — moves, copies and creates
+- “delete the old installers” — to a recoverable trash, after asking
+
+### Your computer
+
+Apps, sound and devices, updates, terminal commands, fixing problems, system health, what's on screen.
+
+- “open Spotify” — opens apps
+- “close Chrome” — closes them
+- “volume to 30%” — volume
+- “pause the music” — media keys
+- “what's using my CPU?” — CPU, memory, disk, GPU and network
+- “why is my PC slow?” — what's heavy, frozen or crashing, from Windows' own logs; fixes only after you say yes
+- “Discord is frozen” — checks it, then offers to close and reopen it (asks first)
+- “what starts with my PC?” — startup apps; "stop Spotify starting with Windows" asks first
+- “run ipconfig” — a terminal command; ones that change something are texted to you on Discord to approve
+- “any updates?” — apps with updates waiting; the Sunday review lists them too
+- “update them” — installs the updates (asks first; leaves Python, Ollama and Tailscale unless named)
+- “switch to my headphones” — which speakers or headset sound plays through; "mute my mic"
+- “connect my Beats” — Bluetooth headphones and speakers; "turn Bluetooth off"; what is connected
+- “extend my screens” — extend, duplicate or one screen; "night light on"
+- “what's in the print queue?” — printers, printing a file, clearing a stuck queue
+- “tidy my downloads” — shows the plan, then sorts files into folders when you say so; deletes nothing
+- “dark mode on” — dark or light mode; "open Bluetooth settings" opens that Settings page
+- “take a screenshot” — captures the screen
+- “what am I looking at?” — reads what's on screen
+- “run diagnostics” — what's broken in JARVIS's setup and how to fix it; safe repairs done on the spot
+- “what went wrong lately?” — failed requests, tool errors, corrections and claims, with what would fix them
+- “which models do you use?” — the local models for chat, coding, pictures… and what is loaded
+- “use qwen2.5-coder:14b for coding” — picks the local model for a kind of work
+- “set up https for my phone” — so voice mode can use the phone microphone
+
+### Command Center
+
+Every part of JARVIS on one page, a live tile each; Ctrl+Shift+J opens it.
+
+- “open command center” — agents, tasks, memory, security, automations, system, backups, devices and more
+- “open models” — what's loaded on the graphics card and which model does what, with a picker for each
+- “which models do you use?” — the same, said in the chat
+
+### Backups and problems
+
+A checked copy of JARVIS's data every day on another drive, and a message to you when something's wrong that restarting can't fix.
+
+- “when was the last backup?” — when, where they are kept, whether each copy checked out, any problems
+- “back up JARVIS now” — copies its data to the backup folder on the other drive and checks the copy
+- “open System” — backups, the daily database check, drive space and open problems, under Reliability
+
+### Work while you're away
+
+Unattended building while you're out, background tasks, and project work that survives the PC shutting down.
+
+- “while I'm away for an hour, build me a habit tracker” — builds, tests and reports honestly
+- “I'm back” — hands over what was done
+- “stop the away work” — stops it
+- “what's running?” — background tasks
+- “what happens when I shut down?” — project jobs pause and pick up where they stopped, or carry on in the cloud if you set that up
+- “keep working on it overnight” — asks first, then the running project carries on in your private GitHub repository while the PC is off
+- “bring my work home” — looks at the cloud runs now; finished work comes back (snapshot first)
+
+### Agents that work together
+
+Six agents (developer, research, computer, memory, manager and Core) that split a job and report back.
+
+- “get my agents to find what is slowing my PC and look up fixes” — Core splits the job, the right agents work side by side, and the report comes back here
+- “ask the research agent to compare the Pixel 9 and the iPhone 16” — one job for one agent: developer, research, computer, memory or manager
+- “what are the agents doing?” — who's working on what, and how each has been doing
+- “stop the agents” — stops them all ("stop the research agent" stops one)
+- “what can the research agent do?” — what each may do; "don’t let the computer agent delete files" takes it away, giving more only at the PC
+
+### Automations and schedules
+
+Step-by-step workflows with ifs and approvals, scheduled jobs, rules, modes.
+
+- “when I open Spotify, set the volume to 30%” — an automation from a sentence (shown to you before it saves)
+- “whenever I start playing a game, switch to gaming mode” — triggers: apps, games, idle, internet, files, CPU
+- “every morning at 8, tell me the weather” — a scheduled job
+- “every Sunday at 6pm, ask me first, then check for software updates” — an approval step: asks on Discord and on screen, a no stops it
+- “what automations do I have?” — the list
+- “why didn't my game mode automation work?” — what each step did last time, and why
+- “test my welcome back automation” — a dry run: which way each If goes, nothing is done
+- “stop that automation” — stops one that is running
+- “open Automations” — the step builder, templates, import and export, live runs
+- “switch to focus mode” — modes that quiet notifications
+
+### Memory
+
+Facts about you, seen and deletable; old ones kept in history; your timeline.
+
+- “remember I'm vegetarian” — keeps a lasting fact
+- “remember I'm in Paris this week” — only until it ends, then it moves to history
+- “what do you remember about me?” — what it knows
+- “put it back” — undoes the last memory it updated; the newer one goes to history
+- “where did I used to live?” — what it used to know, and why it stopped
+- “those are right” — answers the evening “are these right?” question (or “2 is wrong”)
+- “what happened in March?” — your timeline: life events, finished goals and projects, past calendar, journal
+- “add to my timeline that I graduated in June” — puts an event on it
+- “forget that I'm vegetarian” — deletes it
+
+### You: what JARVIS has learned
+
+Your habits, apps, projects and rhythms, each with where it came from; correct or delete any of it.
+
+- “what have you learned about me?” — the apps you use and when, what you ask, your projects
+- “forget that I open Steam in the evening” — deletes it, and it won’t be learned again
+- “stop learning from my email” — switches that kind off and forgets what it learned
+- “open You” — everything learned, the questions it asked once, and the rules you said yes to (with undo)
+
+### Goals
+
+Medium- and long-term goals, and whether you're on track.
+
+- “my goal is to save $5,000 by December” — a goal with a number, tracked as you go
+- “long-term goal: learn Spanish by next summer” — a goal tracked by milestones (suggested, yours to change)
+- “I saved $300 toward my savings goal” — progress: numbers add up, words tick milestones
+- “how are my goals going?” — each goal against the time gone: ahead, on track or behind, and the pace needed
+- “add a milestone to my Spanish goal: pass the A2 test” — more steps on the way
+- “pause my Spanish goal” — pause, resume, drop, or “I reached my savings goal”
+- “what are my habits?” — your routines
+
+### Workouts
+
+A workout by voice: a call, your playlist, sets logged, and progress over time.
+
+- “it's time to work out” — calls you on Discord, starts your playlist on your phone, says the first exercise
+- “did 10 at 50” — logs a set of the exercise in hand, ticks it off, compares with last time
+- “chest press 3 sets of 10 at 50 pounds” — names the exercise too
+- “what's next?” — the next exercise on your Workout list, last time's numbers and what to aim for
+- “rest 90 seconds” — "rest's up" on the call when it's time
+- “skip leg curl” — moves on without ticking it
+- “how's my chest press going?” — your best set each workout, and the trend
+- “done working out” — a summary of the workout
+- “how did my last workout go?” — what you did last time
+- “reset my workout list every Monday, Wednesday and Friday” — unticks it by itself on your gym days
+- “split my workout into leg day, arm day, chest and back” — a list per day, by muscle group; “and add some more” adds new exercises
+- “it's leg day” — starts that day; “it is time to work out” picks the next day in turn
+- “connect Spotify” — set up once, so workouts start your playlist
+- “my workout playlist is Gym Hype” — the playlist workouts start
+- “skip this song on Spotify” — the phone's Spotify, during a workout
+
+### Voice and listening
+
+Pause the wake word, waiting during calls and games, speaking over JARVIS, the words it knows.
+
+- “stop listening for an hour” — the wake word pauses and the microphone is let go
+- “start listening again” — ends the pause
+- “are you listening?” — says whether it is, and why not (a call, a game, a pause)
+- “turn off pausing the wake word in calls” — it waits during calls unless you say so
+- “turn off speaking over you” — in talk mode, talking over a reply stops it (on by default)
+- “would a bigger model hear me better?” — measures small.en against the speech model in use (asks before downloading it); never switches by itself
+
+### Settings, just by saying it
+
+Wake word, answer length, voice, themes, skill colours, undo.
+
+- “turn on the wake word” — say “Jarvis, …” to start
+- “make your answers shorter” — answer length
+- “speak a bit slower” — voice speed and volume
+- “switch to the Ember theme” — themes
+- “stop changing colours” — skill colours on or off
+- “turn off notification learning” — notifications you always dismiss unread stop coming in quieter (it never touches critical ones, reminders, timers, security or calendar)
+- “undo that” — puts the last change back
+
+### Screens
+
+Open or close any part of JARVIS by name.
+
+- “open reminders” — opens any part of JARVIS by name
+- “close that” — closes it
+
+### Discord
+
+Chat with JARVIS through your own Discord bot, notifications as DMs, calls in voice.
+
+- “pair Discord” — chat with JARVIS from your own Discord bot
+- “send my notifications to Discord” — reminders and finished research as DMs
+- “answer me in Discord servers too” — @mentions in servers, not only DMs
+- “turn off Discord” — stops the bot
+- “unpair Discord” — nobody can use it until you pair again
+- “call me on Discord” — DMs you to join voice, then talks to you there
+- “send me the tip calculator on Discord” — a project's files and screenshots, to your DMs
+- “hang up” — ends the call
+- “call me for reminders” — reminders ring as a Discord call
+- “how will you reach me?” — a text when something big happens, a call only when it can’t wait, no calls at night
+- “stop calling me” — texts only from now on (say “you can call me again” to undo)
+- “continue this on my phone” — calls you on Discord and carries on this same conversation
+- “continue on my computer” — hands the call back to the JARVIS screen on your PC
+
+### Phone and devices
+
+What each device may do, send files to your phone, smart home.
+
+- “what can my phone do?” — each device's switches, and which device you're asking from
+- “stop my phone from deleting files” — tighten a device from anywhere; allowing more only at the PC
+- “disconnect my tablet” — it has to pair again to get back in
+- “open Devices” — pair a phone, rename, and every switch
+- “send this file to my phone” — to your devices
+- “turn off the living room lights” — smart home, through Home Assistant
+
+### Security Guardian
+
+Watches every action JARVIS takes; lock it down any time.
+
+- “lock down” — freezes JARVIS at once: only reading and stopping things work
+- “unlock” — ends a lockdown; only at the PC itself
+- “security status” — what the Guardian blocked or asked about, and why
+- “turn off the guardian ai” — rules only; asks first
+- “open Security” — the Security Center: what was blocked, Lock down, and Revoke for each device
+
+### Remote control of your PC
+
+JARVIS on your real mouse and keyboard, for jobs you ask for; Ctrl+Alt+End stops it.
+
+- “turn on remote control” — once, at the PC; stopping always works
+- “on my PC, open Notepad and write a shopping list” — looks, does a step, checks, across apps
+- “what's on my screen right now?” — a screenshot, also to your phone or Discord
+- “stop” — lets go at once (so does Ctrl+Alt+End; moving the mouse pauses it)
+- “resume” — carries on after a pause
+- “maximise Chrome” — switch, move, minimise or close windows
+- “authorize my phone” — at the PC: a code the phone enters once
+- “disconnect all devices” — every phone and Discord account, at once, from anywhere
+
+### Developer tools
+
+Error explanations, tests, git, code review.
+
+- “explain this error: …” — against the real source
+- “run the tests” — runs them
+- “what changed in git?” — status, diffs and history
+- “review my changes” — a code review

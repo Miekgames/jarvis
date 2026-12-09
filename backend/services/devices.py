@@ -1,4 +1,8 @@
 """
+RETIRED (2.0 stage 8): no longer wired in. The one device registry is
+remote/devices.py, with per-device switches in security/device_permissions.py.
+This module only stays for its history and tests.
+
 Connected JARVIS — the device mesh.
 
 One machine runs the JARVIS backend; every other device (phone, laptop, tablet)

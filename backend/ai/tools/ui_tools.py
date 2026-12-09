@@ -34,15 +34,28 @@ PANELS: Dict[str, Tuple[str, List[str]]] = {
     "calendar": ("Calendar", ["diary", "schedule", "events"]),
     "countdowns": ("Countdowns", ["countdown", "timers"]),
     "everyday": ("Everyday", ["everyday lookups", "lookups", "converter"]),
+    # Not a panel: the full-screen Directions view (store.ts hands it over).
+    "directions": ("Directions", ["navigation", "directions view", "turn by turn"]),
     "discord": ("Discord", ["discord bot", "the discord bot", "discord settings"]),
+    "remote": ("Remote control", ["remote", "remote control", "control my pc", "my pc screen", "the pc screen"]),
+    "devices": ("Devices", ["devices", "my devices", "paired devices", "device permissions", "device switches"]),
+    "apps": ("Your apps", ["my apps", "your apps", "apps i built", "my projects", "projects", "snapshots"]),
     "checklists": ("Checklists", ["checklist", "my checklists", "lists", "my lists"]),
     "brain": ("Second brain", ["brain", "my brain", "second brain", "my notes", "notes", "my plate", "to-dos", "todos", "journal"]),
-    "assist": ("Assistant", ["assistant", "api hub", "apis", "my apis", "chrome extension", "extension", "screen watching", "self-check", "self check"]),
+    "assist": ("Assistant", ["assistant", "api hub", "apis", "my apis", "chrome extension", "edge extension", "browser extension",
+                             "extension", "form details", "my details for forms", "screen watching", "self-check", "self check"]),
     "automations": ("Automations", ["automation", "rules"]),
+    "command": ("Command Center", ["command center", "command centre", "control center", "control centre",
+                                   "dashboard", "overview", "everything at once"]),
+    "security": ("Security", ["security center", "security centre", "guardian", "threats"]),
+    "models": ("AI and models", ["models", "ai models", "model manager", "ai status", "which models", "local models"]),
     "system": ("System", ["system monitor", "pc stats", "performance"]),
     "integrations": ("Integrations", ["connections"]),
     "plugins": ("Plug-ins", ["plugins", "plug ins", "mcp"]),
     "settings": ("Settings", ["preferences", "options"]),
+    # Last, so "you" in another panel's name never wins a loose match.
+    "you": ("You", ["about me", "what you learned about me", "what you know about me", "my profile",
+                    "digital twin", "my digital twin", "my habits", "you page"]),
 }
 
 

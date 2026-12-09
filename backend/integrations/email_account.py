@@ -105,6 +105,7 @@ SNIPPET_BYTES = 64 * 1024          # enough of each message for its first lines
 READ_BYTES = 2 * 1024 * 1024       # enough for the text, not for every attachment
 MAX_BODY_CHARS = 12000
 MAX_LIST = 50
+FULL_TEXT_CHARS = 6000             # of a body, for JARVIS's own watching
 UNREAD_CACHE_SECONDS = 60
 SECURITY = ("tls", "starttls", "ssl")
 
@@ -492,7 +493,24 @@ class EmailAccount:
                 return parsed[1]
         return None
 
-    def _summaries(self, imap: Any, where: str, validity: str, uids: List[str]) -> List[Dict[str, Any]]:
+    @staticmethod
+    def _sent_folder(imap: Any) -> Optional[str]:
+        """The folder sent mail is kept in, found by its \\Sent flag (Gmail's '[Gmail]/Sent Mail')."""
+        status, data = imap.list()
+        if status != "OK":
+            return None
+        for line in data or []:
+            parsed = parse_list_line(line)
+            if parsed and "\\Sent" in parsed[0]:
+                return parsed[1]
+        for line in data or []:
+            parsed = parse_list_line(line)
+            if parsed and parsed[1].lower() in ("sent", "sent items", "sent mail", "inbox.sent"):
+                return parsed[1]
+        return None
+
+    def _summaries(self, imap: Any, where: str, validity: str, uids: List[str],
+                   full: bool = False) -> List[Dict[str, Any]]:
         if not uids:
             return []
         status, data = imap.uid("FETCH", ",".join(uids),
@@ -521,6 +539,12 @@ class EmailAccount:
                 or message.get_content_type() == "multipart/mixed",
                 "snippet": snippet_of(text),
             })
+            if full:
+                # For JARVIS's own watching (important mail, packages): more of the body, and
+                # whether it's bulk mail -- a newsletter or a shop's mailing list.
+                out[-1]["text"] = (text or "")[:FULL_TEXT_CHARS]
+                out[-1]["bulk"] = bool(message.get("List-Unsubscribe") or message.get("List-Id")
+                                       or (message.get("Precedence") or "").strip().lower() in ("bulk", "list", "junk"))
         return out
 
     # ------------------------------------------------------------------
@@ -636,7 +660,7 @@ class EmailAccount:
         self._unread = (time.monotonic(), value)
         return value
 
-    async def inbox(self, unread_only: bool = False, limit: int = 15) -> Dict[str, Any]:
+    async def inbox(self, unread_only: bool = False, limit: int = 15, full: bool = False) -> Dict[str, Any]:
         config, password = self._credentials()
         limit = max(1, min(int(limit or 15), MAX_LIST))
 
@@ -650,7 +674,7 @@ class EmailAccount:
                 uids = _text(data[0] if data else b"").split()
                 matched = len(uids)
                 newest = list(reversed(uids[-limit:]))
-                return {"messages": self._summaries(imap, "i", validity, newest),
+                return {"messages": self._summaries(imap, "i", validity, newest, full),
                         "matched": matched}
             finally:
                 self._close(imap)
@@ -658,10 +682,11 @@ class EmailAccount:
         result = await self._run(fetch)
         if unread_only:
             self._unread = (time.monotonic(), result["matched"])
-        self._last_listing = result["messages"]
+        if not full:                       # JARVIS's own look doesn't change what "the second one" means
+            self._last_listing = result["messages"]
         return {**result, "unread_only": unread_only, "address": self.address}
 
-    async def search(self, query: str, limit: int = 15) -> Dict[str, Any]:
+    async def search(self, query: str, limit: int = 15, full: bool = False) -> Dict[str, Any]:
         query = " ".join((query or "").split())
         if not query:
             raise EmailError("Say what to search for.")
@@ -696,14 +721,50 @@ class EmailAccount:
                     raise EmailError(f"The mail server refused that search: {_text(data)}")
                 uids = _text(data[0] if data else b"").split()
                 newest = list(reversed(uids[-limit:]))
-                return {"messages": self._summaries(imap, where, validity, newest),
+                return {"messages": self._summaries(imap, where, validity, newest, full),
                         "matched": len(uids), "gmail_syntax": gmail}
             finally:
                 self._close(imap)
 
         result = await self._run(fetch)
-        self._last_listing = result["messages"]
+        if not full:
+            self._last_listing = result["messages"]
         return {**result, "query": query}
+
+    async def sent_recipients(self, limit: int = 300) -> List[str]:
+        """Who the owner has written to: the To and Cc addresses of their newest sent mail.
+        Read-only, headers only. Used to tell mail from people they write back to."""
+        config, password = self._credentials()
+        limit = max(1, min(int(limit or 300), 1000))
+
+        def fetch() -> List[str]:
+            imap = self._open(config, password)
+            try:
+                folder = self._sent_folder(imap)
+                if not folder:
+                    return []
+                self._examine(imap, folder)
+                status, data = imap.uid("SEARCH", None, "ALL")
+                if status != "OK":
+                    return []
+                uids = _text(data[0] if data else b"").split()[-limit:]
+                if not uids:
+                    return []
+                status, data = imap.uid("FETCH", ",".join(uids), "(UID BODY.PEEK[HEADER.FIELDS (TO CC)])")
+                if status != "OK":
+                    return []
+                found: List[str] = []
+                for record in parse_fetch(data):
+                    message = email_lib.message_from_bytes(record["raw"])
+                    headers = (message.get_all("To") or []) + (message.get_all("Cc") or [])
+                    for _name, address in getaddresses([decode_text(h) for h in headers]):
+                        if "@" in address:
+                            found.append(address.strip().lower())
+                return found
+            finally:
+                self._close(imap)
+
+        return await self._run(fetch)
 
     def resolve(self, reference: str) -> Optional[str]:
         """A message id from what a person (or a small model) would say:

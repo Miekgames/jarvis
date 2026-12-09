@@ -5,7 +5,7 @@ import { useStore } from '../state/store';
 import { claimUtterance, speakerLease } from '../lib/leader';
 import { loadDraft, recallList, rememberSent, saveDraft } from '../lib/recall';
 import { speakable, voice } from '../lib/voice';
-import { endsTalk, listenOnce, releaseMicrophone, secureOrWhy, transcribe } from '../lib/talk';
+import { canRecord, endsTalk, listenOnce, releaseMicrophone, secureOrWhy, transcribe, waitForBargeIn } from '../lib/talk';
 import { matchWakeWord } from '../lib/wakeword';
 
 /**
@@ -404,7 +404,7 @@ export function CommandBar() {
     const notify = useStore.getState().notify;
     const why = secureOrWhy();
     if (why) { notify(why); return; }
-    if (!(window as any).MediaRecorder || !navigator.mediaDevices?.getUserMedia) {
+    if (!canRecord()) {
       notify('This browser can’t record audio. Type instead, or use Discord voice messages.');
       return;
     }
@@ -412,11 +412,13 @@ export function CommandBar() {
     talkingRef.current = true;
     setTalking(!once);
     let quiet = 0;
+    let barged = false;
     try {
       while (talkingRef.current) {
         setState('listening');
         setInterim('Listening…');
-        const audio = await listenOnce({ onLevel: setAmplitude, stopped: () => !talkingRef.current });
+        const audio = await listenOnce({ onLevel: setAmplitude, stopped: () => !talkingRef.current, primed: barged });
+        barged = false;
         if (!talkingRef.current) break;
         if (!audio) {
           setInterim('');
@@ -433,19 +435,35 @@ export function CommandBar() {
         if (endsTalk(words)) { say('Okay.'); break; }
         submit(words, 'voice');
         if (once) break;
-        // Wait for the answer, and for it to be spoken, before listening again.
+        // Wait for the answer, and for it to be spoken, before listening again -- unless
+        // they talk over it (2.0): then it stops speaking and listens to them at once.
         const asked = Date.now();
+        let watching = false;
         await new Promise<void>((resolve) => {
+          let done = false;
+          const finish = () => { if (!done) { done = true; resolve(); } };
           const check = () => {
+            if (done) return;
             const s = useStore.getState();
             const answered = s.state !== 'thinking' && s.state !== 'working' && !voice.isSpeaking
               && Date.now() - asked > 1500;
-            if (!talkingRef.current || answered || Date.now() - asked > 120000) resolve();
-            else window.setTimeout(check, 250);
+            if (!talkingRef.current || answered || Date.now() - asked > 120000) { finish(); return; }
+            const interruptible = (useStore.getState().settings.voice ?? {}).interruptible !== false;
+            if (interruptible && voice.isSpeaking && !watching) {
+              watching = true;
+              void waitForBargeIn({ speaking: () => voice.isSpeaking && !done,
+                                    stopped: () => !talkingRef.current })
+                .then((spoke) => {
+                  watching = false;
+                  if (spoke && !done) { voice.stopSpeaking(); barged = true; finish(); }
+                })
+                .catch(() => { watching = false; });
+            }
+            window.setTimeout(check, 250);
           };
           window.setTimeout(check, 800);
         });
-        await new Promise((r) => window.setTimeout(r, 350));   // let the speakers go quiet
+        if (!barged) await new Promise((r) => window.setTimeout(r, 350));   // let the speakers go quiet
       }
     } catch (error) {
       const name = (error as Error).name;
@@ -498,7 +516,7 @@ export function CommandBar() {
     syncRef.current = syncRef.current.then(async () => {
       const status = await refreshHotword();
       if (cancelled || !status?.available) return;
-      if (wakeWanted && !status.running) await startHotword();
+      if (wakeWanted && !status.running && !status.held) await startHotword();   // a pause is kept
       else if (!wakeWanted && status.running) await stopHotword();
     }).catch(() => { /* reported by the actions themselves */ });
 

@@ -1,11 +1,30 @@
 {
   "manifest_version": 3,
   "name": "JARVIS",
-  "version": "1.0.0",
-  "description": "Lets your own JARVIS (on this PC) read the tab you're on, your selection and your open tabs when you ask it to, and open tabs for you.",
-  "permissions": ["tabs", "scripting", "storage", "alarms"],
-  "host_permissions": ["<all_urls>"],
-  "background": { "service_worker": "background.js" },
-  "action": { "default_popup": "popup.html", "default_title": "JARVIS" },
-  "icons": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" }
+  "version": "1.2.0",
+  "description": "Lets your own JARVIS (on this PC) read the tab you're on, your selection, open tabs, bookmarks, history and downloads when you ask it to, open tabs and add bookmarks for you, and warn you about look-alike sites. Works in Chrome and Edge.",
+  "permissions": [
+    "tabs",
+    "scripting",
+    "storage",
+    "alarms",
+    "bookmarks",
+    "history",
+    "downloads"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "JARVIS"
+  },
+  "icons": {
+    "16": "icons/16.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  }
 }

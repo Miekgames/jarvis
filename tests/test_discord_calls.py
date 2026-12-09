@@ -262,6 +262,9 @@ class Chat:
     async def ensure_conversation(self, conversation_id=None):
         return conversation_id or "conv_dm"
 
+    async def current_conversation(self):
+        return "conv_dm"
+
     async def chat(self, text, conversation_id=None, source="text", extra_context=""):
         self.asked.append((text, source))
         self.context = extra_context

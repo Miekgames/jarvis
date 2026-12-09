@@ -80,6 +80,8 @@ export function VoicePanel() {
         </div>
       </div>
 
+      <ListeningControls />
+
       <div className="panel__section">
         <div className="panel__section-title">Heard</div>
         <p className="panel__note">
@@ -136,4 +138,95 @@ function confidenceTone(score: number | null): string {
   if (score == null) return 'heard__score--none';
   if (score < 0.75) return 'heard__score--low';
   return '';
+}
+
+// ---------------------------------------------------------------------------
+/**
+ * Listening controls (2.0): pause the wake word (the microphone is let go), let it
+ * wait by itself during calls and games, speak over JARVIS in talk mode, and the
+ * owner's own words it has been taught. Every switch is a real setting; the pause
+ * is the real detector stopping.
+ */
+function ListeningControls() {
+  const hotword = useStore((s) => s.hotword);
+  const voice = useStore((s) => s.settings.voice ?? {}) as Record<string, any>;
+  const updateSetting = useStore((s) => s.updateSetting);
+  const refresh = useStore((s) => s.refreshHotword);
+  const [words, setWords] = useState<string[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+
+  useEffect(() => {
+    void api.get<{ words: string[] }>('/voice/vocabulary').then((r) => setWords(r.words)).catch(() => setWords([]));
+  }, []);
+
+  const act = async (work: () => Promise<unknown>, done: string) => {
+    setBusy(true);
+    setNote('');
+    try { await work(); setNote(done); } catch (error) { setNote((error as Error).message); }
+    finally { setBusy(false); void refresh(); }
+  };
+  const flip = (field: string) => void updateSetting('voice', { ...voice, [field]: voice[field] === false });
+  const on = (field: string) => voice[field] !== false;
+
+  return (
+    <div className="panel__section">
+      <div className="panel__section-title">Listening controls</div>
+      <div className="control control--stack">
+        <div className="control__help">
+          {hotword?.held
+            ? `Paused${hotword.held_until && hotword.held_until !== 'until you say'
+                ? ` until ${new Date(hotword.held_until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                : ' until you say'}. The microphone is off.`
+            : hotword?.auto_paused
+              ? `Waiting by itself: you're ${hotword.auto_paused}. It listens again when that ends.`
+              : hotword?.running ? 'Listening for the wake word.' : 'The wake word is off.'}
+        </div>
+        <div className="mail-foot">
+          {hotword?.held ? (
+            <button className="btn" disabled={busy}
+                    onClick={() => void act(() => api.post('/voice/hotword/release', {}), 'Listening again.')}>
+              Start listening again
+            </button>
+          ) : (
+            <>
+              {[30, 60].map((m) => (
+                <button key={m} className="btn" disabled={busy || !hotword?.running}
+                        onClick={() => void act(() => api.post('/voice/hotword/hold', { minutes: m }),
+                                                `Paused for ${m === 60 ? 'an hour' : `${m} minutes`}.`)}>
+                  Pause {m === 60 ? '1 hour' : `${m} min`}
+                </button>
+              ))}
+              <button className="btn" disabled={busy || !hotword?.running}
+                      onClick={() => void act(() => api.post('/voice/hotword/hold', {}), 'Paused until you say.')}>
+                Pause until I say
+              </button>
+            </>
+          )}
+        </div>
+        <div className="plugin__switches">
+          <label className="plugin__switch">
+            <button className={`switch ${on('auto_pause_calls') ? 'switch--on' : ''}`} role="switch"
+                    aria-checked={on('auto_pause_calls')} onClick={() => flip('auto_pause_calls')} />
+            <span>Wait during calls (Discord, Zoom, Teams…)</span>
+          </label>
+          <label className="plugin__switch">
+            <button className={`switch ${on('auto_pause_games') ? 'switch--on' : ''}`} role="switch"
+                    aria-checked={on('auto_pause_games')} onClick={() => flip('auto_pause_games')} />
+            <span>Wait while a game is running</span>
+          </label>
+          <label className="plugin__switch">
+            <button className={`switch ${on('interruptible') ? 'switch--on' : ''}`} role="switch"
+                    aria-checked={on('interruptible')} onClick={() => flip('interruptible')} />
+            <span>In talk mode, speaking over me stops my reply</span>
+          </label>
+        </div>
+        <div className="control__help">
+          Words I listen out for (your projects, checklists and countdowns, so speech recognition spells them right):{' '}
+          {words === null ? '…' : words.length ? words.join(', ') : 'none yet.'}
+        </div>
+        {note && <div className="control__help">{note}</div>}
+      </div>
+    </div>
+  );
 }

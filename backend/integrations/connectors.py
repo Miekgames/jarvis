@@ -100,10 +100,71 @@ class GitHubIntegration(Integration):
     ]
 
     API = "https://api.github.com"
+    # The owner's choice (2026-12-05): they add a token themselves, at the PC, in Settings. It's sealed
+    # with Windows' own per-user encryption (DPAPI); GITHUB_TOKEN in .env still works and wins.
+    TOKEN_SHAPE = r"^(gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,})$"
 
-    def _headers(self) -> Dict[str, str]:
+    def _vault(self):
+        from pathlib import Path
+
+        return Path(getattr(self.settings, "DATA_DIR", "data")) / "vault" / "github.token"
+
+    def token_source(self) -> str:
+        import os
+
+        if os.getenv("GITHUB_TOKEN") or getattr(self.settings, "GITHUB_TOKEN", ""):
+            return "env"
+        return "vault" if self._vault().is_file() else ""
+
+    def token(self) -> str:
+        import os
+
+        from ..core import secrets
+
+        found = os.getenv("GITHUB_TOKEN") or getattr(self.settings, "GITHUB_TOKEN", "")
+        if found:
+            return found
+        try:
+            return secrets.unseal(self._vault().read_text(encoding="utf-8").strip())
+        except (OSError, ValueError):
+            return ""
+
+    def missing_env(self) -> List[str]:
+        return [] if self.token() else ["GITHUB_TOKEN"]
+
+    async def save_token(self, token: str) -> Dict[str, Any]:
+        """Check a token with GitHub, then keep it sealed. Raises ValueError with the reason if not."""
+        import re
+
+        from ..core import secrets
+
+        token = (token or "").strip()
+        if not re.match(self.TOKEN_SHAPE, token):
+            raise ValueError("That doesn't look like a GitHub token (they start ghp_ or github_pat_).")
+        response = await self.http().get(f"{self.API}/user", headers=self._headers(token))
+        if response.status_code == 401:
+            raise ValueError("GitHub said that token isn't valid (it may have expired or been revoked).")
+        response.raise_for_status()
+        sealed = secrets.seal(token)
+        if not sealed.startswith(secrets.PREFIX):
+            raise ValueError("This PC can't encrypt it, so it wasn't saved. Put GITHUB_TOKEN in .env instead.")
+        path = self._vault()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(sealed, encoding="utf-8")
+        scopes = [s.strip() for s in (response.headers.get("x-oauth-scopes") or "").split(",") if s.strip()]
+        return {"login": response.json().get("login", ""), "scopes": scopes,
+                "fine_grained": token.startswith("github_pat_")}
+
+    async def forget(self) -> bool:
+        path = self._vault()
+        if path.is_file():
+            path.unlink()
+            return True
+        return False
+
+    def _headers(self, token: str = "") -> Dict[str, str]:
         return {
-            "Authorization": f"Bearer {self.settings.GITHUB_TOKEN}",
+            "Authorization": f"Bearer {token or self.token()}",
             "Accept": "application/vnd.github+json",
             "X-GitHub-Api-Version": "2022-11-28",
         }

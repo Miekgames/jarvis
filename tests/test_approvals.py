@@ -20,7 +20,7 @@ class _Asked:
         self.answer, self.asked = answer, []
 
     async def request(self, tool, summary, detail=None, risk="medium", conversation_id=None, task_id=None,
-                      timeout=0, always=False):
+                      timeout=0, always=False, source=""):
         # The real service only asks for tiers its policy covers: high and critical.
         if not always and risk not in ("high", "critical"):
             return True

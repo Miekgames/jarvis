@@ -192,9 +192,18 @@ class Ctx:
         self.services = services
         self.lines = []
         self.cancelled = False
+        self.paused = False
+        self.task_id = "t1"
+        self.checkpoint = {}
 
     async def log(self, line, level="info", **meta):
         self.lines.append(line)
+
+    async def save_checkpoint(self, data):
+        self.checkpoint = dict(data)
+
+    def load_checkpoint(self):
+        return dict(self.checkpoint)
 
     def checkpoint_now(self):
         if self.cancelled:
@@ -251,7 +260,7 @@ class Recorder:
 async def test_the_report_comes_back(monkeypatch, tmp_path):
     from backend.tasks.handlers import project
 
-    async def done(task, folder, minutes, log, cancelled):
+    async def done(task, folder, minutes, log, cancelled, **_):
         return {"engine": "claude-code", "report": "Built a habit tracker. Open index.html.",
                 "folder": str(folder), "files": ["index.html"], "passes": 1, "minutes": 12.5}
 
@@ -270,7 +279,7 @@ async def test_the_report_comes_back(monkeypatch, tmp_path):
 async def test_without_claude_code_the_local_coder_takes_over(monkeypatch, tmp_path):
     from backend.tasks.handlers import project
 
-    async def refused(task, folder, minutes, log, cancelled):
+    async def refused(task, folder, minutes, log, cancelled, **_):
         raise cc.ClaudeUnavailable("Not logged in · Please run /login")
 
     monkeypatch.setattr(cc, "run_job", refused)
