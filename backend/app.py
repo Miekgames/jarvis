@@ -9,17 +9,14 @@ from __future__ import annotations
 
 import logging
 from contextlib import asynccontextmanager
-from pathlib import Path
-from typing import Any, Dict
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
-from fastapi.staticfiles import StaticFiles
+from fastapi.responses import JSONResponse
 
 from .api import (
     ai_routes, autonomy_routes, business_routes, config_routes, core_routes, skills_routes, mcp_routes, document_routes,
-    email_routes, setup_routes, countdown_routes, everyday_routes, reminder_routes, discord_routes, checklist_routes, assist_routes,
+    email_routes, setup_routes, countdown_routes, everyday_routes, reminder_routes, discord_routes, checklist_routes, custom_page_routes, assist_routes,
     data_routes, security_routes, remote_routes, directions_routes, device_routes,
     dev_routes, intelligence_routes, os_routes, personal_routes, twin_routes, reliability_routes, command_routes,
     work_routes, assistant_routes,
@@ -127,7 +124,7 @@ def create_app() -> FastAPI:
     for module in (core_routes, ai_routes, work_routes, data_routes, config_routes,
                    intelligence_routes, os_routes, dev_routes,
                    personal_routes, business_routes, autonomy_routes, skills_routes, mcp_routes, document_routes,
-                   email_routes, setup_routes, countdown_routes, everyday_routes, reminder_routes, discord_routes, checklist_routes, assist_routes,
+                   email_routes, setup_routes, countdown_routes, everyday_routes, reminder_routes, discord_routes, checklist_routes, custom_page_routes, assist_routes,
                    security_routes, remote_routes, directions_routes, device_routes, twin_routes,
                    reliability_routes, command_routes, assistant_routes):
         app.include_router(module.router, prefix="/api")

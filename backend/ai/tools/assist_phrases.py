@@ -30,6 +30,12 @@ async def assist_said(message: str, context) -> Optional[Tuple[str, Dict[str, An
     from .voice_tools import voice_said
     from .research_extra_tools import research_said
     from .search_tools import search_said
+    from .reliability_tools import restore_said
+    from .privacy_tools import privacy_said
+    from .file_check_tools import file_check_said
+    from .site_tools import site_said
+    from .custom_page_tools import page_add_said, page_named_said, page_said
+    from .device_tools import device_said
 
     # "Done with the landlord email": a to-do finished -- only if one matches, else
     # it's someone else's words (a checklist item, a project).
@@ -46,7 +52,22 @@ async def assist_said(message: str, context) -> Optional[Tuple[str, Dict[str, An
             and await goals.find(progress) is not None):
         return "goal_checkin", {"update": progress}
 
-    for matcher in (loop_said, mail_assistant_said, photo_said, brain_said, screen_said, knowledge_said, automation_said, browser_said, personal_said, voice_said, research_said, search_said, system_said):
+    # "add 2 to water": a counter or number on one of their pages, if one has that name.
+    adding = page_add_said(message)
+    pages = context.get("custom_pages") if context is not None else None
+    if adding is not None and pages is not None:
+        hit = await pages.find_part(adding[0], kinds=("counter", "number"))
+        if hit is not None:
+            return "change_page", {"page": hit["page"]["title"], "part": hit["part"]["label"], "op": "add",
+                                   "value": adding[1]}
+    # "what's on my water page", "delete my water page": only when there's a page by that name.
+    named = page_named_said(message)
+    if named is not None and pages is not None:
+        page = await pages.find(named[1])
+        if page is not None:
+            return named[0], {"page": page["title"]}
+
+    for matcher in (loop_said, mail_assistant_said, photo_said, brain_said, screen_said, knowledge_said, automation_said, file_check_said, site_said, page_said, browser_said, personal_said, voice_said, research_said, search_said, restore_said, privacy_said, device_said, system_said):
         found = matcher(message)
         if found is not None:
             return found

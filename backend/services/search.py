@@ -258,8 +258,8 @@ class SearchService:
             raise _Unavailable("db")
         like = "%" + query + "%"
         rows = await self.db.fetch_all(
-            "SELECT id, question, summary, report, updated_at FROM research_projects WHERE question LIKE ?"
-            " OR summary LIKE ? OR report LIKE ? ORDER BY updated_at DESC LIMIT 10", (like, like, like))
+            "SELECT id, question, summary, report, updated_at FROM research_projects WHERE reveal(question) LIKE ?"
+            " OR reveal(summary) LIKE ? OR reveal(report) LIKE ? ORDER BY updated_at DESC LIMIT 10", (like, like, like))
         return [{"source": "research", "id": row["id"], "title": truncate(row["question"], 90),
                  "detail": _around(f"{row['summary']} {row['report']}", query) or truncate(row["summary"], 160),
                  "when": row["updated_at"],
@@ -312,7 +312,7 @@ class SearchService:
             raise _Unavailable("db")
         like = "%" + query + "%"
         rows = await self.db.fetch_all(
-            "SELECT ts, level, source, message FROM activity_log WHERE message LIKE ? "
+            "SELECT ts, level, source, message FROM activity_log WHERE reveal(message) LIKE ? "
             "ORDER BY ts DESC LIMIT 10", (like,))
         return [{
             "source": "activity", "id": row["ts"], "title": row["message"][:100],

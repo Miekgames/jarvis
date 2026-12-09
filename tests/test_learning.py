@@ -155,7 +155,6 @@ async def test_facts_about_the_owner_are_core_and_project_details_are_not():
                    ' {"fact": "The user is building a habit tracker", "category": "project"}]')
     kept = await FactLearner(memory, model).learn(
         "I'm vegetarian and I'm building a habit tracker for my team")
-    by_fact = {row["value"]: row for row in memory.stored}
     assert len(kept) == 2
     assert memory.importance["The user is vegetarian"] == 4, "always in the prompt"
     assert memory.importance["The user is building a habit tracker"] == 3

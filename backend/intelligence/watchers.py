@@ -9,7 +9,7 @@ the engine.
     file.changed      a watched folder gained, lost or modified a file
     app.launched      a process appeared
     app.closed        a process disappeared
-    app.crashed       a process disappeared without a clean shutdown
+    app.crashed       ...and Windows logged it crashing or hanging (Application Error 1000 / 1002)
     network.online    connectivity returned
     network.offline   connectivity lost
     awareness.idle    the user went idle (published by AwarenessService)
@@ -23,11 +23,14 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import re
+import time
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set
 
 from ..core.events import bus
-from ..core.util import now_iso, truncate
+from ..core.util import now_iso
 
 logger = logging.getLogger("jarvis.watchers")
 
@@ -38,6 +41,10 @@ except ImportError:  # pragma: no cover
 
 FILE_POLL_SECONDS = 6
 PROCESS_POLL_SECONDS = 5
+# A process that's gone only counts as crashed if Windows logged a crash or hang for it this
+# close to its end. Error Reporting writes the record a moment after, hence the wait.
+CRASH_WINDOW_SECONDS = 90
+CRASH_LOG_DELAY_SECONDS = 10
 NETWORK_POLL_SECONDS = 20
 MAX_WATCHED_FILES = 4000
 
@@ -58,6 +65,8 @@ class WatcherService:
         self._processes: Dict[int, str] = {}
         self._online: Optional[bool] = None
         self._clean_exits: Set[int] = set()
+        self._crash_checks: Set["asyncio.Future"] = set()
+        self._crash_log_lock: Optional[asyncio.Lock] = None
 
     # ==================================================================
     async def start(self) -> None:
@@ -73,7 +82,7 @@ class WatcherService:
 
     async def stop(self) -> None:
         self._running = False
-        for task in self._tasks:
+        for task in list(self._tasks) + list(self._crash_checks):
             task.cancel()
         if self._tasks:
             await asyncio.gather(*self._tasks, return_exceptions=True)
@@ -213,15 +222,37 @@ class WatcherService:
         for pid, name in ended.items():
             if not _interesting(name):
                 continue
-            crashed = pid not in self._clean_exits
-            bus.publish("app.closed", {"app": name, "pid": pid, "crashed": crashed},
-                        source="watchers")
-            if crashed:
-                bus.publish("app.crashed", {"app": name, "pid": pid}, source="watchers")
-                await self.db.execute(
-                    "UPDATE app_stats SET crashes = crashes + 1 WHERE app = ?", (name,)
-                )
+            clean = pid in self._clean_exits
             self._clean_exits.discard(pid)
+            bus.publish("app.closed", {"app": name, "pid": pid}, source="watchers")
+            if not clean:
+                # Closing an app isn't a crash. Every close used to be reported as one (so "when
+                # Discord crashes, reopen it" reopened it whenever it was closed, 2026-12-09):
+                # only Windows' own record says it crashed.
+                task = asyncio.ensure_future(self._crash_check(name, pid, time.time()))
+                self._crash_checks.add(task)
+                task.add_done_callback(self._crash_checks.discard)
+
+    async def _crash_check(self, name: str, pid: int, ended_at: float) -> bool:
+        await asyncio.sleep(CRASH_LOG_DELAY_SECONDS)
+        try:
+            crashes = await self._recent_crashes(name)
+        except Exception:
+            logger.debug("couldn't read Windows' crash log for %s", name, exc_info=True)
+            return False
+        if not any(_after(c.get("when"), ended_at - CRASH_WINDOW_SECONDS) for c in crashes):
+            return False
+        bus.publish("app.crashed", {"app": name, "pid": pid}, source="watchers")
+        await self.db.execute("UPDATE app_stats SET crashes = crashes + 1 WHERE app = ?", (name,))
+        return True
+
+    async def _recent_crashes(self, name: str) -> List[Dict[str, Any]]:
+        from ..services.troubleshoot import recent_crashes
+
+        if self._crash_log_lock is None:                  # made inside the running loop (3.9)
+            self._crash_log_lock = asyncio.Lock()
+        async with self._crash_log_lock:                  # one event-log read at a time
+            return await recent_crashes(name, days=1, limit=5)
 
     def mark_clean_exit(self, pid: int) -> None:
         """Called when JARVIS itself closes an app, so it isn't reported as a
@@ -278,6 +309,17 @@ _BORING = {
     "searchfilterhost.exe", "wermgr.exe", "consent.exe", "spoolsv.exe", "dwm.exe",
     "gameinputsvc.exe", "textinputhost.exe", "applicationframehost.exe",
 }
+
+
+def _after(when: Any, since: float) -> bool:
+    """Is this event-log time ("2026-12-09T06:27:51.1234567-05:00") at or after `since`?"""
+    text = re.sub(r"(\.\d{6})\d+", r"\1", str(when or "")).replace("Z", "+00:00")
+    try:
+        moment = datetime.fromisoformat(text)
+    except ValueError:
+        return False
+    stamp = moment.timestamp() if moment.tzinfo else time.mktime(moment.timetuple())
+    return stamp >= since
 
 
 def _interesting(name: str) -> bool:

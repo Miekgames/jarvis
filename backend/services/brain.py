@@ -24,7 +24,7 @@ import asyncio
 import logging
 import re
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
 from ..core.util import new_id, now_iso, parse_iso, truncate
 
@@ -240,7 +240,7 @@ class Brain:
         try:
             for row in await self.db.fetch_all(
                     "SELECT question, summary, updated_at FROM research_projects WHERE "
-                    + any_like.format(col="question || ' ' || summary") + " LIMIT 20", likes):
+                    + any_like.format(col="reveal(question) || ' ' || reveal(summary)") + " LIMIT 20", likes):
                 add("research", f"{row['question']}: {row['summary']}", row["updated_at"])
         except Exception:
             pass
@@ -385,7 +385,7 @@ class Brain:
         noted = await self._notes_between(start, now)
         noted = [n for n in noted if n["kind"] != "journal"]
         if noted:
-            parts.append(f"🧠 Noted today: " + "; ".join(truncate(n["title"], 50) for n in noted[:6]))
+            parts.append("🧠 Noted today: " + "; ".join(truncate(n["title"], 50) for n in noted[:6]))
         loops = await self.open_loops(50)
         if loops:
             parts.append(f"📋 Still open: {len(loops)}" + (f", like “{truncate(loops[0]['text'], 70)}”" if loops else ""))

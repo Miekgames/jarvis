@@ -30,7 +30,7 @@ import json
 import logging
 import time
 from collections import deque
-from typing import Any, Awaitable, Callable, Deque, Dict, List, Optional, Tuple
+from typing import Any, Awaitable, Callable, Deque, Dict, List, Optional
 
 from ..core.util import new_id, now_iso, truncate
 from . import context as security_context
@@ -239,6 +239,14 @@ class Guardian:
                                         result=kind)
             except Exception:
                 pass
+
+    async def flag(self, summary: str, tool: str = "", detail: Optional[Dict[str, Any]] = None,
+                   source: str = "agents") -> None:
+        """Something else that watches JARVIS (agent compromise detection) found trouble:
+        kept with the Guardian's events, and the owner told."""
+        await self._event("suspect", "high", tool=tool, rule="agent", summary=summary, detail=detail,
+                          source=source)
+        await self._tell("🛡️ Agent stopped", truncate(summary, 300), "high")
 
     async def _tell(self, title: str, body: str, priority: str) -> None:
         if self.notifications is None:

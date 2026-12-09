@@ -71,10 +71,14 @@ class _TextExtractor(HTMLParser):
 
 def _filtered(url: str, title: str = "") -> Optional[Dict[str, Any]]:
     """The refusal for a page JARVIS's filter blocks, or None."""
-    from .web_safety import blocked_text, blocked_url
+    from .web_safety import OWN_BLOCK, blocked_text, blocked_url
 
-    if blocked_url(url) or blocked_text(title):
+    why = blocked_url(url)
+    if why or blocked_text(title):
         logger.info("web filter: refused to read a blocked page")
+        if why.startswith(OWN_BLOCK):
+            return {"ok": False, "url": url, "blocked": True,
+                    "error": f"That's {why}: JARVIS doesn't contact it. Unblocking it asks you first."}
         return {"ok": False, "url": url, "blocked": True, "error": FILTERED}
     return None
 

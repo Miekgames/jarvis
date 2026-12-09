@@ -17,7 +17,7 @@ import asyncio
 import logging
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 from .ai.memory import MemoryStore
 from .ai.orchestrator import Orchestrator
@@ -32,7 +32,7 @@ from .core.logs import ActivityLog
 from .core.notifications import NotificationService
 from .core.permissions import PermissionService
 from .core.security import AuthService
-from .core.util import humanize_duration, now_iso
+from .core.util import now_iso
 from .core.ws import hub
 from .db.database import Database
 from .db.settings_store import SettingsStore
@@ -147,6 +147,10 @@ class Container:
         logger.info("SYSTEM INITIALISING...")
 
         # ---- database ------------------------------------------------
+        # A restore the owner asked for happens now, before anything opens the database.
+        from .systemmon.restore import apply_pending
+
+        apply_pending(self.settings.DATA_DIR, self.settings.DB_PATH)
         db = Database(self.settings.DB_PATH)
         await db.connect()
         self.services["db"] = db
@@ -164,6 +168,8 @@ class Container:
         if saved_filter.get("level") in web_safety.LEVELS:
             chosen = list(web_safety.LEVELS[saved_filter["level"]])
         web_safety.set_enabled(chosen if isinstance(chosen, list) else web_safety.DEFAULT_ON)
+        saved_sites = await settings_store.get(web_safety.SITES_SETTING, {}) or {}
+        web_safety.set_own_sites(saved_sites.get("sites") or [] if isinstance(saved_sites, dict) else [])
 
         activity = ActivityLog(db)
         self.services["activity"] = activity
@@ -465,6 +471,9 @@ class Container:
         # Checklists: grocery lists, workouts -- things to tick off.
         from .services.checklists import Checklists
         self.services["checklists"] = Checklists(db)
+        # Your pages: small screens designed from a description (section 17).
+        from .services.custom_pages import CustomPages
+        self.services["custom_pages"] = CustomPages(db)
 
         # Reminders: scheduled notifications, also shown by Windows itself.
         from .services.reminders import Reminders
@@ -600,6 +609,15 @@ class Container:
 
         # Reliability (2.0 stage 11): daily backups on another drive, the daily integrity
         # check, and a Discord DM + notification for what restarting can't fix.
+        # Security follow-up: how long JARVIS keeps its own records, the weekly check-up and the
+        # permission report. Tidying and the check-up run from the reliability check below.
+        from .security.checkup import CheckUp
+        from .security.permission_report import PermissionReport
+        from .security.retention import Retention
+        self.services["retention"] = Retention(db, settings_store, self.services.get("audit"), activity)
+        self.services["checkup"] = CheckUp(self.services, self.settings)
+        self.services["permission_report"] = PermissionReport(self.services)
+
         from .systemmon.reliability import Reliability
         reliability = Reliability(db, self.settings, settings_store, activity,
                                   self.services.get("notifications"), self.services)
@@ -623,6 +641,18 @@ class Container:
         await self.services["mail_watch"].start()
         self.services["clash_watch"] = ClashWatch(self.services, settings_store)
         await self.services["clash_watch"].start()
+
+        # Suspicious downloads (2.0 security): new files that could run something are checked
+        # (Defender, name tricks, where they came from, signature, macros) as they land.
+        from .services.download_watch import DownloadWatch
+        self.services["download_watch"] = DownloadWatch(settings_store, self.services.get("notifications"),
+                                                        self.services.get("audit"))
+        await self.services["download_watch"].start()
+
+        # Permissions given for a while (2.0 security) are taken back when the time is up.
+        from .security.expiry import PermissionExpiry
+        self.services["permission_expiry"] = PermissionExpiry(self.services)
+        await self.services["permission_expiry"].start()
 
         # Speech recognition hears the owner's own names (2.0): projects, checklists, countdowns.
         from .voice.vocabulary import Vocabulary
@@ -772,11 +802,17 @@ class Container:
                 result = await agents.stop_all()
                 return f"{result['count']} agent run(s)" if result.get("count") else ""
 
+        async def stop_automations(_why: str):
+            automations = self.get("automations")
+            if automations is not None and hasattr(automations, "stop_all_runs"):
+                count = automations.stop_all_runs()
+                return f"{count} automation run(s)" if count else ""
+
         agents = self.get("agent_orchestrator")
         if agents is not None:
             agents.guardian = guardian                    # shown with the agents it watches
 
-        for hook in (stop_tasks, stop_away_work, hang_up, stop_agents):
+        for hook in (stop_tasks, stop_away_work, hang_up, stop_agents, stop_automations):
             guardian.on_lockdown(hook)
         self.services["guardian"] = guardian
 
@@ -1020,7 +1056,7 @@ class Container:
         if confirmations:
             confirmations.cancel_all()
 
-        for name in ("overnight", "shutdown_watch", "vocabulary", "reach_out", "mail_watch", "clash_watch",
+        for name in ("overnight", "shutdown_watch", "vocabulary", "reach_out", "mail_watch", "clash_watch", "download_watch", "permission_expiry",
                      "reliability", "twin", "proactive", "gaming", "watchers", "awareness",
                      "health", "calendar", "metrics", "automations", "scheduler"):
             service = self.get(name)

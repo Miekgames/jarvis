@@ -20,7 +20,7 @@ import time
 from typing import Any, Awaitable, Callable, Dict, List, Optional
 
 from ..core.events import Events, bus
-from ..core.util import ahead, humanize_duration, new_id, now_iso, parse_iso, truncate, utcnow
+from ..core.util import ahead, humanize_duration, new_id, now_iso, truncate
 from ..db.database import dumps, loads
 
 logger = logging.getLogger("jarvis.tasks")

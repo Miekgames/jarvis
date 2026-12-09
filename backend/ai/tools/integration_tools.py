@@ -6,10 +6,9 @@ somewhere deep in an HTTP call.
 """
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
 from ...core.permissions import Risk
-from ...core.util import truncate
 from .registry import ToolRegistry, fail, ok
 
 

@@ -7,7 +7,7 @@ from datetime import timedelta
 
 import pytest
 
-from backend.core.util import ahead, iso, now_iso, since, utcnow
+from backend.core.util import iso, now_iso, since, utcnow
 from backend.intelligence.agents import AGENTS, AgentOrchestrator, DEFAULT_AGENT
 from backend.intelligence.goals2 import GoalPlanner, _spread_deadlines
 from backend.intelligence.memory2 import MemoryManager

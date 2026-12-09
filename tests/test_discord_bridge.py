@@ -360,3 +360,25 @@ async def test_an_image_is_not_a_voice_message(bridge):
     # Not transcribed, not sent to the chat model: it goes to the photo path, which
     # (with no photo service in this test) says so instead of staying silent.
     assert bridge.orchestrator.asked == [] and message.replies == ["I can't look at photos here."]
+
+
+async def test_a_reply_to_a_deleted_message_still_arrives():
+    """Discord refuses a reply to a message deleted meanwhile; the answer goes to the channel instead
+    (2026-12-06: a whole answer was lost to "Unknown message")."""
+    class Gone(Exception):
+        code = 50035
+
+    class Deleted(Message):
+        async def reply(self, text, mention_author=False):
+            raise Gone("400 Bad Request (error code: 50035): Invalid Form Body In message_reference: Unknown message")
+
+    message = Deleted("hello")
+    await DiscordBridge._reply(message, "Hello from JARVIS.", mention_author=False)
+    assert message.channel.sent == ["Hello from JARVIS."]
+
+    class Broken(Message):
+        async def reply(self, text, mention_author=False):
+            raise RuntimeError("the network is down")
+
+    with pytest.raises(RuntimeError):
+        await DiscordBridge._reply(Broken("hello"), "Hello")

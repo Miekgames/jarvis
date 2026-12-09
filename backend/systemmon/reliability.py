@@ -137,6 +137,10 @@ class Reliability:
 
     # ==================================================================
     async def start(self) -> None:
+        try:
+            await self._after_restore()
+        except Exception:
+            logger.exception("couldn't report how the restore went")
         if self._task is None:
             self._task = asyncio.create_task(self._loop(), name="reliability")
 
@@ -170,7 +174,32 @@ class Reliability:
         done["disks"] = await self._disks()
         done["down"] = await self._parts_down()
         done["crashes"] = await self._crash_loop(now)
+        done["tidy"] = await self._tidy_if_due(now, done["backup"])
+        done["checkup"] = await self._checkup_if_due(now)
         return done
+
+    async def _tidy_if_due(self, now: datetime, backup: str) -> str:
+        """Old records go only once today's checked backup exists, so they stay in the backups."""
+        retention = self.services.get("retention")
+        if retention is None:
+            return "off"
+        if backup not in ("done", "not due"):
+            return "waiting for a backup"
+        try:
+            return await retention.run_if_due(now)
+        except Exception:
+            logger.exception("tidying old records failed")
+            return "failed"
+
+    async def _checkup_if_due(self, now: datetime) -> str:
+        checkup = self.services.get("checkup")
+        if checkup is None:
+            return "off"
+        try:
+            return await checkup.run_if_due(now)
+        except Exception:
+            logger.exception("the weekly security check-up failed")
+            return "failed"
 
     # ==================================================================
     # backups
@@ -179,7 +208,8 @@ class Reliability:
         stored = (await self.settings_store.get(SETTING, {}) or {}).get("folder")
         return Path(stored) if stored else default_folder()
 
-    async def backup_now(self, note: str = "") -> Dict[str, Any]:
+    async def backup_now(self, note: str = "", spare: str = "") -> Dict[str, Any]:
+        """`spare`: a copy that mustn't be pruned by this backup (the one about to be restored)."""
         async with self._lock:
             folder = await self.folder()
             try:
@@ -191,7 +221,12 @@ class Reliability:
             if free < size_now * 2 + 256 * 1024 ** 2:
                 raise BackupError(f"There isn't room on {_drive(folder)} for a backup: {_gb(free)} GB free.")
 
-            destination = folder / f"jarvis_{datetime.now():%Y-%m-%d_%H%M%S}.db"
+            stamp = f"{datetime.now():%Y-%m-%d_%H%M%S}"
+            destination = folder / f"jarvis_{stamp}.db"
+            extra = 2
+            while destination.exists():           # two in one second never share a file
+                destination = folder / f"jarvis_{stamp}_{extra}.db"
+                extra += 1
             await self.db.backup_to(destination)
             loop = asyncio.get_event_loop()
             try:
@@ -200,38 +235,196 @@ class Reliability:
                 logger.warning("couldn't make the backup a single file", exc_info=True)
             size = destination.stat().st_size
             ok, detail = await loop.run_in_executor(None, verify, destination)
+            settings_kept, settings_error = [], ""
+            if ok:                               # the settings files outside the database, sealed
+                from . import config_backup
+
+                try:
+                    settings_kept = await loop.run_in_executor(
+                        None, config_backup.write, config_backup.beside(destination), self._root(),
+                        Path(self.settings.DATA_DIR))
+                except Exception as exc:
+                    settings_error = str(exc) or type(exc).__name__
+                    logger.warning("couldn't keep a copy of the settings files: %s", settings_error)
             backup_id = new_id("bkp")
             await self.db.execute(
                 "INSERT INTO backups (id, ts, path, size, verified, note) VALUES (?,?,?,?,?,?)",
                 (backup_id, now_iso(), str(destination), size, 1 if ok else 0, note or detail))
-            pruned = await self._prune() if ok else 0
+            pruned = await self._prune(spare) if ok else 0
             if not ok:
                 raise BackupError(f"The backup in {destination} was written but {detail}.")
-            await self._record(f"Backed up JARVIS's database to {folder} ({_size(size)}, checked)", "reliability.backup",
-                               {"path": str(destination), "size": size, "pruned": pruned})
+            kept_too = " and the settings files (sealed)" if settings_kept else ""
+            await self._record(f"Backed up JARVIS's database{kept_too} to {folder} ({_size(size)}, checked)",
+                               "reliability.backup",
+                               {"path": str(destination), "size": size, "pruned": pruned, "settings": settings_kept,
+                                "settings_error": settings_error})
             return {"id": backup_id, "path": str(destination), "size": size, "verified": ok,
-                    "detail": detail, "pruned": pruned}
+                    "detail": detail, "pruned": pruned, "settings": settings_kept, "settings_error": settings_error}
 
-    async def _prune(self) -> int:
+    def _root(self) -> Path:
+        root = getattr(self.settings, "ROOT", None)
+        return Path(root) if root else Path(self.settings.DATA_DIR).parent
+
+    async def _prune(self, spare: str = "") -> int:
         """Keep the newest KEEP checked copies; copies that failed their check go
-        too. Only JARVIS's own backup files (jarvis*.db) are ever removed."""
+        too. Only JARVIS's own backup files (jarvis*.db) are ever removed, and
+        never `spare` or the copy a waiting restore will use."""
+        from .restore import pending
+
+        waiting = (pending(Path(self.settings.DATA_DIR)) or {}).get("path", "")
+        keep_anyway = {str(Path(p).resolve()).lower() for p in (spare, waiting) if p}
         rows = await self.db.fetch_all("SELECT id, path, verified FROM backups ORDER BY ts DESC")
         kept, removed = 0, 0
         for row in rows:
             path = Path(row["path"] or "")
+            if row["path"] and str(path.resolve()).lower() in keep_anyway:
+                continue
             if row["verified"] and kept < KEEP and path.exists():
                 kept += 1
                 continue
             if path.suffix.lower() == ".db" and path.name.lower().startswith("jarvis"):
                 try:
                     path.unlink(missing_ok=True)
-                    for extra in _sidecars(path):
+                    for extra in _sidecars(path) + [path.with_suffix(".config")]:
                         extra.unlink(missing_ok=True)
                 except OSError:
                     continue
             await self.db.execute("DELETE FROM backups WHERE id = ?", (row["id"],))
             removed += 1
         return removed
+
+    # ==================================================================
+    # restoring (see restore.py)
+    # ==================================================================
+    async def restore(self, backup_id: str, said: str = "") -> Dict[str, Any]:
+        """Ask for this backup to replace JARVIS's data. The caller has the owner's yes."""
+        from . import restore as restoring
+
+        row = await self.db.fetch_one("SELECT * FROM backups WHERE id = ?", (backup_id,))
+        if row is None:
+            raise BackupError("There's no backup by that name.")
+        folder = (await self.folder()).resolve()
+        copy = Path(row["path"] or "")
+        if (copy.suffix.lower() != ".db" or not copy.name.lower().startswith("jarvis")
+                or copy.resolve().parent != folder):
+            raise BackupError(f"Only JARVIS's own backups in {folder} can be restored.")
+        if not copy.exists():
+            raise BackupError(f"That backup isn't there any more ({copy.name}).")
+        loop = asyncio.get_event_loop()
+        sound, detail = await loop.run_in_executor(None, verify, copy)
+        if not sound:
+            raise BackupError(f"That backup can't be used: {detail}.")
+        if await loop.run_in_executor(None, restoring.schema_version, copy) > restoring.newest_schema():
+            raise BackupError("That backup was made by a newer JARVIS than this one.")
+        said = said or f"the backup from {_local(row['ts'])}"
+        before = await self.backup_now(note=f"before the restore of {said}", spare=str(copy))
+        await loop.run_in_executor(None, restoring.write_pending, Path(self.settings.DATA_DIR), copy,
+                                   before["path"], said)
+        await self._record(f"Restoring {said}: a checked copy of how things were first is {before['path']}",
+                           "reliability.restore_asked", {"backup": str(copy), "before": before["path"]})
+        restarting = restoring.supervised()
+        if restarting:
+            restoring.shut_down_soon()
+        return {"restoring": str(copy), "said": said, "before": before["path"], "restarting": restarting}
+
+    async def restore_settings(self, backup_id: str = "", undo: bool = False, said: str = "") -> Dict[str, Any]:
+        """Put the settings files (.env, sealed keys, mail accounts) back as a backup kept them.
+        The caller has the owner's yes, at the PC. The files as they are now are sealed first."""
+        from . import config_backup
+
+        folder = (await self.folder()).resolve()
+        if undo:
+            befores = sorted(folder.glob(f"{config_backup.BEFORE_PREFIX}*{config_backup.SUFFIX}"),
+                             key=lambda p: p.name, reverse=True) if folder.exists() else []
+            if not befores:
+                raise BackupError("There's no settings restore to undo.")
+            copy, said = befores[0], said or "how they were before the last settings restore"
+        else:
+            row = await self.db.fetch_one("SELECT * FROM backups WHERE id = ?", (backup_id,))
+            if row is None:
+                raise BackupError("There's no backup by that name.")
+            database = Path(row["path"] or "")
+            if database.suffix.lower() != ".db" or database.resolve().parent != folder:
+                raise BackupError(f"Only JARVIS's own backups in {folder} can be used.")
+            copy = config_backup.beside(database)
+            if not copy.exists():
+                raise BackupError("That backup has no copy of the settings files (backups made before JARVIS "
+                                  "2.0.1, or on a PC that couldn't seal them, don't).")
+            said = said or f"the backup from {_local(row['ts'])}"
+        loop = asyncio.get_event_loop()
+        try:
+            result = await loop.run_in_executor(None, config_backup.put_back, copy, self._root(),
+                                                Path(self.settings.DATA_DIR), folder)
+        except config_backup.ConfigBackupError as exc:
+            raise BackupError(str(exc))
+        await self._record(f"Put back the settings files ({config_backup.said(result['restored'])}) from {said}",
+                           "reliability.settings_restored",
+                           {"from": str(copy), "restored": result["restored"], "before": result["before"]})
+        return {**result, "said": said}
+
+    async def cancel_restore(self) -> bool:
+        from .restore import cancel
+
+        done = cancel(Path(self.settings.DATA_DIR))
+        if done:
+            await self._record("The restore that was waiting for a restart was called off",
+                               "reliability.restore_cancelled", {})
+        return done
+
+    async def _after_restore(self) -> None:
+        """Once up again: say how the restore went, and list every copy in the folder again
+        (the restored database only knew the copies made before it)."""
+        from .restore import take_result
+
+        result = take_result(Path(self.settings.DATA_DIR))
+        if result is None:
+            return
+        said = result.get("said") or "the backup"
+        before = Path(result.get("before") or "")
+        if result.get("ok"):
+            found = await self._index_folder(before if result.get("before") else None, said)
+            title = f"Restored {said}"
+            body = (f"JARVIS's data is back as it was then. How things were just before is kept as {before.name}: "
+                    "restore that one to undo this.")
+            await self._record(f"{title}. {body}", "reliability.restored",
+                               {"backup": result.get("path"), "before": str(before), "listed_again": found})
+        else:
+            title = "The restore didn't happen"
+            body = f"{str(result.get('why') or 'unknown reason').rstrip('.')}. Your data is exactly as it was."
+            await self._record(f"{title}: {body}", "reliability.restore_failed",
+                               {"backup": result.get("path"), "why": result.get("why")}, level="warn")
+        if self.notifications is not None:
+            try:
+                await self.notifications.create(title=title, body=body,
+                                                priority="normal" if result.get("ok") else "high",
+                                                source="reliability")
+            except Exception:
+                logger.warning("couldn't put up a notification about the restore", exc_info=True)
+
+    async def _index_folder(self, before: Optional[Path] = None, said: str = "") -> int:
+        """Copies in the backup folder this database has no record of, checked and listed. Their
+        times and labels come from the copy made just before the restore, which knew them all."""
+        folder = await self.folder()
+        known = {_key(r["path"]) for r in await self.db.fetch_all("SELECT path FROM backups")}
+        loop = asyncio.get_event_loop()
+        labels: Dict[str, Tuple[str, str]] = {}
+        if before is not None and before.exists():
+            labels = await loop.run_in_executor(None, _labels_in, before)
+        added = 0
+        for copy in sorted(folder.glob("jarvis*.db")) if folder.exists() else []:
+            key = _key(copy)
+            if key in known:
+                continue
+            sound, detail = await loop.run_in_executor(None, verify, copy)
+            stamp, note = labels.get(key) or (datetime.fromtimestamp(copy.stat().st_mtime).astimezone().isoformat(), "")
+            if before is not None and key == _key(before):
+                note = f"before the restore of {said}"
+            await self.db.execute(
+                "INSERT INTO backups (id, ts, path, size, verified, note) VALUES (?,?,?,?,?,?)",
+                (new_id("bkp"), stamp, str(copy), copy.stat().st_size, 1 if sound else 0,
+                 (note or "listed again after a restore") if sound else detail))
+            added += 1
+        return added
 
     async def last_backup(self) -> Optional[Dict[str, Any]]:
         row = await self.db.fetch_one("SELECT * FROM backups WHERE verified = 1 ORDER BY ts DESC LIMIT 1")
@@ -436,7 +629,8 @@ class Reliability:
         folder = await self.folder()
         rows = await self.db.fetch_all("SELECT * FROM backups ORDER BY ts DESC LIMIT ?", (KEEP + 5,))
         backups = [{"id": r["id"], "ts": r["ts"], "path": r["path"], "size": r["size"],
-                    "verified": bool(r["verified"]), "note": r["note"], "exists": Path(r["path"]).exists()}
+                    "verified": bool(r["verified"]), "note": r["note"], "exists": Path(r["path"]).exists(),
+                    "settings": bool(r["path"]) and Path(r["path"]).with_suffix(".config").exists()}
                    for r in rows]
         last = next((b for b in backups if b["verified"] and b["exists"]), None)
         due = None
@@ -448,6 +642,7 @@ class Reliability:
             "other_drive": _drive(folder).lower() != data_drive.lower(),
             "keep": KEEP, "every_hours": BACKUP_EVERY_HOURS, "last": last, "next_due": due,
             "backups": backups, "integrity": self.integrity,
+            "restore_waiting": _waiting(Path(self.settings.DATA_DIR)),
             "problems": [{k: v for k, v in p.items() if k != "said_at"} for p in self.problems.values()],
             "disks": await self._disks_quiet(),
         }
@@ -465,6 +660,31 @@ class Reliability:
                 continue
             out.append({"drive": drive, "free_gb": _gb(usage.free), "total_gb": _gb(usage.total)})
         return sorted(out, key=lambda d: d["drive"])
+
+
+def _key(path: Any) -> str:
+    return str(Path(path).resolve()).lower()
+
+
+def _labels_in(copy: Path) -> Dict[str, Tuple[str, str]]:
+    """(time, label) of every backup a database copy has a record of, by file."""
+    try:
+        connection = sqlite3.connect(f"file:{Path(copy).as_posix()}?mode=ro", uri=True)
+        try:
+            rows = connection.execute("SELECT path, ts, note FROM backups").fetchall()
+        finally:
+            connection.close()
+    except sqlite3.Error:
+        return {}
+    return {_key(path): (ts, note or "") for path, ts, note in rows if path}
+
+
+def _waiting(data_dir: Path) -> Optional[Dict[str, Any]]:
+    from .restore import pending
+
+    note = pending(data_dir)
+    return {"path": note.get("path", ""), "said": note.get("said", ""), "asked_at": note.get("asked_at", "")} \
+        if note else None
 
 
 def _local(iso_text: str) -> str:

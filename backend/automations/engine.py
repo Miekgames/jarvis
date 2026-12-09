@@ -213,6 +213,10 @@ class AutomationEngine:
         task.cancel()
         return True
 
+    def stop_all_runs(self) -> int:
+        """Every run going on now, stopped (lockdown)."""
+        return sum(self.stop_run(r["run_id"]) for r in list(self._live.values()))
+
     def stop_automation(self, automation_id: str) -> int:
         """Stop every run of one automation that's going on now."""
         return sum(self.stop_run(r["run_id"]) for r in list(self._live.values())

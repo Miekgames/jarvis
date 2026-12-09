@@ -444,6 +444,8 @@ from .schema_v20 import V20  # noqa: E402
 from .schema_v21 import V21  # noqa: E402
 from .schema_v22 import V22  # noqa: E402
 from .schema_v23 import V23  # noqa: E402
+from .schema_v24 import V24  # noqa: E402
+from .schema_v25 import V25  # noqa: E402
 
 MIGRATIONS: List[Tuple[int, str, List[str]]] = [
     (1, "initial schema", V1),
@@ -469,4 +471,6 @@ MIGRATIONS: List[Tuple[int, str, List[str]]] = [
     (21, "agent teams, hand-offs and one-task permissions", V21),
     (22, "digital twin", V22),
     (23, "notifications learn what matters", V23),
+    (24, "permissions for a while", V24),
+    (25, "your pages", V25),
 ]

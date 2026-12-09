@@ -1,10 +1,9 @@
 """File management tools. All paths are confined to the configured roots."""
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+from typing import List, Optional
 
 from ...core.permissions import Risk
-from ...core.util import truncate
 from ...services.files import PathNotAllowed
 from .registry import ToolRegistry, fail, ok
 

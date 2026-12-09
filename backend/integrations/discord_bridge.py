@@ -326,7 +326,7 @@ class DiscordBridge:
             await self._stranger(message, text, is_dm, config)
             return
         if not self.allowed():
-            await message.reply("Discord chat is switched off in JARVIS's permissions.",
+            await self._reply(message, "Discord chat is switched off in JARVIS's permissions.",
                                 mention_author=False)
             return
         # A voice message from the phone: heard here, on this PC, then
@@ -357,7 +357,7 @@ class DiscordBridge:
             registry = getattr(self.orchestrator, "registry", None)
             if registry is not None:
                 result = await registry.dispatch(urgent[0], urgent[1])
-                await message.reply(result.message or "Done.", mention_author=False)
+                await self._reply(message, result.message or "Done.", mention_author=False)
                 return
 
         # What this Discord account may do with the PC (authorized at the PC, or nothing).
@@ -394,7 +394,7 @@ class DiscordBridge:
                 shown = f"🎙️ *“{heard}”*\n\n{shown}"   # what was understood, so a mishearing is visible
             for i, part in enumerate(chunks(shown)):
                 if i == 0:
-                    await message.reply(part, mention_author=False)
+                    await self._reply(message, part, mention_author=False)
                 else:
                     await message.channel.send(part)
             # Pictures JARVIS produced for this reply arrive as attachments.
@@ -403,6 +403,19 @@ class DiscordBridge:
             # On a call: the answer is read out loud there too.
             if self.calls.active:
                 asyncio.create_task(self.calls.speak(reply))
+
+    @staticmethod
+    async def _reply(message, text: str, **kwargs) -> None:
+        """Answer a message as a reply -- or, if it was deleted in the meantime, as a plain message
+        in its channel. Discord refuses a reply to a message that's gone ("Unknown message"), and
+        the whole answer was lost that way once (2026-12-06)."""
+        try:
+            await message.reply(text, **kwargs)
+        except Exception as exc:
+            gone = getattr(exc, "code", None) in (10008, 50035) or "Unknown message" in str(exc)
+            if not gone:
+                raise
+            await message.channel.send(text)
 
     def _remote(self):
         registry = getattr(self.orchestrator, "registry", None)
@@ -442,16 +455,16 @@ class DiscordBridge:
         if image is None:
             return False
         if shelf is None:
-            await message.reply("I can't look at photos here.", mention_author=False)
+            await self._reply(message, "I can't look at photos here.", mention_author=False)
             return True
         if (getattr(image, "size", 0) or 0) > 15_000_000:
-            await message.reply("That picture is too big for me (15 MB at most).", mention_author=False)
+            await self._reply(message, "That picture is too big for me (15 MB at most).", mention_author=False)
             return True
         try:
             data = await image.read()
             photo = await shelf.save_upload(data, getattr(image, "filename", "") or "photo.jpg", "discord", conversation)
         except Exception as exc:
-            await message.reply(f"I couldn't open that picture ({exc}).", mention_author=False)
+            await self._reply(message, f"I couldn't open that picture ({exc}).", mention_author=False)
             return True
         asked = text.strip() or "What's in this photo?"
         await self.orchestrator._save_message(conversation, "user", f"📷 {asked}",
@@ -465,7 +478,7 @@ class DiscordBridge:
         await self._record("discord.photo", "Looked at a photo sent on Discord", {"bytes": len(data)})
         for i, part in enumerate(chunks(f"📷 {answer}")):
             if i == 0:
-                await message.reply(part, mention_author=False)
+                await self._reply(message, part, mention_author=False)
             else:
                 await message.channel.send(part)
         if self.calls.active:
@@ -480,11 +493,11 @@ class DiscordBridge:
             return ""
         speech = self.calls.tts
         if speech is None or not hasattr(speech, "transcribe"):
-            await message.reply("I can't listen to voice messages here: speech recognition isn't "
+            await self._reply(message, "I can't listen to voice messages here: speech recognition isn't "
                                 "available.", mention_author=False)
             return ""
         if (getattr(audio, "size", 0) or 0) > VOICE_MESSAGE_LIMIT:
-            await message.reply("That recording is too long for me. Keep it under a few minutes.",
+            await self._reply(message, "That recording is too long for me. Keep it under a few minutes.",
                                 mention_author=False)
             return ""
         try:
@@ -493,12 +506,12 @@ class DiscordBridge:
                 result = await speech.transcribe(data, getattr(audio, "filename", "") or "voice-message.ogg")
         except Exception as exc:
             logger.warning("voice message transcription failed: %s", exc)
-            await message.reply(f"I couldn't make out that recording ({type(exc).__name__}).",
+            await self._reply(message, f"I couldn't make out that recording ({type(exc).__name__}).",
                                 mention_author=False)
             return ""
         words = (result or {}).get("text", "").strip()
         if not words:
-            await message.reply("I couldn't hear any words in that. Try again a little closer to "
+            await self._reply(message, "I couldn't hear any words in that. Try again a little closer to "
                                 "the mic?", mention_author=False)
             return ""
         await self._record("discord.voice_message", "Discord voice message transcribed",
@@ -561,19 +574,19 @@ class DiscordBridge:
                 await self._save(owners=owners)
                 await self._record("discord.paired", f"Discord account paired: {message.author}",
                                    {"id": author})
-                await message.reply("Paired. I'm JARVIS, the AI assistant running on your "
+                await self._reply(message, "Paired. I'm JARVIS, the AI assistant running on your "
                                     "computer: message me here and I'll answer. Say “send my "
                                     "notifications to Discord” if you want reminders here too.",
                                     mention_author=False)
             else:
-                await message.reply("That code isn't right or has expired. Say “pair Discord” "
+                await self._reply(message, "That code isn't right or has expired. Say “pair Discord” "
                                     "to JARVIS for a new one.", mention_author=False)
             return
         last = self._strangers.get(author, 0.0)
         if time.time() - last < STRANGER_GAP_S:
             return
         self._strangers[author] = time.time()
-        await message.reply("I'm a private AI assistant and only answer the person who runs me. "
+        await self._reply(message, "I'm a private AI assistant and only answer the person who runs me. "
                             "If that's you, say “pair Discord” to JARVIS and DM me the code.",
                             mention_author=False)
 

@@ -15,18 +15,16 @@ from __future__ import annotations
 
 import json
 import logging
-import shutil
 import zipfile
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Callable, Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 from PIL import Image
 
 from . import palettes
 from .palettes import Palette
-from .wallpapers import (DESKTOP_SIZES, MOBILE_SIZES, RESOLUTIONS,
-                         STYLE_DESCRIPTIONS, STYLES, Spec, render_spec)
+from .wallpapers import MOBILE_SIZES, RESOLUTIONS, STYLE_DESCRIPTIONS, STYLES, Spec, render_spec
 
 logger = logging.getLogger("jarvis.business.packs")
 

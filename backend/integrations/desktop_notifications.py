@@ -27,7 +27,7 @@ import asyncio
 import logging
 import re
 import sys
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
 from ..core.events import Events, bus
 from ..core.util import now_iso

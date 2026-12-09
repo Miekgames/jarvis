@@ -6,7 +6,7 @@ lookalike sites, and stopping early. Each has tests here.
 """
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import datetime
 
 import pytest
 
@@ -374,6 +374,33 @@ async def test_research_waits_while_the_owner_is_being_answered(monkeypatch):
 
     await asyncio.gather(worker._ask("q", "s"), free_up())
     assert not model.asked_while_busy, "it waited for the owner's reply to finish"
+
+
+@pytest.mark.asyncio
+async def test_research_reads_the_real_orchestrators_owner_busy():
+    """The real orchestrator's owner_busy is a METHOD. Read as an attribute it was a bound method --
+    always true -- so every research step waited three minutes. The real class's own method, here."""
+    import time
+
+    from backend.ai.orchestrator import Orchestrator
+
+    class Real:
+        owner_busy = Orchestrator.owner_busy          # the real method, unbound -> bound on instances
+
+        def __init__(self):
+            self._turns_in_flight, self.last_turn_end, self.asked = 0, 0.0, 0
+
+        async def ask(self, *args, **kwargs):
+            self.asked += 1
+            return "NONE"
+
+    model = Real()
+    started = time.monotonic()
+    await lr.LongResearch(model, None)._ask("q", "s")
+    assert model.asked == 1 and time.monotonic() - started < 1.0, "nobody is being answered: no wait"
+
+    model._turns_in_flight = 1
+    assert lr.LongResearch(model, None)._owner_busy() is True
 
 
 def test_screen_counting_works_on_the_real_hub():

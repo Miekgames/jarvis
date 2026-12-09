@@ -78,6 +78,7 @@ const GROUPS: Group[] = [
     entries: [
       { key: 'reminders', label: 'Reminders', say: 'remind me at 7pm to call Dad' },
       { key: 'checklists', label: 'Checklists', say: 'show me my checklists' },
+      { key: 'mypages', label: 'Your pages', say: 'list my pages' },
       { key: 'countdowns', label: 'Countdowns', say: 'countdown to the World Cup 2030' },
       { key: 'calendar', label: 'Calendar', say: 'what’s on my calendar today?' },
       { key: 'goals', label: 'Goals', say: 'how are my goals going?' },
@@ -123,11 +124,8 @@ function useSlashSkills(open: boolean) {
   return skills;
 }
 
-const ENTRIES: Entry[] = GROUPS.flatMap((group) => group.entries);
-
 export function Sidebar() {
   const panel = useStore((s) => s.panel);
-  const setPanel = useStore((s) => s.setPanel);
   const tasks = useStore((s) => s.tasks);
   const notifications = useStore((s) => s.notifications);
   const sleep = useStore((s) => s.sleep);

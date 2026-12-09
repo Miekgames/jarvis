@@ -301,8 +301,9 @@ def spawn_backend(backend_log: Path):
         creation_flags = subprocess.CREATE_NO_WINDOW  # type: ignore[attr-defined]
     LOG_DIR.mkdir(parents=True, exist_ok=True)
     handle = backend_log.open("a", encoding="utf-8")
+    # JARVIS_SUPERVISED: the backend may stop itself (to finish a restore) knowing it'll be started again.
     process = subprocess.Popen(
-        [sys.executable, "-m", "backend"], cwd=ROOT,
+        [sys.executable, "-m", "backend"], cwd=ROOT, env={**os.environ, "JARVIS_SUPERVISED": "1"},
         stdout=handle, stderr=subprocess.STDOUT, creationflags=creation_flags)
     return process, handle
 

@@ -117,10 +117,6 @@ def weakened(before: Dict[str, Any], after: Dict[str, Any]) -> str:
     return ""
 
 
-def _better(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
-    return a.get("failed", 0) < b.get("failed", 0)
-
-
 class AutoFix:
     def __init__(self, snapshots, audit=None):
         self.snapshots = snapshots

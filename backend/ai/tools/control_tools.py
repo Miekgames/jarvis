@@ -408,7 +408,7 @@ def register(registry: ToolRegistry) -> None:
         away = max(15, min(away, 24 * 60))
         work = max(10, min(int(away * 0.75), MAX_WORK_MINUTES))
         try:
-            run = await service.start(task, away, work, False)
+            await service.start(task, away, work, False)
         except (ValueError, RuntimeError) as exc:
             return fail(str(exc))
         return ok({"started": True, "away_minutes": away, "work_minutes": work},

@@ -2,7 +2,6 @@
 the Security Center (see and act), and the Models screen (see and pick)."""
 from __future__ import annotations
 
-from types import SimpleNamespace
 
 import pytest
 

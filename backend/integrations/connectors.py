@@ -17,11 +17,10 @@ piece and is reported as such rather than faked):
 """
 from __future__ import annotations
 
-import base64
 import logging
 from typing import Any, Dict, List, Optional
 
-from ..core.util import iso, now_iso, parse_iso, truncate
+from ..core.util import truncate
 from .base import Capability, Integration, Status
 
 logger = logging.getLogger("jarvis.integrations")
@@ -466,9 +465,3 @@ class TeamsIntegration(OAuthPendingIntegration):
         Capability("meetings", "Detect upcoming Teams meetings", implemented=False),
     ]
 
-
-def _xml_escape(text: str) -> str:
-    return (
-        text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-        .replace('"', "&quot;").replace("'", "&apos;")
-    )

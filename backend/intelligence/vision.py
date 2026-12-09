@@ -23,7 +23,7 @@ import subprocess
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from ..core.proc import run as _run, popen as _popen
+from ..core.proc import run as _run
 from ..core.util import new_id, now_iso, since, truncate
 from ..db.database import dumps, loads
 from ..systemmon import control

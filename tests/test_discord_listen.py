@@ -10,7 +10,6 @@ from __future__ import annotations
 import asyncio
 import math
 import struct
-import time
 from types import SimpleNamespace
 
 import pytest

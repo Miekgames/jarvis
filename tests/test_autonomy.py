@@ -9,7 +9,6 @@ leaves someone walking in on a half-finished job.
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 
 import pytest
 

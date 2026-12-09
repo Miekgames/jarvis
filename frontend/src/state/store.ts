@@ -192,7 +192,7 @@ export type Panel =
   | 'goals' | 'agents' | 'research' | 'developer' | 'selfedit' | 'voice'
   | 'workshop' | 'away' | 'skills' | 'plugins' | 'documents' | 'email' | 'countdowns' | 'everyday' | 'reminders'
   | 'discord' | 'checklists' | 'assist' | 'brain' | 'remote' | 'devices' | 'apps' | 'you'
-  | 'command' | 'security' | 'models'
+  | 'command' | 'security' | 'models' | 'mypages'
   // Not a side panel: the full-screen Directions view (components/Navigation.tsx),
   // named here only so the menu can list it. It opens by event, never by setPanel.
   | 'directions';
@@ -252,6 +252,10 @@ interface Store {
   checklistsVersion: number;
   /** The checklist JARVIS was asked to show ("what's on my grocery list?"). */
   checklistFocus: { id: string | null; at: number } | null;
+  /** Bumped whenever one of Your pages changes anywhere, so the panel reloads. */
+  customPagesVersion: number;
+  /** The page JARVIS was asked to show ("what's on my water page?"). */
+  customPageFocus: { id: string | null; at: number } | null;
   /** Screen watching is on: shown in the status rail. */
   screenWatch: boolean;
 
@@ -419,6 +423,8 @@ export const useStore = create<Store>((set, get) => ({
   activeSkills: [],
   checklistsVersion: 0,
   checklistFocus: null,
+  customPagesVersion: 0,
+  customPageFocus: null,
   screenWatch: false,
 
   panel: null,
@@ -619,7 +625,7 @@ export const useStore = create<Store>((set, get) => ({
             window.setTimeout(() => set({ state: 'idle' }), 2600);
             break;
         }
-      });
+      }, undefined, source);
       if (startedIn && !finished) void recover(startedIn);
     } catch (error) {
       if (startedIn && !finished) {
@@ -869,6 +875,14 @@ function handleEvent(event: BusEvent, set: any, get: () => Store) {
     case 'checklists.show':
       // A fresh object each time: "show me my checklists" again goes back to the menu.
       set({ checklistFocus: { id: (event.data.id as string) || null, at: Date.now() } });
+      break;
+
+    case 'custom_pages.changed':
+      set({ customPagesVersion: get().customPagesVersion + 1 });
+      break;
+
+    case 'custom_pages.show':
+      set({ customPageFocus: { id: (event.data.id as string) || null, at: Date.now() } });
       break;
 
     case 'task.created':

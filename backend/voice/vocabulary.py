@@ -2,8 +2,8 @@
 
 Whisper writes down what it expects to hear. "Open my Pixelquill project" can come
 back as "pixel quill" -- unless the model is told, in its prompt, that Pixelquill is
-a word here. This gathers the owner's own names -- their projects, checklists and
-countdowns -- every half hour and hands them to the speech service as that hint.
+a word here. This gathers the owner's own names -- their projects, checklists,
+countdowns and pages -- every half hour and hands them to the speech service as that hint.
 A hint, not a filter: anything can still be heard. Nothing leaves the PC.
 """
 from __future__ import annotations
@@ -59,7 +59,8 @@ async def gather(services: Dict[str, Any], context: Any = None) -> List[str]:
             names += [Path(p["folder"]).name for p in await known_projects(context)]
         except Exception:
             logger.debug("no project names for the vocabulary", exc_info=True)
-    for key, method, field in (("checklists", "all", "title"), ("countdowns", "list", "title")):
+    for key, method, field in (("checklists", "all", "title"), ("countdowns", "list", "title"),
+                                ("custom_pages", "all", "title")):
         service = services.get(key)
         if service is None:
             continue

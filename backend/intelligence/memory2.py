@@ -18,10 +18,9 @@ edit and delete.
 from __future__ import annotations
 
 import logging
-from datetime import timedelta
 from typing import Any, Dict, List, Optional
 
-from ..core.util import ahead, new_id, now_iso, parse_iso, since, truncate, utcnow
+from ..core.util import ahead, now_iso, parse_iso, since, truncate
 from ..db.database import dumps, loads
 
 logger = logging.getLogger("jarvis.memory2")

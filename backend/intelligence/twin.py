@@ -25,11 +25,13 @@ import hashlib
 import logging
 import re
 from collections import Counter, defaultdict
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
 from ..core.util import iso, new_id, now_iso, parse_iso, truncate
+from ..security.vault import fingerprint as _kept_as
+from .patterns import normalise as _normalise_command
 from ..db.database import dumps, loads
 
 logger = logging.getLogger("jarvis.twin")
@@ -304,7 +306,9 @@ class DigitalTwin:
         routines: List[Dict[str, Any]] = []
         frequent: List[Dict[str, Any]] = []
         for row in rows:
-            said = f"{row['example']} {row['normalised']}"
+            # `normalised` is stored as a fingerprint; the readable form comes from the example.
+            words = _normalise_command(row["example"] or "")
+            said = f"{row['example']} {words}"
             count = int(row["count"] or 0)
             if _SHORTER.search(said):
                 style["concise"] += count
@@ -326,17 +330,17 @@ class DigitalTwin:
                 weekday_share = sum(n for d, n in weekdays.items() if d < 5) / total_days
                 days = "weekdays" if weekday_share >= 0.85 else "weekends" if weekday_share <= 0.15 else "every day"
                 routines.append({
-                    "kind": "command_routine", "identity": row["normalised"],
+                    "kind": "command_routine", "identity": words,
                     "text": f"You usually ask “{truncate(row['example'], 80)}” between "
                             f"{best_hour:02d}:00 and {(best_hour + 2) % 24:02d}:00{_days_words(days)}.",
                     "evidence": f"{best} of the {count} times you asked it were at that time of day.",
-                    "data": {"command": row["example"], "normalised": row["normalised"], "start_hour": best_hour,
+                    "data": {"command": row["example"], "normalised": words, "start_hour": best_hour,
                              "peak_hour": peak, "days": days, "times": count},
                     "confidence": min(0.95, 0.35 + share * 0.5 + min(count, 30) / 200),
                 })
             else:
                 frequent.append({
-                    "kind": "frequent_command", "identity": row["normalised"],
+                    "kind": "frequent_command", "identity": words,
                     "text": f"You often ask JARVIS: “{truncate(row['example'], 80)}”.",
                     "evidence": f"{count} times since {(parse_iso(row['first_used']) or now).astimezone():%d %B %Y}.",
                     "data": {"command": row["example"], "times": count},
@@ -791,7 +795,7 @@ class DigitalTwin:
         if not (start <= now.hour < start + 2 or (start == 23 and now.hour == 0)):
             return None
         used = await self.db.fetch_value("SELECT last_used FROM command_patterns WHERE normalised = ?",
-                                         (data.get("normalised", ""),), default=None)
+                                         (_kept_as(data.get("normalised", "")),), default=None)
         last = parse_iso(used)
         if last is not None and last.astimezone(now.tzinfo).date() == now.date():
             return None                        # already asked today

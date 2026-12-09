@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { api, eventStream } from '../../lib/api';
 import { useStore } from '../../state/store';
-import { chipFor, relative, truncate } from './WorkPanels';
+import { relative, truncate } from './WorkPanels';
 
 /**
  * The developer workspace: git state, diffs, tests, builds and the activity

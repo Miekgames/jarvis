@@ -30,7 +30,7 @@ from typing import Any, Dict, List, Optional
 from ..ai.tools.registry import ToolResult
 from . import builder as workshop
 from .builder import DEFAULT_NUM_CTX, Builder, choose_target, wants_a_build
-from .guard import Guard, Verdict
+from .guard import Verdict
 from .session import AutonomySession, Job, Phase
 
 logger = logging.getLogger("jarvis.autonomy.runner")

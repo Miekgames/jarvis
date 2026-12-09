@@ -12,6 +12,7 @@ from backend.automations.engine import AutomationEngine
 from backend.core.util import iso
 from backend.db.database import dumps
 from backend.intelligence import twin as twin_module
+from backend.intelligence.patterns import normalise
 from backend.intelligence.twin import DigitalTwin, _project_from_title, app_name
 from backend.security import vault as vault_module
 from backend.security.vault import PREFIX, Vault
@@ -60,7 +61,7 @@ async def _pattern(db, example, count, hours, weekdays=None, last_used=None, nor
     await db.execute(
         "INSERT INTO command_patterns (normalised, example, count, hour_hist, weekday_hist, last_used, first_used)"
         " VALUES (?,?,?,?,?,?,?)",
-        (normalised or example.lower(), example, count, dumps({str(h): n for h, n in hours.items()}),
+        (normalised or normalise(example), example, count, dumps({str(h): n for h, n in hours.items()}),
          dumps({str(d): n for d, n in (weekdays or {0: count}).items()}), last_used or now, now))
 
 

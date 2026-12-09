@@ -129,7 +129,7 @@ class ActivityLog:
             sql += " AND source = ?"
             params.append(source)
         if search:
-            sql += " AND message LIKE ?"
+            sql += " AND reveal(message) LIKE ?"
             params.append(f"%{search}%")
         sql += " ORDER BY id DESC LIMIT ?"
         params.append(min(limit, 1000))

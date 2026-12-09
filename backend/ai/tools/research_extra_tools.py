@@ -3,7 +3,6 @@ and the research already done -- searched and saved as a file."""
 from __future__ import annotations
 
 import re
-from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from ...core.util import truncate

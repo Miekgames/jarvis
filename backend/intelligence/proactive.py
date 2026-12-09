@@ -20,7 +20,7 @@ import time
 from typing import Any, Dict, List, Optional
 
 from ..core.events import bus
-from ..core.util import ahead, new_id, now_iso, parse_iso, since, truncate, utcnow
+from ..core.util import new_id, now_iso, parse_iso, since, truncate, utcnow
 from ..db.database import dumps, loads
 
 logger = logging.getLogger("jarvis.proactive")

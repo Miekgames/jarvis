@@ -2,10 +2,14 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { api, ApiError } from '../../lib/api';
 import { useStore } from '../../state/store';
+import {
+  BlockedSitesSection, CheckupSection, DownloadChecksSection, KeptSection, PermissionReportSection,
+} from './SecurityExtras';
 
 /**
- * The Security Center (2.0 Command Center): the Guardian's state, what it
- * blocked or asked about, Lock down, and every paired device with Revoke.
+ * The Security Center (2.0 Command Center): the Guardian's state, the check-up, what it
+ * blocked or asked about, Lock down, every paired device with Revoke, the permission report
+ * and what JARVIS keeps (SecurityExtras.tsx).
  *
  * The owner's answer (2026-12-05): see and act. Locking down and taking
  * access away work from anywhere; unlocking (and giving anything back) only
@@ -45,6 +49,7 @@ const KIND_LABEL: Record<string, string> = {
   lockdown: 'Lockdown',
   unlock: 'Unlocked',
   unlock_refused: 'Unlock refused',
+  suspect: 'Agent stopped',
 };
 
 function when(iso?: string): string {
@@ -171,6 +176,9 @@ export function SecurityCenter() {
         )}
       </div>
 
+      <CheckupSection onOpenKept={() => document.getElementById('jarvis-kept')
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' })} />
+
       <div className="panel__section">
         <div className="panel__section-title">Recent</div>
         {status && status.events.length === 0 && (
@@ -236,6 +244,11 @@ export function SecurityCenter() {
           <button className="btn btn--small" onClick={() => setPanel('remote')}>Open</button>
         </div>
       </div>
+
+      <DownloadChecksSection />
+      <BlockedSitesSection />
+      <PermissionReportSection />
+      <KeptSection />
     </>
   );
 }

@@ -67,7 +67,13 @@ def service(project, settings, db, activity, audit):
     settings.BACKUP_DIR = project / "backups"
     settings.SELFEDIT_PROVIDER = "anthropic"
     settings.SELFEDIT_MODEL = ""
-    return SelfEditService(db, settings, FakeOrchestrator(), activity, audit)
+    made = SelfEditService(db, settings, FakeOrchestrator(), activity, audit)
+    made.checks = {"ran": False, "passed": None, "detail": "Not run in tests."}
+
+    async def verify(relative: str = "", timeout: float = 0) -> dict:
+        return dict(made.checks)
+    made.verify = verify
+    return made
 
 
 # ===========================================================================
@@ -351,6 +357,54 @@ def test_a_failing_suite_restores_the_backup():
     assert "rolled_back" in source
     # ...and must not claim the change is in place afterwards.
     assert 'result["applied"] = False' in source
+
+
+# ===========================================================================
+# applying really checks the edit, and puts it back when the checks fail
+# (this used to sit after a `return`, so it never ran)
+# ===========================================================================
+@pytest.mark.asyncio
+async def test_failing_checks_put_the_file_back(service, project, audit):
+    original = (project / "backend" / "sample.py").read_text(encoding="utf-8")
+    service.orchestrator.provider.reply = "def greet(name):\n    return None\n"
+    proposal = await service.propose("backend/sample.py", "break greet")
+    service.checks = {"ran": True, "passed": False, "detail": "Ran 1 test file(s) that use it: 1 failed."}
+
+    result = await service.apply(proposal["proposal_id"])
+
+    assert result["applied"] is False and result["rolled_back"] is True
+    assert "put back" in result["message"] and "1 failed" in result["message"]
+    assert (project / "backend" / "sample.py").read_text(encoding="utf-8") == original
+
+
+@pytest.mark.asyncio
+async def test_passing_checks_keep_the_edit(service, project):
+    service.orchestrator.provider.reply = "def greet(name):\n    return f'hi {name}'\n"
+    proposal = await service.propose("backend/sample.py", "say hi")
+    service.checks = {"ran": True, "passed": True, "detail": "Ran 1 test file(s) that use it: 3 passed."}
+
+    result = await service.apply(proposal["proposal_id"])
+
+    assert result["applied"] is True and result["tests"]["passed"] is True
+    assert "hi {name}" in (project / "backend" / "sample.py").read_text(encoding="utf-8")
+
+
+def test_the_tests_that_use_a_file_are_found(service, project):
+    (project / "tests").mkdir()
+    (project / "tests" / "test_greet.py").write_text("from backend.sample import greet\n", encoding="utf-8")
+    (project / "tests" / "test_other.py").write_text("import os\n", encoding="utf-8")
+    assert service.tests_for("backend/sample.py") == ["tests/test_greet.py"]
+    assert service.tests_for("tests/test_other.py") == ["tests/test_other.py"]
+    assert service.tests_for("frontend/src/x.ts") == []
+
+
+def test_the_check_needs_no_plugin_that_isnt_installed():
+    """--timeout needs pytest-timeout; without it every check failed and every edit was undone."""
+    import inspect
+
+    from backend.intelligence.selfedit import SelfEditService
+
+    assert '"--timeout"' not in inspect.getsource(SelfEditService.verify)
 
 
 def test_the_test_run_has_a_timeout():

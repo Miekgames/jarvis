@@ -12,7 +12,6 @@ import platform
 import shutil
 import subprocess
 import time
-import sys
 from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple

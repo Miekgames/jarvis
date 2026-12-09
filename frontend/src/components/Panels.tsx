@@ -24,6 +24,7 @@ import { DevicesPanel } from './panels/DevicesPanel';
 import { AssistPanel } from './panels/AssistPanel';
 import { BrainPanel } from './panels/BrainPanel';
 import { ChecklistsPanel } from './panels/ChecklistsPanel';
+import { YourPagesPanel } from './panels/YourPagesPanel';
 import { WorkshopPanel } from './panels/WorkshopPanel';
 import { GitHubToken } from './panels/GitHubToken';
 import { YourAppsPanel } from './panels/YourApps';
@@ -82,6 +83,7 @@ export function Panels() {
     everyday: 'Everyday lookups',
     discord: 'Discord',
     checklists: 'Checklists',
+    mypages: 'Your pages',
     assist: 'Assistant',
     brain: 'Second brain',
     remote: 'Remote control',
@@ -121,6 +123,7 @@ export function Panels() {
     everyday: <EverydayPanel />,
     discord: <DiscordPanel />,
     checklists: <ChecklistsPanel />,
+    mypages: <YourPagesPanel />,
     assist: <AssistPanel />,
     brain: <BrainPanel />,
     remote: <RemotePanel />,
@@ -1203,6 +1206,7 @@ function SettingsPanel() {
   const settings = useStore((s) => s.settings);
   const update = useStore((s) => s.updateSetting);
   const [permissions, setPermissions] = useState<any[]>([]);
+  const [capLasting, setCapLasting] = useState(0);
   const [modes, setModes] = useState<any[]>([]);
   const [themes, setThemes] = useState<any[]>([]);
   const [micReport, setMicReport] = useState<any>(null);
@@ -1544,16 +1548,35 @@ function SettingsPanel() {
           run, and unattended work holds anything it would have asked about rather
           than deciding alone.
         </p>
+        <div className="control">
+          <div>
+            <div className="control__label">A change lasts</div>
+            <div className="control__help">
+              For a while, a switch goes back by itself when the time is up, and you're told.
+            </div>
+          </div>
+          <select className="select" value={capLasting} aria-label="How long a change lasts"
+                  onChange={(e) => setCapLasting(Number(e.target.value))}>
+            <option value={0}>until I change it</option>
+            <option value={15}>for 15 minutes</option>
+            <option value={60}>for an hour</option>
+            <option value={240}>for 4 hours</option>
+            <option value={1440}>for a day</option>
+          </select>
+        </div>
         {permissions.map((permission) => (
           <Toggle key={permission.key}
                   label={permission.label}
-                  help={`${permission.description} (${permission.risk} risk)`}
+                  help={`${permission.description} (${permission.risk} risk)`
+                    + (permission.expires_at ? ` · until ${new Date(permission.expires_at).toLocaleString(undefined,
+                      { weekday: 'short', hour: '2-digit', minute: '2-digit' })}` : '')}
                   value={!!permission.enabled}
                   onChange={async (v) => {
                     try {
-                      await api.put(`/permissions/${permission.key}`, { enabled: v });
+                      const updated = await api.put<any>(`/permissions/${permission.key}`,
+                        { enabled: v, ...(capLasting ? { minutes: capLasting } : {}) });
                       setPermissions((list) => list.map((p) =>
-                        p.key === permission.key ? { ...p, enabled: v } : p));
+                        p.key === permission.key ? { ...p, ...updated, enabled: v } : p));
                     } catch (exc) {
                       useStore.getState().notify(
                         exc instanceof Error ? exc.message : 'Could not change that permission.');

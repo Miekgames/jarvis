@@ -22,7 +22,6 @@ It reports every step as it goes, to the screen, the phone and Discord.
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
 import re
 from typing import Any, Dict, List, Optional, Tuple

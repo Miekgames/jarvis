@@ -240,3 +240,41 @@ async def test_a_named_pack_is_respected(tmp_path):
         await tool.handler(registry.context, pack="beta")
 
     assert seen and all(n.startswith("beta") for n in seen)
+
+
+def test_sending_a_packs_wallpapers_from_the_workshop(tmp_path, monkeypatch):
+    """The Workshop panel's "send to my phone": the body is read (its model was missing -- every
+    send was a 422), the pack's phone-sized pictures go to the chosen device, 12 at most."""
+    from types import SimpleNamespace
+
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from backend.api import business_routes
+    from backend.api.deps import current_user
+
+    mobile = tmp_path / "pack" / "wallpapers" / "mobile"
+    mobile.mkdir(parents=True)
+    for i in range(15):
+        (mobile / f"w{i:02}.png").write_bytes(b"png")
+    sent = {}
+
+    async def send_many(paths, device):
+        sent.update(paths=[p.name for p in paths], device=device)
+        return {"ok": True, "sent": len(paths), "total": len(paths)}
+
+    services = {
+        "business": SimpleNamespace(find=lambda slug: {"directory": str(tmp_path / "pack")} if slug == "dusk" else None),
+        "taildrop": SimpleNamespace(send_many=send_many),
+    }
+    monkeypatch.setattr(business_routes.container, "get", lambda name: services.get(name))
+    app = FastAPI()
+    app.include_router(business_routes.router, prefix="/api")
+    app.dependency_overrides[current_user] = lambda: {"id": "owner"}
+    client = TestClient(app)
+    done = client.post("/api/business/send-wallpapers", json={"pack": "dusk", "count": 3, "device": "phone"})
+    assert done.status_code == 200 and done.json()["sent"] == 3
+    assert sent == {"paths": ["w00.png", "w01.png", "w02.png"], "device": "phone"}
+    client.post("/api/business/send-wallpapers", json={"pack": "dusk", "count": 50, "device": "phone"})
+    assert len(sent["paths"]) == 12
+    assert client.post("/api/business/send-wallpapers", json={"pack": "nope", "device": "phone"}).status_code == 404

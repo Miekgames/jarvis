@@ -13,16 +13,16 @@ explainable.
 """
 from __future__ import annotations
 
-import json
 import logging
 import re
 import time
-from collections import Counter
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 
-from ..core.util import now_iso, parse_iso, since, truncate, utcnow
+from ..core.util import now_iso, parse_iso, truncate, utcnow
 from ..db.database import dumps, loads
+from ..security.vault import fingerprint as _kept_as
+from ..security.vault import protect, reveal
 
 logger = logging.getLogger("jarvis.patterns")
 
@@ -46,6 +46,27 @@ def normalise(text: str) -> str:
     # Numbers vary between otherwise identical commands ("remind me in 20 minutes").
     words = ["#" if w.isdigit() else w for w in words]
     return " ".join(words[:8])
+
+
+def _sealed(flows: Dict[str, Any]) -> Tuple[Dict[str, Any], bool]:
+    """Workflows keep the owner's words only encrypted, keyed by fingerprint (2.0 follow-up).
+    Older entries are converted -- two that turn out to be the same words are merged."""
+    out: Dict[str, Any] = {}
+    changed = False
+    for key, flow in (flows or {}).items():
+        app, _, words = str(key).partition("||")
+        new_key = f"{app}||{_kept_as(words)}"
+        sealed = dict(flow or {})
+        sealed["text"] = protect(sealed.get("text", ""))
+        changed = changed or new_key != key or sealed["text"] != (flow or {}).get("text", "")
+        if new_key in out:
+            merged = out[new_key]
+            merged["count"] = int(merged.get("count", 0)) + int(sealed.get("count", 0))
+            merged["days"] = sorted(set(merged.get("days", [])) | set(sealed.get("days", [])))[-14:]
+            changed = True
+        else:
+            out[new_key] = sealed
+    return out, changed
 
 
 class PatternLearner:
@@ -81,10 +102,12 @@ class PatternLearner:
         transition from the previous command."""
         if not await self.enabled():
             return None
-        fingerprint = normalise(text)
-        if not fingerprint:
+        words = normalise(text)
+        if not words:
             return None
-        await self._note_after_launch(text, fingerprint)
+        await self._note_after_launch(text, words)
+        # Stored as a keyed fingerprint, never the words (the example beside it is encrypted).
+        fingerprint = _kept_as(words)
 
         moment = utcnow().astimezone()
         row = await self.db.fetch_one(
@@ -148,12 +171,12 @@ class PatternLearner:
         if not self._last_launch or time.monotonic() - self._last_launch[1] > 120:
             return
         app = self._last_launch[0]
-        flows = dict(await self.settings_store.get("workflows", {}) or {})
-        key = f"{app.lower()}||{fingerprint}"
-        flow = dict(flows.get(key) or {"app": app, "text": text, "count": 0, "days": []})
+        flows, _changed = _sealed(await self.settings_store.get("workflows", {}) or {})
+        key = f"{app.lower()}||{_kept_as(fingerprint)}"
+        flow = dict(flows.get(key) or {"app": app, "text": "", "count": 0, "days": []})
         today = utcnow().astimezone().date().isoformat()
         flow["count"] = int(flow.get("count", 0)) + 1
-        flow["text"] = text
+        flow["text"] = protect(text)
         flow["days"] = sorted(set(flow.get("days", [])) | {today})[-14:]
         flows[key] = flow
         if len(flows) > 200:                     # keep the most used
@@ -165,9 +188,12 @@ class PatternLearner:
         if not await self.enabled():
             return []
         out: List[Dict[str, Any]] = []
-        for flow in (await self.settings_store.get("workflows", {}) or {}).values():
+        flows, changed = _sealed(await self.settings_store.get("workflows", {}) or {})
+        if changed:                              # kept before they were encrypted: sealed now
+            await self.settings_store.set("workflows", flows)
+        for flow in flows.values():
             if flow.get("count", 0) >= min_times and len(flow.get("days", [])) >= min_days:
-                command = flow["text"].rstrip(".!?")
+                command = str(reveal(flow["text"]) or "").rstrip(".!?")
                 out.append({
                     "says": f"when {flow['app']} opens, {command}",
                     "automation": f"when I open {flow['app']}, {command}",
@@ -204,7 +230,8 @@ class PatternLearner:
             " ORDER BY count DESC, last_used DESC LIMIT ?",
             (limit,),
         )
-        return [dict(r) for r in rows]
+        # The stored fingerprint means nothing to read; the words come from the example.
+        return [dict(r, normalised=normalise(r["example"])) for r in rows]
 
     async def due_now(self, tolerance_hours: float = 1.5) -> List[Dict[str, Any]]:
         """Commands you usually run around this time of day, on this weekday,
@@ -255,7 +282,7 @@ class PatternLearner:
         """What usually follows the command just given."""
         if not await self.enabled():
             return []
-        fingerprint = normalise(text)
+        fingerprint = _kept_as(normalise(text))
         row = await self.db.fetch_one(
             "SELECT id FROM command_patterns WHERE normalised = ?", (fingerprint,)
         )

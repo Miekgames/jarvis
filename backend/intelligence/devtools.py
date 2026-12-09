@@ -20,13 +20,12 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-import os
 import re
 import shutil
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from ..core.proc import run as _run, popen as _popen
+from ..core.proc import run as _run
 from ..core.events import bus
 from ..core.util import now_iso, since, truncate
 from ..db.database import dumps, loads
@@ -89,7 +88,6 @@ class DevTools:
         command = [executable] + list(command[1:])
 
         def _execute() -> Dict[str, Any]:
-            import subprocess
 
             try:
                 result = _run(

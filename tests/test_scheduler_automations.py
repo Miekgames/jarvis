@@ -2,12 +2,12 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 
 import pytest
 
 from backend.automations.engine import AutomationEngine
-from backend.core.events import Event, bus
+from backend.core.events import bus
 from backend.scheduler.cron import CronError, CronExpression, next_run, validate
 from backend.scheduler.service import Kind
 

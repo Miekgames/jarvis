@@ -76,7 +76,6 @@ class VoiceController {
       `+${String(entry.at - base).padStart(5)}ms  ${entry.mode.padEnd(7)} `
       + `${entry.event}${entry.detail ? ' - ' + entry.detail : ''}`);
   }
-  private synthesisVoices: SpeechSynthesisVoice[] = [];
   /** The one browser voice, resolved once. `undefined` means not yet
    *  resolved; `null` means resolved to nothing and the system default
    *  is in use. The distinction matters because the browser returns an
@@ -113,7 +112,6 @@ class VoiceController {
    *  that its voice list has changed. */
   forgetBrowserVoice() {
     this.browserVoice = undefined;
-    this.synthesisVoices = [];
   }
 
   /** Which voice is actually in use, for the settings screen to state. */
@@ -233,7 +231,6 @@ class VoiceController {
 
     const voices = window.speechSynthesis.getVoices();
     if (!voices.length) return null;          // not loaded yet; try again later
-    this.synthesisVoices = voices;
 
     const byName = (needle: string) =>
       voices.find((v) => v.name.toLowerCase() === needle.toLowerCase());

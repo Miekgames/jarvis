@@ -10,9 +10,12 @@ import { api, ApiError } from '../../lib/api';
  * that device. Switching something off works from any device; switching it on
  * only at the PC itself, so a lost phone can't give itself more. The server
  * enforces both: these switches only show what it will accept.
+ *
+ * A change can be for a while ("For how long"): the server turns the switch back when the
+ * time is up, and the switch shows until when.
  */
 
-interface Switch { key: string; label: string; description: string; allowed: boolean; default: boolean }
+interface Switch { key: string; label: string; description: string; allowed: boolean; default: boolean; until?: string }
 interface Device {
   id: string; name: string; kind: string; paired: boolean; about?: string;
   last_seen?: string; remote?: { can_view: boolean; can_control: boolean; can_approve: boolean };
@@ -37,6 +40,23 @@ function message(error: unknown): string {
   return error instanceof Error ? error.message : 'That didn’t work.';
 }
 
+const LASTING: { minutes: number; label: string }[] = [
+  { minutes: 0, label: 'until I change it' },
+  { minutes: 15, label: 'for 15 minutes' },
+  { minutes: 60, label: 'for an hour' },
+  { minutes: 240, label: 'for 4 hours' },
+  { minutes: 1440, label: 'for a day' },
+];
+
+function untilSaid(iso?: string): string {
+  if (!iso) return '';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  const sameDay = date.toDateString() === new Date().toDateString();
+  return date.toLocaleString(undefined, sameDay ? { hour: '2-digit', minute: '2-digit' }
+    : { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+}
+
 function ago(iso?: string): string {
   if (!iso) return '';
   const seconds = (Date.now() - new Date(iso).getTime()) / 1000;
@@ -59,6 +79,7 @@ export function DevicesPanel() {
   const [code, setCode] = useState('');
   const [name, setName] = useState(IN_THE_APP ? 'iPhone app' : 'My phone');
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
+  const [lasting, setLasting] = useState(0);
 
   const refresh = useCallback(async () => {
     try {
@@ -92,17 +113,21 @@ export function DevicesPanel() {
   const atPc = listing.here.at_pc;
 
   const flip = (device: Device, sw: Switch) =>
-    run(() => api.put<Listing>(`/devices/${device.id}/switches`, { switches: { [sw.key]: !sw.allowed } }));
+    run(() => api.put<Listing>(`/devices/${device.id}/switches`, {
+      switches: { [sw.key]: !sw.allowed },
+      // a change for a while: only a change away from the default has anything to run out
+      ...(lasting && !sw.allowed !== sw.default ? { minutes: lasting } : {}),
+    }));
   const flipRemote = (device: Device, key: string, value: boolean) =>
     run(() => api.put<Listing>(`/devices/${device.id}/switches`, { remote: { [key]: !value } }));
 
-  const switchRow = (on: boolean, label: string, help: string, onClick: () => void, key: string) => {
+  const switchRow = (on: boolean, label: string, help: string, onClick: () => void, key: string, until = '') => {
     const locked = !on && !atPc;     // giving more: only at the PC
     return (
       <label className="plugin__switch" key={key} title={locked ? 'Allowing more only works at the PC itself.' : help}>
         <button className={`switch ${on ? 'switch--on' : ''}`} role="switch" aria-checked={on}
                 disabled={busy || locked} onClick={onClick} />
-        <span>{label}{locked ? ' · at the PC' : ''}</span>
+        <span>{label}{locked ? ' · at the PC' : ''}{until ? ` · until ${untilSaid(until)}` : ''}</span>
       </label>
     );
   };
@@ -134,8 +159,16 @@ export function DevicesPanel() {
               </>
             )}
             <div className="control__label">What it may do</div>
+            <div className="remote__row">
+              <span className="row__meta">A change lasts</span>
+              <select className="select" value={lasting} aria-label="How long a change lasts"
+                      onChange={(e) => setLasting(Number(e.target.value))}>
+                {LASTING.map((l) => <option key={l.minutes} value={l.minutes}>{l.label}</option>)}
+              </select>
+            </div>
             <div className="plugin__switches">
-              {device.switches.map((s) => switchRow(s.allowed, s.label, s.description, () => void flip(device, s), s.key))}
+              {device.switches.map((s) => switchRow(s.allowed, s.label, s.description, () => void flip(device, s), s.key,
+                s.until))}
             </div>
             {device.paired && (
               <div className="remote__row">

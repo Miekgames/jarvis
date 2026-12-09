@@ -11,7 +11,7 @@ whose permission is switched off says which switch turns it on.
 from __future__ import annotations
 
 import re
-from typing import Any, Dict, List, NamedTuple, Optional, Tuple
+from typing import Any, List, NamedTuple, Optional, Tuple
 
 
 class Line(NamedTuple):
@@ -197,6 +197,15 @@ SECTIONS: Tuple[Section, ...] = (
         Line('clear the checked items from my grocery list', 'removes what you got', 'reset_checklist'),
         Line('delete my packing list', 'deletes a whole list (asks first)', 'delete_checklist'),
     )),
+    Section('pages', 'Your pages', ('pages', 'page', 'my pages', 'tracker', 'trackers'),
+            'small pages JARVIS designs for you: counters, numbers, checklists, logs and notes', (
+        Line('make me a page to track my water and sleep', 'JARVIS designs it and it appears in Your pages', 'make_page'),
+        Line('build me a reading tracker', 'the same, from a few words', 'make_page'),
+        Line('list my pages', 'opens Your pages', 'my_pages'),
+        Line("what's on my water page?", 'reads one out and opens it', 'my_pages'),
+        Line('add 2 to water', 'adds to a counter or number on one of your pages', 'change_page'),
+        Line('delete my water page', 'deletes a page and what was entered on it (asks first)', 'delete_page'),
+    )),
     Section('countdowns', 'Countdowns', ('countdown', 'countdowns', 'how long'),
             'countdowns on the main screen, how long until anything', (
         Line('countdown to the World Cup', 'a countdown on the main screen', 'add_countdown'),
@@ -274,11 +283,16 @@ SECTIONS: Tuple[Section, ...] = (
         Line('which models do you use?', 'the same, said in the chat', 'local_models'),
     )),
     Section('backups', 'Backups and problems', ('backup', 'backups', 'back up', 'reliability', 'crash', 'crashing',
-                                                'problems', 'disk space', 'database'),
-            "a checked copy of JARVIS's data every day on another drive, and a message to you when something's "
-            "wrong that restarting can't fix", (
+                                                'problems', 'disk space', 'database', 'restore', 'undo'),
+            "a checked copy of JARVIS's data every day on another drive, putting one back, and a message to you "
+            "when something's wrong that restarting can't fix", (
         Line('when was the last backup?', 'when, where they are kept, whether each copy checked out, any problems', 'backups'),
         Line('back up JARVIS now', 'copies its data to the backup folder on the other drive and checks the copy', 'backup_jarvis'),
+        Line("restore yesterday's backup", 'asks first; keeps a checked copy of now, then restarts to put it back',
+             'restore_backup'),
+        Line('undo the restore', 'puts back the copy made just before the last restore', 'restore_backup'),
+        Line("put my settings files back from yesterday's backup", 'at the PC: .env, sealed keys and mail '
+             'accounts, kept sealed with every backup; asks first', 'restore_settings_files'),
         Line('open System', 'backups, the daily database check, drive space and open problems, under Reliability', 'open_panel'),
     )),
     Section('away', "Work while you're away", ('away', 'unattended', 'build', 'tasks', 'background', 'overnight',
@@ -425,6 +439,8 @@ SECTIONS: Tuple[Section, ...] = (
         Line('what can my phone do?', "each device's switches, and which device you're asking from", 'devices'),
         Line('stop my phone from deleting files', 'tighten a device from anywhere; allowing more only at the PC',
              'device_permission'),
+        Line('let my phone delete files for an hour', 'a change for a while: it goes back by itself, and you are told',
+             'device_permission'),
         Line('disconnect my tablet', 'it has to pair again to get back in', 'disconnect_device'),
         Line('open Devices', 'pair a phone, rename, and every switch', 'open_panel'),
         Line('send this file to my phone', 'to your devices', 'send_file_to_device'),
@@ -444,6 +460,38 @@ SECTIONS: Tuple[Section, ...] = (
         Line('security status', 'what the Guardian blocked or asked about, and why', 'security_status'),
         Line('turn off the guardian ai', 'rules only; asks first', 'guardian_ai'),
         Line('open Security', 'the Security Center: what was blocked, Lock down, and Revoke for each device', 'open_panel'),
+    )),
+    Section('privacy', 'Security check-up and your data', ('check-up', 'checkup', 'security check', 'privacy',
+                                                           'permissions', 'permission report', 'retention', 'tidy',
+                                                           'data', 'keys', 'secrets', 'how long', 'virus',
+                                                           'malware', 'download safe', 'suspicious', 'block site',
+                                                           'blocked sites', 'unblock'),
+            'how safe JARVIS is set up, who may do what, and how long it keeps things', (
+        Line('run a security check', 'encryption, sealed keys, who can get in, devices, backups, antivirus and more',
+             'security_checkup'),
+        Line('permission report', 'what each device and agent may do, what is connected, and every change',
+             'permission_report'),
+        Line('save the permission report', 'a copy in Documents\\JARVIS Reports', 'permission_report'),
+        Line('what data do you keep', 'each kind of record, how many, and for how long', 'data_kept'),
+        Line('keep the activity log for 30 days', 'a limit for one kind; the audit log keeps 90 days at least',
+             'set_data_limit'),
+        Line('turn on tidying', 'old records removed daily after the backup; shows what goes and asks first',
+             'data_tidying'),
+        Line('remove the keys from my chats', 'keys and tokens pasted into past chats, replaced with a note',
+             'clear_chat_secrets'),
+        Line('seal the keys in .env', 'at the PC: plain-text keys moved into encrypted storage', 'seal_env_secrets'),
+        Line('sign out everywhere', 'every browser signed in with the password; paired phones are separate',
+             'sign_out_everywhere'),
+        Line('is my last download safe', 'Defender scan, a program dressed as a document, a fake source site, '
+             'signature and macros; nothing is opened', 'check_file'),
+        Line('check setup.exe', 'the same for one file, in Downloads or on the Desktop', 'check_file'),
+        Line('what downloads did you check', 'new downloads that could run something are checked as they land',
+             'checked_downloads'),
+        Line('stop checking my downloads', 'asks first; “check my downloads again” turns it back on',
+             'download_checks'),
+        Line('block example.com', 'JARVIS never contacts it: not read, not opened, not handed to any tool',
+             'block_site'),
+        Line('which sites have I blocked', 'the list; “unblock example.com” asks first', 'blocked_sites'),
     )),
     Section('remote', 'Remote control of your PC', ('remote', 'remote control', 'control my pc', 'mouse', 'desktop'),
             'JARVIS on your real mouse and keyboard, for jobs you ask for; Ctrl+Alt+End stops it', (

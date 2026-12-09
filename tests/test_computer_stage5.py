@@ -9,13 +9,11 @@ The owner's choices this follows (2026-12-04):
 """
 from __future__ import annotations
 
-import asyncio
 from types import SimpleNamespace
 
 import pytest
 
 from backend.ai.tools import build_registry
-from backend.security import context as security_context
 from backend.security import rules
 from backend.security.commands import reads_only
 from backend.services import peripherals, terminal, troubleshoot, updates, winsettings

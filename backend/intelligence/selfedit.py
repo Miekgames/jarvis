@@ -33,7 +33,6 @@ import ast
 import difflib
 import asyncio
 import logging
-import os
 import re
 import shutil
 import subprocess
@@ -43,7 +42,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from ..core.proc import run as _run, popen as _popen
+from ..core.proc import run as _run
 from ..core.events import bus
 from ..core.util import new_id, now_iso, truncate
 
@@ -376,18 +375,46 @@ class SelfEditService:
     # ==================================================================
     # apply
     # ==================================================================
-    async def verify(self, timeout: float = TEST_TIMEOUT_S) -> Dict[str, Any]:
-        """Run the test suite and report whether it still passes.
+    def tests_for(self, relative: str) -> List[str]:
+        """The test files that exercise this source file; [] means none found."""
+        if relative.startswith("tests/") and relative.endswith(".py"):
+            return [relative]
+        if not relative.endswith(".py"):
+            return []
+        module = relative[:-3].replace("/", ".")
+        parent, _, stem = module.rpartition(".")
+        uses = re.compile(rf"\b{re.escape(module)}\b|from\s+{re.escape(parent)}\s+import[^\n]*\b"
+                          rf"{re.escape(stem)}\b")
+        found = []
+        for test in sorted((self.root / "tests").glob("test_*.py")):
+            try:
+                if uses.search(test.read_text(encoding="utf-8", errors="replace")):
+                    found.append(test.relative_to(self.root).as_posix())
+            except OSError:
+                continue
+        return found
+
+    async def verify(self, relative: str = "", timeout: float = TEST_TIMEOUT_S) -> Dict[str, Any]:
+        """Check the edited file still works, and report honestly.
 
         Validation catches code that will not parse. It cannot catch code
         that parses perfectly and breaks something three modules away, which
-        is most of what goes wrong when a program edits itself.
+        is most of what goes wrong when a program edits itself. So: the tests
+        that import the file (all of them if none do).
         """
+        if relative and not relative.endswith(".py"):
+            return {"ran": False, "passed": None,
+                    "detail": f"Nothing to run for a {Path(relative).suffix or 'plain'} file."}
+        targets = self.tests_for(relative) if relative else []
         try:
             completed = await asyncio.to_thread(
                 _run,
-                [sys.executable, "-m", "pytest", "-q", "--timeout", "120",
-                 "-x", "--no-header"],
+                # No --timeout: that flag needs the pytest-timeout plugin, and
+                # without it pytest fails at once -- every edit "failed its
+                # tests" and was put back. The overall timeout still applies.
+                [sys.executable, "-m", "pytest", "-q", "-x", "--no-header",
+                 "-p", "no:cacheprovider",
+                 f"--basetemp={self.backup_dir.parent / 'selfedit-test-tmp'}", *targets],
                 cwd=str(self.root), capture_output=True, text=True,
                 timeout=timeout,
             )
@@ -399,12 +426,17 @@ class SelfEditService:
                     "detail": f"Could not run the tests: {str(exc)[:160]}"}
 
         output = (completed.stdout or "") + (completed.stderr or "")
+        if completed.returncode == 5:                  # pytest: no tests collected
+            return {"ran": False, "passed": None, "detail": "No tests were found to run.",
+                    "output": output[-3000:]}
         passed = completed.returncode == 0
+        which = (f"{len(targets)} test file(s) that use it" if targets else "the whole suite")
         return {
             "ran": True,
             "passed": passed,
-            "detail": _last_meaningful_line(output) or
-                      ("All tests passed." if passed else "Tests failed."),
+            "scope": targets or "all",
+            "detail": f"Ran {which}: " + (_last_meaningful_line(output) or
+                                          ("all passed." if passed else "tests failed.")),
             "output": output[-3000:],
         }
 
@@ -454,7 +486,9 @@ class SelfEditService:
                     source="selfedit")
 
         restart = "backend" in relative or relative.endswith(".py")
-        return {
+        # Built, not returned: the test run below must happen. (It used to sit
+        # after a `return`, so a breaking edit was never checked or undone.)
+        result = {
             "ok": True,
             "applied": True,
             "path": relative,
@@ -480,7 +514,7 @@ class SelfEditService:
         # away is the normal failure here, not the exception, and without
         # this the first anyone knows is the next time that path runs --
         # possibly while nobody is watching.
-        tests = await self.verify()
+        tests = await self.verify(relative)
         result["tests"] = tests
 
         if tests["ran"] and not tests["passed"]:

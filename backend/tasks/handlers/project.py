@@ -254,7 +254,7 @@ async def _local_coder(ctx: TaskContext, task: str, minutes: int, why: str):
             await asyncio.sleep(20)
             waited += 20
     try:
-        run = await autonomy.start(task, float(minutes or 60), float(minutes or 60), False)
+        await autonomy.start(task, float(minutes or 60), float(minutes or 60), False)
     except (RuntimeError, ValueError) as exc:
         message = f"I couldn't start “{truncate(task, 80)}”: {reason}, and the local coder said: {exc}"
         return {"engine": "none", "reason": why, "local_error": str(exc)}, message

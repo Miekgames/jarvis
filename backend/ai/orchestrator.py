@@ -364,13 +364,6 @@ class Orchestrator:
     def state(self) -> str:
         return self._state
 
-    @property
-    def owner_busy(self) -> bool:
-        """Answering the owner right now. Background work that shares the
-        model (long research) waits for this, so a reply is never stuck
-        behind twenty minutes of somebody else's questions."""
-        return self._state in (JarvisState.THINKING, JarvisState.WORKING)
-
     def set_state(self, state: str, detail: str = "") -> None:
         if state == self._state and detail == self._state_detail:
             return
@@ -1590,7 +1583,9 @@ class Orchestrator:
     # provider plumbing: retry + fallback
     # ==================================================================
     def owner_busy(self) -> bool:
-        """One of the owner's requests is being answered, or was a moment ago."""
+        """One of the owner's requests is being answered, or was a moment ago. Background work
+        that shares the model (long research) waits for this, so a reply is never stuck behind
+        twenty minutes of somebody else's questions."""
         return (getattr(self, "_turns_in_flight", 0) > 0
                 or time.monotonic() - getattr(self, "last_turn_end", 0.0) < OWNER_GRACE_S)
 
@@ -2177,14 +2172,6 @@ class Orchestrator:
         result = await self.registry.dispatch("confirm_memories", {"right": sorted(right), "wrong": sorted(wrong)},
                                               conversation_id=conversation_id)
         return result.message or ("Done." if result.ok else "That couldn't be saved.")
-
-    async def _last_reply(self, conversation_id: Optional[str]) -> str:
-        if not conversation_id:
-            return ""
-        row = await self.db.fetch_one(
-            "SELECT text FROM messages WHERE conversation_id = ? AND role = 'assistant' AND text != ''"
-            " ORDER BY created_at DESC LIMIT 1", (conversation_id,))
-        return str((row or {}).get("text") or "")
 
     async def _just_asked(self, batch: List[Dict[str, Any]], conversation_id: Optional[str], plain: str) -> bool:
         """Is this the answer to the batch -- said right after it, or saying what it's about?"""

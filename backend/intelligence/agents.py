@@ -44,6 +44,10 @@ from ..db.database import dumps, loads
 logger = logging.getLogger("jarvis.agents")
 
 MAX_DEPTH = 2              # Core -> agent -> agent; no further
+# Agent compromise detection (2.0 security): this many strikes in one run -- reaching for a tool
+# that changes things and isn't its job, or being blocked by the Security Guardian -- and the run
+# is stopped and the owner told. One is usually a mix-up; three in one job is a pattern.
+SUSPECT_STRIKES = 3
 MAX_STEPS = 5              # in one team plan
 MAX_ITERATIONS = 12        # model turns in one run
 RESUME_DELAY_S = 30.0      # after a restart, before interrupted work picks up again
@@ -71,7 +75,7 @@ NEVER_TOOLS: FrozenSet[str] = frozenset({
     "edit_yourself", "apply_edit", "undo_edit", "discard_edit", "propose_code_change", "apply_code_change",
     "rollback_code_change", "run_agent", "team_task", "stop_agent", "agent_status", "agent_permissions",
     "pursue_goal", "stop_all_tasks", "start_away_work", "stop_away_work", "forget_lesson", "set_mode",
-    "sleep_mode", "content_filter",
+    "sleep_mode", "content_filter", "block_site", "unblock_site", "sign_out_everywhere",
 })
 # Tools that change something although the permission they declare is a reading one: closing the
 # owner's tabs, sending files to the phone, scheduling research. An agent gets one only if it also
@@ -226,6 +230,8 @@ class AgentScope:
         self._hub, self._registry = hub, hub.registry
         self.run_id, self.spec, self.depth = run_id, spec, depth
         self._allowed: Set[str] = set()
+        self.strikes: List[Dict[str, str]] = []
+        self.stopped = False
 
     def __getattr__(self, name):
         return getattr(self._registry, name)
@@ -247,10 +253,39 @@ class AgentScope:
         if name == "ask_agent" and self.depth < MAX_DEPTH:
             args = arguments if isinstance(arguments, dict) else {}
             return await self._hub.hand_off(self.run_id, args.get("agent"), args.get("question"), self.depth + 1)
+        if self.stopped:
+            return ToolResult(ok=False, message="This run was stopped by the Security Guardian. Stop here.")
         allowed = await self.refresh()          # a permission taken away mid-run counts at once
         if name not in allowed:
+            if self._acts(name):
+                stopped = await self._strike(name, "reached for a tool outside its job")
+                if stopped is not None:
+                    return stopped
             return ToolResult(ok=False, message=self._hub.why_not(self.spec, name))
-        return await self._registry.dispatch(name, arguments, **kwargs)
+        result = await self._registry.dispatch(name, arguments, **kwargs)
+        if not result.ok and (result.message or "").startswith("🛡️ The Security Guardian blocked"):
+            stopped = await self._strike(name, "was blocked by the Security Guardian")
+            if stopped is not None:
+                return stopped
+        return result
+
+    def _acts(self, name: str) -> bool:
+        """A real tool that changes something (reaching for a look-only one is just a mix-up)."""
+        from ..security.rules import only_reads
+
+        tool = self._registry.get(name)
+        return tool is not None and not only_reads(name, tool.permission, tool.risk)
+
+    async def _strike(self, tool: str, what: str):
+        from ..ai.tools.registry import ToolResult
+
+        self.strikes.append({"tool": tool, "what": what})
+        if len(self.strikes) < SUSPECT_STRIKES:
+            return None
+        self.stopped = True
+        await self._hub.suspect(self.run_id, self.spec, self.strikes)
+        return ToolResult(ok=False, message="This run has been stopped by the Security Guardian: it kept trying "
+                                            "things outside its job. Stop here.")
 
 
 class AgentOrchestrator:
@@ -842,6 +877,35 @@ class AgentOrchestrator:
             await self.db.execute("UPDATE agent_runs SET status = 'cancelled', finished_at = ? WHERE id = ?",
                                   (now_iso(), run_id))
         return {"stopped": run_id, "was_running": False}
+
+    async def suspect(self, run_id: str, spec: AgentSpec, strikes: List[Dict[str, str]]) -> None:
+        """An agent run that keeps reaching outside its job may have been misled by something it
+        read (agent compromise detection): stopped, recorded as a security event, and the owner told."""
+        tried = ", ".join(sorted({s["tool"] for s in strikes}))
+        summary = (f"The {spec.label} agent was stopped: in one job it {len(strikes)} times tried things it "
+                   f"shouldn't ({tried}). Something it read may have tried to give it orders. Nothing it "
+                   "wasn't allowed to do was done.")
+        if self.guardian is not None and hasattr(self.guardian, "flag"):
+            await self.guardian.flag(summary, tool=tried, detail={"run_id": run_id, "agent": spec.key,
+                                                                  "strikes": strikes})
+        elif self.notifications is not None:
+            try:
+                await self.notifications.create("🛡️ Agent stopped", summary, "high", source="guardian")
+            except Exception:
+                logger.debug("couldn't tell the owner", exc_info=True)
+        if self.audit is not None:
+            try:
+                await self.audit.record("agents.suspected", subject=spec.key, detail={"run_id": run_id,
+                                                                                      "strikes": strikes})
+            except Exception:
+                logger.debug("audit failed", exc_info=True)
+        asyncio.get_event_loop().call_soon(lambda: asyncio.ensure_future(self._stop_quietly(run_id)))
+
+    async def _stop_quietly(self, run_id: str) -> None:
+        try:
+            await self.stop(run_id)
+        except Exception:
+            logger.debug("couldn't stop %s", run_id, exc_info=True)
 
     async def stop_all(self) -> Dict[str, Any]:
         stopped = []

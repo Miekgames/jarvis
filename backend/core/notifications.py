@@ -15,7 +15,7 @@ from typing import Any, Dict, List, Optional
 
 from ..db.database import dumps, loads
 from .events import Events, bus
-from .util import ahead, new_id, now_iso, parse_iso, utcnow
+from .util import ahead, new_id, now_iso, utcnow
 
 logger = logging.getLogger("jarvis.notifications")
 

@@ -43,6 +43,19 @@ def _load_env(path: Path) -> None:
 _load_env(ROOT / ".env")
 
 
+def _load_sealed_env(path: Path) -> None:
+    """Keys the owner sealed out of .env (security check-up) go back into the environment."""
+    try:
+        from .security.sealed_env import load
+
+        load(path)
+    except Exception:
+        pass
+
+
+_load_sealed_env(ROOT / ".env")
+
+
 def _bool(name: str, default: bool = False) -> bool:
     return os.getenv(name, str(default)).strip().lower() in ("1", "true", "yes", "on")
 

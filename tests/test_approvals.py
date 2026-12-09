@@ -5,7 +5,6 @@ The owner: "make the destructive things ask for approval, like deleting files
 """
 from __future__ import annotations
 
-from pathlib import Path
 
 import pytest
 

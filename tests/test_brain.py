@@ -1,8 +1,6 @@
 """The second brain: capture, recall, open loops, and the daily rhythm."""
 from __future__ import annotations
 
-import asyncio
-from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import pytest
@@ -81,7 +79,7 @@ async def test_the_morning_brief_and_evening_wrap_are_built_from_real_rows(brain
     assert "Your day" in evening and "Noted today" in evening and "Still open: 1" in evening
     journal = await brain.notes.journal()
     assert "Your day" in journal["body"], "the wrap-up is kept as the day's journal"
-    peek = await brain.evening(keep=False)
+    await brain.evening(keep=False)
     assert (await brain.notes.journal())["body"].count("Your day") == 1, "a peek isn't journaled"
     weekly = await brain.weekly(keep=False)
     assert "Your week" in weekly and "1 still open" in weekly

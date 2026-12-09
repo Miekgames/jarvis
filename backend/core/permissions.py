@@ -24,7 +24,8 @@ turns out to have been the wrong call.
 from __future__ import annotations
 
 import logging
-from typing import Any, Dict, List, NamedTuple, Optional
+from datetime import datetime, timedelta, timezone
+from typing import Any, Dict, List, NamedTuple, Optional, Tuple
 
 from .util import now_iso
 
@@ -166,11 +167,27 @@ class PermissionDenied(Exception):
         )
 
 
+LONGEST_MINUTES = 7 * 24 * 60
+
+
+def _when(text: Any) -> Optional[datetime]:
+    try:
+        when = datetime.fromisoformat(str(text).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return when if when.tzinfo else when.replace(tzinfo=timezone.utc)
+
+
 class PermissionService:
+    """The capability switches. A change can be for a while ("allow web search for an hour"):
+    from the time it runs out the switch reads as it was before, straight away; expire_due()
+    then writes that back and records it."""
+
     def __init__(self, db, audit=None):
         self.db = db
         self.audit = audit
         self._cache: Dict[str, bool] = {}
+        self._until: Dict[str, Tuple[datetime, bool]] = {}
 
     async def bootstrap(self) -> None:
         """Insert any permission introduced since the last run, without
@@ -196,8 +213,27 @@ class PermissionService:
         await self.refresh()
 
     async def refresh(self) -> None:
-        rows = await self.db.fetch_all("SELECT key, enabled FROM permissions")
+        rows = await self.db.fetch_all("SELECT key, enabled, expires_at, then_enabled FROM permissions")
         self._cache = {r["key"]: bool(r["enabled"]) for r in rows}
+        self._until = {}
+        for r in rows:
+            if r["expires_at"]:
+                # an unreadable time counts as run out: the safe side
+                self._until[r["key"]] = (_when(r["expires_at"]) or datetime.min.replace(tzinfo=timezone.utc),
+                                         bool(r["then_enabled"]))
+
+    def _effective(self, key: str, now: Optional[datetime] = None) -> bool:
+        temporary = self._until.get(key)
+        if temporary is not None and temporary[0] <= (now or datetime.now(timezone.utc)):
+            return temporary[1]
+        return self._cache.get(key, False)
+
+    def until(self, key: str) -> str:
+        """When a change made for a while runs out ('' for a lasting one, or one already run out)."""
+        temporary = self._until.get(key)
+        if temporary is None or temporary[0] <= datetime.now(timezone.utc):
+            return ""
+        return temporary[0].isoformat()
 
     # ------------------------------------------------------------------
     def allowed(self, key: str) -> bool:
@@ -211,7 +247,7 @@ class PermissionService:
             return True
         if ALL_GRANTED:
             return True
-        return self._cache.get(key, False)
+        return self._effective(key)
 
     def require(self, key: str) -> None:
         if not self.allowed(key):
@@ -222,22 +258,54 @@ class PermissionService:
         return definition.risk if definition else Risk.MEDIUM
 
     # ------------------------------------------------------------------
-    async def set(self, key: str, enabled: bool, actor: str = "user") -> Dict[str, Any]:
+    async def set(self, key: str, enabled: bool, actor: str = "user",
+                  minutes: Optional[int] = None) -> Dict[str, Any]:
+        """Switch one capability. With `minutes` the change lasts that long, then the switch goes
+        back to what it was; without, it stays (and any time limit on it is dropped)."""
         if key not in BY_KEY:
             raise KeyError(f"unknown permission '{key}'")
+        if minutes is not None and not 1 <= int(minutes) <= LONGEST_MINUTES:
+            raise ValueError("A change for a while can last from a minute to a week.")
+        now = datetime.now(timezone.utc)
+        before = self._effective(key, now)
+        expires, then = "", 0
+        if minutes is not None and bool(enabled) != before:
+            expires, then = (now + timedelta(minutes=int(minutes))).isoformat(), 1 if before else 0
         await self.db.execute(
-            "UPDATE permissions SET enabled = ?, updated_at = ? WHERE key = ?",
-            (1 if enabled else 0, now_iso(), key),
+            "UPDATE permissions SET enabled = ?, updated_at = ?, expires_at = ?, then_enabled = ? WHERE key = ?",
+            (1 if enabled else 0, now_iso(), expires, then, key),
         )
-        self._cache[key] = enabled
+        self._cache[key] = bool(enabled)
+        if expires:
+            self._until[key] = (_when(expires), bool(then))
+        else:
+            self._until.pop(key, None)
         if self.audit:
-            await self.audit.record(
-                "permission.changed",
-                subject=key,
-                detail={"enabled": enabled, "actor": actor, "risk": self.risk_of(key)},
-            )
-        logger.info("permission %s -> %s", key, "enabled" if enabled else "disabled")
+            detail: Dict[str, Any] = {"enabled": enabled, "actor": actor, "risk": self.risk_of(key)}
+            if expires:
+                detail["until"] = expires
+            await self.audit.record("permission.changed", subject=key, detail=detail)
+        logger.info("permission %s -> %s%s", key, "enabled" if enabled else "disabled",
+                    f" until {expires}" if expires else "")
         return await self.get(key)
+
+    async def expire_due(self, now: Optional[datetime] = None) -> List[Dict[str, Any]]:
+        """Changes made for a while that have run out, written back to what they were."""
+        now = now or datetime.now(timezone.utc)
+        out = []
+        for key, (until, then) in list(self._until.items()):
+            if until > now:
+                continue
+            await self.db.execute(
+                "UPDATE permissions SET enabled = ?, updated_at = ?, expires_at = '', then_enabled = 0 "
+                "WHERE key = ?", (1 if then else 0, now_iso(), key))
+            self._cache[key] = then
+            self._until.pop(key, None)
+            if self.audit:
+                await self.audit.record("permission.expired", subject=key, detail={"back_to": then})
+            definition = BY_KEY.get(key)
+            out.append({"key": key, "label": definition.label if definition else key, "enabled": then})
+        return out
 
     async def set_many(self, values: Dict[str, bool], actor: str = "user") -> List[Dict[str, Any]]:
         out = []
@@ -247,7 +315,8 @@ class PermissionService:
         return out
 
     async def revoke_all(self, actor: str = "user") -> int:
-        await self.db.execute("UPDATE permissions SET enabled = 0, updated_at = ?", (now_iso(),))
+        await self.db.execute("UPDATE permissions SET enabled = 0, updated_at = ?, expires_at = '', then_enabled = 0",
+                              (now_iso(),))
         await self.refresh()
         if self.audit:
             await self.audit.record("permission.revoke_all", subject="*", detail={"actor": actor})
@@ -255,14 +324,20 @@ class PermissionService:
 
     async def get(self, key: str) -> Dict[str, Any]:
         row = await self.db.fetch_one("SELECT * FROM permissions WHERE key = ?", (key,))
-        return dict(row) if row else {}
+        if not row:
+            return {}
+        item = dict(row)
+        item["enabled"] = self._effective(key)
+        item["expires_at"] = self.until(key)
+        return item
 
     async def list(self) -> List[Dict[str, Any]]:
         rows = await self.db.fetch_all("SELECT * FROM permissions ORDER BY key")
         out = []
         for row in rows:
             item = dict(row)
-            item["enabled"] = bool(item["enabled"])
+            item["enabled"] = self._effective(item["key"])
+            item["expires_at"] = self.until(item["key"])
             item["group"] = item["key"].split(".")[0]
             out.append(item)
         return out

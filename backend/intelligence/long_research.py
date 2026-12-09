@@ -210,11 +210,18 @@ class LongResearch:
                 logger.debug("research log failed", exc_info=True)
 
     # -- the model, for small jobs ------------------------------------------
+    def _owner_busy(self) -> bool:
+        """The orchestrator's owner_busy() is a method. It was read as an attribute -- a bound
+        method, always true -- so every small step of a research run waited its full three
+        minutes (found 2026-12-09)."""
+        busy = getattr(self.orchestrator, "owner_busy", False)
+        return bool(busy() if callable(busy) else busy)
+
     async def _ask(self, prompt: str, system: str, max_tokens: int = 500) -> str:
         # The owner comes first: while they are being answered, wait (up to
         # three minutes) rather than queue another question in front of them.
         for _ in range(360):
-            if not getattr(self.orchestrator, "owner_busy", False):
+            if not self._owner_busy():
                 break
             await asyncio.sleep(0.5)
         try:

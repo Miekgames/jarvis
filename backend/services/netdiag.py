@@ -19,7 +19,7 @@ import subprocess
 import time
 from typing import Any, Dict, List, Optional
 
-from ..core.proc import run as _run, popen as _popen
+from ..core.proc import run as _run
 
 logger = logging.getLogger("services.netdiag")
 

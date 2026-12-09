@@ -17,7 +17,7 @@ from datetime import timedelta
 from typing import Any, Dict, List, Optional
 
 from ..core.events import Events, bus
-from ..core.util import ahead, iso, new_id, now_iso, parse_iso, since, utcnow
+from ..core.util import ahead, iso, new_id, now_iso, parse_iso, utcnow
 from ..db.database import dumps, loads
 
 logger = logging.getLogger("jarvis.calendar")

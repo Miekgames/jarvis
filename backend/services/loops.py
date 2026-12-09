@@ -25,7 +25,7 @@ import re
 from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional, Tuple
 
-from ..core.util import new_id, now_iso, parse_iso, truncate
+from ..core.util import new_id, now_iso, truncate
 
 logger = logging.getLogger("jarvis.loops")
 

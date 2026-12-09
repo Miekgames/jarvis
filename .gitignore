@@ -32,3 +32,10 @@ provider_keys.json
 *.log
 *.tsbuildinfo
 .claude/
+# keys sealed out of .env by the security check-up (Windows DPAPI)
+.env.sealed
+.env.sealed.tmp
+# old copies of .env ("backup.env") and the keys sealed beside them
+*.env
+*.sealed
+*.sealed.tmp

@@ -5,7 +5,6 @@ does, so nothing here starts Claude Code or uses the owner's Claude usage.
 """
 from __future__ import annotations
 
-import asyncio
 import json
 from pathlib import Path
 from types import SimpleNamespace

@@ -20,7 +20,7 @@ specific thing it can do, and waits for a yes.
 from __future__ import annotations
 
 import re
-from typing import Dict, List, Optional, Sequence, Set, Tuple
+from typing import List, Optional, Sequence, Set, Tuple
 
 # A job word starting a step: what the owner asks JARVIS to do.
 ACTION = (r"(?:e-?mail|send|text|message|dm|forward|reply|remind|tell|save|add|put|note|log|open|launch|close|"

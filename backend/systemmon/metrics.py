@@ -13,16 +13,15 @@ import json
 import logging
 import platform
 import shutil
-import subprocess
 
 import time
 from collections import deque
 from datetime import datetime
 from typing import Any, Deque, Dict, List, Optional
 
-from ..core.proc import run as _run, popen as _popen
+from ..core.proc import run as _run
 from ..core.events import Events, bus
-from ..core.util import now_iso, since, utcnow
+from ..core.util import now_iso, since
 
 logger = logging.getLogger("jarvis.metrics")
 

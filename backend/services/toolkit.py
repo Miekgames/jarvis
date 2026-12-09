@@ -406,12 +406,10 @@ def explain_cron(expression: str) -> Dict[str, Any]:
 
 def _validate_cron_field(value: str, low: int, high: int) -> Optional[str]:
     for token in value.split(","):
-        step = 1
         if "/" in token:
             token, _, step_text = token.partition("/")
             if not step_text.isdigit() or int(step_text) < 1:
                 return "'{}' is not a valid step.".format(step_text)
-            step = int(step_text)
         if token in ("*", ""):
             continue
         if "-" in token:

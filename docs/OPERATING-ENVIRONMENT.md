@@ -1,5 +1,7 @@
 # The AI Operating Environment (Update 3)
 
+> Kept as a record of Update 3, from before 2.0. Several things it lists as not built have been built since, and the test count has grown. For what JARVIS can do now, see [WHAT-JARVIS-CAN-DO.md](WHAT-JARVIS-CAN-DO.md).
+
 Update 1 built the command centre. Update 2 made it ambient. This makes it
 something you give **objectives** to rather than commands.
 

@@ -277,13 +277,53 @@ class ActionRunner:
         await self._service("presence").wake(reason=action.get("reason", "automation"))
         return {"sleeping": False}
 
+    async def _guarded(self, name: str, arguments: Dict[str, Any], permission: str, risk: str,
+                       summary: str, context: Dict[str, Any]) -> Optional[str]:
+        """The Security Guardian's say on a step that doesn't go through a tool, as every tool
+        call gets it: None to go ahead, or why not. (Lockdown, secrets leaving the PC, and the
+        owner's OK when the Guardian wants it.)"""
+        guardian = self.services.get("guardian")
+        if guardian is None:
+            return None
+        verdict = await guardian.check(name, arguments, permission, risk, task_id=context.get("task_id"))
+        if verdict.action == "block":
+            return f"🛡️ The Security Guardian blocked this: {verdict.why.rstrip('.')}."
+        if verdict.action == "ask":
+            confirmations = self.services.get("confirmations")
+            if confirmations is None:
+                return f"🛡️ The Security Guardian wants your OK first ({verdict.why.rstrip('.')})."
+            approved = await confirmations.request(
+                tool=name, summary=f"🛡️ The Security Guardian wants your OK: {verdict.why.rstrip('.')}.\n\n{summary}",
+                detail={"arguments": arguments, "category": "automations"}, risk=risk, always=True,
+                source="automation")
+            if not approved:
+                return "You didn't approve it, so it wasn't sent."
+        return None
+
     async def _do_webhook(self, action: Dict[str, Any], context: Dict[str, Any]) -> Dict[str, Any]:
         import httpx
+        from urllib.parse import urlsplit
 
         url = action.get("url", "")
         if not url.startswith(("http://", "https://")):
             raise ValueError("Webhook URL must be http(s).")
         method = (action.get("method") or "POST").upper()
+        # Data leaving the PC: checked like any tool that sends something (2.0 security). Header
+        # values aren't shown to the check -- a token for the owner's own service belongs there.
+        host = urlsplit(url).hostname or url[:80]
+        why_not = await self._guarded(
+            "automation_webhook",
+            {"url": url, "method": method, "body": action.get("body"),
+             "headers": sorted((action.get("headers") or {}).keys())},
+            "web.fetch", "medium", f"An automation wants to send a web request ({method}) to {host}.", context)
+        if why_not:
+            raise PermissionError(why_not)
+        audit = self.services.get("audit")
+        if audit is not None:
+            try:
+                await audit.record("automation.webhook", subject=host, detail={"method": method})
+            except Exception:
+                logger.debug("audit failed", exc_info=True)
         async with httpx.AsyncClient(timeout=20.0) as client:
             response = await client.request(
                 method, url, json=action.get("body"), headers=action.get("headers")

@@ -16,6 +16,11 @@
    weapons) or strict (+ gambling) -- and can change it by saying so; the
    search engine's own strict safe search is always on.
 
+   Sites the owner names are blocked too, whatever the categories ("block
+   example.com"): JARVIS won't read them, list them, open them in its browser,
+   or hand them to any tool (the Security Guardian refuses that). It's the
+   owner's say over which sites JARVIS may contact.
+
 2. Clean queries. A whole request was once sent as the search query, the
    owner's email address included. Email addresses and phone numbers are
    taken out of anything sent to a search engine, and so is an instruction
@@ -134,11 +139,59 @@ _TEXT: Dict[str, "re.Pattern"] = {
 }
 
 
+# -- sites the owner blocked ---------------------------------------------------------------------
+OWN_BLOCK = "a site you blocked"
+SITES_SETTING = "blocked_sites"
+MOST_SITES = 500
+_SITE = re.compile(r"^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
+_EDGES = re.compile(r"^[\s<>\"'“”‘’(\[]+|[\s<>\"'“”‘’)\].,;:!?/]+$")
+_own: Set[str] = set()
+
+
+def site_of(text: str) -> str:
+    """'https://www.Example.com/page' -> 'example.com'; '' when it isn't a site's name."""
+    raw = _EDGES.sub("", text or "").lower()
+    if not raw:
+        return ""
+    try:
+        host = urlparse(raw if "://" in raw else "https://" + raw).hostname or ""
+    except Exception:
+        return ""
+    host = host.strip(".")
+    if host.startswith("www."):
+        host = host[4:]
+    return host if _SITE.match(host) else ""
+
+
+def own_sites() -> List[str]:
+    return sorted(_own)
+
+
+def set_own_sites(sites: Iterable[str]) -> List[str]:
+    global _own
+    _own = {site for site in (site_of(s) for s in sites or []) if site}
+    return own_sites()
+
+
+def blocked_by_owner(host: Optional[str]) -> str:
+    """The site on the owner's list this host is (or is part of), or ''."""
+    name = (host or "").lower().strip(".")
+    if name.startswith("www."):
+        name = name[4:]
+    for site in _own:
+        if name == site or name.endswith("." + site):
+            return site
+    return ""
+
+
 def blocked_host(host: Optional[str]) -> str:
     """Why a site is blocked, or '' if it isn't."""
     name = (host or "").lower().strip(".")
     if not name:
         return ""
+    own = blocked_by_owner(name)
+    if own:
+        return f"{OWN_BLOCK} ({own})"
     for category in enabled():
         if any(word in name for word in _HOST_WORDS[category]) or _HOST_PART_RE[category].search(name):
             return CATEGORIES[category]

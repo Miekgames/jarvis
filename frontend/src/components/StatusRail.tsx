@@ -27,7 +27,6 @@ export function StatusRail() {
   const state = useStore((s) => s.state);
   const mode = useStore((s) => s.mode);
   const connected = useStore((s) => s.connected);
-  const overall = useStore((s) => s.overall);
   const tasks = useStore((s) => s.tasks);
   const activity = useStore((s) => s.activity);
   const focus = useStore((s) => s.focus);

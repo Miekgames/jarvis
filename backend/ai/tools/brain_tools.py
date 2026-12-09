@@ -159,7 +159,6 @@ def brain_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
         return goal
     m = _RECALL.fullmatch(one_line.rstrip("?"))
     if m:
-        question = next(v for v in m.groupdict().values() if v)
         return "ask_brain", {"question": one_line}
     kind, body = classify(said)
     if kind == "dump":

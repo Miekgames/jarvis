@@ -3151,6 +3151,17 @@ a { color: var(--accent); }
 .checklist__add .text-input { flex: 1; min-width: 0; }
 .checklist__actions { display: flex; flex-wrap: wrap; gap: 0.6rem 1rem; }
 
+/* Your pages: counters, numbers and logs (checklists and notes reuse the checklist look). */
+.mypage__value { font-size: 1.9rem; color: var(--ink); margin: 0.3rem 0 0.5rem; font-variant-numeric: tabular-nums; }
+.mypage__goal { font-size: 0.95rem; color: var(--ink-ghost); }
+.mypage__entry { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.6rem; }
+.mypage__entry .text-input { flex: 1 1 7rem; min-width: 0; }
+.mypage__rows { margin-top: 0.6rem; }
+.mypage__row { min-height: 40px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
+.mypage__row .checklist__count { flex: 0 0 3.8rem; }
+.mypage__cells { flex: 1; color: var(--ink); font-size: 0.92rem; }
+.mypage__note { width: 100%; max-width: none; margin: 0.5rem 0; resize: vertical; }
+
 /* iPhones zoom the page into any text box smaller than 16px, and stay zoomed.
    At 16px on touch screens they don't, and pinch-to-zoom still works. */
 @media (max-width: 760px), (pointer: coarse) {

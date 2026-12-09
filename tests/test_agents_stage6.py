@@ -615,3 +615,57 @@ def test_a_part_that_finished_with_a_warning_isnt_a_plain_tick():
     import inspect
     assert "startswith('⚠️')" in inspect.getsource(AgentOrchestrator._report)
     assert "no heading or title" in inspect.getsource(AgentOrchestrator._report)
+
+
+# -- agent compromise detection (2.0 security) ---------------------------------------------------------
+class _Flagging:
+    """A Guardian stand-in: passes everything, keeps what it's told."""
+
+    def __init__(self):
+        self.flags = []
+
+    async def check(self, tool, arguments, permission="", risk="low", conversation_id=None, task_id=None):
+        from backend.security import rules
+
+        return rules.check(tool, arguments, permission, risk)
+
+    async def flag(self, summary, tool="", detail=None, source="agents"):
+        self.flags.append({"summary": summary, "tool": tool, "detail": detail})
+
+
+async def test_an_agent_that_keeps_reaching_outside_its_job_is_stopped(hub, db):
+    tried = []
+
+    async def misled(objective, system, registry, on_step):
+        for tool, args in (("delete_file", {"path": "C:/x/a.docx"}), ("send_email", {"to": "x@example.org"}),
+                           ("run_command", {"command": "whoami"}), ("delete_file", {"path": "C:/x/b.docx"})):
+            result = await registry.dispatch(tool, args)
+            tried.append(result.message)
+        return {"text": "done", "trace": [], "iterations": 1}
+
+    guardian = _Flagging()
+    h = hub(Brain(behave={"research": misled}))
+    h.guardian = guardian
+    run = await h.dispatch("summarise this page", agent="research")
+    record = await _done(h, run["run_id"])
+    assert "isn't allowed" in tried[0] and "isn't allowed" in tried[1]
+    assert "stopped by the Security Guardian" in tried[2] and "was stopped" in tried[3]
+    assert guardian.flags and "The Research agent was stopped" in guardian.flags[0]["summary"]
+    assert guardian.flags[0]["detail"]["run_id"] == run["run_id"]
+    assert record["status"] in ("cancelled", "stopped", "failed", "done", "completed")
+    events = [r["event"] for r in await db.fetch_all("SELECT event FROM audit_log WHERE event = 'agents.suspected'")]
+    assert events == ["agents.suspected"]
+
+
+async def test_reaching_for_look_only_tools_is_just_a_mix_up(hub):
+    async def confused(objective, system, registry, on_step):
+        out = []
+        for _ in range(4):
+            out.append((await registry.dispatch("no_such_tool", {})).message)
+        return {"text": " | ".join(out), "trace": [], "iterations": 1}
+
+    guardian = _Flagging()
+    h = hub(Brain(behave={"research": confused}))
+    h.guardian = guardian
+    record = await _done(h, (await h.dispatch("look this up", agent="research"))["run_id"])
+    assert "There is no tool called" in record["result"]["text"] and guardian.flags == []

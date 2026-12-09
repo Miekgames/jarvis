@@ -45,7 +45,7 @@ _ALWAYS: dict = {
     "get-dnsclientcache": None, "get-nettcpconnection": None, "get-counter": None, "get-timezone": None,
     "test-path": None, "test-connection": None, "test-netconnection": None,
     "resolve-dnsname": None, "measure-object": None, "measure": None, "select-object": None,
-    "select": None, "sort-object": None, "where-object": None, "where": None, "?": None,
+    "select": None, "sort-object": None, "where-object": None, "?": None,
     "format-table": None, "ft": None, "format-list": None, "fl": None, "format-wide": None,
     "out-string": None, "out-host": None, "select-string": None, "sls": None,
     "group-object": None, "compare-object": None, "convertto-json": None, "convertto-csv": None,

@@ -7,7 +7,7 @@ from typing import Any, Dict, List, Optional
 
 from ...automations.actions import describe_action
 from ...core.permissions import Risk
-from ...core.util import ahead, humanize_duration, iso, now_iso, parse_iso, truncate, utcnow
+from ...core.util import iso, parse_iso, utcnow
 from ...tasks.handlers import catalogue
 from .registry import ToolRegistry, fail, ok
 

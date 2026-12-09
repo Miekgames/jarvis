@@ -22,7 +22,7 @@ from __future__ import annotations
 import ipaddress
 import re
 import unicodedata
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Tuple
 from urllib.parse import urlsplit
 
 # label -> (name, is an ordinary word). An ordinary word ("apple", "chase") in

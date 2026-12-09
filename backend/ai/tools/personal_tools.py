@@ -6,7 +6,7 @@ from typing import Any, Dict, List, Optional
 
 from ...core.permissions import Risk
 from ...core.util import ahead, humanize_duration, iso, new_id, now_iso, parse_iso, truncate, utcnow
-from ...db.database import dumps, loads
+from ...db.database import dumps
 from .registry import ToolRegistry, fail, ok
 from .work_tools import _parse_when
 

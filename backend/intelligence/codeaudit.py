@@ -19,7 +19,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from ..core.proc import run as _run, popen as _popen
+from ..core.proc import run as _run
 
 logger = logging.getLogger("intelligence.codeaudit")
 

@@ -76,6 +76,7 @@ async def listing(request: Request, user: Dict[str, Any] = Depends(current_user)
 class Switches(BaseModel):
     switches: Dict[str, bool] = {}
     remote: Dict[str, bool] = {}
+    minutes: Optional[int] = None          # a change for a while: it goes back by itself
 
 
 @router.put("/devices/{device_id}/switches", tags=["devices"])
@@ -91,17 +92,20 @@ async def set_switches(device_id: str, payload: Switches, request: Request,
     try:
         if payload.switches:
             stored = await store.get(dp.SETTING, {}) or {}
-            await store.set(dp.SETTING, dp.change(stored, device_id, payload.switches, at_pc))
+            new = dp.change(stored, device_id, payload.switches, at_pc, minutes=payload.minutes)
+            await store.set(dp.SETTING, new)
             audit = container.get("audit")
             if audit is not None:
-                await audit.record("device.switches_changed", subject=device_id, detail=payload.switches)
+                until = {k: v for k, v in dp.until_for(new, device_id).items() if k in payload.switches}
+                await audit.record("device.switches_changed", subject=device_id,
+                                   detail={**payload.switches, **({"until": until} if until else {})})
         if payload.remote:
             if device_id in _OTHERS:
                 raise HTTPException(400, "Remote control is only for paired devices.")
             await _devices().set_remote(device_id, payload.remote, at_pc)
     except PermissionError as exc:
         raise HTTPException(403, str(exc))
-    except KeyError as exc:
+    except (KeyError, ValueError) as exc:
         raise HTTPException(400, str(exc).strip("'\""))
     return await listing(request, user)
 

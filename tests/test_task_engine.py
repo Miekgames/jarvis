@@ -6,7 +6,7 @@ import asyncio
 
 import pytest
 
-from backend.tasks.engine import Priority, Status, TaskCancelled
+from backend.tasks.engine import Priority, Status
 
 
 async def wait_for(engine, task_id: str, status: str, timeout: float = 8.0) -> dict:
@@ -222,7 +222,7 @@ async def test_startup_recovery_requeues_resumable_work(engine, db):
     engine.register("one_shot", handler, resumable=False)
 
     # Simulate rows left behind by a process that died mid-run.
-    from backend.core.util import now_iso, new_id
+    from backend.core.util import now_iso
 
     for task_type, task_id in (("recoverable", "task_a"), ("one_shot", "task_b")):
         await db.execute(

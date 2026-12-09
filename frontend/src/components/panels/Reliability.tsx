@@ -41,6 +41,14 @@ interface Status {
   integrity: { checked_at?: string; result?: string };
   problems: Problem[];
   disks: { drive: string; free_gb: number; total_gb: number }[];
+  restore_waiting: { path: string; said: string; asked_at: string } | null;
+}
+
+interface RestoreResult {
+  said: string;
+  before: string;
+  restarting: boolean;
+  status: Status;
 }
 
 function when(iso?: string | null): string {
@@ -92,6 +100,42 @@ export function Reliability() {
     }
   };
 
+  // Restoring replaces everything JARVIS keeps, so the button only opens a question;
+  // the restore starts on "Yes, restore" (and a checked copy of now is made first).
+  const [asking, setAsking] = useState('');
+  const [restoring, setRestoring] = useState(false);
+
+  const restore = async (backup: Backup) => {
+    setRestoring(true);
+    setDone('');
+    setError('');
+    try {
+      const result = await api.post<RestoreResult>('/reliability/restore', { id: backup.id });
+      setStatus(result.status);
+      setAsking('');
+      setDone(result.restarting
+        ? `Restoring ${result.said}. JARVIS is restarting to put it in place; this page reconnects by itself. `
+          + `How things were just now is kept as ${fileName(result.before)}.`
+        : `Ready to restore ${result.said}: it happens the next time JARVIS starts. Restart JARVIS to finish. `
+          + `How things are now is kept as ${fileName(result.before)}.`);
+    } catch (exc) {
+      setError(exc instanceof ApiError ? exc.message : `The restore couldn't start: ${(exc as Error).message}`);
+    } finally {
+      setRestoring(false);
+    }
+  };
+
+  const cancelRestore = async () => {
+    setError('');
+    try {
+      const result = await api.post<{ cancelled: boolean; status: Status }>('/reliability/restore/cancel');
+      setStatus(result.status);
+      setDone(result.cancelled ? 'The restore is called off. Nothing was changed.' : 'There was no restore waiting.');
+    } catch (exc) {
+      setError(exc instanceof ApiError ? exc.message : `Couldn't call it off: ${(exc as Error).message}`);
+    }
+  };
+
   const integrity = status?.integrity ?? {};
   const listed = status ? (showAll ? status.backups : status.backups.slice(0, 4)) : [];
 
@@ -138,17 +182,54 @@ export function Reliability() {
               : ` (the same drive as JARVIS's data, ${status.data_drive}).`}
           </div>
 
-          {listed.map((backup) => (
-            <div className="control" key={backup.id}>
+          {status.restore_waiting && (
+            <div className="control">
               <div>
-                <div className="control__label">{when(backup.ts)}</div>
-                <div className="control__help reliability__folder">
-                  {fileName(backup.path)} · {size(backup.size)}{backup.note ? ` · ${backup.note}` : ''}
+                <div className="control__label">Restore waiting</div>
+                <div className="control__help">
+                  {status.restore_waiting.said} goes back in when JARVIS next starts.
                 </div>
               </div>
-              <span className={`status-chip status-chip--${backup.verified && backup.exists ? 'completed' : 'failed'}`}>
-                {!backup.exists ? 'missing' : backup.verified ? '✓ checked' : 'failed check'}
-              </span>
+              <button className="btn btn--small" onClick={() => void cancelRestore()}>Call it off</button>
+            </div>
+          )}
+
+          {listed.map((backup) => (
+            <div key={backup.id}>
+              <div className="control">
+                <div>
+                  <div className="control__label">{when(backup.ts)}</div>
+                  <div className="control__help reliability__folder">
+                    {fileName(backup.path)} · {size(backup.size)}{backup.note ? ` · ${backup.note}` : ''}
+                  </div>
+                </div>
+                <span className={`status-chip status-chip--${backup.verified && backup.exists ? 'completed' : 'failed'}`}>
+                  {!backup.exists ? 'missing' : backup.verified ? '✓ checked' : 'failed check'}
+                </span>
+                {backup.verified && backup.exists && asking !== backup.id && (
+                  <button className="btn btn--small" disabled={restoring || !!status.restore_waiting}
+                          onClick={() => setAsking(backup.id)}>
+                    Restore…
+                  </button>
+                )}
+              </div>
+              {asking === backup.id && (
+                <div className="control control--stack">
+                  <div className="control__help control__help--bad">
+                    Put everything JARVIS keeps (memory, chats, notes, settings, automations) back as it was
+                    on {when(backup.ts)}? Anything since is replaced. A checked copy of how things are now is
+                    made first, so you can undo this. JARVIS restarts to do it.
+                  </div>
+                  <div className="row">
+                    <button className="btn" disabled={restoring} onClick={() => void restore(backup)}>
+                      {restoring ? 'Making a copy of now…' : 'Yes, restore'}
+                    </button>
+                    <button className="btn btn--small" disabled={restoring} onClick={() => setAsking('')}>
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           ))}
           {status.backups.length > 4 && (

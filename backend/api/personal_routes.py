@@ -10,7 +10,7 @@ Errors are translated once, here, so every endpoint reports a missing record as
 from __future__ import annotations
 
 import logging
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query
 

@@ -106,7 +106,7 @@ def rule_money(tool: str, arguments: Dict[str, Any]) -> Verdict:
 OUTGOING = frozenset({"send_email", "send_mail_reply", "redraft_mail_reply", "discord_send_project",
                       "change_with_api", "browser_type", "app_type", "app_copy_between", "use_app",
                       "send_file_to_device", "continue_on_phone", "post_update", "publish", "share",
-                      "pc_type", "pc_clipboard", "do_on_pc"})
+                      "pc_type", "pc_clipboard", "do_on_pc", "automation_webhook"})
 _WRITES = frozenset({"write_file", "save_skill", "remember", "capture", "make_checklist", "add_to_checklist",
                      "edit_yourself", "propose_code_change"})
 
@@ -232,6 +232,43 @@ def rule_devices(tool: str, request: Optional[Dict[str, Any]]) -> Verdict:
                    else "control the PC") + ". Authorize it at the PC: say “authorize my phone” there")
 
 
+_ADDRESS_KEYS = ("url", "urls", "link", "links", "href", "address", "site", "domain", "host", "endpoint",
+                 "webhook", "page", "to_url")
+# A link written in a message, note or email isn't JARVIS contacting the site.
+_TEXT_KEYS = ("text", "body", "content", "message", "note", "notes", "title", "summary", "description", "what",
+              "reply", "draft", "caption", "subject")
+
+
+def _addresses(arguments: Dict[str, Any], depth: int = 0) -> List[str]:
+    """Web addresses an action is handed: under address-like keys, or values that are links."""
+    found: List[str] = []
+    if depth > 3 or not isinstance(arguments, dict):
+        return found
+    for key, value in arguments.items():
+        values = value if isinstance(value, (list, tuple)) else [value]
+        for item in values:
+            if isinstance(item, dict):
+                found.extend(_addresses(item, depth + 1))
+            elif isinstance(item, str):
+                name = str(key).lower()
+                if name in _ADDRESS_KEYS or (name not in _TEXT_KEYS
+                                             and item.strip().lower().startswith(("http://", "https://"))):
+                    found.append(item.strip())
+    return found
+
+
+def rule_sites(tool: str, arguments: Dict[str, Any]) -> Verdict:
+    """A site the owner blocked is never contacted, by any tool (network access permissions)."""
+    from ..services.web_safety import blocked_by_owner, site_of
+
+    for address in _addresses(arguments):
+        site = blocked_by_owner(site_of(address))
+        if site:
+            return Verdict(BLOCK, "sites", f"you've blocked JARVIS from contacting {site}. "
+                                           f"Say “unblock {site}” to allow it again")
+    return Verdict()
+
+
 def check(tool: str, arguments: Dict[str, Any], permission: str = "", risk: str = "low", locked: bool = False,
           request: Optional[Dict[str, Any]] = None) -> Verdict:
     """Every fixed rule, the strictest verdict winning."""
@@ -244,4 +281,5 @@ def check(tool: str, arguments: Dict[str, Any], permission: str = "", risk: str 
         rule_tainted(request, tool, permission, risk),
         rule_paths(tool, arguments),
         rule_commands(tool, arguments),
+        rule_sites(tool, arguments),
     ])

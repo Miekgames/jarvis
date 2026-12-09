@@ -19,7 +19,7 @@ import time
 from typing import Any, Dict, List, Optional, Tuple
 
 from ..core.events import bus
-from ..core.util import humanize_duration, new_id, now_iso, parse_iso, since, truncate, utcnow
+from ..core.util import humanize_duration, new_id, now_iso
 from .awareness import _LAUNCHERS, categorise
 
 logger = logging.getLogger("jarvis.gaming")

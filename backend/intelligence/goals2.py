@@ -20,11 +20,11 @@ Two rules the planner holds to:
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timedelta
+from datetime import timedelta
 from typing import Any, Dict, List, Optional
 
 from ..core.events import bus
-from ..core.util import ahead, humanize_duration, iso, new_id, now_iso, parse_iso, truncate, utcnow
+from ..core.util import humanize_duration, iso, new_id, now_iso, parse_iso, truncate, utcnow
 from ..db.database import dumps, loads
 
 logger = logging.getLogger("jarvis.goals2")

@@ -62,6 +62,10 @@ def build_registry(services: Dict[str, Any]) -> ToolRegistry:
         voice_tools,
         research_extra_tools,
         search_tools,
+        privacy_tools,
+        file_check_tools,
+        site_tools,
+        custom_page_tools,
     )
 
     registry = ToolRegistry(ToolContext(**services))
@@ -74,6 +78,7 @@ def build_registry(services: Dict[str, Any]) -> ToolRegistry:
                    browser_data_tools, personal_assistant_tools,
                    system_extra_tools, loop_tools, mail_assistant_tools, photo_tools, brain_tools, workout_tools,
                    lesson_tools, specialist_tools, memory_tools, directions_tools, computer_tools, dev_tools, device_tools,
-                   twin_tools, reliability_tools, voice_tools, research_extra_tools, search_tools):
+                   twin_tools, reliability_tools, voice_tools, research_extra_tools, search_tools,
+                   privacy_tools, file_check_tools, site_tools, custom_page_tools):
         module.register(registry)
     return registry

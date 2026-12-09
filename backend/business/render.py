@@ -24,7 +24,7 @@ to be smooth and organic, and interpolating a coarse grid gives exactly that.
 """
 from __future__ import annotations
 
-from typing import List, Optional, Sequence, Tuple
+from typing import Optional, Sequence, Tuple
 
 import numpy as np
 from PIL import Image

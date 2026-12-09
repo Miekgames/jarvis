@@ -4,7 +4,6 @@ Chrome browser" with nothing opened, a checklist "named Workout", and no way
 to talk over JARVIS on a call."""
 from __future__ import annotations
 
-import asyncio
 from types import SimpleNamespace
 
 from backend.ai.orchestrator import claims_action

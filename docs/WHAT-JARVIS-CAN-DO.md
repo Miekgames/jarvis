@@ -11,17 +11,19 @@ Say **“help”** in the app for this list, or **“help <area>”** (“help e
 - **Voice and listening**: pause the wake word (“stop listening for an hour”), it waits by itself during calls and games, you can talk over a reply to stop it, it learns the names of your projects and lists so it spells them right, and it can measure which speech model hears you best.
 - **Research**: check a claim against real sources (each one judged with its own words), work out answers from spreadsheets exactly, search the research you've already done, and save a report as a file.
 - **Notifications that learn**: kinds of notification you always dismiss unread come in quieter; ones you always read come in at normal. It never touches critical ones, reminders, timers, security or calendar, the Notifications screen says what it changed and why, and “Stop that” or “turn off notification learning” undoes it.
-- **Security Guardian**: every action is checked against fixed rules plus an AI reviewer that can only make things stricter; “lock down” stops everything at once. Personal text is encrypted on disk, and every part of the app needs your sign-in.
+- **Security Guardian**: every action is checked against fixed rules plus an AI reviewer that can only make things stricter; “lock down” stops everything at once. Personal text is encrypted on disk (chats, memory, notes, the activity log, what you research and the commands it learns from), and every part of the app needs your sign-in.
+- **Security check-up and your data**: “run a security check” looks at encryption, sealed keys, keys left in chats, who can get in, devices, backups and Windows' antivirus, with buttons for the fixes (each asks first); “permission report” shows who may do what and every change; and you choose how long JARVIS keeps its own records (tidying is off until you turn it on, and it shows what would go first).
+- **Is this file safe?**: “is my last download safe?” or “check setup.exe”: Windows Defender scans it and JARVIS looks for a program dressed as a document, a fake source site, a missing signature and macros, without opening it. New downloads that could run something are checked as they land.
 - **Remote control of your real PC**: from your phone over Tailscale: a banner shows while it works, Ctrl+Alt+End or moving the mouse stops it, and it never types passwords.
 - **A smarter brain**: it learns from your corrections at once, hands maths, science, coding and health questions to specialist local models when they're installed, and tells you when something came from memory rather than a lookup.
 - **Memory you can trust**: facts are confirmed or marked as assumptions, old facts are kept as history when they change, temporary facts expire, and there's a timeline of your life events.
 - **Your computer, by voice**: terminal commands (look-only ones run straight away, the rest ask), sound output, Bluetooth, displays, night light, printers, updates and troubleshooting.
 - **Agent teams**: six specialist agents plus the Guardian, each with only the tools its job needs, working together on bigger jobs and reporting honestly what was and wasn't done.
 - **Building and shipping**: snapshots before every change, automatic fix-and-retest, publishing a site to GitHub Pages, making a project an installable web app or an .exe, and an iPhone app build.
-- **Every device**: per-device permissions (power, deleting, terminal and self-editing are off away from the PC), a Devices screen, notifications in step on every screen, and only one screen speaks at a time.
+- **Every device**: per-device permissions (power, deleting, terminal and self-editing are off away from the PC), for a while too (“let my phone delete files for an hour”: it goes back by itself), a Devices screen, notifications in step on every screen, and only one screen speaks at a time.
 - **Automations**: if / ask-me-first / wait steps, schedules, a Stop button for running ones, a history of each run, templates, and export / import.
 - **You**: a page of what JARVIS has learned about how you work, each with its evidence; correct or delete any of it, and it asks once before turning one into an automation.
-- **Reliability**: a checked daily backup, a daily database check, and alerts for low disk space, crashes or a part that stopped.
+- **Reliability**: a checked daily backup, putting one back (“restore yesterday's backup”: it asks first, keeps a copy of how things are now so “undo the restore” works, and restarts by itself), a daily database check, and alerts for low disk space, crashes or a part that stopped.
 - **Command Center**: every part of JARVIS on one page with a live tile each (Ctrl+Shift+J).
 
 ## Everything, area by area
@@ -189,6 +191,17 @@ Grocery lists, workouts, anything to tick off.
 - “clear the checked items from my grocery list” — removes what you got
 - “delete my packing list” — deletes a whole list (asks first)
 
+### Your pages
+
+Small pages JARVIS designs for you: counters, numbers, checklists, logs and notes.
+
+- “make me a page to track my water and sleep” — JARVIS designs it and it appears in Your pages
+- “build me a reading tracker” — the same, from a few words
+- “list my pages” — opens Your pages
+- “what's on my water page?” — reads one out and opens it
+- “add 2 to water” — adds to a counter or number on one of your pages
+- “delete my water page” — deletes a page and what was entered on it (asks first)
+
 ### Countdowns
 
 Countdowns on the main screen, how long until anything.
@@ -274,10 +287,13 @@ Every part of JARVIS on one page, a live tile each; Ctrl+Shift+J opens it.
 
 ### Backups and problems
 
-A checked copy of JARVIS's data every day on another drive, and a message to you when something's wrong that restarting can't fix.
+A checked copy of JARVIS's data every day on another drive, putting one back, and a message to you when something's wrong that restarting can't fix.
 
 - “when was the last backup?” — when, where they are kept, whether each copy checked out, any problems
 - “back up JARVIS now” — copies its data to the backup folder on the other drive and checks the copy
+- “restore yesterday's backup” — asks first; keeps a checked copy of now, then restarts to put it back
+- “undo the restore” — puts back the copy made just before the last restore
+- “put my settings files back from yesterday's backup” — at the PC: .env, sealed keys and mail accounts, kept sealed with every backup; asks first
 - “open System” — backups, the daily database check, drive space and open problems, under Reliability
 
 ### Work while you're away
@@ -426,6 +442,7 @@ What each device may do, send files to your phone, smart home.
 
 - “what can my phone do?” — each device's switches, and which device you're asking from
 - “stop my phone from deleting files” — tighten a device from anywhere; allowing more only at the PC
+- “let my phone delete files for an hour” — a change for a while: it goes back by itself, and you are told
 - “disconnect my tablet” — it has to pair again to get back in
 - “open Devices” — pair a phone, rename, and every switch
 - “send this file to my phone” — to your devices
@@ -440,6 +457,26 @@ Watches every action JARVIS takes; lock it down any time.
 - “security status” — what the Guardian blocked or asked about, and why
 - “turn off the guardian ai” — rules only; asks first
 - “open Security” — the Security Center: what was blocked, Lock down, and Revoke for each device
+
+### Security check-up and your data
+
+How safe JARVIS is set up, who may do what, and how long it keeps things.
+
+- “run a security check” — encryption, sealed keys, who can get in, devices, backups, antivirus and more
+- “permission report” — what each device and agent may do, what is connected, and every change
+- “save the permission report” — a copy in Documents\JARVIS Reports
+- “what data do you keep” — each kind of record, how many, and for how long
+- “keep the activity log for 30 days” — a limit for one kind; the audit log keeps 90 days at least
+- “turn on tidying” — old records removed daily after the backup; shows what goes and asks first
+- “remove the keys from my chats” — keys and tokens pasted into past chats, replaced with a note
+- “seal the keys in .env” — at the PC: plain-text keys moved into encrypted storage
+- “sign out everywhere” — every browser signed in with the password; paired phones are separate
+- “is my last download safe” — Defender scan, a program dressed as a document, a fake source site, signature and macros; nothing is opened
+- “check setup.exe” — the same for one file, in Downloads or on the Desktop
+- “what downloads did you check” — new downloads that could run something are checked as they land
+- “stop checking my downloads” — asks first; “check my downloads again” turns it back on
+- “block example.com” — JARVIS never contacts it: not read, not opened, not handed to any tool
+- “which sites have I blocked” — the list; “unblock example.com” asks first
 
 ### Remote control of your PC
 

@@ -496,7 +496,8 @@ def test_help_lists_them():
     from backend.services import help as help_module
 
     section = next(s for s in help_module.SECTIONS if s.key == "backups")
-    assert {line.tool for line in section.lines} == {"backups", "backup_jarvis", "open_panel"}
+    assert {line.tool for line in section.lines} == {"backups", "backup_jarvis", "restore_backup",
+                                                     "restore_settings_files", "open_panel"}
 
 
 async def test_saying_back_up_jarvis_runs_the_backup_not_a_code_snapshot():

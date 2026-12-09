@@ -25,7 +25,6 @@ import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from ...core.permissions import Risk
 from ...integrations.own_browser import DETAIL_NAMES, address_of, page_summary, plan_fill, search_url
 from ...services import site_check
 from ...systemmon.uia import risky_target

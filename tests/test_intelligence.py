@@ -7,7 +7,7 @@ from datetime import timedelta
 
 import pytest
 
-from backend.core.util import ahead, iso, now_iso, since, utcnow
+from backend.core.util import iso, since, utcnow
 from backend.intelligence.awareness import categorise
 from backend.intelligence.goals import _parse_steps
 from backend.intelligence.patterns import PatternLearner, normalise

@@ -11,7 +11,7 @@ import asyncio
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
@@ -159,6 +159,16 @@ async def devices(user: Dict[str, Any] = Depends(current_user)):
         return {**ready, "devices": []}
     found = [d.as_dict() for d in await service.devices()]
     return {**ready, "devices": found}
+
+
+class SendRequest(BaseModel):
+    """Which pack's phone wallpapers to send, to which device, and how many (1-12).
+
+    This model was missing, so FastAPI took `payload` for a query parameter and every send
+    from the Workshop panel came back 422 (found 2026-12-09)."""
+    pack: str
+    device: str
+    count: int = 3
 
 
 @router.post("/business/send-wallpapers", tags=["business"])

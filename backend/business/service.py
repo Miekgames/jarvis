@@ -16,7 +16,6 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
@@ -187,20 +186,6 @@ class BusinessService:
         fields["styles"] = tuple(fields.get("styles", ()))
         fields["resolutions"] = tuple(fields.get("resolutions", ()))
         return PackPlan(**fields)
-
-    def _built_from_disk(self, slug: str, plan: PackPlan) -> BuiltPack:
-        product = self.find(slug)
-        directory = Path(product["directory"])
-        images = sorted((directory / "wallpapers").rglob("*.png"))
-        archive = directory / f"{directory.name}.zip"
-        preview = directory / "preview.png"
-        return BuiltPack(
-            plan=plan, directory=directory, images=images,
-            preview=preview if preview.exists() else None,
-            archive=archive if archive.exists() else None,
-            manifest=directory / "manifest.json",
-            bytes_written=sum(p.stat().st_size for p in images),
-        )
 
     async def _record(self, message: str) -> None:
         if self.activity is not None:

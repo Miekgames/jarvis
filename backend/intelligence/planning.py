@@ -14,11 +14,9 @@ from __future__ import annotations
 
 import logging
 from datetime import datetime, timedelta
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Tuple
 
-from ..core.util import (
-    ahead, humanize_duration, iso, new_id, now_iso, parse_iso, since, truncate, utcnow,
-)
+from ..core.util import ahead, humanize_duration, iso, now_iso, parse_iso, since, truncate, utcnow
 
 logger = logging.getLogger("jarvis.planning")
 
@@ -131,8 +129,6 @@ class PlanningService:
     # ==================================================================
     async def next_action(self) -> Dict[str, Any]:
         """A single concrete recommendation, with the reasoning shown."""
-        local_now = utcnow().astimezone()
-
         # 1. Anything imminent beats everything else.
         upcoming = await self.calendar.upcoming(limit=1, hours=3)
         if upcoming:

@@ -332,6 +332,22 @@ def register(registry: ToolRegistry) -> None:
         if item.get("danger") not in SAFE_DANGER:
             return fail(f"Your browser flagged “{item['name']}” as unsafe, so I won't open it.")
         runnable = Path(item["path"]).suffix.lower() in RUNNABLE
+        caution = ""
+        if not (show or runnable):
+            # Checked before it's opened (2.0 security): Defender, a program dressed as a document,
+            # a fake source site, macros. A danger verdict means it isn't opened.
+            from ...services import file_check
+
+            try:
+                size = Path(item["path"]).stat().st_size
+                checked = await asyncio.get_event_loop().run_in_executor(
+                    None, lambda: file_check.check(item["path"], scan=size < 300 * 1024 * 1024))
+            except Exception:
+                checked = None
+            if checked is not None and checked["verdict"] == "danger":
+                return fail(file_check.said(checked) + " So I haven't opened it.")
+            if checked is not None and checked["verdict"] == "caution":
+                caution = " " + file_check.said(checked)
         try:
             await asyncio.get_event_loop().run_in_executor(None, _open_file, item["path"], show or runnable)
         except OSError as exc:
@@ -346,7 +362,8 @@ def register(registry: ToolRegistry) -> None:
             return ok(item, f"“{item['name']}” is a program or script, so I don't run it: I've shown it in its folder. "
                             "Run it yourself if you trust where it came from"
                             + (f" ({_host(item['url'])})." if item.get("url") else "."))
-        return ok(item, f"{'Showed' if show else 'Opened'} “{item['name']}”" + (" in its folder." if show else "."))
+        return ok(item, f"{'Showed' if show else 'Opened'} “{item['name']}”" + (" in its folder." if show else ".")
+                  + caution)
 
     # -- is this site safe? -------------------------------------------------------
     @registry.add(

@@ -24,7 +24,7 @@ import json
 import logging
 import os
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 from ..core import secrets
 from .providers.anthropic_provider import DEFAULT_MODEL as ANTHROPIC_DEFAULT

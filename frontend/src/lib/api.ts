@@ -105,12 +105,13 @@ export async function streamChat(
   conversationId: string | null,
   onEvent: (event: ChatEvent) => void,
   signal?: AbortSignal,
+  source = 'text',
 ): Promise<void> {
   const response = await fetch(`${BASE}/ai/chat`, {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ message, conversation_id: conversationId, stream: true }),
+    body: JSON.stringify({ message, conversation_id: conversationId, stream: true, source }),
     signal,
   });
 

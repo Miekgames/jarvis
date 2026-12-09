@@ -230,3 +230,13 @@ def test_a_proxied_request_is_not_at_the_pc():
     assert not at_the_pc(SimpleNamespace(client=SimpleNamespace(host="127.0.0.1"),
                                          headers={"x-forwarded-for": "100.64.0.10"}))
     assert not at_the_pc(SimpleNamespace(client=SimpleNamespace(host="100.64.0.10"), headers={}))
+
+
+@pytest.mark.asyncio
+async def test_a_stopped_agent_is_kept_and_told(guarded):
+    guardian = _guardian(guarded)
+    await guardian.flag("The Research agent was stopped: it kept trying things.", tool="delete_file, send_email",
+                        detail={"run_id": "run_1"})
+    events = await guardian.events()
+    assert events[0]["kind"] == "suspect" and events[0]["tool"] == "delete_file, send_email"
+    assert guardian.notifications.sent

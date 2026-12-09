@@ -14,12 +14,12 @@ from __future__ import annotations
 
 import logging
 import re
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
 from ..core.events import bus
-from ..core.util import iso, new_id, now_iso, parse_iso, truncate, utcnow
+from ..core.util import new_id, now_iso, parse_iso, truncate
 from ..db.database import dumps, loads
 
 logger = logging.getLogger("jarvis.research")

@@ -3,14 +3,14 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from ..container import container
-from ..core.util import new_id, now_iso
+from ..core.util import now_iso
 from .deps import current_user
 
 router = APIRouter()
@@ -100,6 +100,7 @@ async def permissions(user: Dict[str, Any] = Depends(current_user)):
 
 class PermissionUpdate(BaseModel):
     enabled: bool
+    minutes: Optional[int] = None          # a change for a while: it goes back by itself
 
 
 @router.put("/permissions/{key}", tags=["security"])
@@ -107,9 +108,11 @@ async def set_permission(
     key: str, payload: PermissionUpdate, user: Dict[str, Any] = Depends(current_user)
 ):
     try:
-        return await container.get("permissions").set(key, payload.enabled)
+        return await container.get("permissions").set(key, payload.enabled, minutes=payload.minutes)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
 
 
 @router.put("/permissions", tags=["security"])
@@ -296,13 +299,21 @@ async def deletable(user: Dict[str, Any] = Depends(current_user)):
 
 
 @router.delete("/data/{category}", tags=["data"])
-async def delete_data(category: str, user: Dict[str, Any] = Depends(current_user)):
+async def delete_data(category: str, request: Request, user: Dict[str, Any] = Depends(current_user)):
     statements = DELETABLE.get(category)
     if statements is None:
         raise HTTPException(
             status_code=400,
             detail=f"Unknown category. Deletable: {', '.join(sorted(DELETABLE))}.",
         )
+    # Erasing records is deleting: from a device only with its "delete files" switch on, and the
+    # audit log -- the record of what happened, including this -- only at the PC itself.
+    from .device_guard import device_may
+    from .security_routes import at_the_pc
+
+    if category == "audit" and not at_the_pc(request):
+        raise HTTPException(403, "The audit log can only be erased at the PC itself.")
+    await device_may("delete").dependency()
     db = container.get("db")
     removed = 0
     for statement in statements:

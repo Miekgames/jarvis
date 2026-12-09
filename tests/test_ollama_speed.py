@@ -12,7 +12,6 @@ conversation put the next reply on the wrong side of that.
 """
 from __future__ import annotations
 
-import pytest
 
 from backend.ai.providers.ollama_provider import (DEFAULT_KEEP_ALIVE,
                                                   OllamaProvider, _keep_alive)

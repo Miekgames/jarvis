@@ -13,7 +13,6 @@ screen, JARVIS's own browser and driving app windows were already here.
 """
 from __future__ import annotations
 
-import os
 import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional

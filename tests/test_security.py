@@ -5,7 +5,7 @@ import asyncio
 
 import pytest
 
-from backend.core.permissions import PermissionDenied, Risk
+from backend.core.permissions import Risk
 from backend.core.security import AuthError, hash_password, is_loopback, verify_password
 
 

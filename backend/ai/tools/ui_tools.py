@@ -41,6 +41,7 @@ PANELS: Dict[str, Tuple[str, List[str]]] = {
     "devices": ("Devices", ["devices", "my devices", "paired devices", "device permissions", "device switches"]),
     "apps": ("Your apps", ["my apps", "your apps", "apps i built", "my projects", "projects", "snapshots"]),
     "checklists": ("Checklists", ["checklist", "my checklists", "lists", "my lists"]),
+    "mypages": ("Your pages", ["pages", "my pages", "trackers", "my trackers", "custom pages"]),
     "brain": ("Second brain", ["brain", "my brain", "second brain", "my notes", "notes", "my plate", "to-dos", "todos", "journal"]),
     "assist": ("Assistant", ["assistant", "api hub", "apis", "my apis", "chrome extension", "edge extension", "browser extension",
                              "extension", "form details", "my details for forms", "screen watching", "self-check", "self check"]),

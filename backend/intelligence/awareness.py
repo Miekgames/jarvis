@@ -19,9 +19,9 @@ import time
 from collections import defaultdict
 from typing import Any, Dict, List, Optional, Tuple
 
-from ..core.proc import run as _run, popen as _popen
+from ..core.proc import run as _run
 from ..core.events import bus
-from ..core.util import iso, new_id, now_iso, parse_iso, since, truncate, utcnow
+from ..core.util import new_id, now_iso, since, truncate
 
 logger = logging.getLogger("jarvis.awareness")
 
@@ -101,7 +101,6 @@ def foreground_window() -> Optional[Dict[str, Any]]:
             return None
 
     if platform.system() == "Darwin":
-        import subprocess
 
 
         try:

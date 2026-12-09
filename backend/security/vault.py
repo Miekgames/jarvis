@@ -29,6 +29,8 @@ recognise, stay readable and are encrypted by the sweep at the next start.
 from __future__ import annotations
 
 import base64
+import hashlib
+import hmac
 import logging
 import os
 import re
@@ -50,6 +52,20 @@ PROTECTED: Dict[str, Tuple[str, ...]] = {
     "lessons": ("said", "meant"),
     "timeline": ("title", "detail"),
     "twin_items": ("text", "evidence", "data", "owner_text"),
+    # 2.0 follow-up: the last plain copies of what the owner says and looks into.
+    "activity_log": ("message", "meta"),
+    "command_patterns": ("example",),
+    "research_projects": ("question", "summary", "report", "conflicts", "queries"),
+    "research_sources": ("title", "excerpt"),
+    "research_watches": ("topic", "last_report"),
+    # Your pages (section 17): their names, designs and what's entered.
+    "custom_pages": ("title", "spec", "data"),
+}
+# Columns looked up by exact value (and kept unique) can't take a random nonce: they hold a
+# keyed fingerprint instead -- the same words always give the same one, and it can't be read back.
+FINGERPRINT = "fp1:"
+FINGERPRINTED: Dict[str, Tuple[str, ...]] = {
+    "command_patterns": ("normalised",),
 }
 UNREADABLE = "[encrypted with a key this Windows account doesn't have]"
 
@@ -61,6 +77,13 @@ class Vault:
         if len(key) != 32:
             raise ValueError("the data key must be 32 bytes")
         self._aead = AESGCM(key)
+        self._fingerprint_key = hmac.new(key, b"jarvis fingerprint v1", hashlib.sha256).digest()
+
+    def fingerprint(self, value: Any) -> Any:
+        if not isinstance(value, str) or not value or value.startswith(FINGERPRINT):
+            return value
+        digest = hmac.new(self._fingerprint_key, value.encode("utf-8"), hashlib.sha256).hexdigest()
+        return FINGERPRINT + digest[:40]
 
     def encrypt(self, value: Any) -> Any:
         if not isinstance(value, str) or not value or value.startswith(PREFIX):
@@ -100,6 +123,12 @@ def reveal(value: Any) -> Any:
 
 def protect(value: Any) -> Any:
     return _active.encrypt(value) if _active is not None else value
+
+
+def fingerprint(value: Any) -> Any:
+    """What an exact-match column holds for these words: a keyed fingerprint, or the words
+    themselves when there is no key (DPAPI unavailable)."""
+    return _active.fingerprint(value) if _active is not None else value
 
 
 # -- which parameters of a statement go into protected columns -------------------------------------
@@ -235,15 +264,42 @@ async def sweep(db) -> Dict[str, int]:
             raw = await db.fetch_all_raw(f"SELECT rowid AS _rid, {', '.join(columns)} FROM {table}")
         except Exception:
             continue                                   # a table this copy doesn't have
-        count = 0
+        # One batch per set of still-plain columns: a big log is a few statements, not one per row.
+        batches: Dict[Tuple[str, ...], List[List[Any]]] = {}
         for row in raw:
-            plain = [c for c in columns if isinstance(row.get(c), str) and row[c] and not row[c].startswith(PREFIX)]
-            if not plain:
-                continue
-            assignments = ", ".join(f"{c} = ?" for c in plain)
-            await db.execute(f"UPDATE {table} SET {assignments} WHERE rowid = ?",
-                             [row[c] for c in plain] + [row["_rid"]])
-            count += 1
+            plain = tuple(c for c in columns
+                          if isinstance(row.get(c), str) and row[c] and not row[c].startswith(PREFIX))
+            if plain:
+                batches.setdefault(plain, []).append([row[c] for c in plain] + [row["_rid"]])
+        count = 0
+        for plain, rows in batches.items():
+            sql = f"UPDATE {table} SET {', '.join(f'{c} = ?' for c in plain)} WHERE rowid = ?"
+            for start in range(0, len(rows), 500):
+                await db.execute_many(sql, rows[start:start + 500])
+            count += len(rows)
         if count:
             done[table] = count
+    for table, columns in FINGERPRINTED.items():
+        try:
+            raw = await db.fetch_all_raw(f"SELECT rowid AS _rid, {', '.join(columns)} FROM {table}")
+        except Exception:
+            continue
+        count = 0
+        for row in raw:
+            plain = [c for c in columns
+                     if isinstance(row.get(c), str) and row[c] and not row[c].startswith(FINGERPRINT)]
+            if not plain:
+                continue
+            try:
+                await db.execute(f"UPDATE {table} SET {', '.join(f'{c} = ?' for c in plain)} WHERE rowid = ?",
+                                 [_active.fingerprint(row[c]) for c in plain] + [row["_rid"]])
+            except Exception as exc:
+                if "UNIQUE" not in str(exc).upper():
+                    raise
+                # The same words are already kept under their fingerprint (written while there was
+                # no key); the newer row stays and this plain copy goes.
+                await db.execute(f"DELETE FROM {table} WHERE rowid = ?", (row["_rid"],))
+            count += 1
+        if count:
+            done[table] = done.get(table, 0) + count
     return done

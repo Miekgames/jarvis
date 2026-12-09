@@ -13,7 +13,7 @@ can see the whole plan and cancel it before work starts.
 from __future__ import annotations
 
 import logging
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 from ..core.events import bus
 from ..core.util import new_id, now_iso, truncate

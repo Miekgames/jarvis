@@ -11,7 +11,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List
 
-from ...core.util import ahead, humanize_duration, new_id, now_iso, since, truncate
+from ...core.util import humanize_duration, new_id, now_iso, since, truncate
 from ..engine import TaskContext
 
 logger = logging.getLogger("jarvis.tasks.maintenance")

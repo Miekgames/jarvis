@@ -124,7 +124,6 @@ export class ParticleField {
 
   private particleCount = 0;
   private lineVertexCount = 0;
-  private ringVertexCount = 0;
   private ringCount = 3;
 
   private options: Required<FieldOptions>;
@@ -414,7 +413,6 @@ export class ParticleField {
         index[i] = r;
       }
     }
-    this.ringVertexCount = segments * rings;
     this.ringSegments = segments;
 
     this.ringVao = gl.createVertexArray();

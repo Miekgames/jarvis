@@ -10,10 +10,10 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
 from ..core.events import Events, bus
-from ..core.util import now_iso, since, utcnow
+from ..core.util import now_iso
 
 logger = logging.getLogger("jarvis.health")
 

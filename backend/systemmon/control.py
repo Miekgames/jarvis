@@ -16,7 +16,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-from ..core.proc import run as _run, popen as _popen
+from ..core.proc import run as _run
 
 logger = logging.getLogger("jarvis.control")
 
