@@ -361,6 +361,16 @@ SECTIONS: Tuple[Section, ...] = (
         Line('open the model switcher', 'every installed model: talk or code with it, or Try it to time it; MODEL under STANDING BY switches too', 'open_panel'),
         Line('which models do you use?', 'the same, said in the chat', 'local_models'),
     )),
+    Section('sleep', 'Sleep mode and the night restart', ('sleep', 'sleep mode', 'restart', 'reboot', 'nightly',
+                                                         'always on', 'monitor', 'screen off', 'display off'),
+            "the screen off while the PC stays on, and a restart once a night that puts sleep mode back on", (
+        Line('go to sleep', "the screen goes off and the PC stays on; any key or mouse move brings it back", 'sleep_mode'),
+        Line('restart my pc every night at 12 am', "once nobody's used it for 10 minutes, with 2 minutes' warning; "
+             'if JARVIS was asleep, it goes back to sleep afterwards', 'night_restart'),
+        Line('when does my pc restart?', "the time set, and why tonight's is waiting, if it is", 'night_restart'),
+        Line('turn off the nightly restart', 'or change it on the System screen, under Night restart', 'night_restart'),
+        Line('cancel shutdown', "stops a restart during its 2 minutes' warning", 'power_control'),
+    )),
     Section('backups', 'Backups and problems', ('backup', 'backups', 'back up', 'reliability', 'crash', 'crashing',
                                                 'problems', 'disk space', 'database', 'restore', 'undo'),
             "a checked copy of JARVIS's data every day on another drive, putting one back, and a message to you "

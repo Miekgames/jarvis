@@ -34,6 +34,7 @@ import { GitHubToken } from './panels/GitHubToken';
 import { YourAppsPanel } from './panels/YourApps';
 import { YouPanel } from './panels/YouPanel';
 import { Reliability } from './panels/Reliability';
+import { NightRestart } from './panels/NightRestart';
 import { CommandCenter } from './panels/CommandCenter';
 import { SecurityCenter } from './panels/SecurityCenter';
 import { ModelsPanel } from './panels/ModelsPanel';
@@ -758,6 +759,8 @@ function SystemPanel() {
       </div>
 
       <Reliability />
+
+      <NightRestart />
 
       <div className="panel__section">
         <div className="panel__section-title">Machine</div>

@@ -8,9 +8,15 @@ should: the scheduler, task workers, reminders, calendar watching and critical
 alerts.
 
 Wake restores the previous state, replays what happened, and reports it.
+
+On Windows, sleep also turns the monitor off (the PC stays on), and the next
+key press or mouse move -- which turns the monitor back on by itself -- wakes
+JARVIS too. Sleep is remembered: after a restart (services/night_restart.py)
+JARVIS starts asleep, and the monitor goes off again.
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import Any, Dict, List, Optional
 
@@ -19,9 +25,26 @@ from ..core.util import humanize_duration, now_iso, parse_iso, utcnow
 
 logger = logging.getLogger("jarvis.presence")
 
+GRACE_SECONDS = 3.0        # after the monitor goes off, before a key counts (the one that asked for sleep)
+POLL_SECONDS = 1.0
+
+
+class WindowsScreen:
+    """The real display (systemmon/control.py) and the seconds since the last key or mouse move."""
+
+    def off(self) -> Dict[str, Any]:
+        from ..systemmon import control
+
+        return control.display_off()
+
+    def idle(self) -> float:
+        from ..intelligence.awareness import idle_seconds
+
+        return idle_seconds()
+
 
 class PresenceService:
-    def __init__(self, db, settings, settings_store, activity, orchestrator=None, metrics=None):
+    def __init__(self, db, settings, settings_store, activity, orchestrator=None, metrics=None, screen=None):
         self.db = db
         self.settings = settings
         self.settings_store = settings_store
@@ -30,6 +53,9 @@ class PresenceService:
         self.metrics = metrics
         self._slept_at: Optional[str] = None
         self._previous_interval: Optional[int] = None
+        # Turns the monitor off and reads idle time (WindowsScreen); None leaves the display alone.
+        self.screen = screen
+        self._watch: Optional[asyncio.Task] = None
 
     # ==================================================================
     async def is_sleeping(self) -> bool:
@@ -44,15 +70,13 @@ class PresenceService:
         await self.settings_store.set("sleeping", True, actor=reason)
         await self.settings_store.set("slept_at", self._slept_at, actor=reason)
 
-        # Back off sampling: still monitoring, just not 3-second granularity.
-        if self.metrics is not None:
-            self._previous_interval = self.settings.METRICS_INTERVAL_SECONDS
-            self.settings.METRICS_INTERVAL_SECONDS = max(30, self._previous_interval * 10)
-
-        if self.orchestrator is not None:
-            self.orchestrator.set_state("sleep")
+        self._quieten()
+        self.dark_soon()
 
         message = "Going to sleep. Background services stay running -- say the wake word, press the wake key, or click anywhere to bring me back."
+        if self.screen is not None:
+            message = ("Going to sleep: the screen's going off, and the PC stays on. "
+                       "Press any key or move the mouse to bring me back.")
         bus.publish(
             Events.SLEEP,
             {"reason": reason, "at": self._slept_at, "message": message if greeting else ""},
@@ -69,6 +93,9 @@ class PresenceService:
 
         slept_at = await self.settings_store.get("slept_at", self._slept_at)
         await self.settings_store.set("sleeping", False, actor=reason)
+        if self._watch is not None and self._watch is not asyncio.current_task():
+            self._watch.cancel()
+        self._watch = None
 
         if self.metrics is not None and self._previous_interval:
             self.settings.METRICS_INTERVAL_SECONDS = self._previous_interval
@@ -91,6 +118,59 @@ class PresenceService:
 
     async def toggle(self, reason: str = "user") -> Dict[str, Any]:
         return await self.wake(reason) if await self.is_sleeping() else await self.sleep(reason)
+
+    async def resume(self, after: float = 20.0) -> bool:
+        """At start-up: asleep before (a restart overnight), asleep again -- the monitor
+        goes off once Windows has settled, and a key press wakes JARVIS as usual."""
+        if not await self.is_sleeping():
+            return False
+        self._slept_at = await self.settings_store.get("slept_at", None) or now_iso()
+        self._quieten()
+        self.dark_soon(after)
+        await self.activity.record("Started up still in sleep mode: the screen goes off again.", source="presence")
+        logger.info("started asleep: display off in %.0f s", after)
+        return True
+
+    def _quieten(self) -> None:
+        # Back off sampling: still monitoring, just not 3-second granularity.
+        if self.metrics is not None and not self._previous_interval:
+            self._previous_interval = self.settings.METRICS_INTERVAL_SECONDS
+            self.settings.METRICS_INTERVAL_SECONDS = max(30, self._previous_interval * 10)
+        if self.orchestrator is not None:
+            self.orchestrator.set_state("sleep")
+
+    # ==================================================================
+    def dark_soon(self, after: float = 2.0) -> None:
+        """Turn the monitor off in a moment, then wake at the next key press or mouse move."""
+        if self.screen is None:
+            return
+        if self._watch is not None and not self._watch.done():
+            self._watch.cancel()
+        self._watch = asyncio.create_task(self._dark(after), name="sleep-display")
+
+    async def _dark(self, after: float) -> None:
+        loop = asyncio.get_running_loop()
+        try:
+            await asyncio.sleep(after)            # the click or key that asked for sleep is over
+            if not await self.is_sleeping():
+                return
+            result = await loop.run_in_executor(None, self.screen.off)
+            if not result.get("ok"):
+                logger.warning("sleep: %s", result.get("message"))
+                return
+            await asyncio.sleep(GRACE_SECONDS)
+            last = await loop.run_in_executor(None, self.screen.idle)
+            while await self.is_sleeping():
+                await asyncio.sleep(POLL_SECONDS)
+                idle = await loop.run_in_executor(None, self.screen.idle)
+                if idle + 0.5 < last:             # the idle clock went back: a key or the mouse
+                    await self.wake(reason="key")
+                    return
+                last = idle
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("sleep: watching for a key press failed")
 
     # ==================================================================
     async def _while_you_were_out(self, slept_at: Optional[str]) -> Dict[str, Any]:

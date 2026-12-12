@@ -106,7 +106,7 @@ BUILTIN_MODES: Dict[str, Dict[str, Any]] = {
         "name": "Sleep",
         "icon": "power",
         "config": {
-            "description": "Display black, rendering paused, background services running.",
+            "description": "Monitor off, rendering paused, background services running. Any key wakes it.",
             "settings": {"notifications": {"min_priority": "critical"}},
         },
     },

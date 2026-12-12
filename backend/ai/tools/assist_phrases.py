@@ -38,6 +38,7 @@ async def assist_said(message: str, context) -> Optional[Tuple[str, Dict[str, An
     from .device_tools import device_said
     from .self_tools import self_said
     from .leaving_tools import leave_said
+    from .night_tools import night_said
     from .models3d_tools import model_named_said, model_said, print_match
     from .writer_tools import document_match, document_said
     from .about_tools import about_said
@@ -101,7 +102,7 @@ async def assist_said(message: str, context) -> Optional[Tuple[str, Dict[str, An
     if calendar is not None:
         return calendar
 
-    for matcher in (about_said, leave_said, model_said, loop_said, document_said, mail_assistant_said, photo_said, brain_said, screen_said, knowledge_said, automation_said, file_check_said, site_said, page_said, self_said, browser_said, personal_said, voice_said, research_said, search_said, restore_said, privacy_said, device_said, system_said):
+    for matcher in (night_said, about_said, leave_said, model_said, loop_said, document_said, mail_assistant_said, photo_said, brain_said, screen_said, knowledge_said, automation_said, file_check_said, site_said, page_said, self_said, browser_said, personal_said, voice_said, research_said, search_said, restore_said, privacy_said, device_said, system_said):
         found = matcher(message)
         if found is not None:
             return found

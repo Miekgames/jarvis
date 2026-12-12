@@ -320,7 +320,13 @@ class Container:
         await modes.bootstrap()
         self.services["modes"] = modes
 
-        presence = PresenceService(db, self.settings, settings_store, activity, orchestrator, metrics)
+        # Sleep turns the monitor off and wakes at a key press: the real display, never under the tests.
+        import os as _os
+
+        from .services.presence import WindowsScreen
+        on_this_pc = _os.name == "nt" and "PYTEST_CURRENT_TEST" not in _os.environ
+        presence = PresenceService(db, self.settings, settings_store, activity, orchestrator, metrics,
+                                   screen=WindowsScreen() if on_this_pc else None)
         self.services["presence"] = presence
 
         # ---- monitoring ----------------------------------------------
@@ -983,6 +989,31 @@ class Container:
         from .services.announcer import Announcer
         s["announcer"] = Announcer(s, s["settings_store"], s["attention"])
         s["announcer"].start()
+        # Restarting the PC once a night, and starting asleep again if it was asleep (services/night_restart.py).
+        import os as _os
+        from datetime import datetime as _datetime
+
+        from .services.night_restart import NightRestart
+        from .systemmon import control as _control
+        on_this_pc = _os.name == "nt" and "PYTEST_CURRENT_TEST" not in _os.environ
+
+        def _booted():
+            try:
+                import psutil
+
+                return _datetime.fromtimestamp(psutil.boot_time())
+            except Exception:
+                return None
+
+        from .intelligence.awareness import idle_seconds as _idle_seconds
+        s["night_restart"] = NightRestart(
+            s["settings_store"], activity=s["activity"], audit=s.get("audit"), permissions=s.get("permissions"),
+            presence=s.get("presence"), tasks=s.get("tasks"),
+            restart=_control.restart_signed_in if on_this_pc else None, idle=_idle_seconds,
+            signs_in=_control.signs_back_in if on_this_pc else None, booted=_booted)
+        s["night_restart"].start()
+        if s.get("presence") is not None:
+            asyncio.create_task(s["presence"].resume(), name="presence-resume")
         from .integrations.assistant_mail import AssistantMail
         s["assistant_mail"] = AssistantMail(data_dir, s["db"], s["settings_store"], s.get("orchestrator"),
                                             s.get("notifications"), s["activity"], s.get("audit"))
@@ -1078,6 +1109,8 @@ class Container:
 
         if self.get("announcer") is not None:
             self.get("announcer").stop()
+        if self.get("night_restart") is not None:
+            await self.get("night_restart").stop()
         if self.get("calendar_feeds") is not None:
             await self.get("calendar_feeds").stop()
         desktop = self.get("desktop_notifications")

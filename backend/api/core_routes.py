@@ -216,6 +216,37 @@ async def toggle(payload: PresenceRequest, user: Dict[str, Any] = Depends(curren
 
 
 # ---------------------------------------------------------------------------
+# the nightly restart (services/night_restart.py)
+# ---------------------------------------------------------------------------
+class NightRestartChange(BaseModel):
+    on: Optional[bool] = None
+    at: Optional[str] = None
+
+
+@router.get("/night-restart", tags=["presence"])
+async def night_restart_status(user: Dict[str, Any] = Depends(current_user)):
+    service = container.get("night_restart")
+    if service is None:
+        raise HTTPException(503, "The nightly restart isn't running.")
+    return {**await service.status(), "line": await service.describe()}
+
+
+@router.put("/night-restart", tags=["presence"])
+async def night_restart_change(payload: NightRestartChange, user: Dict[str, Any] = Depends(current_user)):
+    service = container.get("night_restart")
+    if service is None:
+        raise HTTPException(503, "The nightly restart isn't running.")
+    permissions = container.get("permissions")
+    if payload.on and permissions is not None and not permissions.allowed("system.power"):
+        raise HTTPException(403, "Power control is off in Security, so JARVIS can't restart the PC.")
+    try:
+        await service.change(on=payload.on, at=payload.at)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    return {**await service.status(), "line": await service.describe()}
+
+
+# ---------------------------------------------------------------------------
 # websocket
 # ---------------------------------------------------------------------------
 @router.websocket("/ws")

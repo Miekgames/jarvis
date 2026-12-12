@@ -4,6 +4,11 @@ JARVIS runs on your PC and you use it in the browser (on the PC, or on your phon
 
 Say **“help”** in the app for this list, or **“help <area>”** (“help email”) for one part of it. **Ctrl+K** opens the command palette (go to any screen, search everything). **Ctrl+Shift+J** opens the Command Center.
 
+## New in 2.0.4
+
+- **Sleep mode turns the screen off**: say “go to sleep” (or press sleep) and the monitor goes off while the PC stays on. Any key or mouse move turns it back on and wakes JARVIS.
+- **Night restart**: “restart my pc every night at 12 am” (or System > Night restart) restarts the PC once a night, once nobody's used it for 10 minutes and JARVIS has no job running, with 2 minutes' warning (“cancel shutdown” stops it). If JARVIS was asleep, it goes back to sleep afterwards. For JARVIS to start again without you there, turn on Windows' “Use my sign-in info to automatically finish setting up after an update” (Settings > Accounts > Sign-in options).
+
 ## New in 2.0.3
 
 - **Get to know me**: say “get to know me” (or open You) and JARVIS asks one thing at a time: what to call you, your days, what you open first, your news, teams and people, your 3D printer and how you like your answers. Each answer does something: what you open first opens for you each day, birthdays come up in your morning brief, and answers fit what you're into. Your answers stay encrypted on your PC, and the You page shows each one and deletes it.
@@ -382,6 +387,16 @@ Every part of JARVIS on one page, a live tile each; Ctrl+Shift+J opens it.
 - “open models” — what's loaded on the graphics card and which model does what, with a picker for each
 - “open the model switcher” — every installed model: talk or code with it, or Try it to time it; MODEL under STANDING BY switches too
 - “which models do you use?” — the same, said in the chat
+
+### Sleep mode and the night restart
+
+The screen off while the PC stays on, and a restart once a night that puts sleep mode back on.
+
+- “go to sleep” — the screen goes off and the PC stays on; any key or mouse move brings it back
+- “restart my pc every night at 12 am” — once nobody's used it for 10 minutes, with 2 minutes' warning; if JARVIS was asleep, it goes back to sleep afterwards
+- “when does my pc restart?” — the time set, and why tonight's is waiting, if it is
+- “turn off the nightly restart” — or change it on the System screen, under Night restart
+- “cancel shutdown” — stops a restart during its 2 minutes' warning
 
 ### Backups and problems
 

@@ -502,8 +502,8 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "sleep_mode",
-        "Put JARVIS to sleep (display goes black, rendering stops, background services keep running) "
-        "or wake it up again.",
+        "Put JARVIS to sleep (the monitor turns off and the PC stays on; any key or mouse move wakes it; "
+        "background services keep running) or wake it up again.",
         {"type": "object", "properties": {
             "action": {"type": "string", "enum": ["sleep", "wake", "status"]}
         }, "required": ["action"]},

@@ -317,6 +317,77 @@ def power(action: str, delay_seconds: int = 30) -> Dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
+# the display, and restarting overnight
+# ---------------------------------------------------------------------------
+
+def display_off() -> Dict[str, Any]:
+    """Turn the monitors off; the PC keeps running. Windows turns them back on
+    by itself at the next key press or mouse move."""
+    if not IS_WINDOWS:
+        return _NO_WINDOWS
+    try:
+        import ctypes
+
+        HWND_BROADCAST, WM_SYSCOMMAND, SC_MONITORPOWER, OFF = 0xFFFF, 0x0112, 0xF170, 2
+        # Posted, not sent: a window that has hung can't keep JARVIS waiting.
+        if not ctypes.windll.user32.PostMessageW(HWND_BROADCAST, WM_SYSCOMMAND, SC_MONITORPOWER, OFF):
+            return {"ok": False, "message": "Windows didn't take the request to turn the display off."}
+        return {"ok": True, "message": "Display off."}
+    except Exception as exc:
+        return {"ok": False, "message": f"Turning the display off failed: {exc}"}
+
+
+def restart_signed_in(delay_seconds: int = 120, note: str = "") -> Dict[str, Any]:
+    """Restart with `shutdown /g`: when Windows' "Use my sign-in info to automatically
+    finish setting up after an update" is on, it signs the owner back in (locked)
+    afterwards, so JARVIS starts again from the Startup folder with nobody at the PC.
+    `shutdown /a` ("cancel shutdown") stops it during the delay."""
+    if not IS_WINDOWS:
+        return _NO_WINDOWS
+    delay_seconds = max(0, int(delay_seconds))
+    command = ["shutdown", "/g", "/t", str(delay_seconds)]
+    if note:
+        command += ["/c", note[:500]]
+    try:
+        result = _run(command, capture_output=True, text=True)
+    except Exception as exc:
+        return {"ok": False, "message": f"The restart couldn't be set: {exc}"}
+    if result.returncode != 0:
+        said = " ".join(((result.stderr or "") + " " + (result.stdout or "")).split())[:200]
+        return {"ok": False, "message": f"Windows refused the restart: {said or result.returncode}"}
+    return {"ok": True, "message": f"Restarting in {delay_seconds} seconds.", "cancellable_for": delay_seconds}
+
+
+def signs_back_in() -> Optional[bool]:
+    """Whether Windows signs this user back in after a restart (True / False), or None
+    when it can't tell: the setting has never been changed on this PC."""
+    if not IS_WINDOWS:
+        return None
+    try:
+        import winreg
+
+        try:
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE,
+                                r"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System") as key:
+                if int(winreg.QueryValueEx(key, "DisableAutomaticRestartSignOn")[0]) == 1:
+                    return False
+        except OSError:
+            pass
+        result = _run(["whoami", "/user", "/fo", "csv", "/nh"], capture_output=True, text=True)
+        sid = (result.stdout or "").strip().split(",")[-1].strip().strip('"')
+        if not sid.startswith("S-"):
+            return None
+        try:
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE,
+                                rf"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon\UserARSO\{sid}") as key:
+                return int(winreg.QueryValueEx(key, "OptOut")[0]) == 0
+        except OSError:
+            return None
+    except Exception:
+        return None
+
+
+# ---------------------------------------------------------------------------
 # screenshot
 # ---------------------------------------------------------------------------
 
