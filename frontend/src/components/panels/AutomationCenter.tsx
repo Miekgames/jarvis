@@ -48,6 +48,7 @@ const EVENTS: { value: string; label: string; app?: boolean }[] = [
   { value: 'app.closed', label: 'An app closes', app: true },
   { value: 'awareness.idle', label: 'I step away' },
   { value: 'awareness.active', label: 'I come back' },
+  { value: 'awareness.first_today', label: 'I first use the PC each day' },
   { value: 'gaming.started', label: 'I start a game' },
   { value: 'gaming.ended', label: 'I stop playing' },
   { value: 'network.offline', label: 'The internet drops' },

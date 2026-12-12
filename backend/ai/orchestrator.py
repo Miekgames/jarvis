@@ -50,6 +50,22 @@ async def _quietly(awaitable) -> None:
 logger = logging.getLogger("jarvis.ai")
 
 MAX_TOOL_ITERATIONS = 12
+
+# "Tell me more" (2.0.3): the short answer was spoken, or read at a glance; pressed, the
+# same conversation gets the long version -- written for reading, never spoken.
+MORE_SOURCE = "more"
+MORE_MESSAGE = "Tell me more about that, in depth."
+MORE_CONTEXT = (
+    'The owner pressed "Tell me more" on your last reply. Give the in-depth version now: the full '
+    "explanation, with the details, reasons, examples, numbers and caveats the short answer left out. "
+    "Several paragraphs, with headings or a list where they help. It is read on screen, not spoken, so "
+    "markdown is fine. Don't repeat the short answer word for word, don't open with \"Sure\" or "
+    "\"Certainly\", and don't end by offering more.")
+# Said out loud, the reply is spoken: the gist, short. "Tell me more" under it has the rest.
+SPOKEN_SOURCES = ("voice", "wake_word")
+SPOKEN_SHORT = ("This was said out loud and your reply will be spoken. Give the gist in one or two short "
+                "sentences, with no lists or markdown. The owner can press \"Tell me more\" for the full "
+                "answer, so don't offer it.")
 # Spoken questions and calls keep the quick main model (a thinking model can take a
 # minute); JARVIS's own jobs and hand-offs never go to a specialist.
 _NO_SPECIALIST_SOURCES = frozenset({"voice", "hotword", "discord-call", "automation", "loop", "handoff"})
@@ -225,8 +241,12 @@ def research_topic_in(message: str) -> Optional[str]:
 
 
 
+# A file JARVIS made, downloaded from JARVIS itself (documents/writer.py).
+_OWN_FILE = re.compile(r"/api/documents/made/[\w-]{1,60}/file")
+
+
 def safe_links(links: Any) -> List[Dict[str, str]]:
-    """Link buttons a tool offered: https only, a short label, at most three.
+    """Link buttons a tool offered: https (or a document JARVIS made), a short label, at most three.
     Only ever from a tool's own result -- never from words the model wrote, and
     never from a page or email -- so a button is something JARVIS made."""
     kept = []
@@ -234,7 +254,8 @@ def safe_links(links: Any) -> List[Dict[str, str]]:
         if not isinstance(link, dict):
             continue
         url, label = str(link.get("url") or ""), " ".join(str(link.get("label") or "").split())
-        if url.startswith("https://") and len(url) <= 2048 and label and not any(c in url for c in " \"'<>"):
+        allowed = url.startswith("https://") or _OWN_FILE.fullmatch(url)
+        if allowed and len(url) <= 2048 and label and not any(c in url for c in " \"'<>"):
             kept.append({"url": url, "label": label[:60]})
     return kept[:3]
 
@@ -805,7 +826,19 @@ class Orchestrator:
             self._turns_in_flight = getattr(self, "_turns_in_flight", 0) + 1
             self._heard_lately(message, source)
         try:
-            if owner and getattr(self, "lessons", None) is not None and source != "handoff":
+            if source == MORE_SOURCE:
+                # Straight to the model: never an answer to "get to know me", a lesson or a command.
+                turn = self._chat_turn(MORE_MESSAGE, conversation_id, purpose, source, stream,
+                                       "\n\n".join(b for b in (extra_context, MORE_CONTEXT) if b),
+                                       as_said=(message or "").strip() or "Tell me more")
+                async for event in turn:
+                    yield event
+                return
+            about = await self._getting_to_know(message, conversation_id) if owner and source != "handoff" else None
+            if about is not None:
+                conversation_id, reply = about
+                turn = self._chat_turn(message, conversation_id, purpose, source, stream, extra_context, answer=reply)
+            elif owner and getattr(self, "lessons", None) is not None and source != "handoff":
                 turn = self._taught_turn(message, conversation_id, purpose, source, stream, extra_context)
             else:
                 turn = self._chat_turn(message, conversation_id, purpose, source, stream, extra_context)
@@ -815,6 +848,27 @@ class Orchestrator:
             if owner:
                 self._turns_in_flight -= 1
                 self.last_turn_end = time.monotonic()
+
+    async def _getting_to_know(self, message: str, conversation_id: Optional[str]) -> Optional[Tuple[str, str]]:
+        """"Get to know me", and the answers to its questions (services/about_you.py): (conversation, reply).
+
+        Before anything else reads the message: "Discord and then Spotify" is one answer here, not two jobs."""
+        service = self.registry.context.get("about_you") if self.registry else None
+        if service is None or not service.might_be(message, conversation_id):
+            return None
+        from .tools.security_tools import security_said
+
+        permissions = self.registry.context.get("permissions")
+        if security_said(straighten(message)) or (permissions is not None and not permissions.allowed("memory.write")):
+            return None
+        try:
+            self.set_state(JarvisState.THINKING)
+            conversation = await self.ensure_conversation(conversation_id)
+            reply = await service.said(message, conversation, lambda: self._last_reply(conversation))
+        except Exception:
+            logger.exception("getting to know the owner went wrong")
+            return None
+        return None if reply is None else (conversation, reply)
 
     async def _taught_turn(self, message: str, conversation_id: Optional[str], purpose: str, source: str,
                            stream: bool, extra_context: str) -> AsyncIterator[Dict[str, Any]]:
@@ -1009,7 +1063,9 @@ class Orchestrator:
         # done in order; one the model has to do takes the rest with it, since
         # later steps may use what it finds. Handed over whole, the model did
         # the first and dropped the email without a word.
-        steps = [plain] if answer is not None else (split_steps(plain) if len(plain) <= 800 else [plain])
+        # "Tell me more": the model, at length; none of the instant routes below.
+        deeper = source == MORE_SOURCE
+        steps = [plain] if answer is not None or deeper else (split_steps(plain) if len(plain) <= 800 else [plain])
         later_steps: List[str] = []
         step_done: List[Tuple[str, str]] = []
         done: Optional[str] = None
@@ -1028,8 +1084,8 @@ class Orchestrator:
             logger.info("request in %d steps: %d done directly, %d for the model",
                         len(steps), len(step_done), len(later_steps))
         else:
-            done = answer if answer is not None else await self._plain_chain(plain, conversation_id)
-            if done is None:
+            done = answer if answer is not None else None if deeper else await self._plain_chain(plain, conversation_id)
+            if done is None and not deeper:
                 # "I have a job interview tomorrow at 10, remind me at 8 to iron my
                 # shirt": the reminder is the "remind me at 8..." part, at 8.
                 clause = reminder_clause(plain)
@@ -1047,12 +1103,12 @@ class Orchestrator:
             tool_query = f"{tool_query} {later_steps[0]}"
             first = sorted(expected_tools(later_steps[0]))
             meant_tool = first[0] if len(first) == 1 else ""
-        elif done is None and not early and wish_said(plain):
+        elif done is None and not early and not deeper and wish_said(plain):
             # "It's getting annoying having to open Discord every time": not an
             # order to open Discord. One offer, and a yes does it.
             wish = True
             extra_context = "\n\n".join(b for b in (extra_context, WISH_CONTEXT, wish_options(self.registry)) if b)
-        elif done is None and not early:
+        elif done is None and not early and not deeper:
             # With a "remind me at 8 to..." in it, that part is the request.
             focus = reminder_clause(plain) or plain
             understood = await self._understood(focus, conversation_id, source)
@@ -1092,7 +1148,7 @@ class Orchestrator:
 
         # Learn from the command before answering it, so the very next turn can
         # already use the pattern.
-        if self.patterns is not None:
+        if self.patterns is not None and not deeper:
             try:
                 await self.patterns.record(message, intent=purpose)
             except Exception:
@@ -1153,6 +1209,9 @@ class Orchestrator:
                                                   local_out=local_context)
         compact_prompt = await self._compact_prompt(
             "\n\n".join(block for block in local_context if block))
+        if source in SPOKEN_SOURCES:
+            system_prompt = f"{system_prompt}\n\n{SPOKEN_SHORT}"
+            compact_prompt = f"{compact_prompt}\n{SPOKEN_SHORT}"
         # A wish gets an offer, not an action: nothing to run until they say yes.
         tools = None if wish else self.registry.schemas()
         available_tools = {t.get("name") for t in (tools or [])
@@ -1813,6 +1872,19 @@ class Orchestrator:
             except Exception:
                 logger.debug("twin context unavailable", exc_info=True)
 
+        # What they told JARVIS about themselves. `local` only ever reaches a model on this PC; an online
+        # one is given it when the owner has switched that on (the You page).
+        about = self.registry.context.get("about_you") if self.registry else None
+        if about is not None:
+            try:
+                told = await about.context_block()
+                if told:
+                    local.append(told)
+                    if self._provider_order()[:1] != ["anthropic"] or await about.allowed_online():
+                        blocks.append(told)
+            except Exception:
+                logger.debug("what they told JARVIS is unavailable", exc_info=True)
+
         # A photo the owner just sent: follow-up questions about it need a fresh look.
         shelf = self.registry.context.get("photos") if (self.registry and conversation_id) else None
         if shelf is not None:
@@ -1985,17 +2057,19 @@ class Orchestrator:
             subject = last[0]
         if subject is None:
             return None
-        wanted = specialists.model_for(subject, self.settings_store)
-        if await self._installed_model(wanted) is None:
-            logger.info("a %s question, but %s isn't installed -- the main model answers", subject, wanted)
+        # Physics with no physics model installed goes to the science model, and so on.
+        answering = specialists.installed_for(subject, await self._installed_names(), self.settings_store)
+        if answering is None:
+            logger.info("a %s question, but no model for it is installed -- the main model answers", subject)
             return None
+        subject = answering[0]
         earlier = [(last[1], last[2])] if recent and last[0] == subject else []
         return subject, earlier
 
-    async def _installed_model(self, wanted: str) -> Optional[str]:
+    async def _installed_names(self) -> List[str]:
         provider = self.providers.get("ollama")
         if provider is None or not hasattr(provider, "models"):
-            return None
+            return []
         at, names = self._installed_models
         if not names or time.monotonic() - at > 60:
             try:
@@ -2003,7 +2077,10 @@ class Orchestrator:
             except Exception:
                 names = []
             self._installed_models = (time.monotonic(), names)
-        return specialists.pick_installed(names, wanted)
+        return names
+
+    async def _installed_model(self, wanted: str) -> Optional[str]:
+        return specialists.pick_installed(await self._installed_names(), wanted)
 
     async def _ask_specialist(self, subject: str, question: str, earlier: List[Tuple[str, str]],
                               conversation_id: str, source: str, outcome: Dict[str, Any]

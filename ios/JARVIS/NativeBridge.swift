@@ -33,6 +33,7 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
         switch cmd {
         case "listen": listen(id: id, args: args)
         case "stopListening": stopListening()
+        case "finishListening": finishListening(said: true)     // tapped again: that's all of it
         case "location.get": locationOnce(id: id)
         case "location.watch": locationWatch(id: id, args: args)
         case "location.clear": locationClear(args: args)
@@ -125,13 +126,18 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
             return
         }
         recorder.isMeteringEnabled = true
-        recorder.record()
+        guard recorder.record() else {
+            reply(id, ok: false, value: "The microphone couldn't start. Is another app or a call using it?")
+            return
+        }
         self.recorder = recorder
         listening = (id, file)
 
-        // The same "when did they start and stop talking" rule the web page uses.
+        // The same "when did they start and stop talking" rule the web page uses (SpeechWatch in talk.ts): the
+        // room's noise is the quiet end of the last three seconds, so talking straight away still counts.
         let started = Date()
-        var noiseFloor = 0.01
+        var recent: [Double] = []
+        var voiced: [Bool] = []
         var spokeAt: Date?
         var lastVoice = Date()
         meter = Timer.scheduledTimer(withTimeInterval: 0.06, repeats: true) { [weak self] _ in
@@ -141,15 +147,19 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
             self.send("window.__jarvisNative && window.__jarvisNative.level(\(id), \(level))")
             let now = Date()
             let elapsed = now.timeIntervalSince(started) * 1000
-            if spokeAt == nil && elapsed < 600 { noiseFloor = max(noiseFloor, level) }
-            if level > max(0.02, noiseFloor * 2.2) {
-                if spokeAt == nil { spokeAt = now }
-                lastVoice = now
-            }
+            recent.append(level)
+            if recent.count > 50 { recent.removeFirst() }
+            let room = recent.sorted()[recent.count / 10]
+            let voice = level > max(0.012, room * 2.5)
+            voiced.append(voice)
+            if voiced.count > 8 { voiced.removeFirst() }
+            // Three of the last eight: a word, not the tap on the button.
+            if spokeAt == nil && voiced.filter({ $0 }).count >= 3 { spokeAt = now; lastVoice = now }
+            if voice && spokeAt != nil { lastVoice = now }
             if spokeAt == nil && elapsed > waitMs {
                 self.finishListening(said: false)
-            } else if let spoke = spokeAt, now.timeIntervalSince(lastVoice) * 1000 > silenceMs {
-                self.finishListening(said: now.timeIntervalSince(spoke) * 1000 > 400)
+            } else if spokeAt != nil && now.timeIntervalSince(lastVoice) * 1000 > silenceMs {
+                self.finishListening(said: true)
             } else if let spoke = spokeAt, now.timeIntervalSince(spoke) * 1000 > maxMs {
                 self.finishListening(said: true)
             }
@@ -161,13 +171,13 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
     }
 
     private func finishListening(said: Bool) {
+        guard let current = listening else { return }      // nothing was being recorded: leave the sound alone
         meter?.invalidate()
         meter = nil
         recorder?.stop()
         recorder = nil
         // Back to playing: the reply is spoken out loud next.
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio, options: [])
-        guard let current = listening else { return }
         let id = current.id
         let file = current.file
         listening = nil

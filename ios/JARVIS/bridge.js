@@ -35,7 +35,7 @@
 
   window.JarvisNative = {
     platform: 'ios',
-    version: 1,
+    version: 2,
     call: call,
     /** One thing said: {base64, mime} when something was said, null when not. onLevel gets 0..1. */
     listenOnce: function (options, onLevel) {
@@ -47,6 +47,8 @@
       });
     },
     stopListening: function () { post({ id: 0, cmd: 'stopListening', args: {} }); },
+    /** Stop, and keep what was said so far. */
+    finishListening: function () { post({ id: 0, cmd: 'finishListening', args: {} }); },
     keepAwake: function (on) { return call('keepAwake', { on: !!on }); },
     notify: function (title, body) { return call('notify', { title: title, body: body || '' }); },
     haptic: function () { return call('haptic'); },

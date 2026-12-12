@@ -1,0 +1,11 @@
+# JARVIS's engineering model, with Gemma 4's chat format.
+# The download from Hugging Face has no chat format of its own, so without
+# this its replies start with stray words like "thought" or "user".
+#   ollama pull hf.co/JThomas-CoE/coe-gemma4-engineering-hc-14b-a4b-q4_k_m
+#   ollama create coe-gemma4-engineering -f scripts/engineering.Modelfile
+FROM hf.co/JThomas-CoE/coe-gemma4-engineering-hc-14b-a4b-q4_k_m
+RENDERER gemma4
+PARSER gemma4
+PARAMETER temperature 1
+PARAMETER top_k 64
+PARAMETER top_p 0.95

@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import App from './App';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { registerServiceWorker } from './lib/push';
 import './styles/global.css';
 
@@ -10,7 +11,9 @@ if (!container) throw new Error('Root element missing from index.html');
 
 createRoot(container).render(
   <StrictMode>
-    <App />
+    <ErrorBoundary where="JARVIS">
+      <App />
+    </ErrorBoundary>
   </StrictMode>,
 );
 

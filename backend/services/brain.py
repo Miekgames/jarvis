@@ -314,6 +314,16 @@ class Brain:
                     parts.append("📅 " + "; ".join(f"{e['title']} at {_clock(e['start_at'])}" for e in events))
             except Exception:
                 pass
+        countdowns = self.services.get("countdowns")
+        if countdowns is not None:
+            try:
+                from .countdowns import brief_line
+
+                line = brief_line(await countdowns.list(), now.date())
+                if line:
+                    parts.append(line)
+            except Exception:
+                logger.debug("countdowns unavailable for the brief", exc_info=True)
         parts.extend(await self._personal_lines())
         reminders = await self._reminders_between(now, now.replace(hour=23, minute=59))
         if reminders:
@@ -557,6 +567,12 @@ class Brain:
                     lines.append("⚠️ Calendar clash: " + "; ".join(clash_said(c) for c in soon[:3]))
             except Exception:
                 logger.debug("clashes unavailable for the morning", exc_info=True)
+        about = self.services.get("about_you")
+        if about is not None:                 # birthdays, their teams, and headlines they asked for
+            try:
+                lines.extend(await asyncio.wait_for(about.morning_lines(), timeout=50))
+            except Exception:
+                logger.debug("nothing personal for the morning", exc_info=True)
         return lines
 
     async def _reminders_between(self, start: datetime, end: datetime) -> List[str]:

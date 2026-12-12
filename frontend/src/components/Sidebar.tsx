@@ -66,9 +66,9 @@ const GROUPS: Group[] = [
   {
     title: 'Remember',
     entries: [
-      { key: 'you', label: 'You', say: 'what have you learned about me?' },
+      { key: 'you', label: 'You', say: 'get to know me' },
       { key: 'memory', label: 'Memory', say: 'what do you remember about me?' },
-      { key: 'documents', label: 'Documents', say: 'search my documents for the warranty' },
+      { key: 'documents', label: 'Documents', say: 'what documents have you made?' },
       { key: 'history', label: 'History', say: 'open History' },
       { key: 'activity', label: 'Activity', say: 'what have you been doing?' },
       { key: 'voice', label: 'Voice', say: 'turn on the wake word' },
@@ -222,7 +222,7 @@ export function Sidebar() {
       )}
 
     <aside
-      className={`sidebar ${panel ? 'sidebar--open' : ''} ${drawer ? 'sidebar--drawer' : ''}`}
+      className={`sidebar ${panel ? 'sidebar--open' : ''} ${panel === 'command' ? 'sidebar--wide' : ''} ${drawer ? 'sidebar--drawer' : ''}`}
       onPointerEnter={() => setReached(true)}
       onFocus={() => setReached(true)}
       aria-label="System status and panels"

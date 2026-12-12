@@ -5,7 +5,7 @@ import { useStore } from '../state/store';
 import { claimUtterance, speakerLease } from '../lib/leader';
 import { loadDraft, recallList, rememberSent, saveDraft } from '../lib/recall';
 import { speakable, voice } from '../lib/voice';
-import { canRecord, endsTalk, listenOnce, releaseMicrophone, secureOrWhy, transcribe, waitForBargeIn } from '../lib/talk';
+import { canRecord, endsTalk, isHandheld, listenOnce, releaseMicrophone, secureOrWhy, transcribe, wakeAudio, waitForBargeIn } from '../lib/talk';
 import { matchWakeWord } from '../lib/wakeword';
 
 /**
@@ -139,8 +139,15 @@ export function CommandBar() {
    *  word? If so the browser fallback must stay out of the way entirely. */
   const localWakeActive = !!hotword?.running && hotword.phase !== 'failed';
 
+  /** Is this screen on the PC JARVIS runs on? On a phone, the PC's microphone is somewhere else entirely:
+   *  its button used to open the one on the desk, and nothing said to the phone was heard. */
+  const atPc = hotword?.here ?? /^(?:localhost|127\.0\.0\.1|\[::1\])$/.test(window.location.hostname);
+
+  const atPcRef = useRef(atPc);
+  atPcRef.current = atPc;
+
   /** Is the backend also capturing and transcribing the command itself? */
-  const localCommands = localWakeActive && !!hotword?.local_commands;
+  const localCommands = atPc && localWakeActive && !!hotword?.local_commands;
 
   // -- particle amplitude comes from the real audio ------------------------
   useEffect(() => {
@@ -206,7 +213,8 @@ export function CommandBar() {
 
     // Marked either way, so a later re-render cannot speak it belatedly.
     spokenRef.current.add(last.id);
-    if (!lastInputWasSpokenRef.current) return;
+    // "Tell me more" brought the long answer to read: it's never spoken.
+    if (!lastInputWasSpokenRef.current || last.quiet) return;
     say(last.text);
   }, [utterances, say]);
 
@@ -226,6 +234,12 @@ export function CommandBar() {
       if (detail) say(detail);
     };
     window.addEventListener('jarvis:speak', onAutomation);
+    // Speaking up unasked: away from the PC only a phone says it, not a JARVIS page left open on the desk.
+    const onAnnounce = (event: Event) => {
+      const detail = (event as CustomEvent<{ text: string; pcToo: boolean }>).detail;
+      if (detail?.text && (detail.pcToo || !atPcRef.current)) say(detail.text);
+    };
+    window.addEventListener('jarvis:announce', onAnnounce);
     const onCompose = (event: Event) => {
       const wanted = String((event as CustomEvent).detail ?? '');
       setText(wanted);
@@ -238,6 +252,8 @@ export function CommandBar() {
     window.addEventListener('jarvis:spoke', onReply);
     return () => {
       window.removeEventListener('jarvis:speak', onAutomation);
+      window.removeEventListener('jarvis:announce', onAnnounce);
+      window.removeEventListener('jarvis:compose', onCompose);
       window.removeEventListener('jarvis:spoke', onReply);
     };
   }, [say]);
@@ -393,9 +409,13 @@ export function CommandBar() {
   // browser's own recognition is missing.
   const [talking, setTalking] = useState(false);
   const talkingRef = useRef(false);
+  const onceRef = useRef(false);          // one thing said, not a conversation
+  const finishedRef = useRef(false);      // they tapped again: that's all of it
   const stopTalking = useCallback(() => {
     talkingRef.current = false;
+    onceRef.current = false;
     setTalking(false);
+    setListening(false);
     releaseMicrophone();
     if (useStore.getState().state === 'listening') setState('idle');
   }, [setState]);
@@ -408,30 +428,44 @@ export function CommandBar() {
       notify('This browser can’t record audio. Type instead, or use Discord voice messages.');
       return;
     }
+    wakeAudio();                            // in the tap itself, or an iPhone never lets it run
     if (voice.isSpeaking) voice.stopSpeaking();
     talkingRef.current = true;
+    onceRef.current = once;
+    finishedRef.current = false;
     setTalking(!once);
+    if (once) setListening(true);
     let quiet = 0;
     let barged = false;
     try {
       while (talkingRef.current) {
         setState('listening');
         setInterim('Listening…');
-        const audio = await listenOnce({ onLevel: setAmplitude, stopped: () => !talkingRef.current, primed: barged });
+        const audio = await listenOnce({
+          onLevel: setAmplitude, stopped: () => !talkingRef.current, primed: barged,
+          finished: () => once && finishedRef.current,
+          onNoMeter: () => setInterim(once ? 'Listening… tap the microphone when you’re done' : 'Listening…'),
+        });
         barged = false;
         if (!talkingRef.current) break;
         if (!audio) {
           setInterim('');
           quiet += 1;
+          if (once) notify('I didn’t hear anything. Tap the microphone and try again.');
           if (once || quiet >= 2) break;            // nobody's talking: stop holding the mic
           continue;
         }
         quiet = 0;
+        if (once) setListening(false);
         setInterim('Writing it down…');
         setState('thinking');
         const words = await transcribe(audio);
         setInterim('');
-        if (!words) { if (once) break; continue; }
+        if (!words) {
+          if (!once) continue;
+          notify('I couldn’t make out any words. Try again, a little closer.');
+          break;
+        }
         if (endsTalk(words)) { say('Okay.'); break; }
         submit(words, 'voice');
         if (once) break;
@@ -468,7 +502,9 @@ export function CommandBar() {
     } catch (error) {
       const name = (error as Error).name;
       notify(name === 'NotAllowedError'
-        ? 'The microphone is blocked for this page. Allow it in the browser’s site settings.'
+        ? (isHandheld()
+          ? 'The microphone is blocked for JARVIS. Allow it in the phone’s settings (on an iPhone: Settings → Apps → Safari → Microphone), then try again.'
+          : 'The microphone is blocked for this page. Allow it in the browser’s site settings.')
         : `Talk mode stopped: ${(error as Error).message}`);
     } finally {
       setInterim('');
@@ -477,13 +513,18 @@ export function CommandBar() {
   }, [setState, setAmplitude, submit, say, stopTalking]);
 
   const toggleListening = useCallback(() => {
-    if (talkingRef.current) { stopTalking(); return; }
+    if (talkingRef.current) {
+      if (onceRef.current) finishedRef.current = true;          // "that's all": send it
+      else stopTalking();
+      return;
+    }
     if (listening) stopListening();
-    // No speech recognition here (a phone), and the PC isn't listening for
-    // us: record and let JARVIS's own Whisper write it down instead.
-    else if (!voice.recognitionSupported && !localCommands) void talk(true);
+    // Not at the PC (a phone), or no speech recognition and the PC isn't listening for us: record here
+    // and let JARVIS's own Whisper write it down. An iPhone says it has speech recognition, but a
+    // home-screen app's doesn't work.
+    else if (!atPc || (!voice.recognitionSupported && !localCommands)) void talk(true);
     else void startListening(false);
-  }, [listening, startListening, stopListening, localCommands, talk, stopTalking]);
+  }, [listening, startListening, stopListening, localCommands, atPc, talk, stopTalking]);
 
   // "Continue on my computer": the conversation arrives here; say so, then listen.
   useEffect(() => {
@@ -492,13 +533,13 @@ export function CommandBar() {
       lastInputWasSpokenRef.current = true;
       if (line) say(line);
       window.setTimeout(() => {
-        if (localCommands || voice.recognitionSupported) void startListeningRef.current?.(false);
+        if (localCommands || (atPc && voice.recognitionSupported)) void startListeningRef.current?.(false);
         else void talk(true);
       }, line ? 1800 : 200);
     };
     window.addEventListener('jarvis:handoff', onHandoff);
     return () => window.removeEventListener('jarvis:handoff', onHandoff);
-  }, [say, talk, localCommands]);
+  }, [say, talk, localCommands, atPc]);
 
   // -- keep the local engine in step with the setting ------------------------
   //
@@ -541,7 +582,7 @@ export function CommandBar() {
   // Nothing is transcribed or recorded until that session opens.
   useEffect(() => {
     const onWake = (event: Event) => {
-      if (!voiceEnabled || sleeping) return;
+      if (!voiceEnabled || sleeping || !atPc) return;      // said at the PC: not to this phone
       const detail = (event as CustomEvent<{ interrupted?: boolean; pc_speaks?: boolean }>).detail ?? {};
 
       // Interrupting a reply.
@@ -592,12 +633,12 @@ export function CommandBar() {
       window.removeEventListener('jarvis:wakeword', onWake);
       window.removeEventListener('jarvis:silence', onSilence);
     };
-  }, [voiceEnabled, sleeping, startListening, localCommands]);
+  }, [voiceEnabled, sleeping, startListening, localCommands, atPc]);
 
   // -- the command the backend captured and transcribed ---------------------
   useEffect(() => {
     const onCommand = (event: Event) => {
-      if (!voiceEnabled || sleeping) return;
+      if (!voiceEnabled || sleeping || !atPc) return;
       const detail = (event as CustomEvent<{ text: string; problem: string; pc_speaks?: boolean }>).detail;
 
       setListening(false);
@@ -622,7 +663,7 @@ export function CommandBar() {
 
     window.addEventListener('jarvis:wakecommand', onCommand);
     return () => window.removeEventListener('jarvis:wakecommand', onCommand);
-  }, [voiceEnabled, sleeping, submit, setState]);
+  }, [voiceEnabled, sleeping, submit, setState, atPc]);
 
   // -- wake word, browser fallback ------------------------------------------
   //
@@ -644,6 +685,11 @@ export function CommandBar() {
               : !voiceEnabled ? 'Voice is switched off in Settings.'
               : 'Turn on Settings → Voice → Wake word.',
       });
+      return;
+    }
+    if (!atPc && isHandheld()) {
+      wakeRef.current = false;
+      setWakeStatus({ phase: 'off', heard: '', detail: 'The wake word is heard at the PC. Here, tap the microphone.' });
       return;
     }
     if (!voice.recognitionSupported) {
@@ -805,7 +851,7 @@ export function CommandBar() {
       setWakeStatus({ phase: 'off', detail: '', heard: '' });
     };
   }, [voiceEnabled, voiceSettings.wake_word_enabled, sleeping, settings.wake_word, submit,
-      startListening, localWakeActive]);
+      startListening, localWakeActive, atPc]);
 
   // -- keyboard shortcuts ---------------------------------------------------
   useEffect(() => {

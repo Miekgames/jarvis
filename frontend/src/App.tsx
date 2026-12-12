@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 
 import { BootSequence } from './components/BootSequence';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { Clock } from './components/Clock';
 import { Countdowns } from './components/Countdowns';
 import { CommandBar } from './components/CommandBar';
@@ -107,7 +108,9 @@ export default function App() {
           <CommandBar />
           <Sidebar />
           <Panels />
-          <Navigation />
+          <ErrorBoundary where="Directions">
+            <Navigation />
+          </ErrorBoundary>
         </>
       )}
 

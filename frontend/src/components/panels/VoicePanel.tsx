@@ -81,6 +81,7 @@ export function VoicePanel() {
       </div>
 
       <ListeningControls />
+      <SpeakingUp />
 
       <div className="panel__section">
         <div className="panel__section-title">Heard</div>
@@ -147,6 +148,47 @@ function confidenceTone(score: number | null): string {
  * owner's own words it has been taught. Every switch is a real setting; the pause
  * is the real detector stopping.
  */
+/**
+ * Speaking up by itself (services/announcer.py): an important email arriving, a meeting 15 minutes away.
+ * Each switch is the real "announce" setting the backend reads before saying anything.
+ */
+const ANNOUNCE_DEFAULTS = { on: true, mail: true, calendar: true, details: true, quiet_from: '22:30', quiet_to: '07:30' };
+
+function SpeakingUp() {
+  const stored = useStore((s) => s.settings.announce ?? {}) as Record<string, any>;
+  const updateSetting = useStore((s) => s.updateSetting);
+  const announce = { ...ANNOUNCE_DEFAULTS, ...stored };
+  const flip = (field: string) => void updateSetting('announce', { ...announce, [field]: !announce[field as keyof typeof announce] });
+  const row = (field: 'on' | 'mail' | 'calendar' | 'details', label: string, disabled = false) => (
+    <label className="plugin__switch">
+      <button className={`switch ${announce[field] ? 'switch--on' : ''}`} role="switch" disabled={disabled}
+              aria-checked={!!announce[field]} onClick={() => flip(field)} />
+      <span>{label}</span>
+    </label>
+  );
+  return (
+    <div className="panel__section">
+      <div className="panel__section-title">Speaking up by itself</div>
+      <div className="control control--stack">
+        <div className="control__help">
+          {announce.on
+            ? "I say these out loud as they happen: from the PC's speakers when you're at it, otherwise this app "
+              + "on your phone if it's open. Never in a call, a game, something full screen or a focus session, "
+              + `and not between ${announce.quiet_from} and ${announce.quiet_to}. `
+              + "They still show as notifications either way."
+            : 'Off: new important emails and meetings only show as notifications.'}
+        </div>
+        <div className="plugin__switches">
+          {row('on', 'Speak up without being asked')}
+          {row('mail', 'When an important email comes in', !announce.on)}
+          {row('calendar', 'When a meeting is 15 minutes away', !announce.on)}
+          {row('details', 'Say who an email is from and what it\'s about', !announce.on || !announce.mail)}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function ListeningControls() {
   const hotword = useStore((s) => s.hotword);
   const voice = useStore((s) => s.settings.voice ?? {}) as Record<string, any>;

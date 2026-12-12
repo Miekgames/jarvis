@@ -84,7 +84,10 @@ class NotificationService:
         priority: str = "normal",
         source: str = "jarvis",
         action: Optional[Dict[str, Any]] = None,
+        say: str = "",
     ) -> Dict[str, Any]:
+        """`say` is how to put it out loud, for JARVIS speaking up by itself (services/announcer.py). It goes out
+        with the notification and isn't stored."""
         priority = priority if priority in _RANK else "normal"
         notification_id = new_id("ntf")
         kind, asked = kind_of(source, title), ""
@@ -97,6 +100,8 @@ class NotificationService:
             (notification_id, now_iso(), priority, title, body, source, dumps(action or {}), kind, asked),
         )
         record = await self.get(notification_id)
+        if say:
+            record["say"] = say
 
         if await self._should_deliver(priority):
             busy = await self._busy_for(record)

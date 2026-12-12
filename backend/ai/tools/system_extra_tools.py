@@ -23,7 +23,27 @@ _PURPOSE_WORDS = {"chat": "conversation", "chatting": "conversation", "talking":
                   "pictures": "vision", "images": "vision", "vision": "vision", "seeing": "vision",
                   "the screen": "vision", "screenshots": "vision"}
 
+# A local model's name: a family word, a spoken version of one, or a name:tag.
+_MODEL = (r"(?:[\w.-]*(?:gemma|jemma|qwen|deepseek|stral|llama|olmo|nemotron|granite|mimo)[\w.:-]*"
+          r"|gpt[-\s]?oss[\w.:-]*|deep\s+seek[\w.:-]*|dev\s+(?:stral|straw)|(?:quinn|queen|kwen|quen)\s*\d[\w.:-]*"
+          r"|phi\s?\d[\w.:-]*|glm[\w.:-]*|[\w.-]+:[\w.-]+)")
+_MODEL_NAME = rf"(?P<model>(?:the\s+)?{_MODEL}(?:[\s.-]+[\w.:-]+){{0,4}}?)(?:\s+model)?"
+
 _SAID: List[Tuple[str, "re.Pattern[str]"]] = [
+    ("current", re.compile(r"(?:what|which)\s+(?:ai\s+|local\s+)?model\s+(?:are\s+you\s+(?:using|on|running(?:\s+on)?)|"
+                           r"is\s+(?:this|talking|answering(?:\s+me)?|in\s+use)|do\s+you\s+use)(?:\s+(?:now|right\s+now))?|"
+                           r"what'?s\s+your\s+(?:brain|model|ai\s+model)|what\s+are\s+you\s+running\s+on|"
+                           r"(?:which|what)\s+model\s+(?:is\s+)?(?:talking|answering)", re.I)),
+    ("back", re.compile(r"(?:switch|go|change|put\s+(?:it|the\s+model))\s+back\s+to\s+(?:the\s+)?(?:default|automatic|normal|usual)"
+                        r"(?:\s+model)?|use\s+the\s+(?:default|automatic|normal|usual)\s+model", re.I)),
+    ("switch_code", re.compile(r"(?:switch|change|swap|set|move)\s+(?:the\s+|your\s+|my\s+)?(?:coding|code|programming)"
+                               r"(?:\s+(?:model|brain|ai|bot))?\s+(?:over\s+)?to\s+(?P<model>[\w.:/ -]+?)(?:\s+model)?", re.I)),
+    ("switch", re.compile(r"(?:switch|change|swap|set)\s+(?:(?:your|the|my)\s+)?(?:brain|main\s+model|chat\s+model|ai\s+model|"
+                          r"ai|model|models|llm)\s+(?:over\s+)?to\s+(?P<model>[\w.:/ -]+?)(?:\s+model)?", re.I)),
+    ("switch", re.compile(r"(?:switch|swap|change)\s+(?:over\s+)?to\s+" + _MODEL_NAME
+                          + r"(?:\s+for\s+(?:chat|chatting|talking|everything))?", re.I)),
+    ("try", re.compile(r"(?:speed\s+test|test|time|try\s+out)\s+" + _MODEL_NAME + r"|how\s+fast\s+is\s+" + _MODEL_NAME.replace(
+        "?P<model>", "?P<model2>"), re.I)),
     ("diagnose", re.compile(r"(?:run\s+(?:a\s+)?(?:diagnostics|self[-\s]?check|check-?up|health\s+check)|"
                             r"check\s+(?:yourself|your\s+(?:setup|health|systems))|diagnose\s+yourself|"
                             r"(?:is\s+)?(?:everything|all)\s+(?:working|ok(?:ay)?|alright)|what'?s\s+broken|"
@@ -33,6 +53,8 @@ _SAID: List[Tuple[str, "re.Pattern[str]"]] = [
     ("use", re.compile(r"use\s+(?P<model>[\w.:/-]+)\s+for\s+(?P<purpose>chat(?:ting)?|talking|conversation|quick\s+answers|"
                        r"fast\s+answers|thinking|reasoning|hard\s+questions|code|coding|programming|pictures|images|"
                        r"vision|seeing|the\s+screen|screenshots)", re.I)),
+    ("use_bare", re.compile(r"use\s+" + _MODEL_NAME + r"(?:\s+(?:from\s+now\s+on|instead|for\s+(?:everything|now)|"
+                            r"as\s+(?:your|the)\s+(?:brain|main\s+model|model)))?", re.I)),
     ("https", re.compile(r"set\s+up\s+https(?:\s+for\s+(?:my\s+)?phone)?|(?:make|let)\s+(?:my\s+)?phone\s+voice\s+work|"
                          r"turn\s+on\s+https(?:\s+for\s+(?:my\s+)?phone)?", re.I)),
 ]
@@ -50,11 +72,25 @@ def system_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
             return "run_diagnostics", {}
         if action == "models":
             return "local_models", {}
+        if action == "current":
+            return "current_model", {}
+        if action == "back":
+            return "switch_model", {"role": "talking", "model": ""}
+        if action in ("switch", "switch_code", "use_bare"):
+            model = re.sub(r"^the\s+", "", m.group("model").strip(), flags=re.I)
+            return "switch_model", {"role": "coding" if action == "switch_code" else "talking",
+                                    "model": "" if model.lower() in ("default", "auto", "automatic") else model}
+        if action == "try":
+            return "try_model", {"model": re.sub(r"^the\s+", "", (m.group("model") or m.group("model2")).strip(), flags=re.I)}
         if action == "use":
             purpose = _PURPOSE_WORDS.get(re.sub(r"\s+(?:answers|questions)$", "", m.group("purpose").lower()),
                                          _PURPOSE_WORDS.get(m.group("purpose").lower(), "conversation"))
             model = m.group("model")
-            return "use_model", {"purpose": purpose, "model": "" if model.lower() in ("default", "auto") else model}
+            model = "" if model.lower() in ("default", "auto") else model
+            # Talking and coding are switched as a whole job (see services/model_switcher.py).
+            if purpose in ("conversation", "coding"):
+                return "switch_model", {"role": "talking" if purpose == "conversation" else "coding", "model": model}
+            return "use_model", {"purpose": purpose, "model": model}
         if action == "https":
             return "phone_https", {}
     return None
@@ -147,6 +183,56 @@ def register(registry: ToolRegistry) -> None:
             return fail("Local models (Ollama) aren't set up here.")
         done, message, data = await choose_model(ollama, ctx.get("settings_store"), purpose, model)
         return ok(data, message) if done else fail(message)
+
+    @registry.add(
+        "switch_model",
+        "Switch which installed local model talks to you (role 'talking': chat, quick answers and reasoning "
+        "together) or writes code (role 'coding': coding questions, the coding specialist and changes to JARVIS "
+        "itself). 'switch to gemma4:26b', 'use devstral for coding', 'switch back to the default model' (model empty).",
+        {"type": "object", "properties": {
+            "role": {"type": "string", "enum": ["talking", "coding"]},
+            "model": {"type": "string", "description": "An installed model as said ('qwen 3.8'), or empty for automatic"},
+        }, "required": ["role"]},
+        category="model switch change swap brain local ai coding talking chat switcher",
+    )
+    async def switch_model(ctx, role: str = "talking", model: str = ""):
+        from ...services.model_switcher import switch
+
+        try:
+            result = await switch(ctx, role, model)
+        except ValueError as exc:
+            return fail(str(exc))
+        return ok({"role": result["role"], "model": result["model"], "open_panel": "models"}, result["message"])
+
+    @registry.add(
+        "current_model",
+        "Which local model is talking to you and which writes code, how fast each is on this PC, and what else "
+        "is installed to switch to.",
+        {"type": "object", "properties": {}},
+        category="model which current brain using local ai switcher",
+    )
+    async def current_model(ctx):
+        from ...services.model_switcher import describe
+
+        return ok({}, await describe(ctx))
+
+    @registry.add(
+        "try_model",
+        "Time an installed local model on this PC: ask it one short question and report its speed, then give the "
+        "graphics card back to the model that talks to you. 'how fast is gemma4:26b?', 'test devstral'.",
+        {"type": "object", "properties": {"model": {"type": "string"}}, "required": ["model"]},
+        category="model speed test try benchmark fast local ai",
+    )
+    async def try_model(ctx, model: str):
+        from ...services.model_switcher import short, try_model as run_try
+
+        try:
+            result = await run_try(ctx, model)
+        except ValueError as exc:
+            return fail(str(exc))
+        speed = f"{result['tok_s']:g} tokens a second" if result.get("tok_s") else "no speed reported"
+        load = f", after {result['load_s']:g}s loading it" if result.get("load_s") else ""
+        return ok(result, f"{short(result['model'])}: {speed}{load}. It said: {result['answer'][:300]}")
 
     @registry.add(
         "phone_https",

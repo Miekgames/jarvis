@@ -254,6 +254,7 @@ class OllamaProvider(Provider):
         # Explicit per-purpose overrides from configuration; anything not named
         # here is derived from reported capabilities.
         self._routing_overrides = {k: v for k, v in (routing or {}).items() if v}
+        self._missing: set = set()                 # purposes whose chosen model isn't installed (said once)
         self._capabilities: Dict[str, Dict[str, Any]] = {}
         self._purpose_cache: Dict[str, str] = {}
 
@@ -321,6 +322,21 @@ class OllamaProvider(Provider):
             response = await self._http().get("/api/tags", timeout=5.0)
             response.raise_for_status()
             return [m.get("name", "") for m in response.json().get("models", [])]
+        except Exception:
+            return []
+
+    async def installed_details(self) -> List[Dict[str, Any]]:
+        """Installed models with their size on disk and what Ollama says they are (for the model switcher)."""
+        try:
+            response = await self._http().get("/api/tags", timeout=5.0)
+            response.raise_for_status()
+            found = []
+            for m in response.json().get("models", []):
+                details = m.get("details") or {}
+                found.append({"name": m.get("name", ""), "size_gb": round((m.get("size") or 0) / 1e9, 1),
+                              "parameters": details.get("parameter_size", ""), "family": details.get("family", ""),
+                              "quantization": details.get("quantization_level", ""), "modified": m.get("modified_at", "")})
+            return found
         except Exception:
             return []
 
@@ -396,8 +412,16 @@ class OllamaProvider(Provider):
         Returning None matters: for vision it lets the caller say 'no local
         model can see images, pull one' instead of sending an image to a model
         that will silently ignore it."""
-        if purpose in self._routing_overrides:
-            return self._routing_overrides[purpose]
+        if purpose in self._routing_overrides and purpose not in self._missing:
+            chosen = self._routing_overrides[purpose]
+            catalogue = await self.capabilities()
+            if not catalogue or self._has(catalogue, chosen):
+                return chosen
+            if self._has(await self.capabilities(refresh=True), chosen):    # pulled since it last looked
+                return chosen
+            # Removed since it was chosen (or named in .env): a model that's there beats "model not found".
+            logger.warning("%s is chosen for %s but isn't installed; picking one that is", chosen, purpose)
+            self._missing.add(purpose)
         if purpose in self._purpose_cache:
             return self._purpose_cache[purpose]
 
@@ -504,8 +528,12 @@ class OllamaProvider(Provider):
         logger.info("loaded %s in %.0fs", model, time.monotonic() - started)
         return True
 
+    def _has(self, catalogue: Dict[str, Any], model: str) -> bool:
+        return model in catalogue or self._tagged(model) in catalogue
+
     def set_override(self, purpose: str, model: str) -> None:
         """'Use qwen2.5-coder for coding': this purpose goes to this model from now on."""
+        self._missing.discard(purpose)
         if model:
             self._routing_overrides[purpose] = model
         else:

@@ -13,9 +13,11 @@ not find "vehicle" -- which is the honest trade for running on this machine
 with the local model's embeddings switched off.
 
 Indexing is incremental: a file is read again only when its size or time
-changed, and files that disappeared are dropped. Folders must be inside the
-locations JARVIS is allowed to read; what is read is treated as untrusted
-text like any other tool result (screened before the model sees it).
+changed, and files that disappeared are dropped. A folder outside the
+locations JARVIS may already use has to be allowed by the owner, at the PC,
+when they add it (`grant`); that is remembered, and "Stop indexing" takes it
+away again at once. What is read is treated as untrusted text like any other
+tool result (screened before the model sees it).
 
 Ported idea: OpenJarvis's connectors -> chunker -> store -> retrieval
 pipeline for its Deep Research agent (Stanford Hazy Research, Apache-2.0).
@@ -115,11 +117,15 @@ def _terms(text: str) -> set:
             if len(w) > 2 and w not in _STOP_TERMS}
 
 
+GRANTS = "documents_allowed"
+
+
 class DocumentIndex:
-    def __init__(self, db, files=None, activity=None) -> None:
+    def __init__(self, db, files=None, activity=None, store=None) -> None:
         self.db = db
         self.files = files
         self.activity = activity
+        self.store = store
         self._running: Dict[str, asyncio.Task] = {}
 
     # -- folders ------------------------------------------------------------
@@ -128,7 +134,35 @@ class DocumentIndex:
             return Path(self.files.resolve(path))
         return Path(path).expanduser().resolve()
 
-    async def add_folder(self, path: str) -> Dict[str, Any]:
+    def needs_allowing(self, path: str) -> bool:
+        """A folder that's there but outside the ones JARVIS may use, and could be allowed."""
+        if self.files is None or self.store is None or self.files.is_allowed(path):
+            return False
+        folder = Path(os.path.expandvars(str(path or "").strip().strip('"'))).expanduser()
+        try:
+            return folder.is_absolute() and folder.is_dir() and not self.files.why_not(folder.resolve())
+        except OSError:
+            return False
+
+    async def allow_granted(self) -> None:
+        """At start-up: the folders the owner allowed here before. One that's gone (a drive that
+        isn't plugged in) is left out until it's back."""
+        for path in (await self.store.get(GRANTS, []) or []) if self.store is not None else []:
+            try:
+                self.files.allow(path)
+            except Exception as exc:
+                logger.info("a documents folder can't be used right now: %s", exc)
+
+    async def granted(self) -> List[str]:
+        return [str(p) for p in (await self.store.get(GRANTS, []) or [])] if self.store is not None else []
+
+    async def add_folder(self, path: str, grant: bool = False) -> Dict[str, Any]:
+        """Index a folder. `grant` is the owner saying, at the PC, that JARVIS may use this one
+        even though it's outside JARVIS_FILE_ROOTS."""
+        path = str(path or "").strip().strip('"')
+        if grant and self.files is not None and self.store is not None and not self.files.is_allowed(path):
+            folder = self.files.allow(path)
+            await self.store.set(GRANTS, sorted({*await self.granted(), str(folder)}), actor="user")
         folder = self._resolve(path)
         if not folder.is_dir():
             raise ValueError(f"{folder} is not a folder.")
@@ -151,6 +185,9 @@ class DocumentIndex:
             await self.db.execute("DELETE FROM doc_passages WHERE path = ?", (file["path"],))
         await self.db.execute("DELETE FROM doc_files WHERE folder = ?", (path,))
         await self.db.execute("DELETE FROM doc_folders WHERE path = ?", (path,))
+        if path in await self.granted():
+            await self.store.set(GRANTS, [p for p in await self.granted() if p != path], actor="user")
+            self.files.disallow(path)
         return True
 
     async def folder(self, path: str) -> Dict[str, Any]:
@@ -182,6 +219,8 @@ class DocumentIndex:
         await self.db.execute("UPDATE doc_folders SET status = 'indexing', error = ''"
                               " WHERE path = ?", (path,))
         try:
+            if self.files is not None and not self.files.is_allowed(path) and path in await self.granted():
+                self.files.allow(path)          # its drive is back
             found = await asyncio.to_thread(self._walk, folder)
             known = {row["path"]: row for row in await self.db.fetch_all(
                 "SELECT path, mtime, size FROM doc_files WHERE folder = ?", (path,))}

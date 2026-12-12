@@ -414,7 +414,7 @@ class Container:
         # ---- voice ---------------------------------------------------
         voice = VoiceService(self.settings, settings_store, activity)
         self.services["voice"] = voice
-        voice_health = await voice.health()
+        voice_health = await voice.health(quick=True)
         self._step("voice", "VOICE", voice_health["status"], voice_health["detail"])
 
         # Local always-on wake word. Built here but deliberately NOT started:
@@ -459,8 +459,9 @@ class Container:
 
         # The owner's documents, searchable. Kept current in the background.
         from .documents.index import DocumentIndex
-        documents = DocumentIndex(db, self.services.get("files"), activity)
+        documents = DocumentIndex(db, self.services.get("files"), activity, self.services.get("settings_store"))
         self.services["documents"] = documents
+        await documents.allow_granted()
         asyncio.create_task(documents.refresh_all(), name="documents-refresh")
 
         # The owner's mailbox, if they connected one (IMAP/SMTP with an app
@@ -552,6 +553,7 @@ class Container:
         awareness.focus = focus
 
         fileops = FileOpsService(db, self.settings, activity, confirmations)
+        fileops.files = self.services.get("files")
         self.services["fileops"] = fileops
 
         from .services.updates import Updates
@@ -958,9 +960,29 @@ class Container:
         from .services import directions as _directions
         from .services.saved_places import SavedPlaces
         s["saved_places"] = _directions.shared().saved = SavedPlaces(s["settings_store"])
-        # 3D models from a sentence, built from simple shapes; STL, OBJ and GLB files.
+        # 3D models from a sentence, built from simple shapes; STL, 3MF, OBJ and GLB files.
         from .services.models3d import Models3D
         s["models3d"] = Models3D(data_dir, getattr(orchestrator, "ask", None), s["activity"])
+        # Word documents, spreadsheets, PDFs and text files, saved in the owner's documents folder.
+        from .documents.writer import DocumentWriter
+        s["document_writer"] = DocumentWriter(s["settings_store"], s["files"], s.get("documents"),
+                                              getattr(orchestrator, "ask", None), data_dir, s["activity"],
+                                              getattr(self.settings, "OWNER_NAME", ""))
+        # Getting to know the owner: the questions, what each answer sets up, and their teams' scores.
+        from .services.sports import Sports
+        s["sports"] = Sports(s["settings_store"], data_dir, s.get("notifications"))
+        await s["sports"].start()
+        from .services.about_you import AboutYou
+        s["about_you"] = AboutYou(s["settings_store"], getattr(orchestrator, "ask", None), s["activity"], s.get("audit"), s,
+                                  online=lambda: orchestrator is not None and orchestrator._provider_order()[:1] == ["anthropic"])
+        # Calendars linked by their private iCal address (Google, Outlook, iCloud), read every 30 minutes.
+        from .services.calendar_files import CalendarFeeds
+        s["calendar_feeds"] = CalendarFeeds(s["calendar"], s["settings_store"], s.get("audit"))
+        await s["calendar_feeds"].start()
+        # Speaking up unasked: an important email, a meeting about to start (services/announcer.py).
+        from .services.announcer import Announcer
+        s["announcer"] = Announcer(s, s["settings_store"], s["attention"])
+        s["announcer"].start()
         from .integrations.assistant_mail import AssistantMail
         s["assistant_mail"] = AssistantMail(data_dir, s["db"], s["settings_store"], s.get("orchestrator"),
                                             s.get("notifications"), s["activity"], s.get("audit"))
@@ -1054,6 +1076,10 @@ class Container:
                 except Exception:
                     logger.exception("error stopping %s", name)
 
+        if self.get("announcer") is not None:
+            self.get("announcer").stop()
+        if self.get("calendar_feeds") is not None:
+            await self.get("calendar_feeds").stop()
         desktop = self.get("desktop_notifications")
         if desktop is not None:
             try:
@@ -1086,7 +1112,7 @@ class Container:
         if confirmations:
             confirmations.cancel_all()
 
-        for name in ("leaving", "overnight", "shutdown_watch", "vocabulary", "reach_out", "mail_watch", "clash_watch", "download_watch", "permission_expiry",
+        for name in ("leaving", "about_you", "sports", "overnight", "shutdown_watch", "vocabulary", "reach_out", "mail_watch", "clash_watch", "download_watch", "permission_expiry",
                      "reliability", "twin", "proactive", "gaming", "watchers", "awareness",
                      "health", "calendar", "metrics", "automations", "scheduler"):
             service = self.get(name)

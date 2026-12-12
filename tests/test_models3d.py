@@ -326,16 +326,16 @@ async def test_only_so_many_versions_are_kept(shelf):
 
 async def test_files_and_saving(shelf, tmp_path):
     shelf.ask = _model(json.dumps(ROCKET)).ask
-    made = await shelf.make("a rocket")
+    made = await shelf.make("a rocket lamp")
     data, name, media = await shelf.export(made["id"], "STL")
     assert name == "Rocket.stl" and media == "model/stl" and len(data) > 84
     assert (await shelf.export(made["id"], ".glb"))[0][:4] == b"glTF"
-    with pytest.raises(ModelError, match="STL, OBJ, GLB"):
+    with pytest.raises(ModelError, match="STL, 3MF, OBJ, GLB"):
         await shelf.export(made["id"], "fbx")
     saved = await shelf.save(made["id"])
     folder = tmp_path / "Documents" / "JARVIS 3D Models" / "Rocket"
     assert saved["folder"] == str(folder)
-    assert sorted(p.name for p in folder.iterdir()) == ["Rocket.glb", "Rocket.mtl", "Rocket.obj", "Rocket.stl"]
+    assert sorted(p.name for p in folder.iterdir()) == ["Rocket.3mf", "Rocket.glb", "Rocket.mtl", "Rocket.obj", "Rocket.stl"]
     only = await shelf.save(made["id"], ["stl", "exe"])
     assert [Path(p).name for p in only["files"]] == ["Rocket.stl"]
     picture = await shelf.picture(made["id"])
@@ -350,7 +350,7 @@ async def test_ids_cant_reach_outside_the_shelf(shelf, bad):
 
 async def test_no_ai_no_model(shelf):
     with pytest.raises(ModelError, match="no AI model"):
-        await shelf.make("a rocket")
+        await shelf.make("a rocket lamp")
 
 
 # ----------------------------------------------------------------------
@@ -375,6 +375,14 @@ async def test_no_ai_no_model(shelf):
      ("resize_3d_model", {"model": "chair", "size": 4.0, "unit": "in", "measure": "width"})),
     ("make the 3d rocket model 10 cm tall",
      ("resize_3d_model", {"model": "rocket", "size": 10.0, "unit": "cm", "measure": "height"})),
+    ("make the rocket 3D model twice as big", ("resize_3d_model", {"model": "rocket", "times": 2.0})),
+    ("make my 3d chair half the size", ("resize_3d_model", {"model": "chair", "times": 0.5})),
+    ("make the castle 3D model 3 times bigger", ("resize_3d_model", {"model": "castle", "times": 3.0})),
+    ("make the castle 3D model three times as big", ("resize_3d_model", {"model": "castle", "times": 3.0})),
+    ("make the rocket 3D model 50% bigger", ("resize_3d_model", {"model": "rocket", "times": 1.5})),
+    ("make the rocket 3D model 20 percent smaller", ("resize_3d_model", {"model": "rocket", "times": 0.8})),
+    ("scale the rocket 3D model by 1.5", ("resize_3d_model", {"model": "rocket", "times": 1.5})),
+    ("scale the rocket 3D model up by 2x", ("resize_3d_model", {"model": "rocket", "times": 2.0})),
 ])
 def test_saying_it(said, expected):
     assert m3t.model_said(said) == expected
@@ -394,7 +402,7 @@ async def test_named_only_when_a_model_has_that_name(registry, shelf):
         found = await assist_said(said, context)
         assert found is None or found[0] != "change_3d_model"
     shelf.ask = _model(json.dumps(ROCKET)).ask
-    await shelf.make("a rocket")
+    await shelf.make("a rocket lamp")
     assert await assist_said("change the rocket model so it's taller", context) == (
         "change_3d_model", {"model": "rocket", "change": "it's taller"})
     assert await assist_said("export the rocket model", context) == ("save_3d_model", {"model": "rocket"})
@@ -424,14 +432,14 @@ async def test_making_by_asking(tools, shelf):
     assert made.ok and "Made “Table”: 5 parts, 80 × 74 × 50 cm" in made.message and "STL" in made.message
     assert "spec" not in made.data["model"]
     shelf.ask = _model("no", "no").ask
-    failed = await tools.dispatch("make_3d_model", {"description": "something odd"})
+    failed = await tools.dispatch("make_3d_model", {"description": "an odd lamp"})
     assert not failed.ok and "couldn't design" in failed.message
     assert len(await shelf.list()) == 1
 
 
 async def test_seeing_changing_and_saving(tools, shelf, tmp_path):
     shelf.ask = _model(json.dumps(ROCKET)).ask
-    await tools.dispatch("make_3d_model", {"description": "a rocket"})
+    await tools.dispatch("make_3d_model", {"description": "a rocket lamp"})
     listed = await tools.dispatch("my_3d_models", {})
     assert listed.ok and "Rocket" in listed.message
     one = await tools.dispatch("my_3d_models", {"model": "rocket"})
@@ -455,7 +463,7 @@ async def test_seeing_changing_and_saving(tools, shelf, tmp_path):
 async def test_deleting_asks_first(tools, shelf, db):
     assert tools.get("delete_3d_model").risk == "high"
     shelf.ask = _model(json.dumps(ROCKET)).ask
-    await shelf.make("a rocket")
+    await shelf.make("a rocket lamp")
     no = Asker(False)
     tools.context._services["confirmations"] = no
     refused = await tools.dispatch("delete_3d_model", {"model": "rocket"})
@@ -492,7 +500,7 @@ async def test_the_panel_api(shelf, audit, monkeypatch):
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         made = (await client.post("/api/models3d", json={"description": "a table"})).json()
         assert made["title"] == "Table" and made["spec"]["parts"][0]["name"] == "top"
-        bad = await client.post("/api/models3d", json={"description": "odd"})
+        bad = await client.post("/api/models3d", json={"description": "an odd lamp"})
         assert bad.status_code == 400 and "couldn't design" in bad.json()["detail"]
         changed = (await client.post(f"/api/models3d/{made['id']}/change", json={"change": "a rocket"})).json()
         assert changed["title"] == "Rocket"
@@ -506,7 +514,7 @@ async def test_the_panel_api(shelf, audit, monkeypatch):
         picture = await client.get(f"/api/models3d/{made['id']}/picture.png")
         assert picture.headers["content-type"] == "image/png"
         listed = (await client.get("/api/models3d")).json()
-        assert [x["title"] for x in listed["models"]] == ["Table"] and listed["formats"] == ["stl", "obj", "glb"]
+        assert [x["title"] for x in listed["models"]] == ["Table"] and listed["formats"] == ["stl", "3mf", "obj", "glb"]
         assert (await client.get("/api/models3d/m3d_nope0000")).status_code == 404
         assert (await client.delete(f"/api/models3d/{made['id']}")).status_code == 200
         assert (await client.get("/api/models3d")).json()["models"] == []
@@ -602,7 +610,7 @@ async def test_a_copy_leaves_the_original_and_names_find_the_right_one(shelf):
 
 async def test_copying_and_renaming_by_saying_it(tools, shelf):
     shelf.ask = _model(json.dumps(ROCKET)).ask
-    await shelf.make("a rocket")
+    await shelf.make("a rocket lamp")
     made = await tools.dispatch("copy_3d_model", {"model": "rocket"})
     assert made.ok and made.message.startswith("Made a copy: “") and "as it is" in made.message
     named = await tools.dispatch("rename_3d_model", {"model": "rocket copy", "title": "Saturn V"})
@@ -617,3 +625,82 @@ async def test_copying_and_renaming_by_saying_it(tools, shelf):
 ])
 def test_saying_copy_and_rename(said, expected):
     assert m3t.model_said(said) == expected
+
+
+async def test_times_the_size_it_is(shelf, tools):
+    shelf.ask = _model(json.dumps(TABLE)).ask
+    made = await shelf.make("a table")
+    assert made["size_cm"] == [80.0, 74.0, 50.0]
+    bigger = await shelf.resize(made["id"], 0, "longest", factor=2)
+    assert bigger["size_cm"] == [160.0, 148.0, 100.0]
+    back = await shelf.undo(made["id"])
+    assert back["undone"] == "scaled ×2 (160 cm on its longest side)" and back["size_cm"] == [80.0, 74.0, 50.0]
+    with pytest.raises(ModelError, match="between"):
+        await shelf.resize(made["id"], 0, "longest", factor=50)
+    said = await tools.dispatch("resize_3d_model", {"model": "table", "times": 0.5})
+    assert said.ok and said.data["model"]["size_cm"] == [40.0, 37.0, 25.0]
+    assert "0.5× the size it was" in said.message
+    nothing = await tools.dispatch("resize_3d_model", {"model": "table"})
+    assert not nothing.ok and "twice as big" in nothing.message
+    named = m3t.model_named_said("make the table model twice as big")
+    assert named == ("resize_3d_model", {"model": "table", "times": 2.0})
+
+
+async def test_the_resize_route_takes_a_factor(shelf):
+    from fastapi import HTTPException
+
+    from backend.api import models3d_routes as routes
+
+    shelf.ask = _model(json.dumps(TABLE)).ask
+    made = await shelf.make("a table")
+    routes_shelf = routes._shelf
+    routes._shelf = lambda: shelf
+    try:
+        doubled = await routes.resize(made["id"], routes.Resize(factor=2), user={})
+        assert doubled["size_cm"] == [160.0, 148.0, 100.0]
+        exact = await routes.resize(made["id"], routes.Resize(cm=74, measure="height"), user={})
+        assert exact["size_cm"] == [80.0, 74.0, 50.0]
+        with pytest.raises(HTTPException) as refused:
+            await routes.resize(made["id"], routes.Resize(), user={})          # neither: refused
+        assert refused.value.status_code == 400 and "Say a size" in refused.value.detail
+    finally:
+        routes._shelf = routes_shelf
+
+
+@pytest.mark.parametrize("change, expected", [
+    ("twice as big", {"times": 2.0}),
+    ("make it half the size", {"times": 0.5}),
+    ("Make it 20% smaller.", {"times": 0.8}),
+    ("scale it by 1.5", {"times": 1.5}),
+    ("make it 10 cm tall", {"size": 10.0, "unit": "cm", "measure": "height"}),
+    ("150mm", {"size": 150.0, "unit": "mm", "measure": "longest"}),
+    ("make the fins red", None),
+    ("make it taller", None),
+    ("add a window", None),
+    ("", None),
+])
+def test_a_change_that_is_only_a_size(change, expected):
+    assert m3t.size_change(change) == expected
+
+
+async def test_a_size_typed_as_a_change_is_exact_and_needs_no_ai(shelf, tools):
+    from backend.api import models3d_routes as routes
+
+    shelf.ask = _model(json.dumps(TABLE)).ask
+    made = await shelf.make("a table")
+
+    async def no_ai(*args, **kwargs):
+        raise AssertionError("the AI was asked")
+
+    shelf.ask = no_ai
+    routes_shelf = routes._shelf
+    routes._shelf = lambda: shelf
+    try:
+        doubled = await routes.change(made["id"], routes.Change(change="make it twice as big"), user={})
+        assert doubled["size_cm"] == [160.0, 148.0, 100.0]
+        tall = await routes.change(made["id"], routes.Change(change="7.4 cm tall"), user={})
+        assert tall["size_cm"] == [8.0, 7.4, 5.0]
+    finally:
+        routes._shelf = routes_shelf
+    said = await tools.dispatch("change_3d_model", {"model": "table", "change": "half the size"})
+    assert said.ok and said.data["model"]["size_cm"] == [4.0, 3.7, 2.5] and "0.5× the size it was" in said.message

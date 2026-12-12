@@ -54,6 +54,8 @@ export interface HotwordStatus {
   available: boolean;
   /** Whether the backend captures and transcribes the command itself. */
   local_commands: boolean;
+  /** Whether this screen is on the PC whose microphone that is. A phone uses its own. */
+  here?: boolean;
   capturing: boolean;
   last_command: string | null;
   /** 2.0: paused by the owner (the microphone is off), and until when. */
@@ -84,6 +86,10 @@ export interface Utterance {
   createdAt?: string;
   /** Where it was said, when not here: 'discord' (one conversation everywhere). */
   via?: string;
+  /** "Tell me more": the press, and the long answer it brought (2.0.3). */
+  more?: boolean;
+  /** Never read aloud, whatever the last input was: the long answer is for reading. */
+  quiet?: boolean;
 }
 
 /** A message from /ai/timeline: what was said earlier, on screen or by voice. */
@@ -262,6 +268,11 @@ interface Store {
   leavingVersion: number;
   /** Bumped whenever a 3D model is made, changed or deleted, so the 3D models panel reloads. */
   models3dVersion: number;
+  /** Goes up when what you've told JARVIS, or your teams, change (also by talking to it). */
+  aboutVersion: number;
+  sportsVersion: number;
+  /** Bumped when JARVIS writes or changes a document, so the Documents screen reloads. */
+  documentsVersion: number;
   /** The 3D model JARVIS was asked to show ("make me a 3D model of a rocket"). */
   models3dFocus: { id: string | null; at: number } | null;
   /** The page JARVIS was asked to show ("what's on my water page?"). */
@@ -438,6 +449,9 @@ export const useStore = create<Store>((set, get) => ({
   selfReleaseSaid: '',
   leavingVersion: 0,
   models3dVersion: 0,
+  aboutVersion: 0,
+  sportsVersion: 0,
+  documentsVersion: 0,
   models3dFocus: null,
   customPageFocus: null,
   screenWatch: false,
@@ -555,9 +569,11 @@ export const useStore = create<Store>((set, get) => ({
 
     const userId = `u_${Date.now()}`;
     const replyId = `j_${Date.now()}`;
+    const more = source === 'more';
     const pending: Utterance[] = [
-      { id: userId, role: 'user', text: trimmed, ts: Date.now() },
-      { id: replyId, role: 'jarvis', text: '', ts: Date.now(), streaming: true, tools: [] },
+      { id: userId, role: 'user', text: trimmed, ts: Date.now(), ...(more ? { more: true } : {}) },
+      { id: replyId, role: 'jarvis', text: '', ts: Date.now(), streaming: true, tools: [],
+        ...(more ? { more: true, quiet: true } : {}) },
     ];
     set((s) => ({
       busy: true,
@@ -704,7 +720,7 @@ export const useStore = create<Store>((set, get) => ({
   startHotword: async (options = {}) => {
     try {
       const status = await api.post<HotwordStatus>('/voice/hotword/start', options);
-      set({ hotword: status });
+      set((s) => ({ hotword: { ...status, here: status.here ?? s.hotword?.here } }));
       await get().refreshHotword();
     } catch (error) {
       set((s) => ({
@@ -717,7 +733,7 @@ export const useStore = create<Store>((set, get) => ({
   stopHotword: async () => {
     try {
       const status = await api.post<HotwordStatus>('/voice/hotword/stop', {});
-      set({ hotword: status });
+      set((s) => ({ hotword: { ...status, here: status.here ?? s.hotword?.here } }));
     } catch { /* stopping something already stopped is not worth a toast */ }
     set((s) => ({
       wakeStatus: { ...s.wakeStatus, phase: 'off', engine: 'none', level: 0, score: 0,
@@ -905,6 +921,18 @@ function handleEvent(event: BusEvent, set: any, get: () => Store) {
       set({ leavingVersion: get().leavingVersion + 1 });
       break;
 
+    case 'documents.made':
+      set({ documentsVersion: get().documentsVersion + 1 });
+      break;
+
+    case 'about_you.changed':
+      set({ aboutVersion: get().aboutVersion + 1 });
+      break;
+
+    case 'sports.changed':
+      set({ sportsVersion: get().sportsVersion + 1 });
+      break;
+
     case 'models3d.changed':
       set({ models3dVersion: get().models3dVersion + 1 });
       break;
@@ -1005,6 +1033,14 @@ function handleEvent(event: BusEvent, set: any, get: () => Store) {
 
     case 'countdowns.changed':
       window.dispatchEvent(new CustomEvent('jarvis:countdowns'));
+      break;
+
+    case 'calendar.changed':
+      window.dispatchEvent(new CustomEvent('jarvis:calendar'));
+      break;
+
+    case 'models.changed':
+      window.dispatchEvent(new CustomEvent('jarvis:models'));
       break;
 
     case 'business.progress':
@@ -1225,13 +1261,15 @@ function handleEvent(event: BusEvent, set: any, get: () => Store) {
       if (justSaid(get().utterances, event.data.role as string, text)) break;
 
       const via = viaOf(event.data.source as string | undefined);
+      // "Tell me more" pressed on another screen: the long answer is shown here too, never spoken.
+      const more = event.data.source === 'more';
       if (event.data.role === 'user') {
         set((s: Store) => ({
           conversationId,
           state: 'thinking' as FieldState,
           utterances: [...s.utterances, {
             id: `u_remote_${conversationId}_${s.utterances.length}`,
-            role: 'user' as const, text, ts: Date.now(), ...(via ? { via } : {}),
+            role: 'user' as const, text, ts: Date.now(), ...(via ? { via } : {}), ...(more ? { more: true } : {}),
           }].slice(-MAX_UTTERANCES),
         }));
       } else {
@@ -1240,12 +1278,13 @@ function handleEvent(event: BusEvent, set: any, get: () => Store) {
           utterances: [...s.utterances, {
             id: `j_remote_${conversationId}_${s.utterances.length}`,
             role: 'jarvis' as const, text, ts: Date.now(), ...(via ? { via } : {}),
+            ...(more ? { more: true, quiet: true } : {}),
           }].slice(-MAX_UTTERANCES),
         }));
         // Spoken to, so answer aloud. Guarded inside the voice controller
         // against repeating itself. Never a reply that went to Discord: the
         // owner is on their phone there, not at this PC.
-        if (!via) window.dispatchEvent(new CustomEvent('jarvis:spoke', { detail: text }));
+        if (!via && !more) window.dispatchEvent(new CustomEvent('jarvis:spoke', { detail: text }));
       }
       break;
     }
@@ -1271,6 +1310,15 @@ function handleEvent(event: BusEvent, set: any, get: () => Store) {
     // The wake word was heard over the top of a reply. Stop talking.
     case 'jarvis.speaking.stop':
       window.dispatchEvent(new CustomEvent('jarvis:silence'));
+      break;
+
+    // JARVIS speaking up by itself (an important email, a meeting about to start): the PC's speakers
+    // said it if the owner is there; otherwise the page that holds this device's speaker does.
+    case 'jarvis.announce':
+      if (event.data?.text) {
+        window.dispatchEvent(new CustomEvent('jarvis:announce', {
+          detail: { text: String(event.data.text), pcToo: !!event.data.pc_too } }));
+      }
       break;
 
     case 'jarvis.speaking.start':

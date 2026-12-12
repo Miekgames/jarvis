@@ -4,7 +4,8 @@ calendar clashes, where the time went, and how JARVIS reaches the owner.
   "any important emails?", "summarise my inbox", "where are my packages?",
   "any calendar clashes this week?", "where did my time go this week?",
   "how much time did I spend on snake game?", "stop calling me",
-  "you can call me again", "how will you reach me?", "stop watching my email".
+  "you can call me again", "how will you reach me?", "stop watching my email",
+  "stop announcing emails", "don't say who emails are from", "what do you announce?".
 
 Mail is read-only and judged on this PC; a summary is written by the local
 model or, when only a cloud model would answer, as a plain digest (mail never
@@ -72,6 +73,33 @@ _SAID = [
     ("status", re.compile(r"how\s+(?:will|do|would)\s+you\s+(?:reach|contact|get\s+hold\s+of)\s+me"
                           r"|when\s+(?:will|do|would)\s+you\s+(?:call|text|message)\s+me"
                           r"|(?:what\s+are\s+)?(?:my\s+)?quiet\s+hours|reach[\s-]*out\s+(?:status|settings)", re.I)),
+    ("announce", re.compile(
+        r"(?P<off>stop|don'?t|do\s+not|no\s+more|quit)\s+(?:keep\s+)?(?:announcing|announce|read(?:ing)?\s+out|saying\s+out\s+loud"
+        r"|telling\s+me\s+out\s+loud\s+about|speaking\s+up\s+about|saying\s+(?:when|that)\s+(?:an?\s+)?)"
+        rf"\s*(?:my\s+|new\s+|important\s+)*(?P<what>{_MAILWORD}|meetings?|calendar(?:\s+events)?|events?|things|anything)"
+        r"(?:\s+(?:come|comes|came|arrive[sd]?)\s+in|\s+out\s+loud|\s+any\s*more|\s+unless\s+i\s+ask)*"
+        r"|(?P<on>start|keep|go\s+back\s+to)?\s*(?:announcing|announce|read(?:ing)?\s+out|say(?:ing)?\s+out\s+loud)"
+        rf"\s+(?:my\s+|new\s+|important\s+)*(?P<what2>{_MAILWORD}|meetings?|calendar(?:\s+events)?|events?|things)(?:\s+again)?"
+        rf"|(?:tell\s+me|say)\s+(?:out\s+loud\s+)?when\s+(?:an?\s+)?(?:important\s+|new\s+)*(?P<what3>{_MAILWORD}|meetings?)"
+        r"\s+(?:comes?\s+in|arrives?|starts?|is\s+about\s+to\s+start)(?:\s+out\s+loud)?", re.I)),
+    ("announce_all", re.compile(
+        r"(?P<off>stop|don'?t|do\s+not)\s+(?:speak(?:ing)?|talk(?:ing)?)\s+(?:up\s+)?(?:unless|until|when)\s+i\s+(?:ask|say\s+so|haven'?t\s+asked)"
+        r"|(?P<off2>stop|don'?t)\s+(?:speaking|talking)\s+up(?:\s+(?:by\s+yourself|on\s+your\s+own|any\s*more))?"
+        r"|(?:you\s+can\s+)?(?:speak|talk)\s+up\s+again|(?:you\s+can\s+)?speak\s+up\s+(?:by\s+yourself|on\s+your\s+own)", re.I)),
+    ("announce_details", re.compile(
+        rf"(?P<off>don'?t|do\s+not|stop)\s+(?:say(?:ing)?|tell(?:ing)?\s+me|read(?:ing)?\s+out)\s+(?:who\s+(?:the\s+)?{_MAILWORD}\s+(?:are|is)\s+from"
+        rf"|what\s+(?:the\s+)?{_MAILWORD}\s+(?:are|is)\s+about)(?:\s+out\s+loud)?"
+        r"|(?P<off2>keep)\s+(?:the\s+)?announcements\s+(?:private|short|vague)"
+        rf"|(?:you\s+can\s+)?(?:say|tell\s+me|read\s+out)\s+who\s+(?:the\s+)?{_MAILWORD}\s+(?:are|is)\s+from(?:\s+again)?", re.I)),
+    ("announce_quiet", re.compile(
+        r"(?:(?:announcement|speaking[\s-]up)\s+quiet\s+hours|quiet\s+hours\s+for\s+(?:announcements|speaking\s+up))"
+        r"\s+(?:from\s+)?(?P<start>[\d:.]+\s*(?:am|pm)?)\s+(?:to|until|till|-)\s+(?P<end>[\d:.]+\s*(?:am|pm)?)"
+        r"|don'?t\s+announce\s+(?:anything\s+)?(?:after|past)\s+(?P<after>[\d:.]+\s*(?:am|pm)?)"
+        r"(?:\s+(?:or\s+)?(?:before|until|till)\s+(?P<before>[\d:.]+\s*(?:am|pm)?))?", re.I)),
+    ("announce_status", re.compile(
+        r"what\s+(?:do|will|would)\s+you\s+(?:announce|say\s+out\s+loud|speak\s+up\s+about)(?:\s+(?:by\s+yourself|without\s+being\s+asked))?"
+        r"|(?:when|why)\s+(?:do|will|would)\s+you\s+(?:speak|talk)\s+(?:up\s+)?(?:by\s+yourself|without\s+being\s+asked|on\s+your\s+own)"
+        r"|announcement\s+settings|(?:are\s+)?announcements\s+on", re.I)),
     ("watch_off", re.compile(rf"(?:stop|don'?t)\s+(?:watching|checking|reading)\s+my\s+{_MAILWORD}"
                              rf"(?:\s+for\s+(?:important|big)\s+(?:things|ones|emails))?", re.I)),
     ("watch_on", re.compile(rf"(?:watch|keep\s+an\s+eye\s+on|start\s+watching)\s+my\s+{_MAILWORD}"
@@ -103,6 +131,31 @@ def _hours(span: str) -> int:
     return 24 * 7
 
 
+def announcements_said(state: Dict[str, Any], changes: Optional[Dict[str, Any]] = None) -> str:
+    """How speaking up is set, in a sentence or two, leading with what just changed."""
+    changes = changes or {}
+    from ...services.announcer import KINDS
+    said = [name for kind, name in KINDS.items() if state.get(kind)]
+    if not state.get("on") or not said:
+        head = "I won't speak up by myself: new important emails and meetings still show up as notifications."
+        if changes.get("on") is False or any(v is False for k, v in changes.items() if k in KINDS):
+            return head + " Say \u201cyou can speak up again\u201d to turn it back on."
+        return head
+    lead = ""
+    if "details" in changes:
+        lead = ("I'll say who an important email is from and what it's about. " if changes["details"]
+                else "I'll just say \u201cyou've got an important email\u201d, not who it's from. ")
+    elif "quiet_from" in changes:
+        lead = "Done. "
+    elif any(k in changes for k in KINDS) or "on" in changes:
+        off = [name for kind, name in KINDS.items() if kind in changes and not changes[kind]]
+        lead = (f"I'll stop saying {off[0]} out loud. " if off else "")
+    return (lead + "I say out loud when " + " and ".join(
+        {"mail": "an important email comes in", "calendar": "a meeting is 15 minutes away"}[k] for k in KINDS if state.get(k))
+            + f": from the PC's speakers when you're at it, otherwise the JARVIS app on your phone if it's open. "
+              f"Not in calls, games, focus, or between {state['quiet_from']} and {state['quiet_to']}.")
+
+
 def personal_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
     said = re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+", "", said, flags=re.I)
@@ -129,6 +182,23 @@ def personal_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
             return "reach_out", {"action": action}
         if action in ("watch_off", "watch_on"):
             return "email_watch", {"on": action == "watch_on"}
+        if action == "announce":
+            what = (g.get("what") or g.get("what2") or g.get("what3") or "").lower()
+            kind = "mail" if re.match(r"e-?mail|mail|inbox", what) else "calendar" if re.match(r"meeting|calendar|event", what) else "all"
+            return "announcements", {"what": kind, "on": not g.get("off")}
+        if action == "announce_all":
+            return "announcements", {"what": "all", "on": not (g.get("off") or g.get("off2"))}
+        if action == "announce_details":
+            return "announcements", {"details": not (g.get("off") or g.get("off2"))}
+        if action == "announce_quiet":
+            from ...services.event_dates import time_in_words
+            start = time_in_words(g.get("start") or g.get("after") or "")
+            end = time_in_words(g.get("end") or g.get("before") or "") or ("07:30" if g.get("after") else "")
+            if start and end:
+                return "announcements", {"quiet_from": start, "quiet_to": end}
+            return None
+        if action == "announce_status":
+            return "announcements", {}
         if action == "overnight_go":
             return "send_project_overnight", {}
         if action == "overnight_check":
@@ -328,9 +398,43 @@ def register(registry: ToolRegistry) -> None:
             return fail(str(exc))
         await watch.set_enabled(bool(on))
         if on:
-            return ok({"on": True}, "I'll look at your newest mail every 10 minutes and tell you about the important ones.")
+            return ok({"on": True}, "I'll keep an eye on your inbox (a quick look every minute and a half) and tell you "
+                                    "about the important ones as they come in.")
         return ok({"on": False}, "I've stopped watching your email. You can still ask me about it.")
 
+
+    @registry.add(
+        "announcements",
+        "JARVIS speaking up by itself, without being asked: it says out loud when an important email comes in "
+        "or a meeting is about to start (from the PC's speakers when the owner's there, else the JARVIS app on "
+        "their phone). Quiet in calls, games, focus and quiet hours. what: mail, calendar or all, with on; "
+        "details false says only 'you've got an important email' (not who from); quiet_from/quiet_to as HH:MM. "
+        "With nothing set, says how it's set up.",
+        {"type": "object", "properties": {"what": {"type": "string", "enum": ["mail", "calendar", "all"]},
+                                          "on": {"type": "boolean"}, "details": {"type": "boolean"},
+                                          "quiet_from": {"type": "string"}, "quiet_to": {"type": "string"}}},
+        category="announce announcements speak up out loud say email arrives meeting starts quiet hours",
+    )
+    async def announcements(ctx, what: str = "", on: Optional[bool] = None, details: Optional[bool] = None,
+                            quiet_from: str = "", quiet_to: str = ""):
+        announcer = ctx.get("announcer")
+        if announcer is None:
+            return fail("Speaking up isn't running.")
+        from ...services.announcer import KINDS
+        changes: Dict[str, Any] = {}
+        if on is not None:
+            changes.update({"on": True, **{k: bool(on) for k in KINDS}} if what == "all" and on
+                           else {"on": False} if what == "all" else {what: bool(on), **({"on": True} if on else {})}
+                           if what in KINDS else {"on": bool(on)})
+        if details is not None:
+            changes["details"] = bool(details)
+        if quiet_from and quiet_to:
+            changes.update(quiet_from=quiet_from, quiet_to=quiet_to)
+        try:
+            state = await announcer.change(**changes)
+        except ValueError as exc:
+            return fail(str(exc))
+        return ok(state, announcements_said(state, changes))
 
     # -- overnight work ---------------------------------------------------------------------
     @registry.add(

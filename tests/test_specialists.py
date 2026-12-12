@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import time
+from pathlib import Path
 from types import SimpleNamespace
 
 import httpx
@@ -88,6 +89,40 @@ def test_tidy_removes_thinking_and_latex():
     assert sp.tidy("leftover</think> \\( 2 \\times 3 \\)") == "2 × 3"
 
 
+def test_tidy_drops_chat_format_words_a_model_leaks():
+    assert sp.tidy("thought\n20 kN·m.\n\nWorking.") == "20 kN·m.\n\nWorking."
+    assert sp.tidy("---\nthought\n300 rpm.") == "300 rpm."
+    assert sp.tidy("user\nthought\nThe moment is 3.0 kN·m.") == "The moment is 3.0 kN·m."
+    assert sp.tidy("Thoughtful design matters.\nuser") == "Thoughtful design matters.\nuser"
+    assert sp.tidy("The model\nis fine.") == "The model\nis fine."
+
+
+def test_an_answer_given_last_is_shown_first():
+    worked = "Moment = P x L / 4\n= 10 x 4 / 4\n\nAnswer: 10 kN·m\n\nI assumed a weightless beam."
+    assert sp.answer_up(worked) == "10 kN·m\n\nMoment = P x L / 4\n= 10 x 4 / 4\n\nI assumed a weightless beam."
+    assert sp.answer_up("Working.\n**Final answer:** 300 rpm") == "300 rpm\n\nWorking."
+    assert sp.answer_up("Answer: 3 kN·m") == "3 kN·m"
+    assert sp.answer_up("No such line here.") == "No such line here."
+    assert sp.SPECIALISTS["engineering"].answer_last and "Answer:" in sp.SPECIALISTS["engineering"].system
+    assert not sp.SPECIALISTS["maths"].answer_last
+
+
+async def test_the_engineering_answer_comes_back_answer_first():
+    def handler(request):
+        lines = [{"message": {"content": "Gear ratio 48 / 12 = 4.\n1200 / 4 = 300.\n\n"}},
+                 {"message": {"content": "Answer: 300 rpm"}, "done": True}]
+        return httpx.Response(200, text="\n".join(json.dumps(x) for x in lines))
+    async with httpx.AsyncClient(base_url="http://ollama", transport=httpx.MockTransport(handler)) as client:
+        got = await sp.ask("http://ollama", sp.SPECIALISTS["engineering"], "gear speed?", client=client)
+    assert got["text"] == "300 rpm\n\nGear ratio 48 / 12 = 4.\n1200 / 4 = 300."
+
+
+def test_the_engineering_model_is_the_wrapped_one():
+    modelfile = (Path(__file__).resolve().parents[1] / "scripts" / "engineering.Modelfile").read_text(encoding="utf-8")
+    assert f"ollama create {sp.ENGINEERING_MODEL} -f scripts/engineering.Modelfile" in modelfile
+    assert "RENDERER gemma4" in modelfile and "PARSER gemma4" in modelfile
+
+
 def test_the_installed_name_is_used():
     assert sp.pick_installed(["deepseek-r1:latest", "qwen2.5:latest"], "deepseek-r1") == "deepseek-r1:latest"
     assert sp.pick_installed(["deepseek-r1:8b"], "deepseek-r1") == "deepseek-r1:8b"
@@ -111,7 +146,7 @@ async def test_ask_streams_the_answer_apart_from_the_thinking():
                           earlier=[("what's 10% of 240", "24")], client=client)
     await client.aclose()
     assert answer["text"] == "It's 36."
-    assert seen["model"] == "deepseek-r1" and seen["think"] is True and seen["stream"] is True
+    assert seen["model"] == sp.MATHS_MODEL and seen["think"] is True and seen["stream"] is True
     assert [m["role"] for m in seen["messages"]] == ["system", "user", "assistant", "user"]
 
 
@@ -143,7 +178,7 @@ def _with_ollama(registry, installed):
 async def test_the_tool_asks_the_installed_model_and_finishes_the_reply(registry, monkeypatch):
     asked = {}
 
-    async def fake_ask(host, specialist, question, earlier=(), progress=None, client=None):
+    async def fake_ask(host, specialist, question, earlier=(), progress=None, client=None, keep_alive=None):
         asked.update(model=specialist.model, earlier=list(earlier))
         return {"text": "It's 38.", "model": specialist.model, "seconds": 3.0, "thought_seconds": 2.0}
 
@@ -198,7 +233,7 @@ async def _run(made, subject, question, earlier=()):
 
 
 async def test_handed_over_said_and_answered(registry, settings_store, monkeypatch):
-    async def fake_ask(host, specialist, question, earlier=(), progress=None, client=None):
+    async def fake_ask(host, specialist, question, earlier=(), progress=None, client=None, keep_alive=None):
         return {"text": "It's 36.", "model": specialist.model, "seconds": 4.2, "thought_seconds": 3.1}
 
     monkeypatch.setattr(sp, "ask", fake_ask)
@@ -222,7 +257,7 @@ async def test_handed_over_said_and_answered(registry, settings_store, monkeypat
 
 
 async def test_a_crisis_is_answered_with_help_first(registry, settings_store, monkeypatch):
-    async def fake_ask(host, specialist, question, earlier=(), progress=None, client=None):
+    async def fake_ask(host, specialist, question, earlier=(), progress=None, client=None, keep_alive=None):
         return {"text": "I'm really glad you told me.", "model": specialist.model, "seconds": 2.0,
                 "thought_seconds": 0.0}
 
@@ -298,3 +333,136 @@ def test_a_word_problem_read_as_a_sum_goes_to_the_maths_model():
     assert "calculate" in sp.THINK_INSTEAD
     assert sp.subject_of("a farmer has 17 sheep and all but 9 run away. how many are left?") == "maths"
     assert sp.plain_sum("a farmer has 17 sheep and all but 9 run away. how many are left?") is None
+
+
+# -- physics and engineering (2026-12-11: "one is math, one is physics, the last one is engineering") ----
+@pytest.mark.parametrize("question,subject", [
+    ("a ball is thrown up at 20 m/s, how high does it go before it stops? ignore air resistance", "physics"),
+    ("why does a pendulum swing slower on the moon", "physics"),
+    ("what's the escape velocity of mars", "physics"),
+    ("explain newton's third law", "physics"), ("how does a magnetic field make a motor spin", "physics"),
+    ("what's the kinetic energy of a 2 kg ball at 3 m/s", "physics"),
+    ("what's the half-life of carbon 14", "physics"), ("how does quantum tunnelling work", "physics"),
+    ("what size beam do I need for a 12 foot span", "engineering"),
+    ("what gauge wire for a 20 amp circuit", "engineering"),
+    ("what resistor do I need for a red led on 5v", "engineering"),
+    ("how much torque should I use on an m8 bolt", "engineering"),
+    ("how much weight can a 2x4 shelf hold", "engineering"),
+    ("can a 3d printed pla bracket hold 20 kg", "engineering"),
+    ("what's the voltage drop over 50 feet of 12 awg wire", "engineering"),
+    ("what gear ratio do I need to make a motor turn 5 times slower", "engineering"),
+    ("how big a heat sink for a 10 watt led", "engineering"),
+    ("how do I size a cantilever shelf bracket", "engineering"),
+    # not theirs
+    ("what are the best resistance bands", None), ("how strong is my coffee", None),
+    ("make me a fidget board with gears", None), ("what's my printer's gap", None),
+    ("why is the sky blue", "science"), ("how does photosynthesis work", "science"),
+    ("what's the speed of my internet", None), ("what's 347 * 29?", "maths"),
+])
+def test_physics_and_engineering_questions(question, subject):
+    assert sp.subject_of(question) == subject
+
+
+def test_who_answers_best_first_then_the_next_subject():
+    best = sp.installed_for("maths", [sp.MATHS_MODEL, "deepseek-r1:latest"])
+    assert best == ("maths", sp.MATHS_MODEL)
+    assert sp.installed_for("maths", ["deepseek-r1:latest"]) == ("maths", "deepseek-r1:latest"), "the next best"
+    assert sp.installed_for("physics", [sp.PHYSICS_MODEL]) == ("physics", sp.PHYSICS_MODEL)
+    assert sp.installed_for("physics", ["deepseek-r1:8b"]) == ("science", "deepseek-r1:8b"), \
+        "no physics model: the science model answers, under its own name"
+    assert sp.installed_for("engineering", ["deepseek-r1:latest"]) is None, "the main model, as before"
+    assert sp.installed_for("engineering", [sp.ENGINEERING_MODEL + ":latest"]) == (
+        "engineering", sp.ENGINEERING_MODEL + ":latest")
+    assert sp.installed_for("physics", []) is None
+
+
+async def test_the_owners_pick_comes_first_and_a_removed_pick_doesnt_strand_it(settings_store):
+    await settings_store.set(sp.SETTING, {"maths": "qwen3.5:9b"})
+    assert sp.installed_for("maths", ["qwen3.5:9b", sp.MATHS_MODEL], settings_store) == ("maths", "qwen3.5:9b")
+    assert sp.installed_for("maths", [sp.MATHS_MODEL], settings_store) == ("maths", sp.MATHS_MODEL)
+
+
+def test_a_hugging_face_name_matches_whatever_case_ollama_lists_it_in():
+    listed = sp.PHYSICS_MODEL.replace("Q4_K_M", "q4_k_m")
+    assert sp.pick_installed([listed], sp.PHYSICS_MODEL) == listed
+    assert sp.pick_installed(["deepseek-r1:latest"], "") is None
+
+
+def test_the_engineering_answer_carries_its_caveat():
+    reply = sp.finish(sp.SPECIALISTS["engineering"], "what size beam for a 12 foot span", "A 2x10.")
+    assert reply.startswith("A 2x10.") and "not a licensed engineer" in reply
+    assert sp.finish(sp.SPECIALISTS["physics"], "why is it slower", "Less gravity.") == "Less gravity."
+
+
+async def test_engineering_is_asked_not_to_think_and_a_model_that_cant_be_told_is_asked_again():
+    sent = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        sent.append(body)
+        if "think" in body:
+            return httpx.Response(400, content=b'{"error":"model does not support thinking"}')
+        line = {"message": {"content": "Use a 2x10."}, "done": True}
+        return httpx.Response(200, content=json.dumps(line).encode())
+
+    client = httpx.AsyncClient(base_url="http://ollama.test", transport=httpx.MockTransport(handler))
+    answer = await sp.ask("http://ollama.test", sp.SPECIALISTS["engineering"], "what size beam", client=client)
+    await client.aclose()
+    assert answer["text"] == "Use a 2x10."
+    assert sent[0]["think"] is False and "think" not in sent[1]
+    assert sp.SPECIALISTS["physics"].think is True and sp.SPECIALISTS["coding"].think is None
+
+
+async def test_the_chat_model_answering_as_a_specialist_keeps_its_hold(registry, settings_store, monkeypatch):
+    asked = {}
+
+    async def fake_ask(host, specialist, question, earlier=(), progress=None, client=None, keep_alive=None):
+        asked["keep_alive"] = keep_alive
+        return {"text": "A 2x10.", "model": specialist.model, "seconds": 1.0, "thought_seconds": 0.0}
+
+    class Held(_Ollama):
+        keep_alive = -1
+
+        def _tagged(self, name):
+            return name if ":" in name else f"{name}:latest"
+
+        def _pinned(self):
+            return {"gemma4:12b"}
+
+        def _keep_alive_for(self, model):
+            return self.keep_alive if self._tagged(model) in self._pinned() else "2m"
+
+    monkeypatch.setattr(sp, "ask", fake_ask)
+    await settings_store.set(sp.SETTING, {"engineering": "gemma4:12b"})
+    specialist_tools.register(registry)
+    registry.context._services["settings_store"] = settings_store
+    registry.context._services["orchestrator"] = SimpleNamespace(providers={"ollama": Held(["gemma4:12b"])})
+    result = await registry.dispatch("ask_specialist", {"subject": "engineering", "question": "what size beam"})
+    assert result.ok and asked["keep_alive"] == -1
+
+    registry.context._services["orchestrator"].providers["ollama"].installed = [sp.ENGINEERING_MODEL]
+    await settings_store.set(sp.SETTING, {})
+    result = await registry.dispatch("ask_specialist", {"subject": "engineering", "question": "what size beam"})
+    assert result.ok and asked["keep_alive"] is None, "any other model: the specialists' own short hold"
+
+
+async def test_physics_without_its_model_is_handed_to_the_science_model(registry, settings_store, monkeypatch):
+    asked = {}
+
+    async def fake_ask(host, specialist, question, earlier=(), progress=None, client=None, keep_alive=None):
+        asked.update(subject=specialist.subject, model=specialist.model)
+        return {"text": "Less gravity.", "model": specialist.model, "seconds": 2.0, "thought_seconds": 1.0}
+
+    monkeypatch.setattr(sp, "ask", fake_ask)
+    made = _turn(registry, settings_store, installed=("deepseek-r1:latest",))
+    handing = await made._specialist_for("why does a pendulum swing slower on the moon", "text", None)
+    assert handing == ("science", [])
+    events, outcome = await _run(made, "physics", "why does a pendulum swing slower on the moon")
+    assert outcome == {"answered": True} and asked == {"subject": "science", "model": "deepseek-r1:latest"}
+
+    made = _turn(registry, settings_store, installed=(sp.PHYSICS_MODEL, "deepseek-r1:latest"))
+    assert await made._specialist_for("why does a pendulum swing slower on the moon", "text", None) == (
+        "physics", [])
+    events, _ = await _run(made, "physics", "why does a pendulum swing slower on the moon")
+    assert events[0]["text"].startswith("⚛️ Thinking this through with the physics model")
+    assert asked["model"] == sp.PHYSICS_MODEL

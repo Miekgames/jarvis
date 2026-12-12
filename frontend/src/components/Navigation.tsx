@@ -19,6 +19,7 @@ import {
   spokenDistance, type LatLon, type NavRoute, type Prepared, type Units,
 } from '../lib/navmath';
 import { useStore } from '../state/store';
+import { ErrorBoundary } from './ErrorBoundary';
 import type { Fix, MapConfig } from './NavMap';
 import '../styles/navigation.css';
 
@@ -582,10 +583,12 @@ export function Navigation() {
       <div className="nav__map-wrap">
         {config
           ? (
-            <Suspense fallback={<div className="nav__map nav__map--loading">Loading the map…</div>}>
-              <NavMap config={config} route={route} position={position} follow={following} focus={focus}
-                      onTileError={() => setTileTrouble(true)} />
-            </Suspense>
+            <ErrorBoundary where="The map">
+              <Suspense fallback={<div className="nav__map nav__map--loading">Loading the map…</div>}>
+                <NavMap config={config} route={route} position={position} follow={following} focus={focus}
+                        onTileError={() => setTileTrouble(true)} />
+              </Suspense>
+            </ErrorBoundary>
           )
           : <div className="nav__map nav__map--loading">{configError ? `The map can’t load: ${configError}` : 'Loading the map…'}</div>}
       </div>

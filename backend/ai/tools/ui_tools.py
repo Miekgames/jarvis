@@ -50,7 +50,8 @@ PANELS: Dict[str, Tuple[str, List[str]]] = {
     "command": ("Command Center", ["command center", "command centre", "control center", "control centre",
                                    "dashboard", "overview", "everything at once"]),
     "security": ("Security", ["security center", "security centre", "guardian", "threats"]),
-    "models": ("AI and models", ["models", "ai models", "model manager", "ai status", "which models", "local models"]),
+    "models": ("AI and models", ["models", "ai models", "model manager", "ai status", "which models", "local models",
+                                  "model switcher", "models switcher", "switcher", "brain switcher"]),
     "system": ("System", ["system monitor", "pc stats", "performance"]),
     "integrations": ("Integrations", ["connections"]),
     "plugins": ("Plug-ins", ["plugins", "plug ins", "mcp"]),
@@ -59,7 +60,8 @@ PANELS: Dict[str, Tuple[str, List[str]]] = {
                                "your updates", "jarvis updates", "releases", "your github", "updates panel"]),
     # Last, so "you" in another panel's name never wins a loose match.
     "you": ("You", ["about me", "what you learned about me", "what you know about me", "my profile",
-                    "digital twin", "my digital twin", "my habits", "you page"]),
+                    "digital twin", "my digital twin", "my habits", "you page", "my teams", "my interests",
+                    "get to know me", "what i told you"]),
 }
 
 

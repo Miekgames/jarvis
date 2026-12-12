@@ -68,6 +68,12 @@ def register(registry: ToolRegistry) -> None:
             return fail("The You page isn't running.")
         profile = await twin.profile()
         lines: List[str] = []
+        about = ctx.get("about_you")
+        told = await about.told() if about is not None else []
+        if told:
+            lines += ["You told me:", *(f"- {fact}" for fact in told), "", "What I've noticed:"]
+        elif about is not None:
+            lines.append("You haven't told me about yourself yet: say “get to know me” and I'll ask.")
         for source in profile["sources"]:
             if not source["learning"]:
                 lines.append(f"{source['label']}: learning is switched off.")
@@ -84,7 +90,7 @@ def register(registry: ToolRegistry) -> None:
         return ok({"sources": [{"label": s["label"], "learning": s["learning"],
                                 "items": [{"text": i["text"], "from": i["evidence"]} for i in s["items"]]}
                                for s in profile["sources"]],
-                   "questions": profile["questions"], "rules": profile["rules"]},
+                   "told": told, "questions": profile["questions"], "rules": profile["rules"]},
                   "\n".join(lines))
 
     @registry.add(

@@ -1,4 +1,5 @@
 import { useStore } from '../state/store';
+import { ModelSwitch } from './ModelSwitch';
 
 /**
  * Ambient status.
@@ -48,6 +49,7 @@ export function StatusRail() {
           <span className={`pulse-dot ${dotClass(state, connected)}`} />
           <span className="identity__state">{STATE_LABEL[state] ?? state.toUpperCase()}</span>
         </div>
+        {connected && <ModelSwitch />}
         {mode !== 'normal' && (
           <div className="rail__line">
             <span className="rail__label">MODE</span>

@@ -2,11 +2,16 @@
  *
  * - push: JARVIS's notifications (reminders, "Rest's up", "JARVIS answered")
  *   arrive even with the app closed. Turned on from the Notifications panel.
- * - Opening the app: the page last seen shows at once while a fresh copy is
- *   fetched; the built files (named by their contents) are kept once fetched.
+ * - Opening the app: always the page JARVIS serves now, so an update is used
+ *   at once. The last page is kept only for when the PC can't be reached.
+ *   (It used to show the kept page first and fetch a new one for next time,
+ *   which a phone often stopped before it was saved: the phone then ran an
+ *   old version for days, asking for screen files an update had removed.)
+ *   The built files (named by their contents) are kept once fetched.
  *   Nothing from /api is ever cached: it's always live.
  */
-const CACHE = 'jarvis-v1';
+const CACHE = 'jarvis-v2';
+const WAIT_MS = 6000;   // how long to wait for the PC before showing the kept page
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (event) => {
@@ -33,15 +38,20 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   if (request.mode === 'navigate') {
-    // The last page at once, a fresh one for next time; the network when there's no copy yet.
-    event.respondWith(caches.open(CACHE).then(async (cache) => {
-      const kept = await cache.match('/');
-      const fresh = fetch(request).then((response) => {
-        if (response.ok) cache.put('/', response.clone());
-        return response;
-      }).catch(() => kept);
+    // The page as it is now; the kept one only if the PC doesn't answer.
+    const fresh = fetch(request);
+    event.waitUntil(fresh.then(async (response) => {
+      if (response.ok) await (await caches.open(CACHE)).put('/', response.clone());
+    }).catch(() => undefined));
+    event.respondWith((async () => {
+      const late = new Promise((resolve) => setTimeout(() => resolve(null), WAIT_MS));
+      try {
+        const answer = await Promise.race([fresh, late]);
+        if (answer) return answer.clone();
+      } catch (e) { /* offline */ }
+      const kept = await (await caches.open(CACHE)).match('/');
       return kept || fresh;
-    }));
+    })());
   }
 });
 

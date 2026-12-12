@@ -471,8 +471,8 @@ def test_system_phrases():
     assert system_said("run diagnostics") == ("run_diagnostics", {})
     assert system_said("is everything working?") == ("run_diagnostics", {})
     assert system_said("which models do you use?") == ("local_models", {})
-    assert system_said("use qwen2.5-coder:14b for coding") == (
-        "use_model", {"purpose": "coding", "model": "qwen2.5-coder:14b"})
+    assert system_said("use qwen2.5-coder:14b for coding") == (     # the whole coding job (model_switcher.py)
+        "switch_model", {"role": "coding", "model": "qwen2.5-coder:14b"})
     assert system_said("use gemma3 for pictures") == ("use_model", {"purpose": "vision", "model": "gemma3"})
     assert system_said("set up https for my phone") == ("phone_https", {})
 

@@ -10,10 +10,12 @@ written until you apply it.
 """
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import logging
 import os
 import re
+import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -77,13 +79,18 @@ class FileOpsService:
         self.activity = activity
         self.confirmations = confirmations
         self._plans: Dict[str, Dict[str, Any]] = {}
+        self.files = None               # the FileService: folders allowed on the Documents screen
 
     # ==================================================================
     # authorisation
     # ==================================================================
     def _roots(self) -> List[Path]:
-        return [Path(root).expanduser().resolve()
-                for root in (self.settings.FILE_ROOTS or [])]
+        roots = [Path(root).expanduser().resolve()
+                 for root in (self.settings.FILE_ROOTS or [])]
+        for extra in getattr(self.files, "allowed", None) or []:
+            if not any(extra == root or root in extra.parents for root in roots):
+                roots.append(extra)
+        return roots
 
     def authorise(self, raw: str) -> Path:
         """Resolve a path and prove it is inside an authorised root."""
@@ -109,21 +116,36 @@ class FileOpsService:
                 resolved, ", ".join(str(r) for r in roots)))
 
     def _walk(self, root: Path, max_files: int = MAX_SCAN_FILES):
-        """Yield files, skipping build noise and anything unreadable."""
+        """Yield files, skipping build noise and anything unreadable. Read from the folder
+        listing itself (os.scandir): asking the disk about each file separately -- is it a link,
+        is it a file, its size -- took over 15 s for 60k files; this does a home folder of
+        166k in about 2. Same order as os.walk: a folder's files, then each subfolder in turn."""
         count = 0
-        for base, dirs, names in os.walk(root, onerror=lambda _: None):
-            dirs[:] = [d for d in dirs if d not in SKIP_DIRS and not d.startswith(".")]
-            for name in names:
-                path = Path(base) / name
+        folders = [str(root)]
+        while folders:
+            try:
+                with os.scandir(folders.pop()) as listing:
+                    entries = list(listing)
+            except OSError:
+                continue
+            inside = []
+            for entry in entries:
                 try:
-                    if path.is_symlink() or not path.is_file():
+                    if entry.is_dir():
+                        if (not entry.is_symlink() and entry.name not in SKIP_DIRS
+                                and not entry.name.startswith(".")):
+                            inside.append(entry.path)
                         continue
-                    yield path, path.stat()
+                    if entry.is_symlink() or not entry.is_file():
+                        continue
+                    found = (Path(entry.path), entry.stat())
                 except OSError:
                     continue
+                yield found
                 count += 1
                 if count >= max_files:
                     return
+            folders.extend(reversed(inside))
 
     # ==================================================================
     # scanning
@@ -280,16 +302,28 @@ class FileOpsService:
                 "files_searched": searched, "truncated": False,
                 "skipped_binary": skipped_binary}
 
-    async def recent_files(self, hours: int = 24, limit: int = 40) -> Dict[str, Any]:
-        """Recently modified files across every authorised root."""
+    async def recent_files(self, hours: int = 24, limit: int = 40, seconds: float = 0.0) -> Dict[str, Any]:
+        """Recently modified files across every authorised root. The walk runs in a thread (a big
+        folder takes a while and used to hold up all of JARVIS); `seconds` stops it when time's up,
+        with "partial": True, rather than leaving it walking after the caller gave up."""
+        return await asyncio.to_thread(self._recent_files, hours, limit, seconds)
+
+    def _recent_files(self, hours: int, limit: int, seconds: float) -> Dict[str, Any]:
         cutoff = datetime.now().timestamp() - hours * 3600
+        deadline = time.monotonic() + seconds if seconds > 0 else None
         found: List[Tuple[float, Path, int]] = []
+        partial = False
         for root in self._roots():
             if not root.exists():
                 continue
-            for path, stat in self._walk(root, max_files=60_000):
+            for path, stat in self._walk(root):
+                if deadline is not None and time.monotonic() > deadline:
+                    partial = True
+                    break
                 if stat.st_mtime >= cutoff:
                     found.append((stat.st_mtime, path, stat.st_size))
+            if partial:
+                break
         found.sort(key=lambda item: -item[0])
         return {
             "hours": hours,
@@ -297,6 +331,7 @@ class FileOpsService:
                        "modified": datetime.fromtimestamp(m).isoformat(timespec="seconds")}
                       for m, p, s in found[:limit]],
             "total": len(found),
+            "partial": partial,
         }
 
     # ==================================================================

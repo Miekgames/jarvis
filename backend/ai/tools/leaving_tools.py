@@ -92,6 +92,15 @@ _BACK = re.compile(r"^(?:(?:ok(?:ay)?|hey|hi|hello|right|so)[,\s]+)?(?:jarvis[,\
                    r"(?:(?:i'?m|i\s+am|we'?re|we\s+are)\s+(?:back|home|back\s+home)(?:\s+now)?"
                    r"|(?:i'?ve|i\s+have)\s+(?:returned|got\s+back|come\s+back|got\s+home))(?:[,\s]+jarvis)?[.!]*$", re.I)
 
+_CALL_OFF = re.compile(
+    r"^(?:(?:never\s*mind|actually|nope|no|oh|ok(?:ay)?|wait|sorry|scratch\s+that|change\s+of\s+plans?)[,.!\s]+)*"
+    r"(?:jarvis[,\s]+)?(?:"
+    r"(?:i'?m|i\s+am|we'?re|we\s+are)\s+(?:not\s+(?:leaving|going\s+(?:out|anywhere)|heading\s+out)"
+    r"|staying(?:\s+(?:in|home|here|put))?)(?:\s+after\s+all)?(?:\s+now)?"
+    r"|(?:i|we)\s+(?:changed\s+(?:my|our)\s+minds?|decided\s+to\s+stay)(?:[,.\s]+(?:i'?m|we'?re)\s+staying)?"
+    r"|(?:cancel|call\s+off|forget)\s+(?:the\s+|my\s+)?(?:leaving|i'?m\s+leaving|away\s+mode|trip))"
+    r"(?:[,\s]+jarvis)?[.!]*$", re.I)
+
 _WHAT_HAPPENED = re.compile(r"^(?:(?:ok(?:ay)?|so|hey|right)[,\s]+)?(?:jarvis[,\s]+)?(?:what\s+(?:happened|did\s+you\s+do|"
                             r"went\s+on|did\s+i\s+miss|came\s+in)|anything\s+(?:happen|new))\s+(?:while|when)\s+i\s+(?:was|were)\s+"
                             r"(?:out|gone|away)(?:[,\s]+jarvis)?\??$", re.I)
@@ -144,6 +153,8 @@ def leave_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     said = re.sub(r"[’‘]", "'", (message or "").strip())
     if not said or len(said) > 300:
         return None
+    if _CALL_OFF.match(said):
+        return "leaving_call_off", {}
     if _BACK.match(said) or _WHAT_HAPPENED.match(said):
         return "welcome_back", {}
     if _LIST.match(said):
@@ -290,6 +301,23 @@ def register(registry: ToolRegistry) -> None:
         except LeavingError as exc:
             return fail(str(exc))
         return ok(item, f"Took “{item['task']}” off your leaving list.")
+
+    @registry.add(
+        "leaving_call_off",
+        "The owner said they were leaving but isn't going after all ('never mind, I'm staying', 'I'm not "
+        "leaving after all'): out of away mode now, and a lock still to come is skipped. Nothing already "
+        "started is undone.",
+        {"type": "object", "properties": {}},
+        category="leaving cancel stay staying not leaving never mind call off away mode",
+    )
+    async def leaving_call_off(ctx):
+        service = _service(ctx)
+        if service is None:
+            return fail("I can't call off leaving here.")
+        done = await service.call_off()
+        if done is None:
+            return ok({"out": False}, "You're not out, so there's nothing to call off.")
+        return ok({"out": False, "called_off": True}, done["said"])
 
     @registry.add(
         "leaving_remind",

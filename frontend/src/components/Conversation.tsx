@@ -27,6 +27,7 @@ const QUIET_SECONDS = 3;
 export function Conversation() {
   const utterances = useStore((s) => s.utterances);
   const send = useStore((s) => s.send);
+  const busy = useStore((s) => s.busy);
   const notify = useStore((s) => s.notify);
   const settings = useStore((s) => s.settings);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -130,6 +131,8 @@ export function Conversation() {
 
   // Only the last few turns stay on the stage until you scroll back.
   const visible = utterances.slice(-shown);
+  // The newest thing JARVIS said: the reply "Tell me more" means.
+  const latestReplyId = [...utterances].reverse().find((u) => u.role === 'jarvis')?.id;
   const hidden = utterances.length - visible.length;
 
   /** The question a reply was answering: the nearest user turn before it. */
@@ -303,13 +306,25 @@ export function Conversation() {
               <XRay telemetry={utterance.telemetry} />
             )}
 
+            {/* "Tell me more": the reply you heard (or glanced at) was the short one; this
+                writes out the long one, to read rather than hear. Only under JARVIS's latest
+                answer, and only one the model wrote: "Timer set" has no more to it. */}
+            {utterance.role === 'jarvis' && !utterance.streaming && !utterance.error && !utterance.more
+              && !!utterance.telemetry && utterance.id === latestReplyId && (
+              <button type="button" className="utterance__more" disabled={busy}
+                      onClick={() => void send('Tell me more', 'more')}
+                      title="A longer answer, written out and not read aloud">
+                Tell me more
+              </button>
+            )}
+
             {!utterance.streaming && utterance.text && (
               <div className="utterance__actions">
                 <button onClick={() => void copy(utterance)}
                         title="Copy this to the clipboard">
                   {copied === utterance.id ? 'copied' : 'copy'}
                 </button>
-                {utterance.role === 'user' && (
+                {utterance.role === 'user' && !utterance.more && (
                   <button onClick={() => void send(utterance.text, 'text')}
                           title="Ask this again">
                     ask again
@@ -483,19 +498,24 @@ function Photos({ photos }: { photos: NonNullable<Utterance['photos']> }) {
 /**
  * Buttons a tool offered with its answer ("Sign in to Spotify"). They come only
  * from a tool's own result, never from the model's words (links in the text stay
- * plain text, on purpose), and only https addresses are made into buttons.
+ * plain text, on purpose), and only https addresses are made into buttons -- or a
+ * document JARVIS wrote, downloaded from JARVIS itself.
  */
+const OWN_FILE = /^\/api\/documents\/made\/[\w-]+\/file$/;
+
 function LinkButtons({ links }: { links: NonNullable<Utterance['links']> }) {
-  const safe = links.filter((link) => /^https:\/\/[^\s"'<>]+$/i.test(link.url)).slice(0, 3);
+  const safe = links.filter((link) => /^https:\/\/[^\s"'<>]+$/i.test(link.url) || OWN_FILE.test(link.url)).slice(0, 3);
   if (!safe.length) return null;
   return (
     <div className="utterance__links">
-      {safe.map((link) => (
+      {safe.map((link) => (OWN_FILE.test(link.url) ? (
+        <a key={link.url} href={link.url} download className="utterance__link">{link.label} ↓</a>
+      ) : (
         <a key={link.url} href={link.url} target="_blank" rel="noopener noreferrer" className="utterance__link"
            title={link.url.replace(/^https:\/\/([^/]+).*/i, '$1')}>
           {link.label} ↗
         </a>
-      ))}
+      )))}
     </div>
   );
 }

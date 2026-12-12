@@ -75,6 +75,38 @@ async def status(user: Dict[str, Any] = Depends(current_user)):
     return await container.status()
 
 
+class ClientError(BaseModel):
+    where: str = ""
+    message: str = ""
+    stack: str = ""
+    page: str = ""
+
+
+_client_errors: Dict[str, float] = {}
+
+
+@router.post("/client-error", tags=["system"])
+async def client_error(payload: ClientError, request: Request, user: Dict[str, Any] = Depends(current_user)):
+    """A screen that broke on a phone or in the browser (ErrorBoundary.tsx), written to the log so it can be found
+    afterwards. The same error is logged at most once a minute."""
+    import logging
+    import time
+
+    key = f"{payload.where}|{payload.message}"[:300]
+    now = time.monotonic()
+    if now - _client_errors.get(key, -1e9) < 60:
+        return {"ok": True}
+    if len(_client_errors) > 200:
+        _client_errors.clear()
+    _client_errors[key] = now
+    stack = " | ".join(line.strip() for line in payload.stack.splitlines()[:8] if line.strip())
+    logging.getLogger("jarvis.client").warning(
+        "a screen broke: %s: %s (page %s, from %s) %s", " ".join(payload.where.split())[:60] or "?",
+        " ".join(payload.message.split())[:300], " ".join(payload.page.split())[:60] or "?", client_ip(request),
+        stack[:900])
+    return {"ok": True}
+
+
 @router.get("/health", tags=["system"])
 async def health_public():
     """Unauthenticated liveness probe -- deliberately reveals nothing beyond

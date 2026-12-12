@@ -92,6 +92,10 @@ def trigger_of(text: str) -> Optional[Dict[str, Any]]:
         return {"trigger": {"kind": "event", "event": "awareness.idle"}, "conditions": [], "says": "When you step away"}
     if re.fullmatch(r"i\s+(?:come\s+back|get\s+back|return|am\s+back)(?:\s+to\s+(?:my|the)\s+(?:pc|computer|desk))?", t):
         return {"trigger": {"kind": "event", "event": "awareness.active"}, "conditions": [], "says": "When you come back"}
+    if re.fullmatch(r"i\s+first\s+(?:use|get\s+on|sit\s+down\s+at|start|turn\s+on|log\s+(?:in|on)(?:\s*to)?)\s+(?:my|the)\s+"
+                    r"(?:pc|computer|desktop|laptop)(?:\s+(?:each|every)\s+(?:day|morning)|\s+in\s+the\s+mornings?)?", t):
+        return {"trigger": {"kind": "event", "event": "awareness.first_today"}, "conditions": [],
+                "says": "The first time you're at the PC each day"}
     if re.fullmatch(r"i\s+start\s+(?:playing(?:\s+a\s+game)?|a\s+game|gaming)", t):
         return {"trigger": {"kind": "event", "event": "gaming.started"}, "conditions": [], "says": "When you start a game"}
     if re.fullmatch(r"i\s+(?:stop|finish|quit)\s+(?:playing|gaming|a\s+game)", t):

@@ -63,6 +63,9 @@ class WatcherService:
 
         self._file_state: Dict[str, Dict[str, float]] = {}
         self._processes: Dict[int, str] = {}
+        self._own: Set[int] = set()                      # JARVIS's own helpers at the last look
+        self._crash_pending: Dict[str, Any] = {}         # closed apps waiting for the next crash-log read
+        self._crash_batch: Optional["asyncio.Future"] = None
         self._online: Optional[bool] = None
         self._clean_exits: Set[int] = set()
         self._crash_checks: Set["asyncio.Future"] = set()
@@ -202,16 +205,18 @@ class WatcherService:
                     out[process.info["pid"]] = process.info.get("name") or ""
                 except (psutil.NoSuchProcess, psutil.AccessDenied):
                     continue
-            return out
+            return out, _own_pids()
 
-        current = await asyncio.get_event_loop().run_in_executor(None, _snapshot)
+        current, own = await asyncio.get_event_loop().run_in_executor(None, _snapshot)
         if not self._processes:
-            self._processes = current
+            self._processes, self._own = current, own
             return
 
-        started = {pid: name for pid, name in current.items() if pid not in self._processes}
-        ended = {pid: name for pid, name in self._processes.items() if pid not in current}
-        self._processes = current
+        # JARVIS's own helpers (the PowerShell that reads the crash log, nvidia-smi, git…) are never
+        # apps: a crash check's own PowerShell ending used to set off the next check, nonstop.
+        started = {pid: name for pid, name in current.items() if pid not in self._processes and pid not in own}
+        ended = {pid: name for pid, name in self._processes.items() if pid not in current and pid not in self._own}
+        self._processes, self._own = current, own
 
         # Collapse the noise: only announce apps the user would recognise, i.e.
         # ones that had a visible window or are in the known-app index.
@@ -229,30 +234,58 @@ class WatcherService:
                 # Closing an app isn't a crash. Every close used to be reported as one (so "when
                 # Discord crashes, reopen it" reopened it whenever it was closed, 2026-12-09):
                 # only Windows' own record says it crashed.
-                task = asyncio.ensure_future(self._crash_check(name, pid, time.time()))
-                self._crash_checks.add(task)
-                task.add_done_callback(self._crash_checks.discard)
+                self._crash_due(name, pid)
 
-    async def _crash_check(self, name: str, pid: int, ended_at: float) -> bool:
-        await asyncio.sleep(CRASH_LOG_DELAY_SECONDS)
-        try:
-            crashes = await self._recent_crashes(name)
-        except Exception:
-            logger.debug("couldn't read Windows' crash log for %s", name, exc_info=True)
-            return False
+    def _crash_due(self, name: str, pid: int) -> None:
+        """Every app that closes within the wait shares one read of the crash log: a PC closes
+        git, node and python all day, and one PowerShell per close added up."""
+        self._crash_pending.setdefault(name.lower(), (name, pid, time.time()))
+        if self._crash_batch is None or self._crash_batch.done():
+            task = asyncio.ensure_future(self._crash_batches())
+            self._crash_batch = task
+            self._crash_checks.add(task)
+            task.add_done_callback(self._crash_checks.discard)
+
+    async def _crash_batches(self) -> None:
+        while True:
+            await asyncio.sleep(CRASH_LOG_DELAY_SECONDS)
+            pending, self._crash_pending = self._crash_pending, {}
+            if not pending:
+                return
+            try:
+                rows = await self._recent_crashes("", limit=200)
+            except Exception:
+                logger.debug("couldn't read Windows' crash log", exc_info=True)
+                continue
+            for name, pid, ended_at in pending.values():
+                await self._crash_check(name, pid, ended_at, rows)
+
+    async def _crash_check(self, name: str, pid: int, ended_at: float,
+                           rows: Optional[List[Dict[str, Any]]] = None) -> bool:
+        """Did Windows log this app crashing about when it ended? `rows`: a crash-log read already
+        made for several apps (otherwise this waits, then reads it for this one)."""
+        if rows is None:
+            await asyncio.sleep(CRASH_LOG_DELAY_SECONDS)
+            try:
+                rows = await self._recent_crashes(name)
+            except Exception:
+                logger.debug("couldn't read Windows' crash log for %s", name, exc_info=True)
+                return False
+        wanted = name.lower().replace(".exe", "")
+        crashes = [c for c in rows if wanted in str(c.get("app") or "").lower()]
         if not any(_after(c.get("when"), ended_at - CRASH_WINDOW_SECONDS) for c in crashes):
             return False
         bus.publish("app.crashed", {"app": name, "pid": pid}, source="watchers")
         await self.db.execute("UPDATE app_stats SET crashes = crashes + 1 WHERE app = ?", (name,))
         return True
 
-    async def _recent_crashes(self, name: str) -> List[Dict[str, Any]]:
+    async def _recent_crashes(self, name: str, limit: int = 5) -> List[Dict[str, Any]]:
         from ..services.troubleshoot import recent_crashes
 
         if self._crash_log_lock is None:                  # made inside the running loop (3.9)
             self._crash_log_lock = asyncio.Lock()
         async with self._crash_log_lock:                  # one event-log read at a time
-            return await recent_crashes(name, days=1, limit=5)
+            return await recent_crashes(name, days=1, limit=limit)
 
     def mark_clean_exit(self, pid: int) -> None:
         """Called when JARVIS itself closes an app, so it isn't reported as a
@@ -308,6 +341,7 @@ _BORING = {
     "audiodg.exe", "fontdrvhost.exe", "ctfmon.exe", "searchprotocolhost.exe",
     "searchfilterhost.exe", "wermgr.exe", "consent.exe", "spoolsv.exe", "dwm.exe",
     "gameinputsvc.exe", "textinputhost.exe", "applicationframehost.exe",
+    "nvidia-smi.exe", "wevtutil.exe",                   # tools, never apps
 }
 
 
@@ -320,6 +354,14 @@ def _after(when: Any, since: float) -> bool:
         return False
     stamp = moment.timestamp() if moment.tzinfo else time.mktime(moment.timetuple())
     return stamp >= since
+
+
+def _own_pids() -> Set[int]:
+    """JARVIS's own child processes, all the way down."""
+    try:
+        return {child.pid for child in psutil.Process().children(recursive=True)}
+    except psutil.Error:
+        return set()
 
 
 def _interesting(name: str) -> bool:

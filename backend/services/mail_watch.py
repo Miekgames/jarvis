@@ -1,6 +1,8 @@
 """Watching the inbox for what matters (2.0, personal assistant).
 
-Every 10 minutes JARVIS looks at the newest mail -- read-only, the same
+Every 90 seconds JARVIS asks the inbox whether anything arrived (its UIDNEXT: no
+message is read), and looks at the newest mail when something did, or every 10
+minutes anyway -- read-only, the same
 PEEK/EXAMINE reads as everywhere else -- and works out on this PC which
 emails are big by the owner's rules (mail_sense.classify): from people they
 write back to, money, deadlines, deliveries. New big ones become one
@@ -17,6 +19,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 import time
 from datetime import date, datetime
 from typing import Any, Dict, List, Optional, Set
@@ -28,6 +31,7 @@ logger = logging.getLogger("jarvis.mail_watch")
 
 SETTING = "mail_watch"
 POLL_SECONDS = 600
+QUICK_SECONDS = 90             # "anything new?" in between: an important email is said within about a minute and a half
 FIRST_SECONDS = 120
 REPLIED_SECONDS = 12 * 3600
 PACKAGES_SECONDS = 30 * 60
@@ -59,6 +63,7 @@ class MailWatch:
         self._task: Optional[asyncio.Task] = None
         self._offers: Set[asyncio.Task] = set()
         self._lock: Optional[asyncio.Lock] = None
+        self._newest = ""
 
     # -- lifecycle --------------------------------------------------------------------
     async def start(self) -> None:
@@ -74,14 +79,29 @@ class MailWatch:
 
     async def _loop(self) -> None:
         await asyncio.sleep(FIRST_SECONDS)
+        last_full = 0.0
         while True:
             try:
-                await self.check()
+                if time.monotonic() - last_full >= POLL_SECONDS or await self._arrived():
+                    last_full = time.monotonic()
+                    await self.check()
             except asyncio.CancelledError:
                 raise
             except Exception:
                 logger.debug("mail watch round failed", exc_info=True)
-            await asyncio.sleep(POLL_SECONDS)
+            await asyncio.sleep(QUICK_SECONDS)
+
+    async def _arrived(self) -> bool:
+        """Whether the inbox changed since the last look (cheap: no message is read)."""
+        account = self.email
+        if not self.connected() or not hasattr(account, "newest") or not await self.enabled():
+            return False
+        try:
+            newest = await account.newest()
+        except Exception:
+            return False
+        changed, self._newest = bool(self._newest) and newest != self._newest, newest
+        return changed
 
     # -- settings ---------------------------------------------------------------------
     async def _state(self) -> Dict[str, Any]:
@@ -176,6 +196,19 @@ class MailWatch:
                 pass
         return f"• {item['from']}: “{truncate(item['subject'], 90)}” ({item['why']}{due})"
 
+    @staticmethod
+    def spoken(new: List[Dict[str, Any]]) -> str:
+        """What JARVIS says out loud about new important mail (announcer.py): who it's from and what about."""
+        if not new:
+            return ""
+        first = next((f for f in new if f.get("urgent")), new[0])
+        who = re.sub(r"\s*<[^>]*>", "", str(first.get("from") or "")).strip(' "') or "someone"
+        about = truncate(re.sub(r"\s+", " ", str(first.get("subject") or "")).strip(), 90)
+        needs = ", and it needs an answer today" if first.get("urgent") else ""
+        if len(new) == 1:
+            return f"You've got an important email from {who}" + (f": {about}" if about else "") + f"{needs}."
+        return f"You've got {len(new)} important emails, one from {who}" + (f" about {about}" if about else "") + f"{needs}."
+
     async def _tell(self, new: List[Dict[str, Any]]) -> None:
         urgent = [f for f in new if f["urgent"]]
         title = "📬 Important email" if len(new) == 1 else f"📬 {len(new)} important emails"
@@ -184,7 +217,7 @@ class MailWatch:
         if notifications is not None:
             try:
                 await notifications.create(title=title, body=body, priority="high" if urgent else "normal",
-                                           source="mail", action={"panel": "email"})
+                                           source="mail", action={"panel": "email"}, say=self.spoken(new))
             except Exception:
                 logger.debug("couldn't put up the mail notification", exc_info=True)
         reach_out = self.services.get("reach_out")

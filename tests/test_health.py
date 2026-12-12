@@ -42,7 +42,7 @@ class _Voice:
     def __init__(self, report):
         self._report = report
 
-    async def health(self):
+    async def health(self, quick=False):
         return self._report
 
 

@@ -54,6 +54,63 @@ class FileService:
         self.roots += [root for root in self.project_roots if root not in self.roots]
         self.trash = Path(settings.DATA_DIR) / "trash"
         self.trash.mkdir(parents=True, exist_ok=True)
+        # Folders the owner allowed on the Documents screen, on top of JARVIS_FILE_ROOTS
+        # (documents/index.py remembers them and takes them away again).
+        self.allowed: List[Path] = []
+
+    # ==================================================================
+    def why_not(self, folder: Path) -> str:
+        """Why a folder can't be allowed, or "" if it can: a folder of the owner's own, never a
+        whole drive, Windows, a program's settings, someone else's files or JARVIS itself."""
+        def inside(child: Path, parent: Path) -> bool:
+            return child == parent or parent in child.parents
+
+        if str(folder).startswith(("\\\\", "//")):
+            return "It's on another computer. Pick a folder on one of this PC's own drives."
+        if folder.parent == folder:
+            return "That's a whole drive. Pick (or make) a folder on it."
+        home = Path.home().resolve()
+        if folder in home.parents or (home.parent in folder.parents and not inside(folder, home)):
+            return "That has other people's files in it."
+        named = [part.lower() for part in folder.parts[1:]]
+        if any(part.startswith((".", "$")) or part in ("appdata", "system volume information") for part in named):
+            return "That's a hidden folder where programs keep their settings and passwords."
+        for variable in ("SystemRoot", "ProgramFiles", "ProgramFiles(x86)", "ProgramData"):
+            place = os.environ.get(variable)
+            if place and (inside(folder, Path(place)) or inside(Path(place), folder)):
+                return "Windows and its programs live there."
+        for own in (Path(getattr(self.settings, "ROOT", self.settings.DATA_DIR)), Path(self.settings.DATA_DIR)):
+            own = own.expanduser().resolve()
+            if inside(folder, own) or inside(own, folder):
+                return "JARVIS itself lives there. Use a folder of your own somewhere else."
+        return ""
+
+    def allow(self, path: str) -> Path:
+        """Let JARVIS use a folder outside JARVIS_FILE_ROOTS. Only for the owner's own say-so."""
+        candidate = Path(os.path.expandvars(str(path or "").strip().strip('"'))).expanduser()
+        if not candidate.is_absolute():
+            raise PathNotAllowed("Give the whole path, like D:\\Documents.")
+        try:
+            folder = candidate.resolve()
+        except (OSError, RuntimeError) as exc:
+            raise PathNotAllowed(f"Could not resolve '{path}': {exc}")
+        problem = self.why_not(folder)
+        if problem:
+            raise PathNotAllowed(f"I can't use {folder}. {problem}")
+        if not folder.is_dir():
+            raise PathNotAllowed(f"{folder} is not a folder.")
+        if folder not in self.allowed:
+            self.allowed.append(folder)
+        if folder not in self.roots:
+            self.roots.append(folder)
+        return folder
+
+    def disallow(self, path: str) -> None:
+        folder = Path(path)
+        if folder in self.allowed:
+            self.allowed.remove(folder)
+            if folder not in self.user_roots and folder not in self.project_roots:
+                self.roots = [root for root in self.roots if root != folder]
 
     def in_project(self, path: str) -> bool:
         """Inside one of JARVIS's own project folders (not the folder itself)."""
@@ -102,7 +159,8 @@ class FileService:
                 continue
         raise PathNotAllowed(
             f"'{resolved}' is outside the folders I'm allowed to touch "
-            f"({', '.join(str(r) for r in self.roots)}). Add it to JARVIS_FILE_ROOTS if that's intended."
+            f"({', '.join(str(r) for r in self.roots)}). If that's a folder you want me to use, add it on the "
+            "Documents screen at the PC (or to JARVIS_FILE_ROOTS)."
         )
 
     def is_allowed(self, path: str) -> bool:

@@ -182,16 +182,27 @@ def parse(text: str, now: Optional[datetime] = None) -> Optional[When]:
         return None
 
     # -- once --------------------------------------------------------------------
+    # "in 3h40", "in 3h 40m", "in 2h", "in 45m": how a print time or a timer is written.
+    said = re.sub(r"\bin\s+(\d+)\s*h(?:rs?)?\s*(\d{1,2})\s*(?:m|mins?|minutes?)?\b", r"in \1 hours \2 minutes", said)
+    said = re.sub(r"\bin\s+(\d+(?:\.\d+)?)\s*h\b", r"in \1 hours", said)
+    said = re.sub(r"\bin\s+(\d+)\s*m\b", r"in \1 minutes", said)
     m = re.search(r"\bin\s+(\d+(?:\.\d+)?|a|an|one|two|three|four|five|six|ten|twelve|fifteen|"
                   r"twenty|thirty|half an)\s+(second|sec|minute|min|hour|hr|day|week)s?\b", said)
     if m and m.group(2) not in ("day", "week"):
         seconds = int((_amount(m.group(1)) or 0) * _UNIT_S[m.group(2)])
+        # "in 3 hours and 40 minutes": the minutes too, not just the hours.
+        more = re.match(r"\s*(?:and\s+|,\s*)?(\d+)\s+(minute|min|second|sec)s?\b", said[m.end():])
+        if more and _UNIT_S[more.group(2)] < _UNIT_S[m.group(2)]:
+            seconds += int(more.group(1)) * _UNIT_S[more.group(2)]
         if seconds < 30:
             return None
         at = now + timedelta(seconds=seconds)
         mins = round(seconds / 60)
         span = f"{mins} minute{'s' if mins != 1 else ''}" if seconds < 5400 else \
             f"{round(seconds / 3600, 1):g} hours"
+        if more and seconds >= 5400:
+            hours, left = divmod(mins, 60)
+            span = f"{hours} hour{'s' if hours != 1 else ''}" + (f" {left} minute{'s' if left != 1 else ''}" if left else "")
         return When("once", run_at=at, says=f"in {span} (at {_nice_time(at)})")
     if re.search(r"\bin\s+half\s+an\s+hour\b", said):
         at = now + timedelta(minutes=30)

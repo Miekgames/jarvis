@@ -17,6 +17,7 @@ import logging
 import platform
 import time
 from collections import defaultdict
+from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional, Tuple
 
 from ..core.proc import run as _run
@@ -57,6 +58,8 @@ _LAUNCHERS = {"steam", "epicgameslauncher", "battle.net", "gog", "eadesktop", "u
 IDLE_THRESHOLD_SECONDS = 180
 MIN_SESSION_SECONDS = 4          # ignore alt-tab flicker
 POLL_SECONDS = 3
+DAY_STARTS = 4                   # o'clock: up past midnight is still the same day
+AWAY_LONG = 3600                 # seconds away before coming back can be the start of a day
 
 
 def categorise(app: str) -> str:
@@ -176,6 +179,8 @@ class AwarenessService:
         self._session_id: Optional[str] = None
         self._session_started = 0.0
         self._was_idle = False
+        self._arrived = True             # sat down since the last look (or JARVIS just started)
+        self._idle_from = time.time()
         self._known_pids: Dict[str, int] = {}
         self._hang_strikes: Dict[str, int] = defaultdict(int)
         self._reported_hangs: set = set()
@@ -223,6 +228,18 @@ class AwarenessService:
                 logger.exception("awareness tick failed")
             await asyncio.sleep(POLL_SECONDS)
 
+    async def _first_today(self, now: Optional[datetime] = None) -> bool:
+        """The first time the owner is at the PC each day: told once, also across restarts."""
+        day = ((now or datetime.now()) - timedelta(hours=DAY_STARTS)).date().isoformat()
+        last = await self.settings_store.get("awareness_day", "")
+        if last == day:
+            return False
+        await self.settings_store.set("awareness_day", day, actor="awareness")
+        if not last:
+            return False                 # the first day of all: there's no telling when they sat down
+        bus.publish("awareness.first_today", {"day": day}, source="awareness")
+        return True
+
     async def _tick(self) -> None:
         loop = asyncio.get_event_loop()
         window = await loop.run_in_executor(None, foreground_window)
@@ -231,6 +248,10 @@ class AwarenessService:
         is_idle = idle >= IDLE_THRESHOLD_SECONDS
         if is_idle != self._was_idle:
             self._was_idle = is_idle
+            if is_idle:
+                self._idle_from, self._arrived = time.time() - idle, False
+            else:
+                self._arrived = time.time() - self._idle_from >= AWAY_LONG
             bus.publish("awareness.idle" if is_idle else "awareness.active",
                         {"idle_seconds": idle}, source="awareness")
             if is_idle:
@@ -238,6 +259,9 @@ class AwarenessService:
 
         if is_idle or not window or not window.get("app"):
             return
+        if self._arrived and window["app"].lower() not in ("lockapp.exe", "logonui.exe"):
+            self._arrived = False
+            await self._first_today()
 
         app = window["app"]
         title = truncate(window.get("title", ""), 300)

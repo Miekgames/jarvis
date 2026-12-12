@@ -731,6 +731,23 @@ class EmailAccount:
             self._last_listing = result["messages"]
         return {**result, "query": query}
 
+    async def newest(self) -> str:
+        """A cheap "anything new?": the inbox's UIDVALIDITY and UIDNEXT (no message is read). It changes when mail
+        arrives, so a full look is only needed then."""
+        config, password = self._credentials()
+
+        def fetch() -> str:
+            imap = self._open(config, password)
+            try:
+                status, data = imap.status(quote("INBOX"), "(UIDNEXT UIDVALIDITY MESSAGES)")
+                if status != "OK":
+                    raise EmailError(f"The inbox status failed: {_text(data)}")
+                return re.sub(r"\s+", " ", _text(data[0] if data else b"")).strip()
+            finally:
+                self._close(imap)
+
+        return await self._run(fetch)
+
     async def sent_recipients(self, limit: int = 300) -> List[str]:
         """Who the owner has written to: the To and Cc addresses of their newest sent mail.
         Read-only, headers only. Used to tell mail from people they write back to."""

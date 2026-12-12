@@ -23,6 +23,8 @@ export interface Countdown {
   source_url: string;
   sources: number;
   checked_at: string | null;
+  /** A birthday, anniversary or holiday: moves on to next year's once it has been. */
+  yearly?: boolean;
 }
 
 export interface Left {

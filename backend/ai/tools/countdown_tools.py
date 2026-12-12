@@ -8,6 +8,7 @@ model volunteers is usually one it remembers from training.
 """
 from __future__ import annotations
 
+import re
 from datetime import date, datetime
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -64,12 +65,25 @@ async def _when(ctx, event: str, model_date: str) -> Tuple[Optional[date], str, 
             m.day == offered for m in event_dates.find_dates(recent, today)):
         return offered, "owner", None
 
-    # 2. Only the owner could know.
+    # 2. A birthday they've already told JARVIS about ("Sam is my sister, birthday May 4").
+    whose = re.fullmatch(r"(?P<who>(?:(?:my|our)\s+)?[\w' -]{1,30}?)(?:['’]s?)?\s+(?:birthday|b-?day)", event.strip(), re.I)
+    about = ctx.get("about_you")
+    if whose and about is not None:
+        try:
+            known = await about.birthday_of(whose.group("who"))
+        except Exception:
+            known = None
+        if known:
+            day = event_dates.next_yearly(known["month"], known["day"], today)
+            if day is not None:
+                return day, "owner", None
+
+    # 3. Only the owner could know.
     if event_dates.is_personal(event):
         raise CountdownError(f"Only the owner knows when “{event}” is. Ask them for the date "
                              "(and the time, if it matters). No countdown was added.")
 
-    # 3. Look it up.
+    # 4. Look it up.
     found = await ctx.get("countdowns").look_up(event)
     if found.status == "sure":
         return found.day, "web", found

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { api } from '../lib/api';
+import { ErrorBoundary } from './ErrorBoundary';
 import { takeFocus } from '../lib/focus';
 import { speakerLease } from '../lib/leader';
 import { voice } from '../lib/voice';
@@ -14,6 +15,7 @@ import { SkillsPanel } from './panels/SkillsPanel';
 import { PluginsPanel } from './panels/PluginsPanel';
 import { RemindersPanel } from './panels/RemindersPanel';
 import { CountdownsPanel } from './panels/CountdownsPanel';
+import { CalendarPanel } from './panels/CalendarPanel';
 import { EverydayPanel } from './panels/EverydayPanel';
 import { DocumentsPanel } from './panels/DocumentsPanel';
 import { EmailPanel } from './panels/EmailPanel';
@@ -148,7 +150,9 @@ export function Panels() {
         <h2 className="panel__title">{titles[panel]}</h2>
         <button className="panel__close" onClick={() => setPanel(null)} aria-label="Close panel">×</button>
       </header>
-      <div className="panel__body">{bodies[panel]}</div>
+      <div className="panel__body">
+        <ErrorBoundary where={titles[panel] ?? 'This screen'} onClose={() => setPanel(null)}>{bodies[panel]}</ErrorBoundary>
+      </div>
     </aside>
   );
 }
@@ -421,71 +425,6 @@ function ActivityPanel() {
 }
 
 // ===========================================================================
-function CalendarPanel() {
-  const [events, setEvents] = useState<any[]>([]);
-  const [title, setTitle] = useState('');
-  const [start, setStart] = useState('');
-
-  const load = useCallback(async () => {
-    try {
-      const result = await api.get<{ events: any[] }>('/calendar?range=week');
-      setEvents(result.events);
-    } catch { /* transient */ }
-  }, []);
-
-  useEffect(() => { void load(); }, [load]);
-
-  const create = async () => {
-    if (!title.trim() || !start) return;
-    try {
-      await api.post('/calendar', { title, start_at: new Date(start).toISOString() });
-      setTitle(''); setStart('');
-      await load();
-    } catch (error) {
-      useStore.getState().notify((error as Error).message);
-    }
-  };
-
-  return (
-    <>
-      <div className="panel__section">
-        <div className="panel__section-title">Next 7 days</div>
-        {events.length === 0 && <p className="empty">Nothing scheduled.</p>}
-        {events.map((event) => (
-          <div className="row" key={event.id}>
-            <div className="row__head">
-              <span className="row__title">{event.title}</span>
-              <span className="row__meta">{formatWhen(event.start_at)}</span>
-            </div>
-            {(event.location || event.link) && (
-              <div className="row__sub">
-                {event.link
-                  ? <a href={event.link} target="_blank" rel="noreferrer">{event.link}</a>
-                  : event.location}
-              </div>
-            )}
-            <div className="row__actions">
-              <button className="mini-action mini-action--danger"
-                      onClick={async () => { await api.del(`/calendar/${event.id}`); await load(); }}>
-                Cancel
-              </button>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      <div className="panel__section">
-        <div className="panel__section-title">Add an event</div>
-        <input className="text-input" style={{ maxWidth: '100%', width: '100%', marginBottom: '0.6rem' }}
-               placeholder="Title" value={title} onChange={(e) => setTitle(e.target.value)} />
-        <input className="text-input" style={{ maxWidth: '100%', width: '100%', marginBottom: '0.8rem' }}
-               type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} />
-        <button className="btn btn--primary" onClick={() => void create()}>Add</button>
-      </div>
-    </>
-  );
-}
-
 // ===========================================================================
 // ===========================================================================
 // What JARVIS remembers, in four views:
@@ -1200,19 +1139,11 @@ function HistoryPanel() {
   );
 }
 
-// The names the setup screen shows, for the Settings summary line.
-const PROVIDER_NAMES: Record<string, string> = {
-  anthropic: 'Anthropic', openai: 'OpenAI', gemini: 'Google Gemini', groq: 'Groq',
-  mistral: 'Mistral', xai: 'xAI', deepseek: 'DeepSeek', openrouter: 'OpenRouter',
-  together: 'Together AI', custom: 'your OpenAI-compatible server',
-};
-
 // ===========================================================================
 function SettingsPanel() {
   const settings = useStore((s) => s.settings);
   const update = useStore((s) => s.updateSetting);
   const [permissions, setPermissions] = useState<any[]>([]);
-  const [capLasting, setCapLasting] = useState(0);
   const [modes, setModes] = useState<any[]>([]);
   const [themes, setThemes] = useState<any[]>([]);
   const [micReport, setMicReport] = useState<any>(null);
@@ -1531,72 +1462,25 @@ function SettingsPanel() {
       </div>
 
       <div className="panel__section">
-        <div className="panel__section-title">AI provider</div>
-        <div className="control control--stack">
-          <div className="control__help">
-            {aiSettings.cloud?.provider && aiSettings.cloud.provider !== 'ollama'
-              ? <>Using <strong>{PROVIDER_NAMES[aiSettings.cloud.provider] ?? aiSettings.cloud.provider}</strong> · {aiSettings.cloud.model || 'no model chosen'}</>
-              : 'Using local models (Ollama).'}
-          </div>
-          <div>
-            <button className="btn btn--small"
-                    onClick={() => useStore.getState().setSetupOpen(true)}>
-              Change AI, key or name
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <div className="panel__section">
         <div className="panel__section-title">Capabilities</div>
         <p style={{ fontSize: '0.76rem', color: 'var(--ink-ghost)', marginBottom: '0.9rem' }}>
-          What JARVIS may do on this computer. Risky actions still ask before they
-          run, and unattended work holds anything it would have asked about rather
-          than deciding alone.
+          Every capability is granted — there are no switches here any more.
+          Risky actions still ask before they run, and unattended work holds
+          anything it would have asked about rather than deciding alone.
         </p>
-        <div className="control">
-          <div>
-            <div className="control__label">A change lasts</div>
-            <div className="control__help">
-              For a while, a switch goes back by itself when the time is up, and you're told.
-            </div>
+        <div className="control control--stack">
+          <div className="control__help">
+            {permissions.length} capabilities, all on. The riskiest is{' '}
+            <strong>running shell commands</strong>.
           </div>
-          <select className="select" value={capLasting} aria-label="How long a change lasts"
-                  onChange={(e) => setCapLasting(Number(e.target.value))}>
-            <option value={0}>until I change it</option>
-            <option value={15}>for 15 minutes</option>
-            <option value={60}>for an hour</option>
-            <option value={240}>for 4 hours</option>
-            <option value={1440}>for a day</option>
-          </select>
-        </div>
-        {permissions.map((permission) => (
-          <Toggle key={permission.key}
-                  label={permission.label}
-                  help={`${permission.description} (${permission.risk} risk)`
-                    + (permission.expires_at ? ` · until ${new Date(permission.expires_at).toLocaleString(undefined,
-                      { weekday: 'short', hour: '2-digit', minute: '2-digit' })}` : '')}
-                  value={!!permission.enabled}
-                  onChange={async (v) => {
-                    try {
-                      const updated = await api.put<any>(`/permissions/${permission.key}`,
-                        { enabled: v, ...(capLasting ? { minutes: capLasting } : {}) });
-                      setPermissions((list) => list.map((p) =>
-                        p.key === permission.key ? { ...p, ...updated, enabled: v } : p));
-                    } catch (exc) {
-                      useStore.getState().notify(
-                        exc instanceof Error ? exc.message : 'Could not change that permission.');
-                    }
-                  }} />
-        ))}
-        <div style={{ marginTop: '0.8rem' }}>
-          <button className="btn btn--small btn--danger" onClick={async () => {
-            if (!window.confirm('Switch every capability off now?')) return;
-            await api.post('/permissions/revoke-all');
-            const result = await api.get<{ permissions: any[] }>('/permissions');
-            setPermissions(result.permissions);
-            useStore.getState().notify('Every capability is now off.');
-          }}>Switch everything off</button>
+          <div className="caps">
+            {permissions.map((permission) => (
+              <span className={`risk-tag risk-tag--${permission.risk}`}
+                    key={permission.key} title={permission.description}>
+                {permission.label}
+              </span>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -2051,15 +1935,6 @@ function duration(seconds?: number): string {
   if (seconds < 3600) return `${Math.round(seconds / 60)}m`;
   if (seconds < 86400) return `${Math.round(seconds / 3600)}h`;
   return `${Math.round(seconds / 86400)}d`;
-}
-
-function formatWhen(iso: string): string {
-  const date = new Date(iso);
-  const today = new Date();
-  const sameDay = date.toDateString() === today.toDateString();
-  const time = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  if (sameDay) return `today ${time}`;
-  return `${date.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })} ${time}`;
 }
 
 function kb(value?: number): string {

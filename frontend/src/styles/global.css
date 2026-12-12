@@ -178,6 +178,15 @@ a { color: var(--accent); }
   scrollbar-width: none;
 }
 .conversation::-webkit-scrollbar { display: none; }
+/* A card at bottom left ("Getting to know you", a suggestion) used to sit over the newest lines of the
+   conversation and their buttons. On a wide screen the conversation moves over to clear it. */
+@media (min-width: 861px) {
+  body:has(.suggestion) .conversation {
+    left: calc(2rem + min(310px, calc(100vw - 4rem)) + 1.5rem);
+    width: min(760px, calc(100vw - 2rem - min(310px, calc(100vw - 4rem)) - 1.5rem - var(--dock-lane)));
+    transform: none;
+  }
+}
 
 /* Back to the newest message, shown only while scrolled up. Sits on the
    bottom edge of the conversation -- clear of the message box below it --
@@ -301,6 +310,7 @@ a { color: var(--accent); }
 
 .command__input {
   flex: 1;
+  min-width: 0;            /* a phone: shrinks, so the last button isn't pushed off the screen */
   background: none;
   border: none;
   outline: none;
@@ -320,6 +330,11 @@ a { color: var(--accent); }
 .command__icon:hover { color: var(--accent); background: var(--accent-faint); }
 .command__icon--active { color: var(--accent); background: var(--accent-faint); }
 .command__icon--busy { color: var(--warn); }
+@media (max-width: 560px) {
+  .command__shell { gap: 0.3rem; padding: 0.6rem 0.7rem; }
+  .command__icon { width: 40px; height: 40px; }           /* big enough for a thumb */
+  .command__icon:first-child { width: 24px; }
+}
 
 .command__hint {
   margin-top: 0.65rem;
@@ -396,11 +411,10 @@ a { color: var(--accent); }
 
 .panel__section { margin-bottom: 1.9rem; }
 .panel__section-title {
-  font-family: var(--mono);
-  font-size: 0.62rem;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: var(--ink-ghost);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--ink-soft);
   margin-bottom: 0.85rem;
   padding-bottom: 0.4rem;
   border-bottom: 1px solid rgba(120, 180, 220, 0.07);
@@ -433,10 +447,8 @@ a { color: var(--accent); }
 .row__actions { display: flex; gap: 0.9rem; margin-top: 0.55rem; }
 
 .mini-action {
-  font-family: var(--mono);
-  font-size: 0.63rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-size: 0.76rem;
+  letter-spacing: 0.01em;
   color: var(--ink-faint);
   transition: color 180ms ease;
 }
@@ -562,12 +574,10 @@ a { color: var(--accent); }
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-family: var(--mono);
-  font-size: 0.58rem;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
+  font-size: 0.72rem;
+  letter-spacing: 0.01em;
   color: var(--accent-soft);
-  margin-bottom: 0.5rem;
+  margin-bottom: 0.4rem;
 }
 .suggestion__confidence { color: var(--ink-ghost); letter-spacing: 0.08em; }
 
@@ -595,9 +605,14 @@ a { color: var(--accent); }
   margin-top: 0.8rem;
 }
 .suggestion__actions .mini-action:disabled { opacity: 0.4; cursor: default; }
+.suggestion__actions .mini-action:first-child {
+  padding: 0.38rem 0.8rem; border-radius: 7px; color: var(--void); background: var(--accent); font-weight: 600;
+}
+.suggestion__actions .mini-action:first-child:hover { color: var(--void); background: #8fe1ff; }
 
 @media (max-width: 860px) {
-  .suggestion { left: 0.8rem; right: 0.8rem; width: auto; bottom: 6.5rem; }
+  /* On a phone the bottom is the conversation's: the card waits at the top, under STANDING BY. */
+  .suggestion { left: 0.8rem; right: 0.8rem; width: auto; bottom: auto; top: 6.2rem; }
 }
 
 /* -- theme picker --------------------------------------------------------- */
@@ -1413,12 +1428,15 @@ a { color: var(--accent); }
 .sidebar:focus-within,
 .sidebar--open {
   transform: translate(0, -50%);
-  background: linear-gradient(to left, rgba(8, 15, 26, 0.92), rgba(8, 15, 26, 0.55) 72%, transparent);
-  box-shadow: -22px 0 48px -30px rgba(0, 0, 0, 0.92);
+  background: rgba(7, 13, 23, 0.97);
+  border-radius: 12px 0 0 12px;
+  box-shadow: -22px 0 48px -30px rgba(0, 0, 0, 0.92), inset 1px 0 0 var(--surface-line);
 }
 
 /* With a panel open the sidebar steps aside to sit beside it. */
 .sidebar--open { right: var(--panel-w); }
+/* Beside the wide Command Center too, rather than on top of its tiles (kept on screen when narrow). */
+@media (min-width: 761px) { .sidebar--open.sidebar--wide { right: min(64rem, 94vw, calc(100vw - 16rem)); } }
 
 /* A hairline down the leading edge: the thing you aim at. */
 .sidebar::before {
@@ -1531,11 +1549,9 @@ a { color: var(--accent); }
   width: 100%;
   padding: 0.38rem 0.9rem 0.38rem 0;
   border-radius: 0 9px 9px 0;
-  color: var(--ink-faint);
-  font-family: var(--mono);
-  font-size: 0.66rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+  letter-spacing: 0.01em;
   text-align: left;
   white-space: nowrap;
   transition: color 200ms ease, background 200ms ease;
@@ -2566,11 +2582,10 @@ a { color: var(--accent); }
 .sidebar__group { display: flex; flex-direction: column; }
 .sidebar__group + .sidebar__group { margin-top: 0.7rem; }
 .sidebar__group-title {
-  font-family: var(--mono);
-  font-size: 0.52rem;
-  letter-spacing: 0.3em;
-  text-transform: uppercase;
-  color: var(--ink-ghost);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--ink-faint);
   padding-left: 1.45rem;
   margin-bottom: 0.15rem;
   opacity: 0;
@@ -3039,7 +3054,7 @@ a { color: var(--accent); }
 .sidebar__nav::-webkit-scrollbar { display: none; }
 .sidebar__heading {
   margin: 0.1rem 0 0.4rem var(--rail);
-  font-family: var(--mono); font-size: 0.56rem; letter-spacing: 0.26em; text-transform: uppercase;
+  font-size: 0.76rem; font-weight: 600;
   color: var(--accent-soft);
   opacity: 0; transition: opacity 280ms ease;
 }
@@ -3058,8 +3073,11 @@ a { color: var(--accent); }
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   opacity: 0; transition: opacity 280ms ease, color 160ms ease;
 }
-.sidebar:hover .sidebar__say, .sidebar:focus-within .sidebar__say,
-.sidebar--open .sidebar__say, .sidebar--drawer .sidebar__say { opacity: 1; }
+.sidebar__say { display: none; }
+.sidebar__skill:hover .sidebar__say, .sidebar__skill:focus-visible .sidebar__say { display: block; opacity: 1; }
+.sidebar__say.sidebar__say--skill { display: block; }
+.sidebar:hover .sidebar__say--skill, .sidebar:focus-within .sidebar__say--skill,
+.sidebar--open .sidebar__say--skill, .sidebar--drawer .sidebar__say--skill { opacity: 1; }
 .sidebar__say:hover, .sidebar__say:focus-visible { color: var(--accent); }
 .sidebar__say--skill {
   margin: 0 0 0.1rem var(--rail);
@@ -3153,6 +3171,11 @@ a { color: var(--accent); }
 .checklist__add { display: flex; gap: 0.5rem; margin-top: 0.7rem; }
 .checklist__add .text-input { flex: 1; min-width: 0; }
 .checklist__actions { display: flex; flex-wrap: wrap; gap: 0.6rem 1rem; }
+/* On a phone, a row of small actions gets thumb-sized tap targets (they're 16 px tall otherwise). */
+@media (pointer: coarse) {
+  .checklist__actions { gap: 0.2rem 0.9rem; }
+  .checklist__actions .mini-action { min-height: 36px; display: inline-flex; align-items: center; }
+}
 
 /* Your pages: counters, numbers and logs (checklists and notes reuse the checklist look). */
 .mypage__value { font-size: 1.9rem; color: var(--ink); margin: 0.3rem 0 0.5rem; font-variant-numeric: tabular-nums; }
@@ -3275,6 +3298,40 @@ a { color: var(--accent); }
 .you-page .row__meta { white-space: normal; overflow-wrap: anywhere; text-transform: none;
   letter-spacing: 0.02em; font-family: inherit; font-size: 0.74rem; line-height: 1.45; color: var(--ink-faint); }
 
+/* Getting to know you (2.0.3): one question at a time at the top of the You page. */
+.about { display: flex; flex-direction: column; gap: 0.6rem; }
+.about__bar { height: 3px; border-radius: 3px; background: var(--surface-line); overflow: hidden; margin: 0.35rem 0 0.6rem; }
+.about__bar span { display: block; height: 100%; background: var(--accent); transition: width 400ms ease; }
+.about__ask { display: flex; flex-direction: column; gap: 0.6rem; margin: 0.5rem 0; padding: 0.9rem;
+  border: 1px solid var(--accent-faint); border-radius: 12px; background: rgba(10, 20, 34, 0.55); }
+.about__question { font-size: 1rem; line-height: 1.4; color: var(--ink); }
+.about__choices { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.about__chip { padding: 0.42rem 0.8rem; border-radius: 999px; border: 1px solid var(--surface-line); color: var(--ink-soft);
+  font-size: 0.8rem; transition: border-color 180ms ease, color 180ms ease; }
+.about__chip:hover { border-color: var(--accent-soft); color: var(--ink); }
+.about__chip--on { border-color: var(--accent); color: var(--accent); background: var(--accent-faint); }
+.about__chip:disabled { opacity: 0.5; }
+.about__box.text-input { flex: 1; width: 100%; max-width: none; min-width: 0; resize: vertical; font-family: inherit; color: var(--ink); }
+.about__said { white-space: pre-line; overflow-wrap: anywhere; }
+.about__skipped { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.about__gap { margin-top: 0.8rem; }
+.about .panel__section-title { color: var(--ink-faint); }
+.about__row { display: flex; flex-direction: column; align-items: stretch; gap: 0.25rem; }
+.about__head { display: flex; justify-content: space-between; align-items: center; gap: 0.8rem; }
+.about__acts { display: flex; gap: 0.9rem; flex: none; }
+.about-card__box.text-input { width: 100%; max-width: none; margin-top: 0.6rem; color: var(--ink); }
+.teams__row { display: flex; flex-direction: column; gap: 0.2rem; }
+.teams__head { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; }
+.teams__live { font-size: 0.84rem; color: var(--accent); }
+.teams__alerts { display: flex; align-items: center; gap: 0.5rem; margin: 0.4rem 0; }
+.teams__keys summary { cursor: pointer; padding: 0.3rem 0; }
+.teams__keys a { color: var(--accent); }
+.you-page__noticed { margin: 0.8rem 0 0; padding-top: 0.9rem; border-top: 1px solid var(--surface-line);
+  font-size: 0.95rem; font-weight: 600; color: var(--ink); }
+@media (max-width: 760px), (pointer: coarse) {
+  .about__chip, .about .btn--small, .about .mini-action, .twin-card .mini-action { min-height: 38px; }
+}
+
 /* Reliability (2.0 stage 11): long backup paths wrap instead of pushing the panel wide. */
 .reliability__folder { overflow-wrap: anywhere; }
 
@@ -3287,15 +3344,18 @@ a { color: var(--accent); }
 .cc__tile {
   display: flex; flex-direction: column; gap: 0.3rem; text-align: left; cursor: pointer;
   padding: 0.85rem 0.95rem; min-height: 6.2rem; border-radius: 10px; font: inherit; color: var(--ink);
-  background: rgba(90, 210, 255, 0.04); border: 1px solid var(--surface-line);
-  border-left: 3px solid rgba(120, 220, 160, 0.7);
+  background: rgba(90, 210, 255, 0.035); border: 1px solid var(--surface-line);
   transition: background 160ms ease, border-color 160ms ease;
 }
 .cc__tile:hover, .cc__tile:focus-visible { background: rgba(90, 210, 255, 0.1); border-color: rgba(90, 210, 255, 0.45); }
-.cc__tile--warn { border-left-color: rgba(255, 196, 90, 0.85); }
-.cc__tile--bad { border-left-color: var(--danger); background: rgba(255, 107, 107, 0.07); }
-.cc__tile--unknown { border-left-color: rgba(160, 170, 190, 0.5); }
-.cc__title { font-size: 0.68rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-faint); }
+.cc__tile--warn { border-color: rgba(255, 196, 90, 0.4); }
+.cc__tile--bad { border-color: rgba(255, 107, 107, 0.5); background: rgba(255, 107, 107, 0.07); }
+.cc__tile--unknown .cc__value { color: var(--ink-soft); }
+.cc__title { font-size: 0.76rem; color: var(--ink-faint); display: flex; align-items: center; gap: 0.4rem; }
+.cc__tile--warn .cc__title::before, .cc__tile--bad .cc__title::before {
+  content: ""; width: 0.45rem; height: 0.45rem; border-radius: 50%; background: var(--warn); flex: none;
+}
+.cc__tile--bad .cc__title::before { background: var(--danger); }
 .cc__value { font-size: 0.95rem; line-height: 1.3; overflow-wrap: anywhere; }
 .cc__detail { font-size: 0.74rem; line-height: 1.4; color: var(--ink-faint); overflow-wrap: anywhere; }
 @media (max-width: 860px) { .cc__grid { grid-template-columns: 1fr 1fr; } }
@@ -3330,6 +3390,17 @@ a { color: var(--accent); }
   border: 1px solid var(--surface-line); touch-action: none; cursor: grab;
 }
 .model3d__view:active { cursor: grabbing; }
+.model3d__choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-top: 8px; }
+.model3d__fidgets { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 6px; margin: 10px 0 6px; }
+.model3d__fidget {
+  display: grid; grid-template-columns: 1fr 44px 20px 44px; align-items: center; gap: 6px; padding: 4px 4px 4px 10px;
+  border: 1px solid var(--surface-line); border-radius: 10px; opacity: 0.75;
+}
+.model3d__fidget--on { opacity: 1; border-color: var(--accent); }
+.model3d__fidget .btn { min-width: 44px; min-height: 44px; padding: 0; }
+.model3d__count { text-align: center; }
+.model3d__name { display: block; width: 100%; max-width: none; margin-top: 8px; }
+.model3d__go { width: 100%; margin: 10px 0; }
 .model3d__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 0.6rem; }
 .model3d__card {
   display: flex; flex-direction: column; align-items: flex-start; gap: 0.2rem; min-height: 48px; padding: 0.5rem;
@@ -3338,7 +3409,7 @@ a { color: var(--accent); }
 }
 .model3d__card img { width: 100%; aspect-ratio: 1; object-fit: contain; }
 .model3d__card:hover .checklist__title, .model3d__card:focus-visible .checklist__title { color: var(--accent); }
-.model3d__files { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; margin: 0.4rem 0; }
+.model3d__files { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.5rem; margin: 0.4rem 0; }
 .model3d__file {
   display: flex; flex-direction: column; align-items: center; gap: 0.1rem; min-height: 48px; padding: 0.5rem 0.4rem;
   text-decoration: none;
@@ -3351,3 +3422,138 @@ a { color: var(--accent); }
 /* Directions: saved places (2.1) */
 .nav__places { display: flex; flex-wrap: wrap; gap: 8px; margin: -4px 0 10px; }
 .nav__place { min-height: 38px; padding: 6px 14px; border-radius: 999px; text-transform: none; letter-spacing: 0; }
+
+/* Documents: writing a new one. */
+.doc-write { width: 100%; max-width: none; resize: vertical; min-height: 5.2rem; line-height: 1.45; }
+.doc-write__row { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
+.doc-write__row .text-input { flex: 1; min-width: 9rem; max-width: none; }
+.doc-said { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink-soft); }
+a.mini-action { text-decoration: none; }
+
+/* A screen that broke (ErrorBoundary): it says so, the rest of JARVIS keeps going. */
+.crash {
+  position: relative; z-index: 5;
+  margin: 1rem auto; max-width: min(560px, calc(100vw - 2rem));
+  padding: 0.9rem 1rem;
+  border: 1px solid rgba(255, 120, 100, 0.4);
+  border-radius: 12px;
+  background: rgba(30, 12, 12, 0.92);
+  color: var(--ink-soft);
+}
+.crash__title { color: var(--ink); font-size: 0.9rem; line-height: 1.4; }
+.crash__detail { margin-top: 0.4rem; font-family: var(--mono); font-size: 0.72rem; opacity: 0.8; overflow-wrap: anywhere; }
+.crash__actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
+.crash__actions .btn { margin-top: 0; min-height: 36px; }
+
+/* ---- the calendar ------------------------------------------------------- */
+.cal-head { display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.6rem; }
+.cal-head strong { flex: 1; text-align: center; font-size: 0.92rem; font-weight: 500; color: var(--ink); }
+.cal-head .mini-action { padding: 0.3rem 0.6rem; border: 1px solid var(--surface-line); border-radius: 7px; }
+.cal-head .mini-action:disabled { opacity: 0.4; cursor: default; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+.cal-grid__dow {
+  padding: 0.2rem 0; text-align: center; color: var(--ink-faint);
+  font-family: var(--mono); font-size: 0.56rem; letter-spacing: 0.12em; text-transform: uppercase;
+}
+.cal-day {
+  display: flex; flex-direction: column; align-items: stretch; gap: 2px; min-width: 0; min-height: 3.6rem;
+  padding: 0.22rem 0.25rem; border: 1px solid var(--surface-line); border-radius: 6px;
+  background: transparent; color: var(--ink-soft); font: inherit; text-align: left; cursor: pointer;
+}
+.cal-day:hover { border-color: var(--accent-soft); }
+.cal-day--other { opacity: 0.45; }
+.cal-day--today .cal-day__n { color: var(--accent); font-weight: 600; }
+.cal-day--picked { border-color: var(--accent-soft); background: rgba(90, 210, 255, 0.08); }
+.cal-day__n { font-size: 0.7rem; line-height: 1.2; }
+.cal-day__chip {
+  overflow: hidden; padding: 0 3px; border-radius: 3px; white-space: nowrap; text-overflow: ellipsis;
+  font-size: 0.58rem; line-height: 1.35; color: var(--ink); background: rgba(90, 210, 255, 0.13);
+}
+.cal-day__chip--birthday { background: rgba(255, 190, 90, 0.16); }
+.cal-day__chip--feed { background: rgba(170, 150, 255, 0.16); }
+.cal-day__more { font-size: 0.56rem; color: var(--ink-faint); }
+.cal-day__dots { display: none; gap: 3px; margin-top: auto; }
+.cal-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
+.cal-dot--birthday { background: #ffbe5a; }
+.cal-dot--feed { background: #aa96ff; }
+@media (max-width: 560px) {
+  .cal-day { min-height: 2.7rem; align-items: center; }
+  .cal-day__chip, .cal-day__more { display: none; }
+  .cal-day__dots { display: flex; }
+}
+.cal-event {
+  display: flex; flex-direction: column; gap: 0.2rem; width: 100%; padding: 0; border: 0;
+  background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.cal-event__more { margin-top: 0.4rem; }
+.cal-event__notes { white-space: pre-wrap; overflow-wrap: anywhere; }
+.cal-form__allday { font-size: 0.74rem; }
+.cal-file { position: relative; cursor: pointer; }
+.cal-file input { display: none; }
+.panel__section .cd-row__actions a.btn { text-decoration: none; }
+
+/* ========================================================================
+   model switcher (2.0.3): under STANDING BY, and on the AI and models screen
+   ======================================================================== */
+.model-switch { position: relative; pointer-events: auto; margin-bottom: 0.42rem; }
+/* Open, it sits above the suggestion cards (22) and the command bar, below dialogs (60+). */
+.rail--top-left:has(.model-switch__menu) { z-index: 50; }
+.model-switch__button {
+  display: flex; align-items: center; gap: 0.55rem; background: none; border: 0; padding: 0.1rem 0;
+  font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; cursor: pointer;
+}
+.model-switch__button .rail__value { text-transform: none; letter-spacing: 0.04em; }
+.model-switch__button:hover .rail__value, .model-switch__button:focus-visible .rail__value { color: var(--accent); }
+.model-switch__caret { color: var(--ink-faint); font-size: 0.7rem; }
+.model-switch__menu {
+  position: absolute; top: calc(100% + 0.4rem); left: 0; z-index: 40;
+  width: min(360px, calc(100vw - 2rem)); max-height: min(70vh, 560px); overflow-y: auto;
+  padding: 0.6rem; border: 1px solid var(--surface-line); border-radius: 10px;
+  background: rgba(6, 12, 22, 0.94); backdrop-filter: blur(14px);
+  font-family: var(--font); text-transform: none; letter-spacing: normal; font-size: 0.8rem; color: var(--ink-soft);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
+}
+.model-switch__tabs { display: flex; gap: 0.3rem; margin-bottom: 0.5rem; }
+.model-switch__tab {
+  flex: 1; padding: 0.4rem 0.5rem; border: 1px solid var(--surface-line); border-radius: 6px;
+  background: transparent; color: var(--ink-soft); font: inherit; cursor: pointer;
+}
+.model-switch__tab--on { border-color: rgba(90, 210, 255, 0.45); color: var(--accent); background: var(--accent-faint); }
+.model-switch__note { margin: 0.25rem 0.1rem 0.45rem; line-height: 1.4; font-size: 0.76rem; color: var(--ink-faint); }
+.model-switch__note--ok { color: var(--ok); }
+.model-switch__note--bad { color: var(--danger); }
+.model-switch__list { list-style: none; display: grid; gap: 0.3rem; }
+.model-switch__item {
+  width: 100%; display: grid; gap: 0.15rem; text-align: left; padding: 0.5rem 0.6rem;
+  border: 1px solid var(--surface-line); border-radius: 7px; background: rgba(255, 255, 255, 0.02);
+  color: var(--ink); font: inherit; cursor: pointer;
+}
+.model-switch__item:hover:not(:disabled) { border-color: rgba(120, 180, 220, 0.32); }
+.model-switch__item:disabled { opacity: 0.55; cursor: progress; }
+.model-switch__item--on { border-color: rgba(90, 210, 255, 0.5); background: var(--accent-faint); }
+.model-switch__name { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; font-family: var(--mono); font-size: 0.8rem; }
+.model-switch__tag {
+  font-family: var(--font); font-size: 0.64rem; padding: 0.05rem 0.35rem; border-radius: 4px;
+  border: 1px solid rgba(90, 210, 255, 0.35); color: var(--accent);
+}
+.model-switch__facts { font-size: 0.72rem; color: var(--ink-faint); line-height: 1.35; }
+.model-switch__facts--warn { color: var(--warn); }
+.model-switch__more {
+  margin-top: 0.55rem; width: 100%; padding: 0.45rem; border: 0; border-radius: 6px; background: transparent;
+  color: var(--accent); font: inherit; font-size: 0.76rem; cursor: pointer; text-decoration: underline;
+}
+.switch-card { display: grid; gap: 0.35rem; padding: 0.6rem 0; border-bottom: 1px solid var(--surface-line); }
+.switch-card:last-child { border-bottom: 0; }
+.switch-card__top { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.switch-card__name { font-family: var(--mono); font-size: 0.85rem; color: var(--ink); }
+.switch-card__actions { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.switch-card__answer { font-size: 0.76rem; color: var(--ink-soft); font-style: italic; overflow-wrap: anywhere; }
+
+/* "Tell me more" (2.0.3): under JARVIS's latest answer. */
+.utterance__more {
+  display: inline-flex; align-items: center; gap: 0.35rem; margin-top: 0.55rem; padding: 0.32rem 0.75rem;
+  border: 1px solid rgba(90, 210, 255, 0.35); border-radius: 999px; background: rgba(90, 210, 255, 0.07);
+  color: var(--accent); font: inherit; font-size: 0.78rem; cursor: pointer; pointer-events: auto;
+}
+.utterance__more:hover:not(:disabled) { background: rgba(90, 210, 255, 0.14); }
+.utterance__more:disabled { opacity: 0.45; cursor: progress; }

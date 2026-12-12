@@ -20,8 +20,12 @@ export interface ListenOptions {
   /** The longest single thing you can say. */
   maxMs?: number;
   onLevel?: (level: number) => void;
-  /** Stop early (talk mode switched off). */
+  /** Stop early (talk mode switched off): what was said is dropped. */
   stopped?: () => boolean;
+  /** They tapped again because they've finished: what was said is kept. */
+  finished?: () => boolean;
+  /** This browser won't say how loud it is, so it can't tell when they stop: they have to tap. */
+  onNoMeter?: () => void;
   /** Already talking (they spoke over JARVIS): don't wait to start, and don't learn their voice as the room's noise. */
   primed?: boolean;
 }
@@ -34,6 +38,8 @@ interface NativeListen {
   listenOnce: (options: { waitMs: number; silenceMs: number; maxMs: number },
                onLevel: (level: number) => void) => Promise<{ base64: string; mime?: string } | null>;
   stopListening: () => void;
+  /** App 1.1 on: stop, and keep what was said. */
+  finishListening?: () => void;
 }
 
 function native(): NativeListen | null {
@@ -47,8 +53,11 @@ export function canRecord(): boolean {
 }
 
 async function listenNatively(bridge: NativeListen, options: ListenOptions): Promise<Blob | null> {
-  const { waitMs = 9000, silenceMs = 1100, maxMs = 30000, onLevel, stopped } = options;
-  const watch = window.setInterval(() => { if (stopped?.()) bridge.stopListening(); }, 150);
+  const { waitMs = 9000, silenceMs = 1100, maxMs = 30000, onLevel, stopped, finished } = options;
+  const watch = window.setInterval(() => {
+    if (stopped?.()) bridge.stopListening();
+    else if (finished?.()) bridge.finishListening?.();            // an older app waits for the pause instead
+  }, 150);
   try {
     const got = await bridge.listenOnce({ waitMs, silenceMs, maxMs },
                                         (level) => onLevel?.(Math.min(1.5, level * 12)));
@@ -61,6 +70,11 @@ async function listenNatively(bridge: NativeListen, options: ListenOptions): Pro
     window.clearInterval(watch);
     onLevel?.(0);
   }
+}
+
+/** A phone or tablet: something held, with no mouse. */
+export function isHandheld(): boolean {
+  return !!native() || !!window.matchMedia?.('(pointer: coarse)').matches;
 }
 
 export function secureOrWhy(): string {
@@ -90,50 +104,115 @@ export function releaseMicrophone() {
   native()?.stopListening();
   stream?.getTracks().forEach((track) => track.stop());
   stream = null;
+  if (audio && audio.state !== 'closed') void audio.close().catch(() => undefined);
+  audio = null;
 }
 
-/** Record one thing said: starts when you speak, ends when you pause. Null if nothing was said. */
+/**
+ * Has someone started talking, and have they finished? Told the microphone's level about 16 times a second.
+ *
+ * The room's own noise is the quiet end of the last three seconds, so talking the moment the button is
+ * pressed still counts: it used to be the loudest of the first half second, and whoever spoke straight away
+ * was taken for the room and never heard.
+ */
+export class SpeechWatch {
+  private recent: number[] = [];
+  private voiced: boolean[] = [];
+  private started = 0;
+  private spokeAt = 0;
+  private lastVoice = 0;
+
+  constructor(private readonly limits: { waitMs: number; silenceMs: number; maxMs: number }, private readonly primed = false) {}
+
+  get spoke() { return this.spokeAt > 0; }
+
+  feed(level: number, now: number): 'listening' | 'done' | 'nothing' {
+    if (!this.started) {
+      this.started = now;
+      if (this.primed) { this.spokeAt = now; this.lastVoice = now; }
+    }
+    this.recent.push(level);
+    if (this.recent.length > 50) this.recent.shift();
+    const room = [...this.recent].sort((a, b) => a - b)[Math.floor(this.recent.length * 0.1)];
+    const voice = level > Math.max(0.012, room * 2.5);
+    this.voiced.push(voice);
+    if (this.voiced.length > 8) this.voiced.shift();
+    // Three of the last eight: a word, not the tap on the button.
+    if (!this.spokeAt && this.voiced.filter(Boolean).length >= 3) { this.spokeAt = now; this.lastVoice = now; }
+    if (voice && this.spokeAt) this.lastVoice = now;
+    if (!this.spokeAt) return now - this.started > this.limits.waitMs ? 'nothing' : 'listening';
+    return now - this.lastVoice > this.limits.silenceMs || now - this.spokeAt > this.limits.maxMs ? 'done' : 'listening';
+  }
+}
+
+/**
+ * The one audio context used to hear how loud it is. An iPhone only lets it run when it was made in the tap
+ * itself, so `wakeAudio` is called first thing; made later it stays asleep and hears silence for ever.
+ */
+let audio: AudioContext | null = null;
+
+export function wakeAudio(): void {
+  if (native()) return;
+  const Ctx = window.AudioContext ?? (window as any).webkitAudioContext;
+  if (!Ctx) return;
+  if (!audio || audio.state === 'closed') audio = new Ctx();
+  void audio!.resume().catch(() => { /* tried again once the microphone is open */ });
+}
+
+/** A level meter on the microphone, or null when this browser won't run one. */
+async function meter(source: MediaStream): Promise<{ level: () => number; stop: () => void } | null> {
+  wakeAudio();
+  const context = audio;
+  if (!context) return null;
+  await Promise.race([context.resume().catch(() => undefined), new Promise((r) => window.setTimeout(r, 700))]);
+  if (context.state !== 'running') return null;
+  const input = context.createMediaStreamSource(source);
+  const analyser = context.createAnalyser();
+  analyser.fftSize = 1024;
+  const silent = context.createGain();
+  silent.gain.value = 0;                           // Safari only runs what leads to the speakers
+  input.connect(analyser);
+  analyser.connect(silent);
+  silent.connect(context.destination);
+  const samples = new Float32Array(analyser.fftSize);
+  return {
+    level: () => {
+      analyser.getFloatTimeDomainData(samples);
+      let sum = 0;
+      for (let i = 0; i < samples.length; i += 1) sum += samples[i] * samples[i];
+      return Math.sqrt(sum / samples.length);
+    },
+    stop: () => { input.disconnect(); analyser.disconnect(); silent.disconnect(); },
+  };
+}
+
+/** Record one thing said: starts when you speak, ends when you pause (or tap again). Null if nothing was said. */
 export async function listenOnce(options: ListenOptions = {}): Promise<Blob | null> {
   const bridge = native();
   if (bridge) return listenNatively(bridge, options);
-  const { waitMs = 9000, silenceMs = 1100, maxMs = 30000, onLevel, stopped, primed = false } = options;
+  const { waitMs = 9000, silenceMs = 1100, maxMs = 30000, onLevel, stopped, finished, onNoMeter, primed = false } = options;
   const source = await microphone();
-  const Ctx = window.AudioContext ?? (window as any).webkitAudioContext;
-  const context: AudioContext = new Ctx();
-  const analyser = context.createAnalyser();
-  analyser.fftSize = 1024;
-  context.createMediaStreamSource(source).connect(analyser);
-  const samples = new Float32Array(analyser.fftSize);
-
   const type = mimeType();
   const recorder = new MediaRecorder(source, type ? { mimeType: type } : undefined);
   const chunks: Blob[] = [];
   recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
   recorder.start(250);
+  const ear = await meter(source);
+  if (!ear) onNoMeter?.();                          // can't tell when they stop: until they tap, or the longest it can be
 
   const started = Date.now();
-  let noiseFloor = 0.01;
-  let spokeAt = primed ? started : 0;
-  let lastVoice = primed ? started : 0;
+  const watch = new SpeechWatch({ waitMs, silenceMs, maxMs }, primed);
   const result = await new Promise<boolean>((resolve) => {
     const tick = () => {
       if (stopped?.()) return resolve(false);
-      analyser.getFloatTimeDomainData(samples);
-      let sum = 0;
-      for (let i = 0; i < samples.length; i += 1) sum += samples[i] * samples[i];
-      const level = Math.sqrt(sum / samples.length);
-      onLevel?.(Math.min(1.5, level * 12));
       const now = Date.now();
-      // The room's own noise, learned in the first moments, sets the bar.
-      if (!spokeAt && now - started < 600) noiseFloor = Math.max(noiseFloor, level);
-      const speaking = level > Math.max(0.02, noiseFloor * 2.2);
-      if (speaking) {
-        if (!spokeAt) spokeAt = now;
-        lastVoice = now;
-      }
-      if (!spokeAt && now - started > waitMs) return resolve(false);
-      if (spokeAt && now - lastVoice > silenceMs) return resolve(now - spokeAt > 400);
-      if (spokeAt && now - spokeAt > maxMs) return resolve(true);
+      if (finished?.()) return resolve(now - started > 300);
+      if (ear) {
+        const level = ear.level();
+        onLevel?.(Math.min(1.5, level * 12));
+        const heard = watch.feed(level, now);
+        if (heard !== 'listening') return resolve(heard === 'done');
+      } else if (now - started > maxMs) return resolve(true);
       window.setTimeout(tick, 60);
     };
     tick();
@@ -141,7 +220,7 @@ export async function listenOnce(options: ListenOptions = {}): Promise<Blob | nu
 
   await new Promise<void>((done) => { recorder.onstop = () => done(); recorder.stop(); });
   onLevel?.(0);
-  void context.close();
+  ear?.stop();
   if (!result || !chunks.length) return null;
   return new Blob(chunks, { type: recorder.mimeType || type || 'audio/webm' });
 }
@@ -176,13 +255,8 @@ export function endsTalk(text: string): boolean {
  */
 export async function waitForBargeIn(options: { speaking: () => boolean; stopped?: () => boolean }): Promise<boolean> {
   if (native()) return false;
-  const source = await microphone();
-  const Ctx = window.AudioContext ?? (window as any).webkitAudioContext;
-  const context: AudioContext = new Ctx();
-  const analyser = context.createAnalyser();
-  analyser.fftSize = 1024;
-  context.createMediaStreamSource(source).connect(analyser);
-  const samples = new Float32Array(analyser.fftSize);
+  const ear = await meter(await microphone());
+  if (!ear) return false;
   const started = Date.now();
   let floor = 0.01;
   let voicedSince = 0;
@@ -191,10 +265,7 @@ export async function waitForBargeIn(options: { speaking: () => boolean; stopped
     return await new Promise<boolean>((resolve) => {
       const tick = () => {
         if (options.stopped?.() || !options.speaking()) { resolve(false); return; }
-        analyser.getFloatTimeDomainData(samples);
-        let sum = 0;
-        for (let i = 0; i < samples.length; i += 1) sum += samples[i] * samples[i];
-        const level = Math.sqrt(sum / samples.length);
+        const level = ear.level();
         const now = Date.now();
         if (now - started < 700) {
           floor = Math.max(floor, level);               // JARVIS's own voice, as it leaks back
@@ -208,6 +279,6 @@ export async function waitForBargeIn(options: { speaking: () => boolean; stopped
       tick();
     });
   } finally {
-    void context.close();
+    ear.stop();
   }
 }

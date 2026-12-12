@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel
 
 from .device_guard import device_may
@@ -249,15 +249,75 @@ class EventRequest(BaseModel):
     description: str = ""
     attendees: List[str] = []
     all_day: bool = False
+    repeat: Optional[Any] = None          # a rule (services/calendar_repeat.py) or words: "every Tuesday"
+    alert: Optional[int] = None           # minutes before; None = the usual 15 and 5, 0 = none
+
+
+def _rule(value: Any, start_at: str) -> Optional[Dict[str, Any]]:
+    from ..core.util import parse_iso
+    from ..services import calendar_repeat
+
+    if not value:
+        return None
+    if isinstance(value, dict):
+        return calendar_repeat.clean(value)
+    moment = parse_iso(start_at)
+    first = moment.astimezone().date() if moment and "T" in str(start_at) else (moment.date() if moment else None)
+    rule = calendar_repeat.from_words(str(value), first) if first else None
+    if rule is None and str(value).strip().lower() not in ("none", "no", "once", ""):
+        raise HTTPException(status_code=400, detail=f"I couldn't follow “{value}” as a repeat.")
+    return rule
+
+
+async def _birthdays_between(first, last) -> List[Dict[str, Any]]:
+    """Birthdays from "get to know you", as all-day entries (read only; changed there)."""
+    from datetime import date as _date, timedelta as _td
+
+    about = container.get("about_you")
+    if about is None:
+        return []
+    try:
+        people = await about.birthday_list()
+    except Exception:
+        return []
+    out = []
+    for item in people:
+        for year in range(first.year, last.year + 1):
+            try:
+                day = _date(year, item["month"], item["day"])
+            except ValueError:
+                day = _date(year, 2, 28)
+            if first <= day <= last:
+                who = "Your" if item["who"] == "you" else (item["who"][:1].upper() + item["who"][1:] + "'s")
+                out.append({"id": f"birthday:{item['who']}:{day.isoformat()}", "kind": "birthday", "all_day": True,
+                            "title": f"{who} birthday", "day": day.isoformat(),
+                            "end_day": (day + _td(days=1)).isoformat(), "readonly": True})
+    return out
 
 
 @router.get("/calendar", tags=["calendar"])
 async def calendar(
     range: str = Query("upcoming"),
     limit: int = Query(50, le=200),
+    start: Optional[str] = Query(None, alias="from", description="first day, YYYY-MM-DD"),
+    end: Optional[str] = Query(None, alias="to", description="last day, YYYY-MM-DD"),
     user: Dict[str, Any] = Depends(current_user),
 ):
+    from datetime import date as _date, time as _time, timedelta as _td
+
+    from ..services.calendar import wall
+
     service = container.get("calendar")
+    if start:
+        try:
+            first = _date.fromisoformat(start[:10])
+            last = _date.fromisoformat((end or start)[:10])
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Days are written YYYY-MM-DD.")
+        if (last - first).days > 62 or last < first:
+            raise HTTPException(status_code=400, detail="At most two months at a time.")
+        events = await service.occurrences(wall(first, _time(0)), wall(last + _td(days=1), _time(0)))
+        return {"events": events, "birthdays": await _birthdays_between(first, last), "stats": await service.stats()}
     if range == "today":
         events = await service.today()
     elif range == "week":
@@ -267,24 +327,157 @@ async def calendar(
     return {"events": events, "stats": await service.stats()}
 
 
+class EventWords(BaseModel):
+    words: str
+
+
+@router.post("/calendar/understand", tags=["calendar"])
+async def understand_event(payload: EventWords, user: Dict[str, Any] = Depends(current_user)):
+    """What "dentist on Friday at 3pm" would add, for the screen to show before it's added."""
+    from ..ai.tools.calendar_tools import describe_new
+    from ..services.calendar_words import new_event
+
+    made = new_event(payload.words[:300])
+    if made is None:
+        raise HTTPException(status_code=400, detail="I couldn't tell the name and the day from that. Try “the "
+                                                    "dentist on Friday at 3pm”.")
+    return {"event": made.args(), "says": describe_new(made), "assumed": made.assumed}
+
+
 @router.post("/calendar", tags=["calendar"])
 async def create_event(payload: EventRequest, user: Dict[str, Any] = Depends(current_user)):
+    fields = payload.dict()
+    fields["repeat"] = _rule(fields.get("repeat"), payload.start_at)
     try:
-        return await container.get("calendar").create(**payload.dict())
+        return await container.get("calendar").create(**fields)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
 
+def _editable(record: Dict[str, Any]) -> None:
+    if not record:
+        raise HTTPException(status_code=404, detail="No such event.")
+    if str(record.get("source") or "").startswith("feed:"):
+        raise HTTPException(status_code=409, detail="That event comes from a calendar you linked; change it there.")
+
+
 @router.patch("/calendar/{event_id}", tags=["calendar"])
 async def update_event(
-    event_id: str, payload: Dict[str, Any], user: Dict[str, Any] = Depends(current_user)
+    event_id: str, payload: Dict[str, Any], which: str = Query("this"),
+    user: Dict[str, Any] = Depends(current_user),
 ):
-    return await container.get("calendar").update(event_id, **payload)
+    """An id with "@day" is one time a repeating event happens: which=this changes that time only, all changes
+    every time (the series)."""
+    from ..services.calendar import split_id
+
+    service = container.get("calendar")
+    _editable(await service.get(event_id))
+    if "repeat" in payload:
+        payload["repeat"] = _rule(payload["repeat"], payload.get("start_at") or (await service.get(event_id)).get("start_at", ""))
+    series, day = split_id(event_id)
+    try:
+        if day is not None and which == "all":
+            return await service.update_every_time(event_id, **payload)
+        return await service.update(event_id, **payload)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
 
 
 @router.delete("/calendar/{event_id}", tags=["calendar"])
-async def delete_event(event_id: str, user: Dict[str, Any] = Depends(current_user)):
-    return {"deleted": await container.get("calendar").delete(event_id)}
+async def delete_event(event_id: str, which: str = Query("this"), user: Dict[str, Any] = Depends(current_user)):
+    """which: this (that time only, for one of a repeating event's), following (that one and after), all."""
+    from ..services.calendar import split_id
+
+    service = container.get("calendar")
+    _editable(await service.get(event_id))
+    series, day = split_id(event_id)
+    if day is not None and which == "all":
+        return {"deleted": await service.delete(series)}
+    if day is not None and which == "following":
+        return {"deleted": bool(await service.end_series(series, day))}
+    return {"deleted": await service.delete(event_id)}
+
+
+@router.get("/calendar/file.ics", tags=["calendar"])
+async def export_calendar(user: Dict[str, Any] = Depends(current_user)):
+    """Everything on JARVIS's own calendar as one .ics file (linked calendars aren't included: they're theirs)."""
+    from fastapi.responses import Response
+
+    from ..services.calendar_files import write_ics
+
+    service = container.get("calendar")
+    rows = await service.db.fetch_all("SELECT id FROM calendar_events WHERE source NOT LIKE 'feed:%' ORDER BY start_at")
+    events = [await service.get(row["id"]) for row in rows]
+    return Response(write_ics(events), media_type="text/calendar; charset=utf-8",
+                    headers={"Content-Disposition": 'attachment; filename="JARVIS calendar.ics"'})
+
+
+class CalendarFile(BaseModel):
+    text: str
+
+
+@router.post("/calendar/import", tags=["calendar"])
+async def import_calendar(payload: CalendarFile, user: Dict[str, Any] = Depends(current_user)):
+    """An .ics file's events onto the calendar (the same file again brings them up to date, by UID)."""
+    from ..services.calendar_files import read_ics
+
+    if len(payload.text) > 5 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="That file is bigger than 5 MB.")
+    found = read_ics(payload.text)
+    if not found["events"]:
+        raise HTTPException(status_code=400, detail="There are no events in that file (is it an .ics calendar file?).")
+    result = await container.get("calendar").sync_external(found["events"], "ics")
+    said = f"{result['created']} added, {result['updated']} brought up to date."
+    if found["once_only"]:
+        said += (f" {len(found['once_only'])} repeat{'s' if len(found['once_only']) != 1 else ''} I can't follow exactly "
+                 f"came in as the first time only ({', '.join(found['once_only'][:3])}).")
+    return {**result, "once_only": found["once_only"], "message": said}
+
+
+class FeedRequest(BaseModel):
+    url: str
+    name: str = ""
+
+
+@router.get("/calendar/feeds", tags=["calendar"])
+async def calendar_feeds(request: Request, user: Dict[str, Any] = Depends(current_user)):
+    from .security_routes import at_the_pc
+
+    feeds = container.get("calendar_feeds")
+    return {"feeds": await feeds.list() if feeds is not None else [], "at_pc": at_the_pc(request),
+            "running": feeds is not None}
+
+
+@router.post("/calendar/feeds", tags=["calendar"])
+async def add_calendar_feed(payload: FeedRequest, request: Request, user: Dict[str, Any] = Depends(current_user)):
+    """Linking a calendar by its private address: at the PC itself only (the address is a key to that calendar)."""
+    from .security_routes import at_the_pc
+    from ..services.calendar_files import FeedError
+
+    if not at_the_pc(request):
+        raise HTTPException(status_code=403, detail="Link a calendar at the PC itself: its private address is a key "
+                                                    "to that calendar. You can unlink one from anywhere.")
+    feeds = container.get("calendar_feeds")
+    if feeds is None:
+        raise HTTPException(status_code=503, detail="Linked calendars aren't running.")
+    try:
+        return await feeds.add(payload.url, payload.name)
+    except FeedError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.post("/calendar/feeds/refresh", tags=["calendar"])
+async def refresh_calendar_feeds(user: Dict[str, Any] = Depends(current_user)):
+    feeds = container.get("calendar_feeds")
+    return {"feeds": await feeds.refresh() if feeds is not None else []}
+
+
+@router.delete("/calendar/feeds/{feed_id}", tags=["calendar"])
+async def remove_calendar_feed(feed_id: str, user: Dict[str, Any] = Depends(current_user)):
+    feeds = container.get("calendar_feeds")
+    if feeds is None or not await feeds.remove(feed_id):
+        raise HTTPException(status_code=404, detail="No such linked calendar.")
+    return {"removed": True}
 
 
 # ===========================================================================

@@ -108,6 +108,23 @@ class AppLauncher:
         return {"ok": False, "message": f"Couldn't find an app matching '{query}'.{hint}",
                 "suggestions": suggestions}
 
+    def open_site(self, url: str) -> Dict[str, Any]:
+        """A web page in the owner's own browser. Only https addresses get this far (about_you.site_in)."""
+        host = url.split("/")[2] if url.startswith("https://") and url.count("/") >= 2 else ""
+        if not host or any(c in url for c in " \"'<>\\"):
+            return {"ok": False, "message": "That isn't a website address."}
+        try:
+            if IS_WINDOWS:
+                os.startfile(url)  # type: ignore[attr-defined]
+            else:
+                import webbrowser
+
+                if not webbrowser.open(url):
+                    raise OSError("no browser")
+        except OSError as exc:
+            return {"ok": False, "message": f"Couldn't open {host}: {exc.strerror or exc}."}
+        return {"ok": True, "message": f"Opened {host} in your browser.", "url": url}
+
     def knows(self, name: str) -> Optional[str]:
         """The installed app these words plainly name ('spotify', 'discord'), else None.
         Stricter than launch(): only an alias, the exact name, or the start of it."""

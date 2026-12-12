@@ -376,6 +376,8 @@ def describe_action(action: Dict[str, Any]) -> str:
         return f"Start a background '{action.get('type', 'agent')}' task: {action.get('name', '')}"
     if kind == "command":
         return f"do “{action.get('text', '')}” and tell you the answer"
+    if kind == "run_tool" and action.get("tool") == "open_site":
+        return f"Open {str((action.get('arguments') or {}).get('address', '?')).replace('https://', '')}"
     if kind == "run_tool":
         return f"Run the {action.get('tool', '?')} tool"
     if kind == "ai":

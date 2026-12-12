@@ -5,7 +5,8 @@ import { fitDistance, lookAt, Mesh, multiply, orbitEye, perspective, readGlb } f
 import { useStore } from '../../state/store';
 
 /**
- * 3D models (2.0.2): simple models JARVIS designs from a sentence, built from shapes.
+ * 3D models (2.0.2): models JARVIS builds from a sentence: toys, words in real letters, things with parts that
+ * move once they're printed (a fidget board), and designs of its own.
  *
  * The viewer draws the model's own GLB file with WebGL (no 3D library is downloaded): drag to
  * turn it, pinch or scroll to zoom, double-click to start over. The downloads are the real files
@@ -17,15 +18,55 @@ interface Summary {
   size_cm: [number, number, number]; versions: number; floating: string[];
 }
 interface Part { name: string; shape: string; color: string; size: number[] }
-interface Model extends Summary { spec: { title: string; parts: Part[] }; triangles: number; undone?: string }
+interface Moving { thing: string; gap: number; bearing?: boolean }
+interface Model extends Summary {
+  spec: { title: string; parts: Part[]; words?: object; flat?: boolean; works?: Moving };
+  triangles: number; printing?: string; can_change?: string; undone?: string; note?: string;
+  printed?: number; palette?: string[]; fits?: 'straight' | 'corner' | 'no'; fit_cm?: number; message?: string;
+}
+interface Spool { colour: string; material: string; low: boolean }
+interface Works { gap_mm: number; printer?: { name?: string; bed_mm?: number[] }; filaments?: Spool[]; room: number; animals: string[]; fidgets: { id: string; does: string; room: number }[] }
+
+const THINGS = [['fidget board', 'Fidget board'], ['flexi', 'Wiggly animal'], ['fidget spinner', 'Fidget spinner'],
+  ['gyro', 'Gyro keychain'], ['fit test', 'Fit test (print this first)'], ['phone stand', 'Phone or tablet stand'],
+  ['cable clip', 'Cable clip'], ['nut and bolt', 'Nut and bolt'], ['box', 'Box with a sliding lid']];
+const HOW_IT_PRINTS: Record<string, string> = {
+  'phone stand': 'One piece, printed standing as it is used. The phone leans back on it, and the charging cable goes down a slot in the front.',
+  'cable clip': 'One piece. Cables click in from the front; stick the flat back to a desk or a wall with double-sided tape.',
+  'nut and bolt': 'Two pieces, printed side by side: a real thread with your printer’s gap, so the nut screws on.',
+  box: 'Two pieces, printed side by side: the lid slides into grooves near the top and sits flush.',
+};
+const CABLES = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => [`${n}`, `${n} cable${n === 1 ? '' : 's'}`]);
+const THICK = [['3.5', 'thin (3.5 mm)'], ['5', '5 mm: phone, USB'], ['6.5', '6.5 mm'], ['8', 'thick (8 mm): laptop'], ['10', '10 mm']];
+
+const KINDS = [['standing', 'Standing word'], ['plate', 'Name plate'], ['keychain', 'Keychain']];
+const TAGS = [['', 'Plain tag'], ['heart', 'Heart'], ['star', 'Star'], ['circle', 'Circle']];
+const LETTERS = [['bold', 'Bold'], ['block', 'Block'], ['round', 'Rounded'], ['fun', 'Fun'], ['serif', 'Classic'],
+  ['script', 'Handwriting'], ['typewriter', 'Typewriter']];
+const named = (name: string) => name[0].toUpperCase() + name.slice(1);
+const COLOURS = ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink', 'gold', 'silver', 'white', 'black'];
 
 const FORMATS: { fmt: string; label: string; what: string }[] = [
   { fmt: 'stl', label: 'STL', what: '3D printing (mm)' },
+  { fmt: '3mf', label: '3MF', what: '3D printing, keeps colours' },
   { fmt: 'obj', label: 'OBJ', what: 'Blender, games (with colours)' },
   { fmt: 'glb', label: 'GLB', what: 'games, Blender, viewers' },
 ];
 
 const size = (cm: number[]) => cm.map((n) => `${n}`).join(' × ') + ' cm';
+
+const PRINTED: [string, string][] = [['good', 'came out well'], ['stuck', 'stuck'], ['loose', 'loose'], ['failed', 'failed']];
+const MEDIA: Record<string, string> = { stl: 'model/stl', '3mf': 'model/3mf', obj: 'model/obj', glb: 'model/gltf-binary' };
+
+/** Can this browser hand a file to another app (the phone's printer app)? Only over https, mostly on phones. */
+const canShareFiles = (() => {
+  try {
+    return typeof navigator !== 'undefined' && typeof navigator.canShare === 'function'
+      && navigator.canShare({ files: [new File(['x'], 'model.stl', { type: 'model/stl' })] });
+  } catch {
+    return false;
+  }
+})();
 
 export function Models3DPanel() {
   const version = useStore((s) => s.models3dVersion);
@@ -34,21 +75,42 @@ export function Models3DPanel() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [model, setModel] = useState<Model | null>(null);
   const [wanted, setWanted] = useState('');
+  const [word, setWord] = useState({ text: '', kind: 'standing', shape: '', font: 'bold', color: '' });
+  const [works, setWorks] = useState<Works | null>(null);
+  const [moving, setMoving] = useState({
+    thing: 'fidget board', items: ['gears', 'sliders', 'joystick', 'buttons'], words: '', animal: 'dragon', arms: '3', color: '',
+    size: 'phone', cables: '3', thick: '5',
+  });
+  const [gap, setGap] = useState('');
   const [change, setChange] = useState('');
   const [height, setHeight] = useState('');
-  const [busy, setBusy] = useState<'' | 'make' | 'change' | 'undo' | 'save' | 'resize' | 'copy'>('');
+  const [busy, setBusy] = useState<'' | 'make' | 'word' | 'works' | 'gap' | 'change' | 'undo' | 'save' | 'resize' | 'copy' | 'printed' | 'colours' | 'share'>('');
   const [problem, setProblem] = useState('');
+  const [tried, setTried] = useState<typeof busy>('');       // so a problem shows by the form it's about
   const [said, setSaid] = useState('');
 
   const fail = (error: unknown) => setProblem(error instanceof ApiError ? error.message : (error as Error).message);
 
+  const top = useRef<HTMLDivElement>(null);
+  const open = (id: string | null) => {
+    setSaid('');
+    setProblem('');
+    setOpenId(id);
+  };
+
   useEffect(() => {
-    if (focus) setOpenId(focus.id);
+    if (focus) open(focus.id);
   }, [focus]);
+  const shown = openId ? model?.id : '';
+  useEffect(() => {              // from far down the list, a model would open half way down its own page
+    if (shown) top.current?.closest('.panel__body')?.scrollTo(0, 0);
+  }, [shown]);
 
   const loadModels = useCallback(async () => {
     try {
-      setModels((await api.get<{ models: Summary[] }>('/models3d')).models);
+      const found = await api.get<{ models: Summary[]; works?: Works }>('/models3d');
+      setModels(found.models);
+      setWorks(found.works ?? null);
     } catch (error) {
       fail(error);
     }
@@ -65,8 +127,6 @@ export function Models3DPanel() {
 
   useEffect(() => { void loadModels(); }, [loadModels, version]);
   useEffect(() => {
-    setSaid('');
-    setProblem('');
     if (openId) void loadModel(openId);
     else setModel(null);
   }, [openId, loadModel]);
@@ -78,6 +138,7 @@ export function Models3DPanel() {
     if (busy) return;
     setProblem('');
     setSaid('');
+    setTried(what);
     setBusy(what);
     try {
       await work();
@@ -93,24 +154,121 @@ export function Models3DPanel() {
     setWanted('');
     setOpenId(made.id);
     setModel(made);
+    setSaid(made.note ?? '');
   });
 
-  const reshape = () => run('change', async () => {
+  const makeWord = () => run('word', async () => {
+    const made = await api.post<Model>('/models3d/words', { ...word, text: word.text.trim() });
+    setWord({ ...word, text: '' });
+    setOpenId(made.id);
+    setModel(made);
+    setSaid(made.note ?? '');
+  });
+
+  const room = moving.items.reduce((sum, id) => sum + (works?.fidgets.find((f) => f.id === id)?.room ?? 1), 0);
+  const more = (id: string, by: number) => setMoving((now) => {
+    const items = [...now.items];
+    if (by > 0) items.push(id);
+    else items.splice(items.lastIndexOf(id), 1);
+    return { ...now, items };
+  });
+  const worksOk = moving.thing !== 'fidget board' || moving.items.length > 0;
+  const makeWorks = () => run('works', async () => {
+    const made = await api.post<Model>('/models3d/works', {
+      thing: moving.thing, color: moving.color,
+      ...(moving.thing === 'fidget board' ? { items: moving.items, words: moving.words.trim() } : {}),
+      ...(moving.thing === 'flexi' ? { animal: moving.animal } : {}),
+      ...(moving.thing === 'fidget spinner' ? { arms: parseInt(moving.arms, 10), bearing: moving.arms.endsWith('b') } : {}),
+      ...(moving.thing === 'phone stand' ? { tablet: moving.size === 'tablet' } : {}),
+      ...(moving.thing === 'cable clip' ? { cables: parseInt(moving.cables, 10), thick: parseFloat(moving.thick) } : {}),
+    });
+    setOpenId(made.id);
+    setModel(made);
+  });
+
+  const gapMm = Number(gap.replace(',', '.'));
+  const gapOk = Number.isFinite(gapMm) && gapMm >= 0.15 && gapMm <= 0.6;
+  const saveGap = () => run('gap', async () => {
+    const kept = await api.post<{ gap_mm: number }>('/models3d/printer', { gap_mm: gapMm });
+    setGap('');
+    setWorks((now) => (now ? { ...now, gap_mm: kept.gap_mm } : now));
+    setSaid(`Moving parts get a ${kept.gap_mm} mm gap from now on.`);
+  });
+
+  const choose = (key: 'thing' | 'animal' | 'arms' | 'color' | 'size' | 'cables' | 'thick', label: string, options: string[][]) => (
+    <select className="text-input" aria-label={label} value={moving[key]} disabled={!!busy}
+            onChange={(event) => setMoving({ ...moving, [key]: event.target.value })}>
+      {options.map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+    </select>
+  );
+
+  const pick = (key: 'kind' | 'shape' | 'font' | 'color', label: string, options: string[][]) => (
+    <select className="text-input" aria-label={label} value={word[key]} disabled={!!busy}
+            onChange={(event) => setWord({ ...word, [key]: event.target.value })}>
+      {options.map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+    </select>
+  );
+
+  const reshape = (how = change.trim()) => run('change', async () => {
     if (!model) return;
-    const changed = await api.post<Model>(`/models3d/${model.id}/change`, { change: change.trim() });
+    const changed = await api.post<Model>(`/models3d/${model.id}/change`, { change: how });
     setChange('');
     setModel(changed);
-    setSaid('Changed. “Undo” goes back.');
+    setSaid(`Changed. ${changed.note ? `${changed.note} ` : ''}“Undo” goes back.`);
   });
 
   const tallCm = Number(height.replace(',', '.'));
   const resizeOk = Number.isFinite(tallCm) && tallCm > 0 && tallCm <= 50000;
   const resize = () => run('resize', async () => {
     if (!model || !resizeOk) return;
-    const sized = await api.post<Model>(`/models3d/${model.id}/resize`, { cm: tallCm, measure: 'height' });
+    const sized = await api.post<Model>(`/models3d/${model.id}/resize`, { cm: tallCm, measure: model.spec.works ? 'longest' : 'height' });
     setHeight('');
     setModel(sized);
-    setSaid(`Now ${tallCm} cm tall, everything scaled evenly. “Undo” goes back.`);
+    setSaid(model.spec.works ? `Now ${tallCm} cm along its longest side, with the same gaps so it still moves. “Undo” goes back.`
+      : `Now ${tallCm} cm tall, everything scaled evenly. “Undo” goes back.`);
+  });
+
+  const scale = (factor: number) => run('resize', async () => {
+    if (!model) return;
+    const sized = await api.post<Model>(`/models3d/${model.id}/resize`, { factor });
+    setModel(sized);
+    setSaid(`${factor > 1 ? 'Twice' : 'Half'} the size: now ${sized.size_cm.join(' × ')} cm (wide × tall × deep). `
+      + '“Undo” goes back.');
+  });
+
+  const fitPrinter = () => run('resize', async () => {
+    if (!model?.fit_cm) return;
+    const sized = await api.post<Model>(`/models3d/${model.id}/resize`, { cm: model.fit_cm, measure: 'longest' });
+    setModel(sized);
+    setSaid(`Now ${model.fit_cm} cm along its longest side, so it fits your printer. “Undo” goes back.`);
+  });
+
+  const logPrint = (how: string) => run('printed', async () => {
+    if (!model) return;
+    const logged = await api.post<Model>(`/models3d/${model.id}/printed`, { how });
+    setModel(logged);
+    setSaid(logged.message ?? 'Logged.');
+  });
+
+  const paint = (colours: string[]) => run('colours', async () => {
+    if (!model) return;
+    const painted = await api.post<Model>(`/models3d/${model.id}/palette`, { colours });
+    setModel(painted);
+    setSaid(painted.palette?.length ? 'Now in only your colours: the view and the files. “all its colours again” goes back.'
+      : 'All its own colours again.');
+  });
+
+  const share = (fmt: string) => run('share', async () => {
+    if (!model) return;
+    const response = await api.raw(`/models3d/${model.id}/file.${fmt}`);
+    if (!response.ok) throw new Error(`The file didn't come (${response.status}).`);
+    const name = `${model.title.replace(/[^\w -]+/g, '').trim() || 'model'}.${fmt}`;
+    const file = new File([await response.blob()], name, { type: MEDIA[fmt] });
+    try {
+      await navigator.share({ files: [file], title: model.title });
+    } catch (error) {
+      if ((error as Error).name !== 'AbortError') throw error;        // they closed the share sheet
+    }
   });
 
   const duplicate = () => run('copy', async () => {
@@ -154,21 +312,21 @@ export function Models3DPanel() {
     }
   };
 
-  const problemLine = problem && (
-    <div className="panel__section"><div className="control__help control__help--warn">{problem}</div></div>
-  );
+  const problemAt = (...forms: (typeof busy)[]) => problem && forms.includes(tried)
+    && <div className="control__help control__help--warn" role="alert">{problem}</div>;
 
   // -- one model ------------------------------------------------------------------------------
   if (openId && model) {
     return (
       <>
-        <div className="panel__section">
-          <button className="mini-action" onClick={() => setOpenId(null)}>‹ all models</button>
+        <div className="panel__section" ref={top}>
+          <button className="mini-action" onClick={() => open(null)}>‹ all models</button>
           <div className="checklist__head">
             <span className="checklist__title">{model.title}</span>
             <span className="checklist__count">{model.parts} parts</span>
           </div>
-          <Viewer id={model.id} updated={model.updated} title={model.title} />
+          <Viewer id={model.id} updated={model.updated} title={model.title}
+                  look={model.spec.works ? 'down' : model.spec.words || model.spec.flat ? 'front' : 'round'} />
           <div className="control__help">
             {size(model.size_cm)} (wide × tall × deep) · {model.triangles.toLocaleString()} triangles.
             Drag to turn it, pinch or scroll to zoom.
@@ -181,7 +339,10 @@ export function Models3DPanel() {
           )}
         </div>
         <div className="panel__section">
-          <div className="control__help">Change it in words, e.g. “make the fins red” or “make it twice as tall”.</div>
+          <div className="control__help">
+            {model.can_change ? `You can change ${model.can_change}.`
+              : 'Change it in words, e.g. “make the fins red” or “make it twice as tall”.'}
+          </div>
           <div className="checklist__add">
             <input className="text-input" placeholder="What to change" value={change} aria-label="What to change"
                    disabled={!!busy} onChange={(event) => setChange(event.target.value)}
@@ -191,23 +352,37 @@ export function Models3DPanel() {
             </button>
           </div>
           <div className="checklist__add">
-            <input className="text-input" inputMode="decimal" placeholder={`Height in cm (now ${model.size_cm[1]})`}
-                   value={height} aria-label="Exact height in centimetres, for printing" disabled={!!busy}
+            <input className="text-input" inputMode="decimal" value={height} disabled={!!busy}
+                   placeholder={model.spec.works ? `Longest side in cm (now ${Math.max(...model.size_cm)})` : `Height in cm (now ${model.size_cm[1]})`}
+                   aria-label={`Exact ${model.spec.works ? 'length of the longest side' : 'height'} in centimetres, for printing`}
                    onChange={(event) => setHeight(event.target.value)}
                    onKeyDown={(event) => { if (event.key === 'Enter' && resizeOk) void resize(); }} />
             <button className="btn" disabled={!resizeOk || !!busy} onClick={() => void resize()}>
-              {busy === 'resize' ? 'Sizing…' : 'Set height'}
+              {busy === 'resize' ? 'Sizing…' : model.spec.works ? 'Set size' : 'Set height'}
             </button>
           </div>
           <div className="checklist__actions">
             <button className="mini-action" disabled={!model.versions || !!busy} onClick={() => void undo()}>
               {busy === 'undo' ? 'Undoing…' : 'undo last change'}
             </button>
+            {model.spec.works ? (
+              <>
+                <button className="mini-action" disabled={!!busy} onClick={() => void reshape('looser')}>looser</button>
+                <button className="mini-action" disabled={!!busy} onClick={() => void reshape('tighter')}>tighter</button>
+              </>
+            ) : (
+              <>
+                <button className="mini-action" disabled={!!busy} onClick={() => void scale(2)}>twice as big</button>
+                <button className="mini-action" disabled={!!busy} onClick={() => void scale(0.5)}>half the size</button>
+              </>
+            )}
             <button className="mini-action" disabled={!!busy} onClick={() => void duplicate()}>
               {busy === 'copy' ? 'Copying…' : 'make a copy'}
             </button>
             <button className="mini-action" disabled={!!busy} onClick={() => void rename()}>rename</button>
           </div>
+          {said && <div className="control__help" role="status">{said}</div>}
+          {problem && <div className="control__help control__help--warn" role="alert">{problem}</div>}
         </div>
         <div className="panel__section">
           <div className="control__help">Download</div>
@@ -220,11 +395,48 @@ export function Models3DPanel() {
           </div>
           <div className="checklist__actions">
             <button className="mini-action" disabled={!!busy} onClick={() => void save()}>
-              {busy === 'save' ? 'Saving…' : 'save all three in Documents on the PC'}
+              {busy === 'save' ? 'Saving…' : 'save them all in Documents on the PC'}
             </button>
+            {canShareFiles && ['3mf', 'stl'].map((fmt) => (
+              <button key={fmt} className="mini-action" disabled={!!busy} onClick={() => void share(fmt)}>
+                {busy === 'share' ? 'Getting it…' : `share the ${fmt.toUpperCase()} to an app`}
+              </button>
+            ))}
           </div>
-          {said && <div className="control__help" role="status">{said}</div>}
         </div>
+        {model.printing && (
+          <div className="panel__section">
+            <div className="panel__section-title">Printing it</div>
+            <div className="control__help">{model.printing}</div>
+            <div className="checklist__actions">
+              {model.fits === 'no' && model.fit_cm && (
+                <button className="mini-action" disabled={!!busy} onClick={() => void fitPrinter()}>
+                  make it fit my printer ({model.fit_cm} cm)
+                </button>
+              )}
+              {model.fits === 'no' && !model.spec.works && (
+                <a className="mini-action" href={`/api/models3d/${model.id}/file.3mf?split=true`} download>
+                  or download it in pieces that fit (3MF)
+                </a>
+              )}
+              {model.palette?.length ? (
+                <button className="mini-action" disabled={!!busy} onClick={() => void paint(['all'])}>all its colours again</button>
+              ) : works?.filaments?.length ? (
+                <button className="mini-action" disabled={!!busy} onClick={() => void paint([])}>
+                  {busy === 'colours' ? 'Painting…' : 'in my colours'}
+                </button>
+              ) : null}
+            </div>
+            <div className="control__help">
+              {model.printed ? `Printed ${model.printed} time${model.printed === 1 ? '' : 's'}. ` : ''}I printed it, and it…
+            </div>
+            <div className="checklist__actions">
+              {PRINTED.map(([how, label]) => (
+                <button key={how} className="mini-action" disabled={!!busy} onClick={() => void logPrint(how)}>{label}</button>
+              ))}
+            </div>
+          </div>
+        )}
         <details className="panel__section">
           <summary className="control__help">What it’s made of</summary>
           {model.spec.parts.map((part, index) => (
@@ -238,7 +450,6 @@ export function Models3DPanel() {
         <div className="panel__section checklist__actions">
           <button className="mini-action" onClick={() => void remove()}>delete model</button>
         </div>
-        {problemLine}
       </>
     );
   }
@@ -248,11 +459,11 @@ export function Models3DPanel() {
     <>
       <div className="panel__section">
         <div className="control__help">
-          Say what to make and JARVIS builds it from simple shapes: good for props, toys and printable things;
-          not realistic faces or animals.
+          Ask for a toy, a word or a thing and JARVIS builds it, ready to 3D print. Toys look like toys, not like
+          the real animal or person, and are one solid piece; the ones under “Make something that moves” really move.
         </div>
         <div className="checklist__add">
-          <input className="text-input" placeholder="What to make, e.g. a rocket" value={wanted}
+          <input className="text-input" placeholder="e.g. a blue dragon" value={wanted}
                  aria-label="What to make in 3D" disabled={!!busy}
                  onChange={(event) => setWanted(event.target.value)}
                  onKeyDown={(event) => { if (event.key === 'Enter' && wanted.trim()) void make(); }} />
@@ -260,15 +471,101 @@ export function Models3DPanel() {
             {busy === 'make' ? 'Designing…' : 'Make'}
           </button>
         </div>
-        {busy === 'make' && <div className="control__help" role="status">JARVIS’s AI is designing it; this
-          usually takes 10 to 60 seconds.</div>}
+        {busy === 'make' && <div className="control__help" role="status">Toys take a few seconds; something
+          new to JARVIS can take up to a minute.</div>}
+        {problemAt('make')}
+      </div>
+      {works && (
+        <div className="panel__section">
+          <div className="panel__section-title">Make something that works</div>
+          <div className="control__help">
+            {HOW_IT_PRINTS[moving.thing] ?? 'It prints in one go with the moving parts already in place: nothing to put together.'}
+          </div>
+          <div className="model3d__choices">
+            {choose('thing', 'What to make', THINGS)}
+            {moving.thing === 'flexi' && choose('animal', 'Which animal', works.animals.map((name) => [name, named(name)]))}
+            {moving.thing === 'fidget spinner' && choose('arms', 'Arms', [['2', '2 arms'], ['3', '3 arms'], ['4', '4 arms'],
+              ['5', '5 arms'], ['6', '6 arms'], ['3b', '3 arms, for a 608 bearing']])}
+            {moving.thing === 'phone stand' && choose('size', 'For', [['phone', 'for a phone'], ['tablet', 'for a tablet']])}
+            {moving.thing === 'cable clip' && choose('cables', 'How many cables', CABLES)}
+            {moving.thing === 'cable clip' && choose('thick', 'How thick the cables are', THICK)}
+            {choose('color', 'Colour', [['', 'Usual colour'], ...COLOURS.map((name) => [name, named(name)])])}
+          </div>
+          {moving.thing === 'fidget board' && (
+            <>
+              <div className="model3d__fidgets">
+                {works.fidgets.map((f) => {
+                  const count = moving.items.filter((id) => id === f.id).length;
+                  return (
+                    <div key={f.id} className={`model3d__fidget${count ? ' model3d__fidget--on' : ''}`}>
+                      <span>{named(f.does)}</span>
+                      <button className="btn" aria-label={`One less: ${f.does}`} disabled={!count || !!busy}
+                              onClick={() => more(f.id, -1)}>−</button>
+                      <span className="model3d__count" aria-label={`${count} on the board`}>{count}</span>
+                      <button className="btn" aria-label={`One more: ${f.does}`} disabled={room + f.room > works.room || !!busy}
+                              onClick={() => more(f.id, 1)}>+</button>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="control__help">{room} of {works.room} squares used. A square left over gets bumps or a groove.</div>
+              <input className="text-input model3d__name" placeholder="A name on it (optional)" value={moving.words} maxLength={20}
+                     aria-label="A name on the board" disabled={!!busy}
+                     onChange={(event) => setMoving({ ...moving, words: event.target.value })} />
+            </>
+          )}
+          <button className="btn model3d__go" disabled={!worksOk || !!busy} onClick={() => void makeWorks()}>
+            {busy === 'works' ? 'Making…' : 'Make it'}
+          </button>
+          {problemAt('works', 'gap')}
+          <details>
+            <summary className="control__help">Your printer’s gap: {works.gap_mm} mm</summary>
+            <div className="control__help">
+              {works.printer?.bed_mm
+                ? `Your printer: ${works.printer.name || 'a'} ${works.printer.bed_mm.filter((n) => n).join(' × ')} mm bed. Every model says whether it fits.`
+                : 'Tell JARVIS your printer (“my printer is a Bambu A1 mini” or “my print bed is 220 by 220”) and every model says whether it fits.'}
+            </div>
+            <div className="control__help">
+              The space left around moving parts. Print the fit test, find the smallest number that turns freely, and put it here.
+            </div>
+            <div className="checklist__add">
+              <input className="text-input" inputMode="decimal" placeholder="e.g. 0.3" value={gap} disabled={!!busy}
+                     aria-label="Your printer's gap in millimetres" onChange={(event) => setGap(event.target.value)} />
+              <button className="btn" disabled={!gapOk || !!busy} onClick={() => void saveGap()}>
+                {busy === 'gap' ? 'Saving…' : 'Use it'}
+              </button>
+            </div>
+            {said && <div className="control__help" role="status">{said}</div>}
+          </details>
+        </div>
+      )}
+      <div className="panel__section">
+        <div className="panel__section-title">Make a word</div>
+        <div className="checklist__add">
+          <input className="text-input" placeholder="A name or a word" value={word.text} maxLength={60}
+                 aria-label="The word to make in 3D" disabled={!!busy}
+                 onChange={(event) => setWord({ ...word, text: event.target.value })}
+                 onKeyDown={(event) => { if (event.key === 'Enter' && word.text.trim()) void makeWord(); }} />
+          <button className="btn" disabled={!word.text.trim() || !!busy} onClick={() => void makeWord()}>
+            {busy === 'word' ? 'Making…' : 'Make'}
+          </button>
+        </div>
+        <div className="model3d__choices">
+          {pick('kind', 'What kind', KINDS)}
+          {word.kind === 'keychain' && pick('shape', 'Keychain shape', TAGS)}
+          {pick('font', 'Letters', LETTERS)}
+          {pick('color', 'Colour', [['', 'Usual colour'], ['rainbow', 'Rainbow'],
+            ...COLOURS.map((name) => [name, named(name)])])}
+        </div>
+        {problemAt('word')}
       </div>
       <div className="panel__section">
+        {!['make', 'works', 'gap', 'word'].includes(tried) && problemAt(tried)}
         {models === null && !problem && <div className="control__help">Loading…</div>}
         {models?.length === 0 && <div className="control__help">No 3D models yet.</div>}
         <div className="model3d__grid">
           {models?.map((m) => (
-            <button key={m.id} className="model3d__card" onClick={() => setOpenId(m.id)}>
+            <button key={m.id} className="model3d__card" onClick={() => open(m.id)}>
               <img src={`/api/models3d/${m.id}/picture.png?v=${encodeURIComponent(m.updated)}`} alt="" loading="lazy" />
               <span className="checklist__title">{m.title}</span>
               <span className="checklist__count">{size(m.size_cm)}</span>
@@ -276,7 +573,6 @@ export function Models3DPanel() {
           ))}
         </div>
       </div>
-      {problemLine}
     </>
   );
 }
@@ -309,7 +605,9 @@ void main() {
 
 const FOV = 0.75;
 
-function Viewer({ id, updated, title }: { id: string; updated: string; title: string }) {
+type Look = 'round' | 'front' | 'down';
+
+function Viewer({ id, updated, title, look }: { id: string; updated: string; title: string; look: Look }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [trouble, setTrouble] = useState('');
 
@@ -360,7 +658,11 @@ function Viewer({ id, updated, title }: { id: string; updated: string; title: st
 
     // -- the camera -------------------------------------------------------------------------------
     const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-    const view = { yaw: 0.6, pitch: 0.38, zoom: 1, spinning: !still };
+    // A toy turns all the way round; a word or a plate sways, so it can be read (it has no back worth seeing), and
+    // so does a fidget board, seen from above.
+    const sways = look !== 'round';
+    const start = { yaw: sways ? 0.35 : 0.6, pitch: look === 'down' ? 0.95 : look === 'front' ? 0.16 : 0.38, zoom: 1, spinning: !still, spun: 0 };
+    const view = { ...start };
     const pointers = new Map<number, { x: number; y: number }>();
     let pinch = 0;
     let last = performance.now();
@@ -416,7 +718,10 @@ function Viewer({ id, updated, title }: { id: string; updated: string; title: st
     const tick = (now: number) => {
       frame = 0;
       if (gone) return;
-      if (view.spinning) view.yaw += Math.min(now - last, 100) * 0.00035;
+      if (view.spinning) {
+        view.spun += Math.min(now - last, 100) * 0.00035;
+        view.yaw = sways ? start.yaw * Math.cos(view.spun * 2) : start.yaw + view.spun;
+      }
       last = now;
       draw();
       if (view.spinning) frame = requestAnimationFrame(tick);
@@ -461,7 +766,7 @@ function Viewer({ id, updated, title }: { id: string; updated: string; title: st
       redraw();
     };
     const reset = () => {
-      Object.assign(view, { yaw: 0.6, pitch: 0.38, zoom: 1, spinning: !still });
+      Object.assign(view, start);
       redraw();
     };
     const lost = (event: Event) => {
@@ -521,7 +826,7 @@ function Viewer({ id, updated, title }: { id: string; updated: string; title: st
       for (const buffer of buffers) gl.deleteBuffer(buffer);
       gl.deleteProgram(program);
     };
-  }, [id, updated]);
+  }, [id, updated, look]);
 
   if (trouble) {
     return (

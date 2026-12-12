@@ -38,7 +38,10 @@ async def assist_said(message: str, context) -> Optional[Tuple[str, Dict[str, An
     from .device_tools import device_said
     from .self_tools import self_said
     from .leaving_tools import leave_said
-    from .models3d_tools import model_named_said, model_said
+    from .models3d_tools import model_named_said, model_said, print_match
+    from .writer_tools import document_match, document_said
+    from .about_tools import about_said
+    from .sports_tools import sports_match
 
     # "Done with the landlord email": a to-do finished -- only if one matches, else
     # it's someone else's words (a checklist item, a project).
@@ -75,8 +78,30 @@ async def assist_said(message: str, context) -> Optional[Tuple[str, Dict[str, An
     shelf = context.get("models3d") if context is not None else None
     if named3d is not None and shelf is not None and await shelf.find(named3d[1]["model"]) is not None:
         return named3d
+    # "I printed the dragon, it came out stuck": only a 3D model by that name ("I printed my boarding pass" is paper).
+    printed = await print_match(message, shelf)
+    if printed is not None:
+        return printed
 
-    for matcher in (leave_said, model_said, loop_said, mail_assistant_said, photo_said, brain_said, screen_said, knowledge_said, automation_said, file_check_said, site_said, page_said, self_said, browser_said, personal_said, voice_said, research_said, search_said, restore_said, privacy_said, device_said, system_said):
+    # "add sunscreen to the packing list doc": only when JARVIS wrote a document by that name.
+    document = await document_match(message, context.get("document_writer") if context is not None else None)
+    if document is not None:
+        return document
+
+    # "Did the Bears win?", "follow the Yankees": only a team there are scores for.
+    sport = await sports_match(message, context.get("sports") if context is not None else None)
+    if sport is not None:
+        return sport
+
+    # "What's on Friday?", "add the dentist on Friday at 3pm to my calendar"; "cancel football this week" only
+    # when there's an event by that name.
+    from .calendar_tools import calendar_match
+
+    calendar = await calendar_match(message, context.get("calendar") if context is not None else None)
+    if calendar is not None:
+        return calendar
+
+    for matcher in (about_said, leave_said, model_said, loop_said, document_said, mail_assistant_said, photo_said, brain_said, screen_said, knowledge_said, automation_said, file_check_said, site_said, page_said, self_said, browser_said, personal_said, voice_said, research_said, search_said, restore_said, privacy_said, device_said, system_said):
         found = matcher(message)
         if found is not None:
             return found

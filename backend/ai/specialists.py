@@ -1,8 +1,8 @@
 """Handing a question to a model made for its subject -- and saying so.
 
-The main model is a small all-rounder. For a maths problem, a science
-question, code, or something medical there are local models built for exactly
-that, and the owner asked for JARVIS to hand those over on its own: "Thinking
+The main model is a small all-rounder. For a maths problem, physics, an
+engineering question, science, code, or something medical there are local
+models built for exactly that, and the owner asked for JARVIS to hand those over on its own: "Thinking
 this through with the maths model…", then the answer.
 
 * **Which subject** is decided plainly, from the words (subject_of): a sum or
@@ -11,8 +11,9 @@ this through with the maths model…", then the answer.
   model for "what's a good pasta recipe" would just be slow. And only
   questions nothing else has claimed: "build me an app" is still a project,
   "what's changed in my code" still the developer tools.
-* **Only models that are installed.** If the specialist isn't there, the main
-  model answers as before; nothing pretends.
+* **Only models that are installed.** A subject can name more than one model,
+  best first; physics goes to the science model when the physics model isn't
+  there. Failing all that, the main model answers as before; nothing pretends.
 * **Checked where it can be.** When a maths question holds plain arithmetic,
   JARVIS works it out exactly itself and compares; a wrong number is said,
   with the right one.
@@ -48,20 +49,54 @@ class Specialist:
     icon: str
     system: str
     caveat: str = ""
+    also: Tuple[str, ...] = ()      # the same job, when `model` isn't installed: best first
+    fallback: str = ""              # another subject to hand it to when none of these is installed
+    think: Optional[bool] = None    # ask the model to think first (True), not to (False), or leave it
+    answer_last: bool = False       # it works the sum out on the page and answers last; shown answer-first
+
+
+# Downloaded for the owner on 2026-12-11 ("one is math, one is physics, the last one is engineering"):
+# the best of each that runs on a 12 GB card, pulled straight from Hugging Face by Ollama.
+MATHS_MODEL = "hf.co/bartowski/nvidia_OpenReasoning-Nemotron-14B-GGUF:Q4_K_M"      # NVIDIA, CC-BY-4.0
+PHYSICS_MODEL = "hf.co/mradermacher/P1-30B-A3B-GGUF:Q4_K_M"                        # PRIME-RL, Apache-2.0
+# Gemma 4, tuned for engineering. Its Hugging Face download has no chat format, so it is
+# wrapped in Gemma 4's own: scripts/engineering.Modelfile, made with "ollama create".
+ENGINEERING_MODEL = "coe-gemma4-engineering"
 
 
 _PLAIN = ("Answer in plain text for someone reading it on a phone: no LaTeX, no \\boxed{}, no headings. "
           "Put the answer first.")
+# For a model that doesn't think first: an answer stated before the working is a guess
+# (it wrote "5 kN·m", then worked out 10). It answers last, and JARVIS moves it up.
+_WORKED = ("Answer in plain text for someone reading it on a phone: no LaTeX, no \\boxed{}, no headings. "
+           "Work the key calculation out first in a few short lines, then finish with the answer on its own "
+           "line, starting \"Answer:\".")
 
 SPECIALISTS: Dict[str, Specialist] = {
     "maths": Specialist(
-        "maths", "the maths model", "deepseek-r1", "🧮",
+        "maths", "the maths model", MATHS_MODEL, "🧮",
         "You are a careful mathematician. Work the problem out fully in your thinking, check it, then reply "
-        "with the result first and the key steps after it, in a few short lines. " + _PLAIN),
+        "with the result first and the key steps after it, in a few short lines. " + _PLAIN,
+        also=("deepseek-r1",), think=True),
+    "physics": Specialist(
+        "physics", "the physics model", PHYSICS_MODEL, "⚛️",
+        "You are a physicist who explains clearly. Work it through in your thinking and check the units and the "
+        "size of the result, then reply with the answer first and the key steps and the physics behind them "
+        "after it, in a few short lines. Say plainly where something is uncertain. " + _PLAIN,
+        fallback="science", think=True),
+    "engineering": Specialist(
+        "engineering", "the engineering model", ENGINEERING_MODEL, "📐",
+        "You are an experienced practical engineer: mechanical, electrical, civil and 3D-printed parts. Answer "
+        "with numbers and units where they matter, say what you assumed, and include a sensible "
+        "safety margin. " + _WORKED,
+        # Its maker: it loops when left to think, so it answers straight away.
+        caveat="(Worked out by a model, not a licensed engineer. For anything structural, wired to the mains, gas, "
+               "or that could hurt someone if it failed, have a professional check it before you build it.)",
+        think=False, answer_last=True),
     "science": Specialist(
         "science", "the science model", "deepseek-r1", "🔬",
         "You are a scientist who explains clearly. Answer accurately in plain words for a curious adult, in one "
-        "or two short paragraphs. Say plainly where the science is uncertain or debated. " + _PLAIN),
+        "or two short paragraphs. Say plainly where the science is uncertain or debated. " + _PLAIN, think=True),
     "coding": Specialist(
         "coding", "the coding model", "qwen2.5-coder:14b", "💻",
         "You are an expert programmer. Answer the question directly and concisely. Put code in fenced code "
@@ -87,6 +122,21 @@ def model_for(subject: str, store: Any = None) -> str:
     return str(chosen.get(subject) or SPECIALISTS[subject].model)
 
 
+def installed_for(subject: str, installed: List[str], store: Any = None) -> Optional[Tuple[str, str]]:
+    """Who answers a question on this subject, as (subject, installed model): the owner's pick, else the
+    subject's own models best first, else its fallback subject's. None when none of them is installed."""
+    seen = set()
+    while subject in SPECIALISTS and subject not in seen:
+        seen.add(subject)
+        specialist = SPECIALISTS[subject]
+        for wanted in (model_for(subject, store), specialist.model, *specialist.also):
+            name = pick_installed(installed, wanted)
+            if name is not None:
+                return subject, name
+        subject = specialist.fallback
+    return None
+
+
 # -- which subject -----------------------------------------------------------------------------------
 _ARITHMETIC = re.compile(r"\d[\d,.]*\s*(?:[-+*/^×÷x]|\*\*)\s*\(?\s*-?\d")
 _MATHS = re.compile(
@@ -109,7 +159,8 @@ _SCIENCE = re.compile(
     r"molecules?|atoms?|atomic|electrons?|protons?|neutrons?|photons?|gravity|gravitational|black\s+holes?|"
     r"dna|rna|genes?|genetic|chromosomes?|enzymes?|evolution|natural\s+selection|chemical\s+reactions?|acids?|"
     r"alkal\w+|ph\s+(?:of|level)|velocity|acceleration|momentum|newton'?s|kinetic\s+energy|potential\s+energy|"
-    r"voltage|electric(?:al)?\s+current|resistance|circuits?|magnet(?:ic|ism|s)?|wavelengths?|frequency|"
+    r"voltage|electric(?:al)?\s+current|resistance(?!\s+(?:bands?|training|workouts?|exercises?|tubes?|loops?))|"
+    r"circuits?|magnet(?:ic|ism|s)?|wavelengths?|frequency|"
     r"half-?life|isotopes?|nuclear|fusion|fission|plate\s+tectonics|volcano\w*|earthquakes?|speed\s+of\s+light|"
     r"big\s+bang|galax(?:y|ies)|nebula|supernova|cells?\s+(?:divide|membrane|wall)|mitochondria|bacteria|virus(?:es)?|"
     r"immune\s+system|neurons?|periodic\s+table|elements?\s+(?:in|on)\s+the|oxidation|catalyst|combustion|"
@@ -117,6 +168,33 @@ _SCIENCE = re.compile(
     r"|\bwhy\s+(?:is|are|does|do|can'?t|don'?t)\s+(?:the\s+)?(?:sky|sun|moon|oceans?|sea|water|ice|fire|rainbows?|"
     r"lightning|thunder|stars?|planets?|earth|leaves|metals?|glass|magnets?|clouds?|bubbles?|birds?|cats?|dogs?)\b",
     re.I)
+# Physics: the words that are physics rather than chemistry or biology. Checked before maths, so a
+# physics problem with numbers in it ("a ball thrown at 20 m/s") still goes to the physics model.
+_PHYSICS = re.compile(
+    r"\b(?:physics|quantum|relativity|entropy|thermodynamics?|gravity|gravitational|black\s+holes?|photons?|"
+    r"velocity|acceleration|accelerat(?:es|ing)\s+(?:at|from)|momentum|newton'?s\s+(?:\w+\s+)?laws?|"
+    r"kinetic\s+energy|potential\s+energy|projectiles?|friction|inertia|centripetal|centrifugal|orbit(?:al)?\s+"
+    r"(?:speed|velocity|period)|escape\s+velocity|pendulums?|buoyancy|terminal\s+velocity|free\s+fall|"
+    r"electric\s+fields?|magnetic\s+fields?|electromagnet\w*|magnetism|ohm'?s\s+law|wavelengths?|"
+    r"half-?life|nuclear|fusion|fission|speed\s+of\s+light|big\s+bang|supernova|refraction|diffraction|"
+    r"doppler|interference\s+pattern|focal\s+length|specific\s+heat|latent\s+heat|heat\s+transfer|"
+    r"superconduct\w*|semiconductors?|air\s+resistance|thrown\s+(?:up|straight\s+up|upwards?|at|from)|"
+    r"in\s+(?:joules|newtons|watts|pascals))\b|\d\s*m/s\b", re.I)
+# Engineering: designing, sizing and building things -- beams, bolts, wires, circuits, motors, printed parts.
+_ENGINEERING = re.compile(
+    r"\b(?:engineering\s+(?:question|problem|calculation)|load[-\s]bearing|bending\s+moment|"
+    r"shear\s+(?:force|stress|strength)|tensile\s+(?:strength|stress)|yield\s+strength|factor\s+of\s+safety|"
+    r"safety\s+factor|deflection|cantilever\w*|truss(?:es)?|i-?beams?|joists?|rafters?|lintels?|"
+    r"retaining\s+walls?|rebar|torque|gear\s+ratios?|gearbox(?:es)?|press[-\s]fit|clearance\s+fit|"
+    r"interference\s+fit|wire\s+gauge|gauge\s+(?:of\s+)?(?:wire|cable)|awg|voltage\s+drop|"
+    r"current[-\s]limiting|mosfets?|op-?amps?|transistors?|pcbs?|buck\s+converters?|boost\s+converters?|"
+    r"heat\s*sinks?|hvac|btus?|pipe\s+size|flow\s+rate|pressure\s+drop|stepper\s+motors?|servo\s+torque)\b"
+    r"|\bwhat\s+(?:size|gauge|rating)\s+(?:of\s+)?(?:beam|joist|header|wire|cable|breaker|fuse|pipe|bolt|screw|"
+    r"motor|resistor|capacitor|heat\s*sink|power\s+supply)s?\b"
+    r"|\b(?:what|which)\s+resistors?\b|\bresistors?\s+(?:for|value|do\s+i\s+need|should\s+i\s+use)\b"
+    r"|\bhow\s+much\s+(?:weight|load)\s+(?:can|will|could|would)\b"
+    r"|\b(?:can|will|could|would)\s+(?:a|an|the|my|this|that|it)\b[^?.!]{0,60}\b(?:hold|support|carry|take)\s+"
+    r"(?:up\s+to\s+)?\d+(?:\.\d+)?\s*(?:kg|kilos?|lbs?|pounds|tons?)\b", re.I)
 _CODING = re.compile(
     r"```|traceback\s+\(most\s+recent\s+call\s+last\)|\b(?:syntaxerror|typeerror|valueerror|nullpointerexception|"
     r"segmentation\s+fault|undefined\s+is\s+not\s+a\s+function|stack\s+overflow\s+error)\b"
@@ -183,6 +261,10 @@ def subject_of(question: str) -> Optional[str]:
         return "health"
     if _CODING.search(said) or (_LANGUAGE.search(said) and _CODE_WORDS.search(said)):
         return "coding"
+    if _ENGINEERING.search(said):
+        return "engineering"
+    if _PHYSICS.search(said):
+        return "physics"
     if _MATHS.search(said) or _is_a_sum(said):
         return "maths"
     if _SCIENCE.search(said):
@@ -217,12 +299,17 @@ def urgent_line(question: str) -> str:
 
 def pick_installed(installed: List[str], wanted: str) -> Optional[str]:
     """The installed Ollama name for a model ("deepseek-r1" -> "deepseek-r1:latest"), or None."""
+    if not wanted:
+        return None
     if wanted in installed:
         return wanted
+    same = [name for name in installed if name.lower() == wanted.lower()]     # hf.co/... tags keep their case
+    if same:
+        return same[0]
     if ":" not in wanted:
         if f"{wanted}:latest" in installed:
             return f"{wanted}:latest"
-        tagged = sorted(name for name in installed if name.startswith(wanted + ":"))
+        tagged = sorted(name for name in installed if name.lower().startswith(wanted.lower() + ":"))
         if tagged:
             return tagged[0]
     return None
@@ -345,10 +432,26 @@ def check_arithmetic(question: str, answer: str) -> str:
 
 # -- asking ---------------------------------------------------------------------------------------------
 _THINK = re.compile(r"<think>.*?</think>", re.S | re.I)
+# A model without its chat format starts its reply with the format's own words.
+_LEAKED = re.compile(r"\A(?:(?:thought|user|model|assistant|---)[ \t]*\n+)+", re.I)
 _LATEX = [(re.compile(r"\\boxed\{([^{}]*)\}"), r"\1"), (re.compile(r"\\\(|\\\)|\\\[|\\\]"), ""),
           (re.compile(r"\\(?:times|cdot)"), "×"), (re.compile(r"\\div"), "÷"), (re.compile(r"\\frac\{([^{}]*)\}\{([^{}]*)\}"), r"(\1)/(\2)"),
           (re.compile(r"\\sqrt\{([^{}]*)\}"), r"√(\1)"), (re.compile(r"\\(?:text|mathrm)\{([^{}]*)\}"), r"\1"),
           (re.compile(r"\$\$?"), "")]
+
+
+_ANSWER_LINE = re.compile(r"^[ \t]*\**[ \t]*(?:final[ \t]+)?answer[ \t]*:[ \t]*\**[ \t]*(?P<it>\S.*?)[ \t]*\**[ \t]*$", re.I | re.M)
+
+
+def answer_up(text: str) -> str:
+    """A reply that worked things out and then answered, with the answer moved to the top."""
+    found = list(_ANSWER_LINE.finditer(text))
+    if not found:
+        return text
+    last = found[-1]
+    rest = (text[:last.start()] + text[last.end():]).strip()
+    rest = re.sub(r"\n{3,}", "\n\n", rest)
+    return f"{last.group('it')}\n\n{rest}" if rest else last.group("it")
 
 
 def tidy(text: str) -> str:
@@ -358,7 +461,7 @@ def tidy(text: str) -> str:
         text = text.split("</think>", 1)[1]
     for pattern, replacement in _LATEX:
         text = pattern.sub(replacement, text)
-    return text.strip()
+    return _LEAKED.sub("", text.strip()).strip()
 
 
 # Commands the understanding step may read a specialist's question as, which only
@@ -368,9 +471,48 @@ THINK_INSTEAD = frozenset({"calculate"})
 Progress = Callable[[float, int], Awaitable[None]]
 
 
+class _AskAgain(Exception):
+    """The model turned down how it was asked; ask once more, the plain way."""
+
+
+async def _stream(client, specialist: Specialist, request: Dict[str, Any], started: float, text: List[str],
+                  progress: Optional[Progress]) -> Tuple[float, int]:
+    thought_until, thinking_chars = 0.0, 0
+    async with client.stream("POST", "/api/chat", json=request, timeout=TIMEOUT_S) as response:
+        if response.status_code != 200:
+            body = (await response.aread()).decode("utf-8", "replace")[:200]
+            if response.status_code == 400 and "think" in request and "think" in body.lower():
+                # A model that can't be told whether to think: asked again without saying.
+                request.pop("think")
+                raise _AskAgain()
+            raise RuntimeError(f"{specialist.model} answered {response.status_code}: {body}")
+        last_tick = 0.0
+        async for line in response.aiter_lines():
+            if not line.strip():
+                continue
+            chunk = json.loads(line)
+            part = chunk.get("message") or {}
+            if part.get("thinking"):
+                thinking_chars += len(part["thinking"])
+            if part.get("content"):
+                if not thought_until:
+                    thought_until = time.monotonic()
+                text.append(part["content"])
+            now = time.monotonic()
+            if progress is not None and now - last_tick >= 4.0:
+                last_tick = now
+                await progress(now - started, thinking_chars)
+            if chunk.get("done"):
+                break
+            if now - started > TIMEOUT_S:
+                raise TimeoutError(f"{specialist.label} took over {int(TIMEOUT_S)} s")
+    return thought_until, thinking_chars
+
+
 async def ask(host: str, specialist: Specialist, question: str, earlier: List[Tuple[str, str]] = (),
-              progress: Optional[Progress] = None, client=None) -> Dict[str, Any]:
-    """The specialist's answer: {"text", "model", "seconds", "thought_seconds"}. Raises on failure."""
+              progress: Optional[Progress] = None, client=None, keep_alive: Any = None) -> Dict[str, Any]:
+    """The specialist's answer: {"text", "model", "seconds", "thought_seconds"}. Raises on failure.
+    keep_alive: how long Ollama keeps the model afterwards, when it's one held for good (the chat model)."""
     import httpx
 
     messages: List[Dict[str, str]] = [{"role": "system", "content": specialist.system}]
@@ -378,43 +520,29 @@ async def ask(host: str, specialist: Specialist, question: str, earlier: List[Tu
         messages += [{"role": "user", "content": asked}, {"role": "assistant", "content": answered}]
     messages.append({"role": "user", "content": question})
     request: Dict[str, Any] = {"model": specialist.model, "messages": messages, "stream": True,
-                               "keep_alive": KEEP_ALIVE, "options": {"num_ctx": NUM_CTX, "temperature": 0.3}}
-    if specialist.subject in ("maths", "science"):
-        request["think"] = True                      # the reasoning comes back apart from the answer
+                               "keep_alive": KEEP_ALIVE if keep_alive is None else keep_alive,
+                               "options": {"num_ctx": NUM_CTX, "temperature": 0.3}}
+    if specialist.think is not None:
+        request["think"] = specialist.think          # the reasoning comes back apart from the answer
     started = time.monotonic()
     thought_until = 0.0
     text, thinking_chars = [], 0
     owned = client is None
     client = client or httpx.AsyncClient(base_url=host, timeout=TIMEOUT_S)
     try:
-        async with client.stream("POST", "/api/chat", json=request, timeout=TIMEOUT_S) as response:
-            if response.status_code != 200:
-                body = (await response.aread()).decode("utf-8", "replace")[:200]
-                raise RuntimeError(f"{specialist.model} answered {response.status_code}: {body}")
-            last_tick = 0.0
-            async for line in response.aiter_lines():
-                if not line.strip():
-                    continue
-                chunk = json.loads(line)
-                part = chunk.get("message") or {}
-                if part.get("thinking"):
-                    thinking_chars += len(part["thinking"])
-                if part.get("content"):
-                    if not thought_until:
-                        thought_until = time.monotonic()
-                    text.append(part["content"])
-                now = time.monotonic()
-                if progress is not None and now - last_tick >= 4.0:
-                    last_tick = now
-                    await progress(now - started, thinking_chars)
-                if chunk.get("done"):
-                    break
-                if now - started > TIMEOUT_S:
-                    raise TimeoutError(f"{specialist.label} took over {int(TIMEOUT_S)} s")
+        for attempt in range(2):
+            try:
+                thought_until, thinking_chars = await _stream(client, specialist, request, started, text, progress)
+                break
+            except _AskAgain:
+                if attempt:
+                    raise RuntimeError(f"{specialist.model} won't answer with or without thinking")
     finally:
         if owned:
             await client.aclose()
     answer = tidy("".join(text))
+    if specialist.answer_last:
+        answer = answer_up(answer)
     if not answer:
         raise RuntimeError(f"{specialist.label} gave no answer")
     seconds = time.monotonic() - started

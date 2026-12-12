@@ -322,7 +322,9 @@ class ToolRegistry:
         if re.search(r"\bautomations?\b|\bworkflows?\b", query or "", re.I):
             wanted += ["list_automations", "control_automation", "automation_history"]
         if _ABOUT_ME.search(query or ""):
-            wanted += ["about_me", "change_about_me"]
+            wanted += ["about_me", "change_about_me", "tell_about_me", "forget_about_me"]
+        if _MY_TEAMS.search(query or ""):
+            wanted += ["team_scores", "follow_team"]
         if _BACKUPS.search(query or ""):
             wanted += ["backups", "backup_jarvis"]
         if _BOOKMARKS.search(query or ""):
@@ -796,6 +798,7 @@ _ABOUT_ME = re.compile(
     r"\bmy\s+(?:habits?|routines?|profile|digital\s+twin)\b|\byou\s+page\b|"
     r"\b(?:stop|start|don'?t|do\s+not|quit)\s+learning\b|"
     r"\bforget\s+(?:that|how|when)\s+i\s+(?:usually\s+|always\s+)?(?:open|use|ask|start|play|work|check)\b", re.I)
+_MY_TEAMS = re.compile(r"\b(?:my|favou?rite|sports?)\s+teams?\b|\b(?:score|scores)\b.*\b(?:game|match|team)\b", re.I)
 # Reliability (2.0 stage 11): "when was the last backup", "are my backups working",
 # "back up your data", "is anything wrong with you".
 _BACKUPS = re.compile(

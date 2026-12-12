@@ -505,9 +505,14 @@ class DigitalTwin:
         if fileops is not None:
             try:
                 # A walk of every allowed folder can take a while: give it a limit,
-                # so "look again" answers promptly (the folders wait for next time).
-                recent = await asyncio.wait_for(asyncio.get_event_loop().run_in_executor(
-                    None, lambda: asyncio.run(fileops.recent_files(hours=168, limit=400))), FOLDER_SCAN_SECONDS)
+                # so "look again" answers promptly (the folders wait for next time). The walk
+                # stops itself at the limit; wait_for is only the backstop.
+                recent = await asyncio.wait_for(
+                    fileops.recent_files(hours=168, limit=400, seconds=FOLDER_SCAN_SECONDS),
+                    FOLDER_SCAN_SECONDS * 2)
+                if recent.get("partial"):                 # half a walk would skew the folders
+                    logger.info("recently changed files took too long to list; folders skipped this time")
+                    recent = {}
             except asyncio.TimeoutError:
                 logger.info("recently changed files took too long to list; folders skipped this time")
                 recent = {}

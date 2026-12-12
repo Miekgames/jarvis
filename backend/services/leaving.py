@@ -383,6 +383,9 @@ class Leaving:
 
     async def _lock_soon(self, record_id: str) -> None:
         await asyncio.sleep(self.lock_after_s)
+        record = await self.record()
+        if record.get("id") != record_id or record.get("returned_at"):
+            return                                   # called off, or back already: no lock
         locked = await self._dispatch("power_control", {"action": "lock"})
         async with self._lock:
             record = await self.record()
@@ -506,6 +509,34 @@ class Leaving:
         if self.activity is not None:
             await self.activity.record("The owner is back" + (" (at the PC)" if by == "pc" else ""), source="leaving")
         return record
+
+    async def call_off(self) -> Optional[Dict[str, Any]]:
+        """"Never mind, I'm staying": out of away mode now, so alerts come to the PC again and a lock
+        still to come is skipped. Nothing already started is undone (the backup, the self-check, a build:
+        the reply says how to stop one), and reminders for when they're back wait for the next trip.
+        None when they weren't out."""
+        async with self._lock:
+            record = await self.record()
+            if not record.get("left_at") or record.get("returned_at"):
+                return None
+            record.update(returned_at=now_iso(), returned_by="stayed", called_off=True, told=True)
+            await self._save(record)
+        if self.activity is not None:
+            await self.activity.record("The owner called off leaving", source="leaving")
+        lines = ["Okay, you're staying: you're out of away mode, so alerts come to the PC again."]
+        if any(step["what"] == "lock" and step["ok"] for step in record.get("steps") or []):
+            lines.append("The PC was already locked.")
+        todo = record.get("todo") or {}
+        if todo.get("started") and todo.get("kind") == "3d":
+            lines.append("The 3D model I started will still be made.")
+        elif todo.get("started"):
+            lines.append(f"I'm still building “{todo['task']}”; say “stop the away work” to stop it.")
+        pending = await self.reminders()
+        if pending:
+            lines.append("I'll still remind you of " + ("what you asked" if len(pending) == 1
+                                                         else f"the {len(pending)} things you asked")
+                         + " when you're back.")
+        return {"said": " ".join(lines), "record": record}
 
     async def back(self) -> Optional[Dict[str, Any]]:
         """"I'm back": the whole account of the latest trip, or None when there wasn't one."""

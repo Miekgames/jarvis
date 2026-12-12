@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { api, ApiError } from '../../lib/api';
+import { AboutYou } from './AboutYou';
 
 interface Item {
   id: string;
@@ -57,7 +58,8 @@ const when = (iso: string) => {
 };
 
 /**
- * The You page (2.0 stage 10): what JARVIS has learned about how you work.
+ * The You page: what you've told JARVIS about yourself (AboutYou, 2.0.3), then what it has noticed about how
+ * you work (2.0 stage 10).
  *
  * Every item says where it came from, and each one can be corrected in your own
  * words or deleted for good. A whole kind of learning can be switched off, which
@@ -111,14 +113,23 @@ export function YouPanel() {
        : `Stopped learning from ${source.label.toLowerCase()}, and forgot what it learned.`,
   ).then(() => setTurningOff(''));
 
-  if (!profile) return problem ? <p className="empty">{problem}</p> : <p className="empty">Loading…</p>;
+  if (!profile) {
+    return (
+      <div className="you-page">
+        <AboutYou />
+        <p className="empty">{problem || 'Loading…'}</p>
+      </div>
+    );
+  }
 
   const anything = profile.sources.some((s) => s.items.length > 0);
 
   return (
     <div className="you-page">
+      <AboutYou />
+      <h3 className="you-page__noticed">What JARVIS has noticed by itself</h3>
       <p className="remote__hint">
-        What JARVIS has noticed about how you work. It's learned and kept on this PC, and only a local model
+        How you work, going by what you do here. It's learned and kept on this PC, and only a local model
         is ever told about it, never a cloud one. Correct anything that's wrong, or delete it for good.
       </p>
       <div className="row__actions">

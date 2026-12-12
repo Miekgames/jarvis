@@ -211,7 +211,9 @@ class HealthService:
         voice = self.services.get("voice")
         if voice is not None:
             try:
-                checks["voice"] = await voice.health()
+                # Quick: this runs while booting, and the speech packages can take a minute to import after
+                # a reboot. Once they have, it's the real answer.
+                checks["voice"] = await voice.health(quick=True)
             except Exception as exc:
                 checks["voice"] = _check(Status.ERROR, f"voice check failed: {exc}")
 

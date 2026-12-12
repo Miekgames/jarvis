@@ -80,14 +80,19 @@ export function LeavingSection() {
       {out ? (
         <div className="control__help" role="status">
           You're out: you left at {clock(last.left_at)}.
-          {last.todo?.started ? ` I'm building “${last.todo.task}”.` : ''}{' '}
-          <button className="mini-action" disabled={busy}
-                  onClick={() => void act(() => api.post('/leaving/back', {}))}>I'm back</button>
+          {last.todo?.started ? ` I'm building “${last.todo.task}”.` : ''}
+          <div className="checklist__actions">
+            <button className="mini-action" disabled={busy}
+                    onClick={() => void act(() => api.post('/leaving/back', {}))}>I'm back</button>
+            <button className="mini-action" disabled={busy}
+                    onClick={() => void act(() => api.post('/leaving/call-off', {}))}>not leaving after all</button>
+          </div>
         </div>
       ) : last.left_at && last.returned_at ? (
         <div className="control__help">
           Last time: out from {clock(last.left_at)} to {clock(last.returned_at)}
-          {last.returned_by === 'pc' ? ' (I noticed you back at the PC)' : ''}.{' '}
+          {last.returned_by === 'pc' ? ' (I noticed you back at the PC)'
+            : last.returned_by === 'stayed' ? ' (you called it off)' : ''}.{' '}
           {!last.told && (
             <button className="mini-action" disabled={busy}
                     onClick={() => void act(() => api.post('/leaving/back', {}))}>What happened?</button>

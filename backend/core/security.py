@@ -19,6 +19,7 @@ import hmac
 import ipaddress
 import logging
 import secrets
+import time
 from typing import Any, Dict, Optional
 
 from .util import ahead, now_iso, parse_iso, utcnow
@@ -48,6 +49,32 @@ def verify_password(password: str, stored_hash: str, salt: str) -> bool:
 
 def token_hash(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+_own: tuple = (0.0, frozenset())
+
+
+def own_addresses() -> frozenset:
+    """This PC's own addresses, Tailscale's included (looked up again every minute)."""
+    global _own
+    if time.monotonic() - _own[0] > 60 or not _own[1]:
+        found = set()
+        try:
+            import psutil
+
+            for addresses in psutil.net_if_addrs().values():
+                found |= {a.address.split("%")[0] for a in addresses if a.address}
+        except Exception:
+            pass
+        _own = (time.monotonic(), frozenset(found))
+    return _own[1]
+
+
+def on_this_pc(host: str, forwarded: str = "") -> bool:
+    """Whether a screen is on the PC itself, also through its https address. For choosing a microphone; what is
+    only allowed at the PC is decided by security_routes.at_the_pc, which a header can't talk round."""
+    came_from = (forwarded or "").split(",")[0].strip() or (host or "")
+    return is_loopback(came_from) or came_from in own_addresses()
 
 
 def is_loopback(ip: Optional[str]) -> bool:

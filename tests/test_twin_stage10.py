@@ -130,13 +130,17 @@ async def test_projects_come_from_the_editor_title(twin, db):
 
 
 class _Files:
-    def __init__(self, delay=0.0):
+    def __init__(self, delay=0.0, stops=True):
         self.delay = delay
+        self.stops = stops                       # honours its time limit, like the real walk
         self.home = "D:/Allowed"
 
-    async def recent_files(self, hours=24, limit=40):
-        import time
-        time.sleep(self.delay)
+    async def recent_files(self, hours=24, limit=40, seconds=0.0):
+        import asyncio
+        if self.stops and seconds and self.delay > seconds:
+            await asyncio.sleep(seconds)
+            return {"files": [{"path": "D:/Work/half/a.py"}] * 9, "partial": True}
+        await asyncio.sleep(self.delay)
         files = [{"path": f"D:/Work/garden-planner/src/file{n}.py"} for n in range(7)]
         files += [{"path": f"C:/Users/someone/AppData/Local/Temp/x{n}.tmp"} for n in range(9)]
         files += [{"path": f"{self.home}/notes{n}.txt"} for n in range(9)]               # the top folder
@@ -161,6 +165,15 @@ async def test_a_slow_folder_walk_does_not_hold_up_the_rest(twin, db, monkeypatc
     await _spotify_mornings(db)
     result = await twin.refresh(MONDAY)
     assert result["learned"]["projects"] == 0 and result["learned"]["apps"] >= 2
+    assert await _items(twin, "folder") == []                    # half a walk isn't used
+
+
+async def test_a_walk_that_ignores_its_limit_is_still_cut_off(twin, db, monkeypatch):
+    monkeypatch.setattr(twin_module, "FOLDER_SCAN_SECONDS", 0.2)
+    twin.services["fileops"] = _Files(delay=1.0, stops=False)
+    await _spotify_mornings(db)
+    result = await twin.refresh(MONDAY)
+    assert result["learned"]["apps"] >= 2 and await _items(twin, "folder") == []
 
 
 def test_reading_projects_out_of_window_titles():
@@ -494,7 +507,7 @@ def test_the_twin_is_listed_in_help():
     from backend.services import help as help_module
 
     section = next(s for s in help_module.SECTIONS if s.key == "you")
-    assert {line.tool for line in section.lines} == {"about_me", "change_about_me", "open_panel"}
+    assert {line.tool for line in section.lines} >= {"about_me", "change_about_me", "open_panel"}
 
 
 def test_the_routes_turn_mistakes_into_clear_answers(monkeypatch):

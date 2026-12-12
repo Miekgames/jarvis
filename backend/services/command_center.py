@@ -124,10 +124,10 @@ class CommandCenter:
                          "unknown")
         table = await ollama.routing_table()
         store = self.get("settings_store")
-        parts = [f"chat {table.get('conversation') or '—'}", f"coding {table.get('coding') or '—'}",
-                 f"vision {table.get('vision') or '—'}",
-                 f"maths {specialists.model_for('maths', store)}"]
         installed = await ollama.models()
+        maths = specialists.installed_for("maths", installed, store)
+        parts = [f"chat {table.get('conversation') or '—'}", f"coding {table.get('coding') or '—'}",
+                 f"vision {table.get('vision') or '—'}", f"maths {_short(maths[1]) if maths else '—'}"]
         return _tile("models", "Models", "models", f"{_plural(len(installed), 'model')} installed", " · ".join(parts))
 
     async def _agents(self) -> Dict[str, Any]:
@@ -329,13 +329,28 @@ async def models_view(services: Dict[str, Any]) -> Dict[str, Any]:
     experts = []
     for subject, specialist in specialists.SPECIALISTS.items():
         wanted = specialists.model_for(subject, store)
-        experts.append({"purpose": f"specialist:{subject}", "label": specialist.label[4:].capitalize()
-                        if specialist.label.startswith("the ") else specialist.label,
-                        "model": wanted, "default": specialist.model,
-                        "installed": specialists.pick_installed(installed, wanted) is not None,
-                        "how": "you chose it" if subject in picked else "built in"})
+        answering = specialists.installed_for(subject, installed, store)
+        own = answering is not None and answering[0] == subject
+        row = {"purpose": f"specialist:{subject}", "label": specialist.label[4:].capitalize()
+               if specialist.label.startswith("the ") else specialist.label,
+               # The model that really answers: the built-in one, or the next best that's installed.
+               "model": answering[1] if own else wanted, "default": specialist.model,
+               "installed": own, "how": "you chose it" if subject in picked else "built in"}
+        if answering is not None and not own:
+            row["instead"] = f"{_label_of(answering[0])} ({answering[1]})"
+        experts.append(row)
     return {"ollama": True, "running": running, "order": order, "routing": routing, "specialists": experts,
             "installed": installed, "loaded": loaded}
+
+
+def _short(model: str) -> str:
+    from .model_switcher import short
+    return short(model)
+
+
+def _label_of(subject: str) -> str:
+    from ..ai import specialists
+    return specialists.SPECIALISTS[subject].label
 
 
 async def choose(services: Dict[str, Any], purpose: str, model: str) -> Dict[str, Any]:
@@ -367,7 +382,9 @@ async def choose(services: Dict[str, Any], purpose: str, model: str) -> Dict[str
         if store is not None:
             await store.set(specialists.SETTING, picked)
         label = specialists.SPECIALISTS[subject].label
-        return {"message": f"{label[0].upper()}{label[1:]} is now {specialists.model_for(subject, store)}."}
+        answering = specialists.installed_for(subject, await ollama.models(), store)
+        now = _short(answering[1]) if answering and answering[0] == subject else specialists.model_for(subject, store)
+        return {"message": f"{label[0].upper()}{label[1:]} is now {now}."}
     done, message, data = await choose_model(ollama, store, purpose, model)
     if not done:
         raise ValueError(message)

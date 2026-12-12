@@ -110,3 +110,9 @@ async def leave(payload: Leave, user: Dict[str, Any] = Depends(current_user)):
 @router.post("/leaving/back", tags=["leaving"])
 async def back(user: Dict[str, Any] = Depends(current_user)):
     return await _tool("welcome_back", {})
+
+
+@router.post("/leaving/call-off", tags=["leaving"])
+async def call_off(user: Dict[str, Any] = Depends(current_user)):
+    """"Never mind, I'm staying"."""
+    return await _tool("leaving_call_off", {})

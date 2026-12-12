@@ -332,6 +332,11 @@ async def test_the_leaving_list():
     ("I'm back", ("welcome_back", {})),
     ("hey jarvis I'm home now", ("welcome_back", {})),
     ("what happened while I was out?", ("welcome_back", {})),
+    ("never mind, I'm staying", ("leaving_call_off", {})),
+    ("actually I'm not leaving after all", ("leaving_call_off", {})),
+    ("I changed my mind, I'm staying", ("leaving_call_off", {})),
+    ("Jarvis, cancel I'm leaving", ("leaving_call_off", {})),
+    ("I'm not going", None),
     ("so what did I miss while I was gone", ("welcome_back", {})),
     ("what happened while I was asleep", None),
     ("next time I leave, build me a habit tracker", ("leaving_add", {"task": "build me a habit tracker"})),
@@ -525,3 +530,57 @@ async def test_a_3d_model_on_the_list_is_made_not_built_as_an_app():
     assert await service.queue() == []
     told = await service.back()
     assert "I made the 3D model “Castle”: it's in 3D models." in told["said"]
+
+
+# -- "never mind, I'm staying" ------------------------------------------------------------
+
+async def test_calling_it_off_skips_the_lock_and_keeps_what_started():
+    parts = _leaving()
+    service = parts.service
+    service.lock_after_s = 0.05
+    await service.set_options({"upkeep": False})
+    await service.remind("call the bank")
+    await service.add("build me a habit tracker")
+    await service.leave()
+    assert service.out
+    done = await service.call_off()
+    assert not service.out
+    assert "you're out of away mode" in done["said"]
+    assert "I'm still building “build me a habit tracker”; say “stop the away work” to stop it." in done["said"]
+    assert "I'll still remind you of what you asked when you're back." in done["said"]
+    await asyncio.sleep(0.15)
+    await _settle(service)
+    assert [c for c in parts.registry.calls if c[0] == "power_control"] == []      # the lock was skipped
+    assert [r["text"] for r in await service.reminders()] == ["call the bank"]       # kept for the real trip
+    assert await service.call_off() is None                                          # once
+    record = await service.record()
+    assert record["called_off"] and record["returned_by"] == "stayed"
+
+
+async def test_calling_it_off_through_the_tool(registry, everything_granted):
+    from backend.ai.tools import leaving_tools
+
+    parts = _leaving()
+    leaving_tools.register(registry)
+    registry.context._services["leaving"] = parts.service
+    nothing = await registry.dispatch("leaving_call_off", {})
+    assert nothing.ok and nothing.message == "You're not out, so there's nothing to call off."
+    await parts.service.set_options({"upkeep": False, "todo": False})
+    await parts.service.leave()
+    await _settle(parts.service)
+    stayed = await registry.dispatch("leaving_call_off", {})
+    assert stayed.ok and stayed.message.startswith("Okay, you're staying")
+    assert "The PC was already locked." in stayed.message
+
+
+async def test_back_before_the_lock_skips_it():
+    parts = _leaving()
+    service = parts.service
+    service.lock_after_s = 0.05
+    await service.set_options({"upkeep": False, "todo": False})
+    await service.leave()
+    await service.back()                                   # "I'm back" a moment later
+    await asyncio.sleep(0.15)
+    await _settle(service)
+    assert [c for c in parts.registry.calls if c[0] == "power_control"] == []
+    assert [c[0] for c in parts.registry.calls] == ["media_control"]     # pausing still happened

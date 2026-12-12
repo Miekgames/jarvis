@@ -1,7 +1,11 @@
 """File management tools. All paths are confined to the configured roots."""
 from __future__ import annotations
 
-from typing import List, Optional
+import asyncio
+import re
+from datetime import datetime, timedelta
+from pathlib import Path
+from typing import List, Optional, Tuple
 
 from ...core.permissions import Risk
 from ...services.files import PathNotAllowed
@@ -12,6 +16,81 @@ def _in_project(ctx, path: Optional[str]) -> bool:
     """Inside one of JARVIS's own project folders, where deleting doesn't ask."""
     service = ctx.get("files")
     return bool(path) and service is not None and hasattr(service, "in_project") and service.in_project(path)
+
+
+# Files that change on their own or are someone's leftovers, not work: kept out of "what did I change".
+_CLUTTER_NAMES = {"desktop.ini", "thumbs.db", "ntuser.dat"}
+_CLUTTER_ENDINGS = (".tmp", ".temp", ".lock", ".crdownload", ".part", ".partial", ".log", ".etl", ".lnk",
+                    ".db-wal", ".db-shm", ".db-journal", ".sqlite-wal", ".sqlite-shm", ".sqlite-journal")
+
+
+def _clutter(path: str) -> bool:
+    name = Path(path).name.lower()
+    return (name in _CLUTTER_NAMES or name.startswith(("~$", ".", "ntuser.")) or name.endswith(_CLUTTER_ENDINGS))
+
+
+def _span(when: str, hours: int, now: datetime) -> Tuple[datetime, datetime, str]:
+    """(from, to, words) for "today", "yesterday", "this week", or the last N hours."""
+    midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    when = (when or "").strip().lower()
+    if when == "today":
+        return midnight, now, "today"
+    if when == "yesterday":
+        return midnight - timedelta(days=1), midnight, "yesterday"
+    if when in ("this week", "week"):
+        return midnight - timedelta(days=midnight.weekday()), now, "this week"
+    hours = max(1, min(int(hours or 24), 24 * 31))
+    words = f"in the last {hours} hours" if hours % 24 else (
+        "in the last day" if hours == 24 else f"in the last {hours // 24} days")
+    return now - timedelta(hours=hours), now, words
+
+
+def _when(moment: datetime, now: datetime) -> str:
+    clock = f"{moment.hour % 12 or 12}:{moment.minute:02d} {'am' if moment.hour < 12 else 'pm'}"
+    days = (now.date() - moment.date()).days
+    if days == 0:
+        return clock
+    if days == 1:
+        return f"yesterday {clock}"
+    return f"{moment:%a} {moment.day} {moment:%b} {clock}"
+
+
+def _folder(path: str) -> str:
+    """The folder, shown from the home folder down when it's inside it."""
+    parent = Path(path).parent
+    try:
+        return str(parent.relative_to(Path.home())) or "your home folder"
+    except ValueError:
+        return str(parent)
+
+
+# Kinds of file said in place of a name ("open the spreadsheet I was working on").
+_DOCS = (".docx", ".doc", ".pdf", ".odt", ".rtf", ".txt", ".md")
+_PICTURES = (".jpg", ".jpeg", ".png", ".gif", ".webp", ".heic", ".bmp")
+_KINDS = {
+    "spreadsheet": (".xlsx", ".xlsm", ".xls", ".csv", ".ods"),
+    "document": _DOCS, "doc": _DOCS, "pdf": (".pdf",),
+    "presentation": (".pptx", ".ppt", ".odp"), "slides": (".pptx", ".ppt", ".odp"),
+    "picture": _PICTURES, "photo": _PICTURES, "image": _PICTURES,
+    "video": (".mp4", ".mov", ".mkv", ".avi", ".webm"),
+}
+_FILLER = {"the", "my", "a", "an", "file", "that", "this", "i", "was", "working", "on", "last", "latest",
+           "recent", "newest", "edited", "editing", "changed", "one", "in", "with"}
+
+
+def _named(path: str, match: str) -> bool:
+    """Every word of `match` is in the file's name, or is the kind of file it is."""
+    name = Path(path).name.lower()
+    for word in re.findall(r"[\w-]+", (match or "").lower()):
+        if word in _FILLER:
+            continue
+        kind = _KINDS.get(word) or _KINDS.get(word.rstrip("s"))
+        if kind:
+            if not name.endswith(kind):
+                return False
+        elif word not in name:
+            return False
+    return True
 
 
 def register(registry: ToolRegistry) -> None:
@@ -193,6 +272,121 @@ def register(registry: ToolRegistry) -> None:
             {"groups": groups[:20], "group_count": len(groups), "reclaimable_bytes": wasted},
             f"{len(groups)} duplicate group(s); about {wasted / 1_048_576:.0f} MB reclaimable.",
         )
+
+    # ==================================================================
+    @registry.add(
+        "recently_changed_files",
+        "Files the user changed or saved recently, newest first, across the folders JARVIS may look in. "
+        "Use for 'what files did I change today', 'what was I working on yesterday', 'files I edited this "
+        "week', 'what did I save in the last 3 hours'.",
+        {"type": "object", "properties": {
+            "when": {"type": "string", "enum": ["today", "yesterday", "this week", ""],
+                     "description": "A day or this week; leave empty to use hours"},
+            "hours": {"type": "integer", "description": "The last N hours (default 24), when 'when' is empty"},
+            "limit": {"type": "integer", "description": "How many to list (default 15)"},
+        }},
+        permission="files.read",
+        category="files recent recently changed edited modified saved worked working today yesterday week",
+        timeout=60.0,
+    )
+    async def recently_changed_files(ctx, when: str = "", hours: int = 24, limit: int = 15):
+        fileops = ctx.get("fileops")
+        if fileops is None:
+            return fail("Looking through your folders isn't available here.")
+        now = datetime.now()
+        start, end, words = _span(when, hours, now)
+        looked = await fileops.recent_files(hours=int((now - start).total_seconds() // 3600) + 1,
+                                            limit=1000, seconds=30)
+        rows = []
+        for item in looked.get("files", []):
+            try:
+                moment = datetime.fromisoformat(item["modified"])
+            except (KeyError, ValueError):
+                continue
+            if start <= moment < end and not _clutter(item["path"]):
+                rows.append({**item, "folder": _folder(item["path"]), "when": _when(moment, now)})
+        shown = rows[:max(1, min(int(limit or 15), 40))]
+        stopped = " I stopped looking after 30 seconds, so there may be more." if looked.get("partial") else ""
+        if not shown:
+            return ok({"files": [], "partial": bool(looked.get("partial"))},
+                      f"You haven't changed any files {words} in the folders I can look in.{stopped}")
+        lines = [f"- **{Path(r['path']).name}** in {r['folder']} ({r['when']})" for r in shown]
+        more = f"\n…and {len(rows) - len(shown)} more." if len(rows) > len(shown) else ""
+        count = f"{len(rows)} file" + ("s" if len(rows) != 1 else "")
+        return ok({"files": shown, "total": len(rows), "partial": bool(looked.get("partial"))},
+                  f"You changed {count} {words}, newest first:\n" + "\n".join(lines) + more + stopped)
+
+    @registry.add(
+        "open_recent_file",
+        "Open the file the user changed most recently, or the newest one matching a name or kind, or show "
+        "it in its folder: 'open the file I was working on', 'open the spreadsheet I edited earlier', 'show "
+        "me where my budget file is'. Programs and scripts are only shown in their folder, never run.",
+        {"type": "object", "properties": {
+            "match": {"type": "string", "description": "Words from its name, or a kind (spreadsheet, document, "
+                                                       "pdf, presentation, picture, video)"},
+            "show": {"type": "boolean", "description": "Show it in its folder instead of opening it"},
+        }},
+        permission="apps.launch",
+        category="open recent recently last file working on edited changed show folder where",
+        timeout=90.0,
+    )
+    async def open_recent_file(ctx, match: str = "", show: bool = False):
+        from . import browser_data_tools as opener
+
+        fileops = ctx.get("fileops")
+        if fileops is None:
+            return fail("Looking through your folders isn't available here.")
+        looked = await fileops.recent_files(hours=24 * 14, limit=2000, seconds=30)
+        found = [f for f in looked.get("files", []) if not _clutter(f["path"]) and _named(f["path"], match)
+                 and Path(f["path"]).is_file()]
+        if not found:
+            stopped = " (I stopped looking after 30 seconds.)" if looked.get("partial") else ""
+            return fail("I can't find a file you changed in the last two weeks"
+                        + (f" that matches “{match}”." if match else ".") + stopped)
+        item = found[0]
+        path = Path(item["path"])
+        runnable = path.suffix.lower() in opener.RUNNABLE
+        loop = asyncio.get_event_loop()
+        caution = ""
+        if not (show or runnable):
+            # The same check as opening a download: a file can be new because it was just downloaded.
+            from ...services import file_check
+
+            try:
+                size = path.stat().st_size
+                checked = await loop.run_in_executor(
+                    None, lambda: file_check.check(str(path), scan=size < 300 * 1024 * 1024))
+            except Exception:
+                checked = None
+            if checked is not None and checked["verdict"] == "danger":
+                return fail(file_check.said(checked) + " So I haven't opened it.")
+            if checked is not None and checked["verdict"] == "caution":
+                caution = " " + file_check.said(checked)
+        try:
+            await loop.run_in_executor(None, opener._open_file, str(path), show or runnable)
+        except OSError as exc:
+            return fail(f"Windows couldn't open it: {exc}")
+        audit = ctx.get("audit")
+        if audit is not None:
+            try:
+                await audit.record("file.open", subject=path.name, detail={"shown": bool(show or runnable)})
+            except Exception:
+                pass
+        now = datetime.now()
+        try:
+            moment = datetime.fromisoformat(item["modified"])
+            changed = ("changed at " if moment.date() == now.date() else "changed ") + _when(moment, now)
+        except (KeyError, ValueError):
+            changed = "changed recently"
+        where = f"in {_folder(str(path))}, {changed}"
+        if runnable and not show:
+            said = (f"“{path.name}” is a program or script, so I've shown it in its folder ({where}) "
+                    "instead of running it.")
+        elif show:
+            said = f"Showing **{path.name}** in its folder ({where})."
+        else:
+            said = f"Opened **{path.name}** ({where}).{caution}"
+        return ok({"path": str(path), "shown": bool(show or runnable)}, said)
 
     # ==================================================================
     @registry.add(

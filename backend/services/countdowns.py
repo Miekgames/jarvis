@@ -36,6 +36,50 @@ def _same(a: str, b: str) -> bool:
     return event_dates.significant(a) == event_dates.significant(b)
 
 
+_YEARLY = re.compile(r"\b(?:birthday|b-?day|anniversary)\b", re.I)
+
+
+def next_time(title: str, day: str, today: date) -> Optional[str]:
+    """The next one, for a countdown that has been and comes round every year: a birthday, an anniversary, a
+    holiday the calendar knows ("Christmas", "Thanksgiving"). None for a one-off ("World Cup 2030", "the move")."""
+    if re.search(r"\b(?:19|20)\d{2}\s*$", title or ""):
+        return None                                         # a particular year's
+    try:
+        was = date.fromisoformat(day)
+    except ValueError:
+        return None
+    coming = event_dates.fixed_day(title, today)
+    if coming is None and _YEARLY.search(title or ""):
+        coming = event_dates.next_yearly(was.month, was.day, today)
+    return coming.isoformat() if coming is not None and coming > was else None
+
+
+def brief_line(items: List[Dict[str, Any]], today: date) -> str:
+    """The countdowns for the morning brief, in days: "⏳ Christmas in 15 days; Sam's Birthday is tomorrow"."""
+    said = []
+    for item in items:
+        if item.get("over"):
+            continue
+        try:
+            gap = (date.fromisoformat(item["day"]) - today).days
+        except (KeyError, ValueError):
+            continue
+        when = date.fromisoformat(item["day"])
+        if gap <= 0:
+            said.append(f"{item['title']} is today")
+        elif gap == 1:
+            said.append(f"{item['title']} is tomorrow")
+        elif gap < 14:
+            said.append(f"{item['title']} in {gap} days ({when.strftime('%A')})")
+        elif gap <= 60:
+            said.append(f"{item['title']} in {gap} days")
+        elif gap < 730:
+            said.append(f"{item['title']} in about {round(gap / 30.44)} months")
+        else:
+            said.append(f"{item['title']} in over {gap // 365} years")
+    return ("⏳ " + "; ".join(said)) if said else ""
+
+
 def clean_day(value: str) -> str:
     value = (value or "").strip()
     try:
@@ -78,11 +122,23 @@ class Countdowns:
             "sources": int(row["sources"] or 0), "checked_at": row["checked_at"],
             "arrived": arrived, "over": arrived and row["day"] < today,
             "left": event_dates.in_words(now, target),
+            "yearly": next_time(row["title"], "1900-01-01", now.date()) is not None,
         }
 
     async def list(self) -> List[Dict[str, Any]]:
-        rows = await self.db.fetch_all("SELECT * FROM countdowns ORDER BY day, clock, created_at")
-        items = [self._shape(dict(row)) for row in rows]
+        rows = [dict(row) for row in await self.db.fetch_all("SELECT * FROM countdowns ORDER BY day, clock, created_at")]
+        today = datetime.now().date()
+        rolled = 0
+        for row in rows:                    # a birthday or Christmas that's been: on to next year's, not "over"
+            if row["day"] < today.isoformat():
+                coming = next_time(row["title"], row["day"], today)
+                if coming:
+                    await self.db.execute("UPDATE countdowns SET day=? WHERE id=? AND day=?", (coming, row["id"], row["day"]))
+                    self._news.pop(row["id"], None)
+                    row["day"], rolled = coming, rolled + 1
+        if rolled:
+            bus.publish("countdowns.changed", {"count": len(rows)}, source="countdowns")
+        items = [self._shape(row) for row in rows]
         # What is still coming first, soonest first; what has been, after.
         return sorted(items, key=lambda i: (i["over"], i["day"], i["clock"]))
 

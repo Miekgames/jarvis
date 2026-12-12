@@ -123,7 +123,7 @@ export function PersonalSections() {
         ) : (
           <>
             <div className="control__help">
-              {mail.watching ? 'Checked every 10 minutes, read-only.' : 'Not watching right now.'}
+              {mail.watching ? 'Checked as new mail arrives (a quick look every minute and a half), read-only.' : 'Not watching right now.'}
               {mail.checked_at ? ` Last look ${when(mail.checked_at)}.` : ' Not looked yet.'}
               {mail.problem ? ` ${mail.problem}` : ''}
             </div>

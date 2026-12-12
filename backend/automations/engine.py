@@ -454,6 +454,7 @@ def _status_of(results: List[Dict[str, Any]]) -> str:
 _EVENT_WORDS = {
     "app.launched": "When an app opens", "app.closed": "When an app closes", "app.crashed": "When an app crashes",
     "awareness.idle": "When you step away", "awareness.active": "When you come back",
+    "awareness.first_today": "The first time you're at the PC each day",
     "gaming.started": "When you start a game", "gaming.ended": "When you stop playing",
     "network.offline": "When the internet drops", "network.online": "When the internet comes back",
     "file.changed": "When a file arrives in a watched folder", "task.completed": "When a task finishes",

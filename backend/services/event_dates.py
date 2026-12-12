@@ -299,6 +299,15 @@ _MOVING_DAYS = {
 }
 
 
+def next_yearly(month: int, day: int, today: date) -> Optional[date]:
+    """A birthday's next time round, today included: like _next, but 29 February is kept on the 28th in other years."""
+    for year in (today.year, today.year + 1):
+        found = _safe(year, month, day) or (_safe(year, 2, 28) if (month, day) == (2, 29) else None)
+        if found and found >= today:
+            return found
+    return None
+
+
 def fixed_day(event: str, today: date) -> Optional[date]:
     """A day the calendar knows, with nothing to look up."""
     name = re.sub(r"\s+20\d{2}$", "", (event or "").lower().replace("’", "'")).strip()

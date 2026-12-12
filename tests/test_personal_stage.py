@@ -50,8 +50,8 @@ class Notes:
     def __init__(self):
         self.made: List[Dict[str, Any]] = []
 
-    async def create(self, title, body="", priority="normal", source="", action=None):
-        self.made.append({"title": title, "body": body, "priority": priority, "source": source})
+    async def create(self, title, body="", priority="normal", source="", action=None, say=""):
+        self.made.append({"title": title, "body": body, "priority": priority, "source": source, "say": say})
         return {}
 
 

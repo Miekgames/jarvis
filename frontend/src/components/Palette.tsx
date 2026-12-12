@@ -46,7 +46,7 @@ const PANELS: { key: Exclude<Panel, null>; label: string; keywords?: string }[] 
   { key: 'countdowns', label: 'Countdowns', keywords: 'timer days until event release date news' },
   { key: 'everyday', label: 'Everyday lookups', keywords: 'convert units currency exchange time zone world clock wikipedia define dictionary dice coin random' },
   { key: 'automations', label: 'Automations', keywords: 'rules triggers' },
-  { key: 'you', label: 'You (what JARVIS learned)', keywords: 'about me habits routines profile digital twin learned' },
+  { key: 'you', label: 'You (get to know me)', keywords: 'about me get to know me interests birthdays teams scores sports start my day open first habits routines profile digital twin learned' },
   { key: 'command', label: 'Command Center', keywords: 'overview dashboard everything status control center' },
   { key: 'security', label: 'Security', keywords: 'guardian lockdown lock down threats blocked revoke devices' },
   { key: 'models', label: 'AI and models', keywords: 'ai status model manager ollama gpu loaded coding vision maths' },

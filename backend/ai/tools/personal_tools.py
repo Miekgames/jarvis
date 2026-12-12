@@ -1,4 +1,4 @@
-"""Calendar, contacts, projects, timers and communication drafting."""
+"""Contacts, projects, timers and communication drafting (the calendar: calendar_tools.py)."""
 from __future__ import annotations
 
 from datetime import datetime, timedelta
@@ -13,114 +13,7 @@ from .work_tools import _parse_when
 
 def register(registry: ToolRegistry) -> None:
 
-    # ==================================================================
-    # calendar
-    # ==================================================================
-    @registry.add(
-        "calendar_view",
-        "See what's on the calendar. Use for 'what's my next meeting', 'what's on today', "
-        "'what does my week look like'.",
-        {"type": "object", "properties": {
-            "range": {"type": "string", "enum": ["next", "today", "tomorrow", "week", "upcoming"]},
-            "limit": {"type": "integer"},
-        }},
-        permission="calendar.read",
-        category="calendar",
-    )
-    async def calendar_view(ctx, range: str = "upcoming", limit: int = 10):
-        service = ctx.get("calendar")
-        if range == "next":
-            event = await service.next_event()
-            if not event:
-                return ok({"event": None}, "Nothing is scheduled.")
-            when = parse_iso(event["start_at"])
-            local = when.astimezone().strftime("%H:%M on %A %d %B") if when else event["start_at"]
-            return ok({"event": _slim(event)}, f"{event['title']} at {local}.")
-
-        if range == "today":
-            events = await service.today()
-        elif range == "tomorrow":
-            start = utcnow().astimezone().replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
-            events = await service.range(iso(start), iso(start + timedelta(days=1)))
-        elif range == "week":
-            events = await service.upcoming(limit=50, hours=24 * 7)
-        else:
-            events = await service.upcoming(limit=min(limit, 30))
-
-        if not events:
-            return ok({"events": []}, f"Nothing scheduled for {range}.")
-        return ok({"events": [_slim(e) for e in events]}, f"{len(events)} event(s).")
-
-    @registry.add(
-        "calendar_create",
-        "Add an event to the calendar.",
-        {"type": "object", "properties": {
-            "title": {"type": "string"},
-            "start": {"type": "string", "description": "ISO datetime or a phrase like 'tomorrow 14:00'"},
-            "duration_minutes": {"type": "integer"},
-            "location": {"type": "string"},
-            "link": {"type": "string", "description": "Meeting URL"},
-            "description": {"type": "string"},
-            "attendees": {"type": "array", "items": {"type": "string"}},
-        }, "required": ["title", "start"]},
-        permission="calendar.write",
-        risk=Risk.MEDIUM,
-        confirm_summary=lambda a: f"Add '{a.get('title')}' to the calendar at {a.get('start')}?",
-        category="calendar",
-    )
-    async def calendar_create(ctx, title: str, start: str, duration_minutes: int = 60,
-                              location: str = "", link: str = "", description: str = "",
-                              attendees: Optional[List[str]] = None):
-        when = _parse_when(start)
-        if when is None:
-            return fail(f"Couldn't parse '{start}' as a date and time.")
-        record = await ctx.get("calendar").create(
-            title=title, start_at=iso(when), end_at=iso(when + timedelta(minutes=duration_minutes)),
-            location=location, link=link, description=description, attendees=attendees or [],
-        )
-        return ok({"event_id": record["id"]},
-                  f"Added '{title}' at {when.astimezone().strftime('%H:%M on %A %d %B')}.")
-
-    @registry.add(
-        "calendar_modify",
-        "Update or cancel a calendar event.",
-        {"type": "object", "properties": {
-            "event_id": {"type": "string"},
-            "action": {"type": "string", "enum": ["update", "cancel"]},
-            "title": {"type": "string"},
-            "start": {"type": "string"},
-            "location": {"type": "string"},
-            "link": {"type": "string"},
-        }, "required": ["event_id", "action"]},
-        permission="calendar.write",
-        risk=Risk.MEDIUM,
-        risk_for=lambda ctx, a: Risk.HIGH if a.get("action") == "cancel" else None,
-        confirm_summary=lambda a: (
-            f"Cancel event {a.get('event_id')}?" if a.get("action") == "cancel"
-            else f"Update event {a.get('event_id')}?"
-        ),
-        category="calendar",
-    )
-    async def calendar_modify(ctx, event_id: str, action: str, title: str = "", start: str = "",
-                              location: str = "", link: str = ""):
-        service = ctx.get("calendar")
-        if action == "cancel":
-            deleted = await service.delete(event_id)
-            return ok({"deleted": deleted}, "Event cancelled." if deleted else "No such event.")
-        updates: Dict[str, Any] = {}
-        if title:
-            updates["title"] = title
-        if start:
-            when = _parse_when(start)
-            if when is None:
-                return fail(f"Couldn't parse '{start}'.")
-            updates["start_at"] = iso(when)
-        if location:
-            updates["location"] = location
-        if link:
-            updates["link"] = link
-        record = await service.update(event_id, **updates)
-        return ok({"event": _slim(record)}, "Event updated.")
+    # The calendar's tools are in calendar_tools.py.
 
     # ==================================================================
     # contacts
@@ -421,15 +314,3 @@ def register(registry: ToolRegistry) -> None:
             f"Drafted a {channel} to {recipient}. It's saved as a draft -- review it in the "
             f"Communications panel. {sending}",
         )
-
-
-def _slim(event: Dict[str, Any]) -> Dict[str, Any]:
-    return {
-        "id": event.get("id"),
-        "title": event.get("title"),
-        "start_at": event.get("start_at"),
-        "end_at": event.get("end_at"),
-        "location": event.get("location"),
-        "link": event.get("link"),
-        "attendees": event.get("attendees"),
-    }

@@ -41,3 +41,43 @@ async def pick_model(payload: ModelPick, user: Dict[str, Any] = Depends(current_
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     return {**result, "models": await models_view(container.services)}
+
+
+class SwitchPick(BaseModel):
+    role: str                     # "talking" or "coding"
+    model: str = ""               # "" = back to automatic
+
+
+class TryPick(BaseModel):
+    model: str
+
+
+@router.get("/models/switcher", tags=["command center"])
+async def switcher(user: Dict[str, Any] = Depends(current_user)):
+    """The model switcher: which model talks, which writes code, and every installed model."""
+    from ..services.model_switcher import switcher_view
+
+    return await switcher_view(container.services)
+
+
+@router.put("/models/switch", tags=["command center"])
+async def switch_model(payload: SwitchPick, user: Dict[str, Any] = Depends(current_user)):
+    from ..services.model_switcher import switch, switcher_view
+
+    try:
+        result = await switch(container.services, payload.role, payload.model)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return {**result, "switcher": await switcher_view(container.services)}
+
+
+@router.post("/models/try", tags=["command center"])
+async def try_model(payload: TryPick, user: Dict[str, Any] = Depends(current_user)):
+    """Ask a model one short question and time it on this PC."""
+    from ..services.model_switcher import switcher_view, try_model as run_try
+
+    try:
+        result = await run_try(container.services, payload.model)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return {**result, "switcher": await switcher_view(container.services)}

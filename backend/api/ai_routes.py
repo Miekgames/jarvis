@@ -481,13 +481,20 @@ async def voice_state(payload: VoiceStateRequest, user: Dict[str, Any] = Depends
 # here starts listening as a side effect of being asked about.
 # ---------------------------------------------------------------------------
 @router.get("/voice/hotword", tags=["voice"])
-async def hotword_status(user: Dict[str, Any] = Depends(current_user)):
-    """What the wake-word detector is doing, and on which device."""
+async def hotword_status(request: Request, user: Dict[str, Any] = Depends(current_user)):
+    """What the wake-word detector is doing, on which device, and whether the screen asking is at that PC."""
     hotword = container.get("hotword")
+    here = _at_this_pc(request)
     if hotword is None:
-        return {"running": False, "phase": "failed", "available": False,
+        return {"running": False, "phase": "failed", "available": False, "here": here,
                 "detail": "The wake-word detector is not available in this build."}
-    return hotword.status()
+    return {**hotword.status(), "here": here}
+
+
+def _at_this_pc(request: Request) -> bool:
+    from ..core.security import on_this_pc
+
+    return on_this_pc(request.client.host if request.client else "", request.headers.get("x-forwarded-for", ""))
 
 
 class HotwordStartRequest(BaseModel):
@@ -575,14 +582,19 @@ async def voice_devices(user: Dict[str, Any] = Depends(current_user)):
 
 
 @router.post("/voice/listen", tags=["voice"])
-async def voice_listen(user: Dict[str, Any] = Depends(current_user)):
+async def voice_listen(request: Request, user: Dict[str, Any] = Depends(current_user)):
     """Record a command on the backend's microphone, as the wake word does.
 
     What the microphone button calls when local capture is available. The
     browser records through whatever input Chrome prefers, which is not
     necessarily the one that works; this uses the device the detector has
     already proven.
+
+    Only for a screen at the PC. A phone's button opened the microphone on the
+    desk, and what was said to the phone went nowhere.
     """
+    if not _at_this_pc(request):
+        raise HTTPException(status_code=409, detail="That's another device: it uses its own microphone.")
     hotword = container.get("hotword")
     if hotword is None:
         raise HTTPException(status_code=503,

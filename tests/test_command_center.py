@@ -99,7 +99,7 @@ async def test_tiles_are_read_from_the_parts(services):
     assert tiles["ai"]["value"] == "gemma4:12b" and "10.9 GB" in tiles["ai"]["detail"]
     assert tiles["system"]["value"] == "CPU 12.5% · RAM 61.0% · disk 87.0%"
     assert tiles["security"]["value"] == "All clear" and tiles["security"]["tone"] == "ok"
-    assert "maths deepseek-r1" in tiles["models"]["detail"]
+    assert "maths deepseek-r1" in tiles["models"]["detail"], "the model that answers: the built-in one isn't here"
     assert tiles["memory"]["value"] == "0 things remembered"
     assert tiles["models"]["panel"] == "models" and tiles["backups"]["panel"] == "system"
 
@@ -181,7 +181,11 @@ async def test_the_models_screen_shows_what_does_what(services):
     routes = {r["purpose"]: r for r in view["routing"]}
     assert routes["conversation"]["model"] == "gemma4:12b" and routes["conversation"]["how"] == "automatic"
     experts = {r["purpose"]: r for r in view["specialists"]}
-    assert experts["specialist:maths"]["model"] == "deepseek-r1" and experts["specialist:maths"]["installed"]
+    # The model that really answers: the built-in maths model isn't installed in this fake, the next best is.
+    assert experts["specialist:maths"]["model"] == "deepseek-r1:latest" and experts["specialist:maths"]["installed"]
+    assert experts["specialist:maths"]["default"] == specialists.MATHS_MODEL
+    assert experts["specialist:physics"]["installed"] is False
+    assert experts["specialist:physics"]["instead"] == "the science model (deepseek-r1:latest)"
     assert experts["specialist:health"]["installed"] is False, "medgemma isn't installed in this fake"
 
 
@@ -207,13 +211,13 @@ async def test_only_installed_models_can_be_picked(services):
 
 async def test_picking_a_specialist_changes_where_its_questions_go(services, settings_store):
     result = await choose(services, "specialist:maths", "qwen2.5")
-    assert "qwen2.5:latest" in result["message"]
+    assert result["message"] == "The maths model is now qwen2.5."
     assert specialists.model_for("maths", settings_store) == "qwen2.5:latest"
     view = await models_view(services)
     assert {r["purpose"]: r for r in view["specialists"]}["specialist:maths"]["how"] == "you chose it"
 
     await choose(services, "specialist:maths", "")
-    assert specialists.model_for("maths", settings_store) == "deepseek-r1", "back to the built-in one"
+    assert specialists.model_for("maths", settings_store) == specialists.MATHS_MODEL, "back to the built-in one"
 
 
 async def test_the_specialist_tool_asks_the_picked_model(services, settings_store, registry, monkeypatch):
@@ -221,7 +225,7 @@ async def test_the_specialist_tool_asks_the_picked_model(services, settings_stor
 
     asked = []
 
-    async def fake_ask(host, chosen, question, earlier=()):
+    async def fake_ask(host, chosen, question, earlier=(), keep_alive=None):
         asked.append(chosen.model)
         return {"text": "4", "model": chosen.model, "seconds": 1.0, "thought_seconds": 0.0}
 

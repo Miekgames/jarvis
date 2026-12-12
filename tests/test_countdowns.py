@@ -13,7 +13,7 @@ import pytest
 from backend.ai.tools import countdown_tools
 from backend.ai.tools.registry import ToolContext, ToolRegistry
 from backend.services import event_dates as ed
-from backend.services.countdowns import LIMIT, CountdownError, Countdowns, select_news
+from backend.services.countdowns import LIMIT, CountdownError, Countdowns, brief_line, select_news
 
 TODAY = date(2026, 11, 22)
 
@@ -497,3 +497,77 @@ def test_the_slash_skill_brings_its_tools_and_is_not_suggested(tmp_path):
     assert "add_countdown" in Orchestrator._skill_tools(fake, "/countdown the olympics").split()
     assert Orchestrator._skill_tools(fake, "countdown to the olympics") == ""
     assert all(s.name != "countdown" for s, _ in skills.match("add a countdown to the olympics"))
+
+
+# -- birthdays and holidays come round again ---------------------------------------------------------
+class About:
+    def __init__(self, known):
+        self.known, self.asked = known, []
+
+    async def birthday_of(self, who):
+        self.asked.append(who)
+        return self.known.get(who.lower())
+
+
+def _tools_knowing(db, service, about):
+    registry = ToolRegistry(ToolContext(db=db, countdowns=service, about_you=about))
+    countdown_tools.register(registry)
+    return registry
+
+
+@pytest.mark.asyncio
+async def test_a_birthday_jarvis_knows_needs_no_asking(db):
+    web = FakeWeb()
+    service = Countdowns(db, web)
+    soon = date.today() + timedelta(days=20)
+    mine = date.today() + timedelta(days=40)
+    about = About({"sam": {"who": "Sam", "month": soon.month, "day": soon.day},
+                   "my": {"who": "you", "month": mine.month, "day": mine.day}})
+    await _chat(db, ("user", "countdown to Sam's birthday"))
+    tools = _tools_knowing(db, service, about)
+    done = await tools.dispatch("add_countdown", {"event": "Sam's birthday"}, conversation_id="c1")
+    assert done.ok and done.data["date"] == soon.isoformat() and web.searches == []
+    [item] = await service.list()
+    assert item["yearly"] and item["topic"] == ""
+    done = await tools.dispatch("how_long_until", {"event": "my birthday"}, conversation_id="c1")
+    assert done.ok and "40 days" in done.message and web.searches == []
+    done = await tools.dispatch("add_countdown", {"event": "Kim's birthday"}, conversation_id="c1")
+    assert not done.ok and "Ask them for the date" in done.message and web.searches == []
+    assert about.asked[-1] == "Kim"
+
+
+@pytest.mark.asyncio
+async def test_birthdays_and_holidays_come_round_again(db):
+    service = Countdowns(db, FakeWeb())
+    today = date.today()
+    was = today - timedelta(days=3)
+    days = {"Sam's Birthday": was.isoformat(), "Christmas": f"{today.year - 1}-12-25",
+            "World Cup 2026": was.isoformat(), "The Move": was.isoformat()}
+    for n, (title, day) in enumerate(days.items()):
+        await db.execute("INSERT INTO countdowns (id, title, topic, day, clock, origin, created_at) VALUES (?,?,?,?,?,?,?)",
+                         (f"cd{n}", title, "", day, "", "owner", datetime.now().isoformat()))
+    items = {i["title"]: i for i in await service.list()}
+    assert items["Sam's Birthday"]["day"] == ed.next_yearly(was.month, was.day, today).isoformat() > today.isoformat()
+    assert items["Christmas"]["day"] == ed.fixed_day("Christmas", today).isoformat()
+    assert not items["Sam's Birthday"]["over"] and not items["Christmas"]["over"]
+    assert items["World Cup 2026"]["over"] and items["The Move"]["over"]          # once only
+    assert items["The Move"]["day"] == was.isoformat() and not items["The Move"]["yearly"]
+    again = {i["title"]: i["day"] for i in await service.list()}
+    assert again == {t: i["day"] for t, i in items.items()}
+
+
+def test_29_february_birthdays_are_kept_on_the_28th():
+    assert ed.next_yearly(2, 29, date(2027, 1, 5)) == date(2027, 2, 28)
+    assert ed.next_yearly(2, 29, date(2027, 12, 5)) == date(2028, 2, 29)
+    assert ed.next_yearly(12, 10, date(2026, 12, 10)) == date(2026, 12, 10)      # today counts
+
+
+def test_the_morning_brief_counts_in_days():
+    items = [{"title": "Jess's Birthday", "day": "2026-12-10"}, {"title": "Sam's Birthday", "day": "2026-12-11"},
+             {"title": "Party", "day": "2026-12-15"}, {"title": "Christmas", "day": "2026-12-25"},
+             {"title": "Trip", "day": "2027-02-01"}, {"title": "Gone", "day": "2026-12-01", "over": True},
+             {"title": "Summer", "day": "2027-07-01"}, {"title": "World Cup 2030", "day": "2030-06-11"}]
+    assert brief_line(items, date(2026, 12, 10)) == (
+        "⏳ Jess's Birthday is today; Sam's Birthday is tomorrow; Party in 5 days (Tuesday); Christmas in 15 days; "
+        "Trip in 53 days; Summer in about 7 months; World Cup 2030 in over 3 years")
+    assert brief_line([], date(2026, 12, 10)) == ""

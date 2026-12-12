@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { api, ApiError } from '../../lib/api';
+import { facts, problem, Role, shortName, SwitcherView, useSwitcher } from '../ModelSwitch';
 
 /**
  * AI status and models (2.0 Command Center): what's loaded on the graphics
@@ -17,6 +18,8 @@ interface Route {
   how: string;
   default?: string;
   installed?: boolean;
+  /** Who answers when this one isn't installed: "the science model (deepseek-r1:latest)". */
+  instead?: string;
 }
 
 interface Loaded {
@@ -49,7 +52,8 @@ function Picker({ route, installed, busy, onPick, automatic }: {
       <div>
         <div className="control__label">{route.label}</div>
         <div className={`control__help ${route.installed === false ? 'control__help--bad' : ''}`}>
-          {route.installed === false ? `${route.model} isn't installed, so the main model answers instead.`
+          {route.installed === false
+            ? `${shortName(route.model)} isn't installed, so ${route.instead ?? 'the main model'} answers instead.`
             : route.how}
         </div>
       </div>
@@ -57,8 +61,125 @@ function Picker({ route, installed, busy, onPick, automatic }: {
               disabled={busy} aria-label={`Model for ${route.label}`}
               onChange={(event) => onPick(route.purpose, event.target.value)}>
         <option value="">{automatic}</option>
-        {options.map((name) => <option key={name} value={name}>{name}</option>)}
+        {options.map((name) => <option key={name} value={name}>{shortName(name)}</option>)}
       </select>
+    </div>
+  );
+}
+
+interface Tried {
+  model: string;
+  answer: string;
+  tok_s: number | null;
+  load_s: number;
+  seconds: number;
+}
+
+const JOB: Record<string, string> = {
+  talking: 'Talking to you', coding: 'Writing code', pictures: 'Pictures', health: 'Health questions',
+  maths: 'Maths questions', physics: 'Physics questions', engineering: 'Engineering questions',
+  science: 'Science questions',
+};
+
+/** Every installed model: switch the two big jobs to it, or time it on this PC. */
+function SwitchModels() {
+  const { view, setView, error, setError } = useSwitcher();
+  const [busy, setBusy] = useState('');
+  const [note, setNote] = useState('');
+  const [tried, setTried] = useState<Record<string, Tried>>({});
+
+  if (error && !view) return <div className="panel__section"><div className="control__help control__help--bad">{error}</div></div>;
+  if (!view || !view.ollama || !view.running) return null;
+
+  const pick = async (role: Role, model: string) => {
+    setBusy(`${role}:${model}`);
+    setNote('');
+    setError('');
+    try {
+      const result = await api.put<{ message: string; switcher: SwitcherView }>('/models/switch', { role, model });
+      setView(result.switcher);
+      setNote(result.message);
+    } catch (exc) {
+      setError(problem(exc));
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const tryIt = async (model: string) => {
+    setBusy(`try:${model}`);
+    setNote('');
+    setError('');
+    try {
+      const result = await api.post<Tried & { switcher: SwitcherView }>('/models/try', { model });
+      setView(result.switcher);
+      setTried((was) => ({ ...was, [model]: result }));
+    } catch (exc) {
+      setError(problem(exc));
+    } finally {
+      setBusy('');
+    }
+  };
+
+  return (
+    <div className="panel__section">
+      <div className="panel__section-title">Switch models</div>
+      <div className="control__help">
+        Talking to you: <strong>{shortName(view.talking)}</strong> ({view.talking_how}). Writing code:{' '}
+        <strong>{shortName(view.coding)}</strong> ({view.coding_how}). Speeds are measured on this PC, from real
+        replies or from Try it, which asks one short question and then gives the graphics card back.
+      </div>
+      {note && <div className="control__help" role="status">{note}</div>}
+      {error && <div className="control__help control__help--bad" role="alert">{error}</div>}
+      {view.models.map((model) => {
+        const result = tried[model.name];
+        return (
+          <div className="switch-card" key={model.name}>
+            <div className="switch-card__top">
+              <span className="switch-card__name">{model.short}</span>
+              {model.jobs.map((job) => <span className="model-switch__tag" key={job}>{JOB[job] ?? job}</span>)}
+              {model.loaded && <span className="model-switch__tag">loaded</span>}
+            </div>
+            <div className="model-switch__facts">{facts(model, view.card_gb)}</div>
+            {model.good_at.length > 0 && <div className="model-switch__facts">{model.good_at.join(', ')}</div>}
+            {model.measured && (
+              <div className="model-switch__facts">
+                From {model.measured.replies} repl{model.measured.replies === 1 ? 'y' : 'ies'} in the last 30 days:{' '}
+                {model.measured.tok_s} tokens/s{model.measured.first_word_s !== null ? `, first word after ${model.measured.first_word_s}s` : ''}.
+              </div>
+            )}
+            {model.tried && !result && (
+              <div className="model-switch__facts">
+                Last Try it: {model.tried.tok_s ?? '?'} tokens/s, {model.tried.seconds}s in all ({model.tried.load_s}s loading).
+              </div>
+            )}
+            {result && (
+              <div className="switch-card__answer">
+                {result.tok_s ?? '?'} tokens/s, {result.seconds}s in all ({result.load_s}s loading). It said: “{result.answer}”
+              </div>
+            )}
+            <div className="switch-card__actions">
+              <button type="button" className="btn" disabled={!!busy || model.name === view.talking}
+                      onClick={() => void pick('talking', model.name)}>
+                {busy === `talking:${model.name}` ? 'Switching…' : model.name === view.talking ? 'Talking with this' : 'Talk with this'}
+              </button>
+              <button type="button" className="btn" disabled={!!busy || model.name === view.coding}
+                      onClick={() => void pick('coding', model.name)}>
+                {busy === `coding:${model.name}` ? 'Switching…' : model.name === view.coding ? 'Coding with this' : 'Code with this'}
+              </button>
+              <button type="button" className="btn" disabled={!!busy} onClick={() => void tryIt(model.name)}>
+                {busy === `try:${model.name}` ? 'Trying… (loading can take a minute)' : 'Try it'}
+              </button>
+            </div>
+          </div>
+        );
+      })}
+      <div className="switch-card__actions" style={{ marginTop: '0.5rem' }}>
+        <button type="button" className="btn" disabled={!!busy || view.talking_how === 'automatic'}
+                onClick={() => void pick('talking', '')}>Talking: back to automatic</button>
+        <button type="button" className="btn" disabled={!!busy || view.coding_how === 'automatic'}
+                onClick={() => void pick('coding', '')}>Coding: back to automatic</button>
+      </div>
     </div>
   );
 }
@@ -78,7 +199,12 @@ export function ModelsPanel() {
     }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+    const again = () => void load();
+    window.addEventListener('jarvis:models', again);       // switched from the main screen, the phone or by voice
+    return () => window.removeEventListener('jarvis:models', again);
+  }, [load]);
 
   const pick = async (purpose: string, model: string) => {
     setBusy(true);
@@ -129,6 +255,8 @@ export function ModelsPanel() {
         )}
       </div>
 
+      <SwitchModels />
+
       {view && view.running && (
         <>
           <div className="panel__section">
@@ -147,7 +275,7 @@ export function ModelsPanel() {
             </div>
             {view.specialists.map((route) => (
               <Picker key={route.purpose} route={route} installed={view.installed} busy={busy}
-                      automatic={`Built in (${route.default})`}
+                      automatic={`Built in (${shortName(route.default ?? '')})`}
                       onPick={(purpose, model) => void pick(purpose, model)} />
             ))}
             <div className="control__help">

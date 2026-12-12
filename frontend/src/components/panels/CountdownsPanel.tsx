@@ -56,6 +56,7 @@ export function CountdownsPanel() {
                 {item.origin === 'web'
                   ? ` · ${item.sources > 1 ? `${item.sources} sites agree` : item.source_name}`
                   : ' · set by you'}
+                {item.yearly && ' · comes round every year'}
               </div>
               {editing === item.id ? (
                 <CountdownForm item={item} onCancel={() => setEditing(null)}

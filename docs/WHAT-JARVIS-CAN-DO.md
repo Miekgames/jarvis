@@ -4,6 +4,29 @@ JARVIS runs on your PC and you use it in the browser (on the PC, or on your phon
 
 Say **“help”** in the app for this list, or **“help <area>”** (“help email”) for one part of it. **Ctrl+K** opens the command palette (go to any screen, search everything). **Ctrl+Shift+J** opens the Command Center.
 
+## New in 2.0.3
+
+- **Get to know me**: say “get to know me” (or open You) and JARVIS asks one thing at a time: what to call you, your days, what you open first, your news, teams and people, your 3D printer and how you like your answers. Each answer does something: what you open first opens for you each day, birthdays come up in your morning brief, and answers fit what you're into. Your answers stay encrypted on your PC, and the You page shows each one and deletes it.
+- **A full calendar**: repeating events (“football every Tuesday at 7pm”, “book club the first Monday of every month”), all-day events and stays, and your own alert for each. “Cancel football this week” cancels that one and keeps the rest. Ask “what's on this weekend?”, “am I free Thursday afternoon?” or “when's the dentist?”. The Calendar screen has a month view and “this time / every time”. Link a Google, Outlook or iCloud calendar by its private address (at the PC), or bring in and save .ics files.
+- **JARVIS speaks up**: an important email or a meeting 15 minutes away is said out loud without asking: through the PC's speakers when you're there, on your phone when you're not. Quiet at night and in calls, games and focus. Switch it on the Voice screen or say “stop announcing emails”.
+- **Tell me more**: ask out loud and the answer is a sentence or two, so you aren't listening to a lecture. Press **Tell me more** under it and the long version is written out, with the details and examples, and isn't read aloud.
+- **Switch models**: tap **MODEL** under STANDING BY to pick the model that talks to you, or the one that writes code. Each installed model shows who made it, its size, whether it fits your graphics card and how fast it's been here. Or say “switch to qwen 3.8”, “use devstral for coding”, “what model are you using?” or “how fast is gemma4:26b?”. On the AI and models screen, **Try it** times one short answer.
+- **Maths, physics and engineering**: a typed physics question goes to a physics model (P1, a silver medallist at the 2025 Physics Olympiad), an engineering one (“what size beam for a 12 foot span?”, “what gauge wire for 20 amps?”) to a Gemma 4 tuned for engineering, and maths to NVIDIA's OpenReasoning-Nemotron, when they're installed. JARVIS says which one is answering. The AI and models screen shows who answers each subject.
+- **A cleaner look**: plain words instead of spaced-out capitals, one clear main button on a card, Command Center tiles without coloured stripes, and a side menu you can read over anything. A card at the bottom left no longer covers the newest lines of the conversation.
+- **Countdowns**: “countdown to Sam's birthday” uses the birthday JARVIS knows, birthdays and holidays roll on to next year by themselves, and your countdowns are in the morning brief.
+- **Documents**: “write me a letter to my landlord about the broken heating”, “make a spreadsheet of my monthly bills” or “write a packing list as a PDF”, and JARVIS saves a real Word, Excel, PDF, text or Markdown file in your documents folder. “Add sunscreen to the packing list doc” changes it and keeps your own edits; names, dates and amounts you didn't give are left in [square brackets].
+- **Toys and words in 3D**: “make me a toy dinosaur”, “make me the word LUCKY in gold” or “make me a heart keychain that says MOM”, and JARVIS builds it in colour. It knows more than 100 toys by heart, its AI mixes up new ones from kits (“a goblin with an axe”), and words are cut from real letters. Every model also downloads as 3MF, which keeps the colours. Toys look like toys, not like the real animal or person.
+- **Things that move**: “make me a fidget board with gears, sliders and a joystick”, “make me a flexi dragon”, a fidget spinner or a gyro keychain print in one go with the moving parts already in place. Print “make me a fit test” first, then say “my printer's gap is 0.3”.
+- **Everyday things**: “make me a phone stand”, “a cable clip for 4 cables”, “a nut and bolt” or “a box with a sliding lid”: drawn to measure by plain code, they print flat without supports and work (the nut screws on, the lid slides in).
+- **Your 3D printer**: say “my printer is a Bambu A1 mini” once, and every model says whether it fits, and how big to make it if it doesn't. “Split the dragon to fit my printer” cuts one into pieces that each fit, to glue together. “I have black, white and red PLA” and “make the dragon in my colours” keep to your filament, “I printed the dragon, it came out stuck” logs it and suggests a gap, and “the print will be done in 3h40” reminds you.
+- **Gifts**: “make a birthday present for Sam” makes a keychain with the name of someone JARVIS knows (a tag for a pet) and says how long until their birthday. Nothing is printed or sent.
+- **3D sizes**: “make the rocket model twice as big”, “half the size” or “20% smaller” scales it exactly, and can be undone.
+- **Your teams**: “follow the Yankees”, then “did the Yankees win?”, “how are my teams doing?” and “when do they play next?”, with last night's result in your morning brief. Baseball, hockey and NFL work straight away; NBA, WNBA and soccer need your own free key.
+- **“Never mind, I'm staying”**: said “I'm leaving” and didn't go? Say it and away mode ends: alerts come back to the PC, and a lock that hasn't happened yet is skipped.
+- **Files you changed**: “what files did I change today?” lists them newest first, and “open the file I was working on” or “open my budget file” opens one.
+- **The microphone on a phone**: a phone now always uses its own microphone (it used the PC's when the wake word was on), hears you from the first word, and has bigger buttons.
+- **Fixes**: a screen that breaks (Directions or Remote control after an update) shows a card in its own place instead of a blank blue screen, and the page reloads itself once for the new version. JARVIS answers quickly after the PC is turned on (it used to take a minute and a half). PowerShell no longer runs nonstop in the background after apps close, going through your folders is several times faster, and an AI model you've removed is no longer asked for.
+
 ## New in 2.0.2
 
 - **3D models**: “make me a 3D model of a rocket”: JARVIS's own AI builds it from simple shapes (boxes, balls, cylinders, cones, rings, wedges…) in colour. Spin it in the app, change it in words (“make the fins red”, and undo), and download it as STL for 3D printing or OBJ / GLB for games and Blender. “Make the rocket model 10 cm tall” sets an exact print size; “make a copy of the rocket model” gives you one to experiment on. Low-poly: props, toys and printable things, not realistic faces or animals.
@@ -71,6 +94,8 @@ Today's facts with sources, web search, weather, units and currency, world clock
 - “tell me about the Eiffel Tower” — a Wikipedia summary
 - “define serendipity” — a word's meaning
 - “what's 15% of 240?” — exact maths
+- “why does a pendulum swing slower on the Moon?” — physics goes to the physics model, and JARVIS says so
+- “what size beam do I need for a 12 foot span?” — engineering goes to the engineering model: numbers, units, a safety margin
 - “roll two dice” — coin flips, dice and random picks
 
 ### Directions and navigation
@@ -215,16 +240,41 @@ Small pages JARVIS designs for you: counters, numbers, checklists, logs and note
 
 ### 3D models
 
-Simple 3D models from a sentence, built from shapes, to spin and download for 3D printing or games.
+Toys, words and other 3D models from a sentence, to spin and download for 3D printing or games.
 
-- “make me a 3D model of a rocket” — JARVIS designs it from simple shapes and opens it to spin
+- “make me a toy dinosaur” — JARVIS designs it and opens it to spin: any toy, animal, vehicle or figure
+- “make me a 3D model of a blue dragon with a crown” — say what it wears, holds or has; then “make it red” or “give it a scarf”
+- “make me a keychain of a cat” — any toy, small, with a ring to hang it by
+- “make me a fidget board with gears, sliders and a joystick” — parts that really move once it’s 3D printed, in one go: also dials, buttons, bumps, a spiral
+- “make me a flexi dragon” — an animal that wiggles once it’s printed (also a snake, shark, lizard, axolotl…)
+- “make me a fidget spinner with 4 arms” — or “… for a bearing”, or “make me a gyro keychain”
+- “make me a fit test” — print it first: it shows the gap your printer needs, so moving parts move
+- “make me a phone stand” — or a tablet stand, a cable clip for 4 cables, a nut and bolt, a box with a sliding lid: measured to work, no supports
+- “my printer’s gap is 0.3” — everything that moves is made with it from then on
+- “my printer is a Bambu A1 mini” — or “my print bed is 220 by 220”: every model then says whether it fits
+- “will the dragon fit my printer?” — whether it fits, roughly how much filament, and how to print it
+- “split the dragon to fit my printer” — too big for your printer: cut into pieces that each fit, to glue together
+- “make a birthday present for Sam” — a keychain with their name (a tag for a pet), and when their birthday is
+- “I printed the dragon, it came out a bit stuck” — logs the print, and says what gap to try next
+- “what have I printed this month?” — the prints you told it about
+- “the print will be done in 3h40” — a reminder when it's time to take it off the bed
+- “I have black, white and red PLA” — the filament on your shelf
+- “I'm out of white PLA” — noted, and put on your shopping list
+- “which filaments do I need for the dragon?” — its colours, and which you don't have
+- “make the dragon in my colours” — or “only black and white”: the files use those colours too
+- “make me the word LUCKY in gold” — real letters standing on a base (or cursive, block, rainbow…)
+- “make me a heart keychain that says MOM” — a keychain with a hole for the ring; or “a name plate that says …”
+- “make my name in 3D” — your name, to put on a desk
+- “make me a 3D model of a rocket” — JARVIS designs it from shapes and opens it to spin
 - “make a low-poly treasure chest” — the same, from a few words
 - “change the rocket model so the fins are red” — changes it (the last versions are kept)
+- “change the LUCKY model to say HAPPY” — or “… so it’s cursive”, “… so the base is black”
 - “undo the last change to the rocket model” — back a version
+- “make the rocket model twice as big” — or “half the size”, “20% smaller”: scaled evenly
 - “make the rocket model 10 cm tall” — an exact size for printing, scaled evenly (cm, mm or inches)
 - “make a copy of the rocket model” — a separate copy to try changes on; the original stays
 - “rename the rocket model to Saturn V” — a new name
-- “save the rocket model as an STL” — files in Documents\JARVIS 3D Models (STL, OBJ, GLB)
+- “save the rocket model as an STL” — files in Documents\JARVIS 3D Models (STL, 3MF, OBJ, GLB)
 - “show my 3D models” — opens 3D models, to spin and download them
 - “delete the rocket 3D model” — deletes it and its earlier versions (asks first)
 
@@ -233,6 +283,7 @@ Simple 3D models from a sentence, built from shapes, to spin and download for 3D
 Countdowns on the main screen, how long until anything.
 
 - “countdown to the World Cup” — a countdown on the main screen
+- “countdown to Sam's birthday” — uses the birthday you told JARVIS; birthdays and holidays move on to next year's by themselves, and your countdowns are in the morning brief
 - “how long until Christmas?” — days, hours and minutes to go
 - “remove the World Cup countdown” — takes one off
 
@@ -240,11 +291,15 @@ Countdowns on the main screen, how long until anything.
 
 Your calendar, free time, new events, a plan for the day.
 
-- “what's on today?” — your calendar
-- “plan my day” — a plan from your calendar, tasks and goals
+- “what's on this weekend?” — your calendar for a day, a weekend or a week; also "what’s my next meeting?"
+- “add the dentist on Friday at 3pm to my calendar” — a new event (asks first); repeats too: "football every Tuesday at 7pm", "Mum’s birthday on 12 June every year", "holiday from the 24th to the 28th"
+- “when's the dentist?” — the next time an event is on
+- “cancel football this week” — that time only, or "for good"; "move the dentist to 4pm" (asks first)
+- “am I free Thursday afternoon?” — yes, or what's on then
 - “when am I free tomorrow afternoon?” — free time
-- “add lunch with Sam on Friday at 1” — a new event (asks first)
+- “plan my day” — a plan from your calendar, tasks and goals
 - “any calendar clashes this week?” — events that overlap, or leave under 15 minutes to get between places
+- “stop announcing meetings” — no spoken "Dentist starts in 15 minutes" (it still shows)
 - “where did my time go this week?” — time per app and per project, from activity on this PC
 - “what should I do next?” — a suggestion from what's due
 
@@ -253,7 +308,8 @@ Your calendar, free time, new events, a plan for the day.
 What's new, search, read, and reply (only after you approve).
 
 - “any new emails?” — what's new, without marking anything read
-- “any important emails?” — people you write back to, money, deadlines and deliveries; watched every 10 minutes
+- “any important emails?” — people you write back to, money, deadlines and deliveries; a new one is said out loud as it arrives
+- “stop announcing emails” — JARVIS stops saying new important emails out loud (they still show); "don’t say who emails are from" keeps it to "you’ve got an important email"
 - “summarise my inbox” — by the local model on this PC; mail never leaves it
 - “where are my packages?” — from your shipping emails: status and expected day
 - “find the email from my landlord” — searches your mailbox
@@ -265,9 +321,20 @@ What's new, search, read, and reply (only after you approve).
 
 ### Files and documents
 
-Find, list, move and tidy files; questions about your documents; summaries.
+Write Word documents, spreadsheets and PDFs; find, list, move and tidy files; questions about your documents; summaries.
 
+- “write me a letter to my landlord about the broken heating” — a Word document in your documents folder, with anything it doesn’t know left in [brackets]
+- “make a spreadsheet of my monthly bills” — an Excel file, with totals that add up by themselves
+- “write a packing list for camping as a PDF” — or a Word doc or text file
+- “save that as a Word doc” — keeps JARVIS’s last answer as a file
+- “add sunscreen to the packing list doc” — changes one it wrote, from what’s in the file now
+- “undo the last change to the landlord letter” — back a version
+- “save the landlord letter as a PDF” — a copy as another kind of file
+- “open the landlord letter” — on the PC; the Download button gets it on your phone
+- “what documents have you made?” — the list, and opens Documents
 - “find my resume” — finds files
+- “what files did I change today?” — newest first, with where they are
+- “open the file I was working on” — the newest one you changed, or one you name; programs are only shown
 - “what's in my Downloads folder?” — lists a folder
 - “what does my lease say about pets?” — answers from your documents, citing them
 - “summarise this PDF” — a summary of a document
@@ -300,7 +367,11 @@ Apps, sound and devices, updates, terminal commands, fixing problems, system hea
 - “run diagnostics” — what's broken in JARVIS's setup and how to fix it; safe repairs done on the spot
 - “what went wrong lately?” — failed requests, tool errors, corrections and claims, with what would fix them
 - “which models do you use?” — the local models for chat, coding, pictures… and what is loaded
-- “use qwen2.5-coder:14b for coding” — picks the local model for a kind of work
+- “what model are you using?” — which model talks to you and which writes code, and how fast each is here
+- “switch to qwen 3.8” — another installed model talks to you; "switch back to the default model" undoes it
+- “use devstral for coding” — coding questions, the coding specialist and changes to JARVIS itself, all at once
+- “how fast is gemma4:26b?” — asks it one short question and times it on this PC
+- “use gemma3 for pictures” — picks the local model for one kind of work
 - “set up https for my phone” — so voice mode can use the phone microphone
 
 ### Command Center
@@ -309,6 +380,7 @@ Every part of JARVIS on one page, a live tile each; Ctrl+Shift+J opens it.
 
 - “open command center” — agents, tasks, memory, security, automations, system, backups, devices and more
 - “open models” — what's loaded on the graphics card and which model does what, with a picker for each
+- “open the model switcher” — every installed model: talk or code with it, or Try it to time it; MODEL under STANDING BY switches too
 - “which models do you use?” — the same, said in the chat
 
 ### Backups and problems
@@ -334,6 +406,7 @@ Unattended building while you're out, background tasks, and project work that su
 - “take the habit tracker off my leaving list” — or “clear my leaving list”
 - “don't lock the PC when I leave” — each part can be switched off (While away panel)
 - “while I'm away for an hour, build me a habit tracker” — builds, tests and reports honestly
+- “never mind, I'm staying” — calls off “I'm leaving”: out of away mode, nothing undone
 - “I'm back” — what happened while you were out, and what was built
 - “stop the away work” — stops it
 - “what's running?” — background tasks
@@ -380,10 +453,18 @@ Facts about you, seen and deletable; old ones kept in history; your timeline.
 - “add to my timeline that I graduated in June” — puts an event on it
 - “forget that I'm vegetarian” — deletes it
 
-### You: what JARVIS has learned
+### You: getting to know you
 
-Your habits, apps, projects and rhythms, each with where it came from; correct or delete any of it.
+What you tell JARVIS about yourself and what it does with it, and what it has noticed; change or delete any of it.
 
+- “get to know me” — a few questions, one at a time: skip any, stop any time, carry on later
+- “what do you know about me?” — what you’ve told it, and what it has noticed
+- “start my day” — opens what you open first on the PC, and gives you your brief
+- “when I first get on my PC, open Discord and Spotify” — does it by itself, the first time you’re there each day
+- “what's new for me?” — fresh headlines on the things you’re into
+- “how are my teams doing?” — last result, the score if they’re playing, and the next game
+- “follow the Yankees” — results and today’s games in your morning brief (or “unfollow …”)
+- “only tell me final scores” — how much you hear about your teams: every score, the end, or nothing
 - “what have you learned about me?” — the apps you use and when, what you ask, your projects
 - “forget that I open Steam in the evening” — deletes it, and it won’t be learned again
 - “stop learning from my email” — switches that kind off and forgets what it learned

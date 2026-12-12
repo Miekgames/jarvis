@@ -67,6 +67,7 @@ class VoiceService:
         # (tts, stt) once probed. The probe is slow and the answer
         # cannot change while the process runs.
         self._packages_checked: Optional[tuple] = None
+        self._probing: Optional["asyncio.Future[tuple]"] = None
         # Last real synthesis outcome. `import edge_tts` succeeding says
         # nothing about whether Microsoft will serve a request -- when the
         # endpoint started refusing with 403, health still read 'online'.
@@ -313,7 +314,7 @@ class VoiceService:
         return self._speaking
 
     # ==================================================================
-    async def _packages(self) -> "tuple[bool, bool]":
+    async def _packages(self, quick: bool = False) -> "tuple[bool, bool]":
         """Are the speech packages importable? Answered once, off the loop.
 
         Importing them is not cheap -- measured here, `faster_whisper` takes
@@ -328,31 +329,40 @@ class VoiceService:
         """
         if self._packages_checked is not None:
             return self._packages_checked
-
-        def _probe() -> "tuple[bool, bool]":
-            tts = stt = False
-            try:
-                import edge_tts  # noqa: F401
-                tts = True
-            except Exception:
-                pass
-            try:
-                import faster_whisper  # noqa: F401
-                stt = True
-            except Exception:
-                pass
-            return tts, stt
-
         loop = asyncio.get_running_loop()
-        self._packages_checked = await loop.run_in_executor(None, _probe)
+        if self._probing is None:
+            self._probing = loop.run_in_executor(None, self._probe)
+        if quick:
+            # At boot: are they installed at all? Instant. The import itself, which once took 73 s with the AI model
+            # loading off the same disk and kept JARVIS from answering anyone, carries on in the background.
+            import importlib.util
+            return (importlib.util.find_spec("edge_tts") is not None,
+                    importlib.util.find_spec("faster_whisper") is not None)
+        self._packages_checked = await self._probing
         return self._packages_checked
 
-    async def health(self) -> Dict[str, Any]:
+    @staticmethod
+    def _probe() -> "tuple[bool, bool]":
+        tts = stt = False
+        try:
+            import edge_tts  # noqa: F401
+            tts = True
+        except Exception:
+            pass
+        try:
+            import faster_whisper  # noqa: F401
+            stt = True
+        except Exception:
+            pass
+        return tts, stt
+
+    async def health(self, quick: bool = False) -> Dict[str, Any]:
+        """`quick`: at boot, without waiting for the speech packages to load (see _packages)."""
         voice_settings = await self.settings_store.get("voice", {})
         if not voice_settings.get("enabled", True):
             return {"status": "degraded", "detail": "voice disabled in settings", "checked_at": now_iso()}
 
-        has_tts, has_stt = await self._packages()
+        has_tts, has_stt = await self._packages(quick)
 
         engine = voice_settings.get("tts_engine", "edge")
         if engine == "browser":
