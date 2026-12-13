@@ -47,6 +47,9 @@ in [docs/releases/v2.0.0.md](docs/releases/v2.0.0.md).
 
 ## Download
 
+New to JARVIS? **[docs/SETUP.md](docs/SETUP.md)** walks you through getting it
+running, step by step.
+
 The easiest way: get **JARVIS-…-windows.zip** from the
 [latest release](https://github.com/Miekgames/jarvis/releases/latest), unzip
 it, and double-click **start.bat** (JARVIS.bat does the same).
