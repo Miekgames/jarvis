@@ -229,6 +229,7 @@ async def test_connecting_checks_a_real_sign_in_and_strips_app_password_spaces(t
     assert described["can_send"] is True and smtp.logins == ["owner@gmail.com"]
 
 
+@pytest.mark.windows                    # kept with Windows' own encryption (DPAPI)
 async def test_the_password_is_sealed_on_disk_and_never_described(tmp_path):
     account, *_ = await _connected(tmp_path)
     stored = (tmp_path / "email.json").read_text(encoding="utf-8")

@@ -11,7 +11,7 @@ cryptography>=41.0          # phone push notifications (Web Push encryption and 
 python-dotenv>=1.0.0
 
 # -- AI -----------------------------------------------------------------------
-anthropic>=0.40.0
+anthropic>=0.40.0,<3         # a new major version can change the client (2.x refused a plain httpx client)
 
 # -- system monitoring & control ----------------------------------------------
 psutil>=5.9.0
@@ -52,7 +52,7 @@ sounddevice>=0.4.6         # microphone capture
 # Document intelligence
 pypdf>=4.0.0               # read PDFs
 openpyxl>=3.1.0            # read spreadsheets
-Pillow>=10.0               # images: wallpaper packs, thumbnails
+Pillow>=10.0,<14           # images: wallpaper packs, thumbnails (13 dropped fromarray's mode=)
 discord.py>=2.3            # chat with JARVIS through your own Discord bot
 PyNaCl>=1.5,<1.6           # Discord voice calls
 davey>=0.1.7,<0.2          # Discord's voice encryption; 0.2.0 never gets ready with discord.py 2.7, so calls are silent

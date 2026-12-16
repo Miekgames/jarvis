@@ -258,6 +258,7 @@ async def test_the_morning_has_last_nights_result_and_todays_game(settings_store
 # ===========================================================================
 # keys
 # ===========================================================================
+@pytest.mark.windows                    # kept with Windows' own encryption (DPAPI)
 async def test_a_key_is_checked_then_sealed_and_never_given_back(settings_store, tmp_path):
     http = Http(bdl=lambda a, p: Reply(status=401))
     service = make(settings_store, tmp_path, http)

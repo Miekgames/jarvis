@@ -66,6 +66,7 @@ class PcSpeaker:
         self._chime: Optional[bytes] = None
         self.playing = False
         self.chime_until = 0.0              # when the chime is over: the recording starts after it
+        self.last_spoken = ""               # what the last reply said out loud (the follow-up reads it)
         self._unsubscribe = bus.subscribe(Events.SPEAKING_STOP, self._on_stop)
 
     # -- whether it's on ------------------------------------------------------------------
@@ -124,6 +125,9 @@ class PcSpeaker:
         # Read like speech (no "**", links or check boxes), and a long answer
         # is cut to its first sentences -- the whole of it is on the screen.
         spoken = speakable(for_the_ear(text)).replace("The rest is in our messages.", "The rest is on the screen.")
+        # What was actually said out loud (a long reply is cut short): a question at the end of the written
+        # reply that wasn't spoken isn't one to listen for an answer to.
+        self.last_spoken = spoken
         if not spoken:
             return False
         settings = self._voice()

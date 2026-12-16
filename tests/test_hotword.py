@@ -143,7 +143,26 @@ def test_availability_names_what_is_missing():
     assert isinstance(ready["available"], bool)
     if not ready["available"]:
         assert ready["missing"], "an unavailable detector must say which package is missing"
-        assert "pip install" in ready["detail"]
+        assert "pip install" in ready["detail"] or "PortAudio" in ready["detail"]
+
+
+def test_without_the_sound_library_it_says_so_instead_of_crashing(monkeypatch):
+    """2.1: on Linux without PortAudio, `import sounddevice` raises OSError, not ImportError. The status
+    the interface asks for every two seconds crashed on it instead of saying what's missing."""
+    import builtins
+
+    real_import = builtins.__import__
+
+    def no_portaudio(name, *args, **kwargs):
+        if name == "sounddevice":
+            raise OSError("PortAudio library not found")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", no_portaudio)
+    ready = _service().availability()
+    assert ready["available"] is False and "sounddevice" in ready["missing"]
+    assert "PortAudio" in ready["detail"] and "libportaudio2" in ready["detail"]
+    assert _service().status()["running"] is False, "the status still comes back"
 
 
 @pytest.mark.asyncio

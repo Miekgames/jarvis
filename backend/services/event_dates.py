@@ -253,6 +253,12 @@ def date_in_words(message: str, today: date, day_first: bool = False) -> Optiona
         if "next " + m.group(1) in lower and ahead < 7 and today.weekday() + ahead < 7:
             ahead += 7              # "next Friday" said on a Monday: not this one
         return today + timedelta(days=ahead)
+    # "on christmas", "by new year's eve", "until thanksgiving": a holiday by name. Only after a word like
+    # "on", so "christmas party on friday" is still Friday.
+    m = re.search(r"\b(?:on|for|by|until|till|before|after|this|next|at)\s+(?:the\s+)?(" + _HOLIDAYS + r")(?![\w'])",
+                  lower.replace("’", "'"))
+    if m:
+        return fixed_day(m.group(1), today)
     return None
 
 
@@ -266,11 +272,171 @@ def time_in_words(message: str) -> str:
             hour = hour % 12 + (12 if m.group(3).startswith("p") else 0)
             return f"{hour:02d}:{minute:02d}"
     m = re.search(r"\b([01]?\d|2[0-3]):([0-5]\d)\b", lower)
-    if m:
+    if m and (int(m.group(1)) == 0 or int(m.group(1)) >= 13):
+        # Only a 24-hour time says which half of the day: "2:30" is either, and the
+        # reader below (read_clock) works that out from the rest of the sentence.
         return f"{int(m.group(1)):02d}:{m.group(2)}"
     if re.search(r"\bat noon\b|\bat midday\b", lower):
         return "12:00"
     return ""
+
+
+# ---------------------------------------------------------------------------
+# the time of day: one reader for reminders and the calendar
+# ---------------------------------------------------------------------------
+# Three readers used to guess "at 2:30" three ways (2.1): "remind me at 2:30" went off at 2:30 in the
+# morning, "every night at 10" at 10 in the morning, "at 6 tomorrow morning" at 6 in the evening. One
+# reader takes the whole sentence -- so it sees "morning", "night" and "tonight" -- and every guess about
+# am or pm is made the same way, and said back.
+_HOUR_NAMES = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8,
+               "nine": 9, "ten": 10, "eleven": 11, "twelve": 12}
+_HOUR_WORD = r"(\d{1,2}|" + "|".join(_HOUR_NAMES) + r")"
+_SHARE = {"half": 30, "quarter": 15, "a quarter": 15, "five": 5, "ten": 10, "twenty": 20, "twenty five": 25,
+          "twenty-five": 25}
+_PM_PART = re.compile(r"\b(?:afternoon|evening|tonight|night|nite)\b")
+_AM_PART = re.compile(r"\bmorning\b")
+_NOT_A_TIME = (r"(?!\s*(?:st|nd|rd|th|%|/|-?\s*(?:seconds?|secs?|minutes?|mins?|hours?|hrs?|days?|weeks?|months?|"
+               r"years?|people|percent|times|of\b|point\b)))")
+
+
+@dataclass
+class Clock:
+    """A time of day as said. `sure`: the words settle am or pm (an am/pm, a 24-hour time, "noon",
+    "morning", "tonight"); otherwise `hour` is as said (1 to 12) and a guess is needed."""
+    hour: int
+    minute: int
+    sure: bool
+
+    @property
+    def text(self) -> str:
+        return f"{self.hour:02d}:{self.minute:02d}"
+
+
+def _hour_value(word: str) -> int:
+    return int(word) if word.isdigit() else _HOUR_NAMES[word]
+
+
+def read_clock(sentence: str) -> Optional[Clock]:
+    """The time of day in a sentence, or None: "at 3pm", "at 2:30", "at 15:45", "at half past 7", "at quarter
+    to 5", "at 7 o'clock", "at seven", "noon", with "in the morning", "tonight" or "at night" anywhere in it."""
+    lower = " ".join((sentence or "").lower().replace("’", "'").split())
+    m = re.search(r"\b(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)(?![a-z])", lower)
+    if m and 1 <= int(m.group(1)) <= 12 and int(m.group(2) or 0) < 60:
+        return Clock(int(m.group(1)) % 12 + (12 if m.group(3).startswith("p") else 0), int(m.group(2) or 0), True)
+    found: Optional[Clock] = None
+    # "half past 7", "quarter to 5", "ten to six", "at 20 past 3" (a bare number only after "at"), never a
+    # range: "from 10 to 2" is ten until two.
+    m = re.search(r"(?<!from )(?<!between )\b(half|(?:a\s+)?quarter|twenty[\s-]five|twenty|ten|five|(?<=at )(?:5|10|15|20|25))"
+                  r"\s+(past|after|to|till|before)\s+" + _HOUR_WORD + r"\b", lower)
+    if m:
+        share = _SHARE.get(m.group(1).replace("-", " ")) if not m.group(1).isdigit() else int(m.group(1))
+        hour = _hour_value(m.group(3))
+        if share is not None and 0 < share < 60 and 0 <= hour <= 23:
+            if m.group(2) in ("past", "after"):
+                found = Clock(hour, share, hour == 0 or hour >= 13)
+            else:
+                hour = (hour - 1) % 24 if hour != 1 else 12
+                found = Clock(hour, 60 - share, hour >= 13)
+    if found is None:
+        m = re.search(r"\b" + _HOUR_WORD + r"\s+o'?clock\b", lower)
+        if m and 1 <= _hour_value(m.group(1)) <= 12:
+            found = Clock(_hour_value(m.group(1)), 0, False)
+    if found is None:
+        m = re.search(r"\b([01]?\d|2[0-3]):([0-5]\d)\b", lower)
+        if m:
+            hour = int(m.group(1))
+            found = Clock(hour, int(m.group(2)), hour == 0 or hour >= 13)
+    if found is None:
+        m = re.search(r"(?:\b(?:at|by|from|around|about)|@)\s*(\d{1,2})(?:\.([0-5]\d))?\b(?![:.]?\d)" + _NOT_A_TIME, lower)
+        if m and int(m.group(1)) <= 23:
+            hour = int(m.group(1))
+            found = Clock(hour, int(m.group(2) or 0), hour == 0 or hour >= 13)
+    if found is None:
+        m = re.search(r"\b(?:at|by|around|about)\s+(" + "|".join(_HOUR_NAMES) + r")\b(?=\s*(?:$|[,.!?]|o'?clock|in\s+the|"
+                      r"tonight|tomorrow|today|this|on|every|at\s+night|and|to\s+\w))", lower)
+        if m:
+            found = Clock(_HOUR_NAMES[m.group(1)], 0, False)
+    if found is None:
+        if re.search(r"\b(?:noon|midday|lunchtime)\b", lower):
+            return Clock(12, 0, True)
+        if re.search(r"\bmidnight\b", lower):
+            return Clock(0, 0, True)
+        return None
+    if not found.sure:
+        evening, morning = bool(_PM_PART.search(lower)), bool(_AM_PART.search(lower))
+        if evening and not morning:
+            hour = found.hour % 12 + 12 if found.hour != 12 else (0 if re.search(r"\b(?:to)?night\b", lower) else 12)
+            return Clock(hour, found.minute, True)
+        if morning and not evening:
+            return Clock(found.hour % 12, found.minute, True)
+    return found
+
+
+def likely_hour(hour: int, evening: bool = False) -> Tuple[int, bool]:
+    """A guess at a 1-to-12 hour given with no am or pm: (the hour, 0 to 23; whether it's a coin flip).
+    12 is noon; 1 to 6 is the afternoon (few things are set for 3am); 7 to 11 is the morning, unless the
+    thing is an evening one (dinner, a game) -- a coin flip either way, so it's checked with the owner."""
+    if hour == 0 or hour >= 13:
+        return hour % 24, False
+    if hour == 12:
+        return 12, False
+    if 1 <= hour <= 6:
+        return hour + 12, False
+    return (hour + 12, True) if evening else (hour, True)
+
+
+def say_clock(hour: int, minute: int) -> str:
+    """15:30 -> "3:30 in the afternoon", 07:00 -> "7 in the morning", 20:00 -> "8 in the evening"."""
+    twelve = hour % 12 or 12
+    shown = f"{twelve}:{minute:02d}" if minute else f"{twelve}"
+    if hour == 0 and not minute:
+        return "midnight"
+    if hour == 12 and not minute:
+        return "noon"
+    part = "in the morning" if hour < 12 else "in the afternoon" if hour < 17 else "in the evening" if hour < 21 \
+        else "at night"
+    return f"{shown} {part}"
+
+
+def check_clock(hour: int, minute: int) -> str:
+    """What JARVIS says when it guessed am or pm: "2:30 in the afternoon, right? Say “2:30am” if you meant the
+    morning." """
+    twelve = hour % 12 or 12
+    shown = f"{twelve}:{minute:02d}" if minute else f"{twelve}"
+    other = "am" if hour >= 12 else "pm"
+    meant = "the morning" if other == "am" else "the evening"
+    return f"{say_clock(hour, minute)}, right? Say “{shown}{other}” if you meant {meant}."
+
+
+def clock_text(sentence: str, prefer: str = "") -> str:
+    """The time in a sentence as HH:MM, guessing am or pm when it isn't said ("pm"/"am" to lean one way), or ''."""
+    found = read_clock(sentence)
+    if found is None:
+        return ""
+    if found.sure:
+        return found.text
+    if prefer in ("am", "pm") and 1 <= found.hour <= 11:
+        return f"{found.hour + (12 if prefer == 'pm' else 0):02d}:{found.minute:02d}"
+    hour, _ = likely_hour(found.hour)
+    return f"{hour:02d}:{found.minute:02d}"
+
+
+def ordinal_day(text: str, today: date) -> Optional[date]:
+    """"the 14th" / "on the 3rd": the next time that day of the month comes round (today counts)."""
+    m = re.search(r"\b(?:on\s+)?the\s+(\d{1,2})(?:st|nd|rd|th)\b(?!\s+(?:of\s+)?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec))",
+                  text or "", re.I)
+    if not m:
+        return None
+    day = int(m.group(1))
+    year, month = today.year, today.month
+    for _ in range(13):
+        found = _safe(year, month, day)
+        if found and found >= today:
+            return found
+        month += 1
+        if month > 12:
+            year, month = year + 1, 1
+    return None
 
 
 def _thanksgiving(year: int) -> date:
@@ -306,6 +472,11 @@ def next_yearly(month: int, day: int, today: date) -> Optional[date]:
         if found and found >= today:
             return found
     return None
+
+
+_HOLIDAYS = "|".join(re.escape(name) for name in sorted(
+    list(_FIXED_DAYS) + ["thanksgiving", "thanksgiving day", "black friday", "easter", "easter sunday", "good friday"],
+    key=len, reverse=True))
 
 
 def fixed_day(event: str, today: date) -> Optional[date]:

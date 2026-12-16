@@ -344,12 +344,16 @@ def test_long_lines_are_folded():
 
 
 # -- linked calendars -----------------------------------------------------------------------------------------
+@pytest.mark.windows                    # kept with Windows' own encryption (DPAPI)
 async def test_linking_a_calendar_keeps_the_address_sealed(cal, settings_store, audit):
     fetched: List[str] = []
 
     async def fake_fetch(url):
         fetched.append(url)
-        return GOOGLE
+        # The feed's December, moved to one still to come (and within the 400 days `find` looks ahead), so
+        # "Football (late)" on the 15th hasn't happened yet whenever this runs.
+        today = date.today()
+        return GOOGLE.replace("2026", str(today.year if today < date(today.year, 12, 1) else today.year + 1))
 
     feeds = CalendarFeeds(cal, settings_store, audit, fetcher=fake_fetch)
     address = "webcal://calendar.google.com/calendar/ical/x%40group/private-SECRET123/basic.ics"

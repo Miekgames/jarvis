@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError } from '../../lib/api';
 import { useStore } from '../../state/store';
 import {
-  BlockedSitesSection, CheckupSection, DownloadChecksSection, KeptSection, PermissionReportSection,
+  BlockedSitesSection, CheckupSection, DownloadChecksSection, KeptSection, PermissionReportSection, RecoverySection,
 } from './SecurityExtras';
 
 /**
@@ -175,6 +175,8 @@ export function SecurityCenter() {
           </>
         )}
       </div>
+
+      <RecoverySection />
 
       <CheckupSection onOpenKept={() => document.getElementById('jarvis-kept')
         ?.scrollIntoView({ behavior: 'smooth', block: 'start' })} />

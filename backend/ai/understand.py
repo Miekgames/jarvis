@@ -51,7 +51,25 @@ UNDOING_TOOLS = frozenset({
     "power_control", "sleep_mode", "stop_loop", "pause_loop", "stop_task", "stop_research_watch", "stop_away_work",
     "stop_building", "stop_agent", "close_app", "memory_cleanup", "rollback_code_change", "discard_edit",
     "discard_mail_reply", "life_goal_status", "reset_checklist", "undo_edit", "undo_setting",
+    "delete_page", "delete_3d_model", "forget_about_me", "forget_place", "forget_lesson", "leaving_remove",
+    "remove_bookmark", "unblock_site",
 })
+# These lose something kept (a page, a model, what JARVIS knows) or lift a block, so a passing "don't" or "done"
+# isn't enough: "I'm done with my lego page for now" isn't "delete it", "I don't go to that gym anymore" isn't
+# "forget it", "reddit is fine to look at now" isn't "unblock it".
+_DELETING = r"delete|remove|get\s+rid\s+of|erase|trash|bin|wipe|scrap"
+_UNDO_WORDS_FOR = {
+    "delete_page": re.compile(rf"\b(?:{_DELETING})\b", re.I),
+    "delete_3d_model": re.compile(rf"\b(?:{_DELETING})\b", re.I),
+    "remove_bookmark": re.compile(rf"\b(?:{_DELETING}|un-?bookmark)\b", re.I),
+    "forget_about_me": re.compile(rf"\b(?:forget|{_DELETING}|clear)\b", re.I),
+    "forget_place": re.compile(rf"\b(?:forget|{_DELETING})\b", re.I),
+    "forget_lesson": re.compile(rf"\b(?:forget|{_DELETING}|drop|unlearn)\b", re.I),
+    "leaving_remove": re.compile(rf"\b(?:{_DELETING}|take\s+\S+(?:\s+\S+)?\s+off|drop|stop\s+(?:checking|reminding)|"
+                                 rf"no\s+longer\s+(?:check|remind))\b", re.I),
+    "unblock_site": re.compile(r"\b(?:un-?block|allow|stop\s+blocking|lift\s+the\s+block|remove\s+the\s+block|"
+                               r"let\s+me\s+(?:on|use|visit|go\s+(?:on|to)|open|see))\b", re.I),
+}
 _UNDOING_WORDS = re.compile(
     r"\b(?:delete|remove|get\s+rid|cancel|stop|quit|forget|clear|erase|drop|trash|unpair|shut|turn\s+(?:it\s+)?off|"
     r"switch\s+off|close|kill|end|hang\s+up|reset|uncheck|untick|undo|discard|pause|enough|no\s+more|don'?t)\b", re.I)
@@ -161,6 +179,10 @@ _ASKS_FOR = {
                        r"|fail(?:ed|ures?)\s+(?:lately|this\s+week|recently)|mess(?:ed)?\s+up|screw(?:ed)?\s+up"
                        r"|what\s+did\s+you\s+get\s+wrong|self[- ]review)\b",
     "spotify_play": r"\b(?:play|put\s+on|start)\b",
+    "spotify_play_music": r"\b(?:play|put\s+on)\b",
+    "spotify_volume": r"\b(?:volume|louder|quieter|softer|turn\s+(?:it|the\s+music|spotify)\s+(?:up|down)|turn\s+(?:up|down))\b",
+    "spotify_shuffle": r"\bshuffl",
+    "spotify_queue": r"\b(?:queue|cue|next|up\s+next)\b",
     "connect_spotify": r"\bspotify\b",
     "auto_reset_checklist": r"\b(?:reset|untick|uncheck|clear)\w*\b",
     "log_set": r"\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty)\b",
@@ -171,6 +193,11 @@ _ASKS_FOR = {
     "knowledge_about": r"\b(?:know\s+about|knowledge|connected|connection|linked|related\s+to|who\s+is\s+\w+\s+to\s+me)\b",
     "how_long_until": r"\b(?:until|till|til|days?\s+(?:to|left|before)|countdown|how\s+(?:long|many\s+\w+)\s+(?:until|till|before|to))\b",
 }
+# The 3D printer's commands only for words about 3D printing: "check for any purchase failures
+# from apple" was answered by the 3D print check.
+_ABOUT_3D = r"\b(?:3d|3-d|three[\s-]?d|print\w*|printer\w*|filament\w*|stl|3mf|model\w*|bed|pla|petg|nozzle|slicer)\b"
+_ASKS_FOR.update({tool: _ABOUT_3D for tool in (
+    "make_3d_model", "set_printer", "check_3d_print", "split_3d_model", "make_3d_gift", "log_3d_print", "list_3d_prints", "set_filaments", "filament_low", "filament_colours", "only_my_colours", "set_printer_gap", "make_3d_word", "my_3d_models", "change_3d_model", "resize_3d_model", "copy_3d_model", "rename_3d_model", "undo_3d_model", "save_3d_model", "delete_3d_model")})
 _ASKS_FOR = {tool: re.compile(pattern, re.I) for tool, pattern in _ASKS_FOR.items()}
 
 
@@ -245,7 +272,9 @@ def _reply_json(text: str) -> Optional[dict]:
 
 def allowed(tool: str, said: str) -> bool:
     """A command that stops, removes or undoes something only on the owner's own say-so."""
-    return tool not in UNDOING_TOOLS or bool(_UNDOING_WORDS.search(said or ""))
+    if tool not in UNDOING_TOOLS:
+        return True
+    return bool(_UNDO_WORDS_FOR.get(tool, _UNDOING_WORDS).search(said or ""))
 
 
 def _which(data: dict, menu: List[Tuple[str, str]], registry: Any) -> str:

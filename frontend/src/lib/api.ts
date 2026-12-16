@@ -98,6 +98,10 @@ export interface Telemetry {
   avg_power_w?: number | null;
   tokens_per_joule?: number | null;
   cloud_cost_usd?: number | null;
+  /** What this reply really cost (2.1): 0 on this PC or a free model, null when it couldn't be priced. */
+  cost_usd?: number | null;
+  /** Said once in a conversation when this month's AI spending limit kept the cloud from answering. */
+  held?: string;
 }
 
 export async function streamChat(

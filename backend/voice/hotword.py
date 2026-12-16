@@ -333,8 +333,10 @@ class SpeechBoundary:
     is said out loud rather than papered over.
     """
 
-    def __init__(self, aggressiveness: int = 2, preroll=None):
+    def __init__(self, aggressiveness: int = 2, preroll=None, lead_in: float = 0.0):
         self.vad = None
+        # How long to wait for speech to start: longer for the answer to a question JARVIS asked (2.1).
+        self.lead_in = float(lead_in or COMMAND_LEAD_IN_S)
         try:
             import webrtcvad
 
@@ -416,7 +418,7 @@ class SpeechBoundary:
                 return "done" if self.speech_s >= COMMAND_MIN_SPEECH_S else "nothing"
             return "speaking"
 
-        if self.elapsed_s >= COMMAND_LEAD_IN_S:
+        if self.elapsed_s >= self.lead_in:
             return "nothing"
         return "waiting"
 
@@ -449,7 +451,7 @@ def probe_devices(duration: float = 0.6, limit: int = 40) -> List[Dict[str, Any]
     try:
         import numpy as np
         import sounddevice as sd
-    except ImportError as exc:
+    except (ImportError, OSError) as exc:               # OSError: no PortAudio on this system
         raise HotwordUnavailable(
             "Microphone capture needs the 'sounddevice' and 'numpy' packages "
             "(pip install sounddevice numpy)."
@@ -613,6 +615,11 @@ class HotwordService:
         # Set by `listen_now()`; cleared by the capture loop when it acts.
         self._capture_requested = False
         self._last_command: Optional[str] = None
+        # Listening for the answer to a question JARVIS just asked (2.1, voice/follow_up.py): the request,
+        # how many in a row, and when a spoken command was last heard (a page's reply to it counts too).
+        self._follow_up_requested = False
+        self._follow_ups = 0
+        self._last_command_at = 0.0
 
         # Set by the container to an async callable that runs a spoken
         # command. Left unset the service still detects and transcribes; it
@@ -753,7 +760,7 @@ class HotwordService:
         if self._availability is not None:
             return self._availability
 
-        missing = []
+        missing, no_library = [], []
         for module, package in (("openwakeword", "openwakeword"),
                                 ("sounddevice", "sounddevice"),
                                 ("numpy", "numpy")):
@@ -761,12 +768,22 @@ class HotwordService:
                 __import__(module)
             except ImportError:
                 missing.append(package)
-        if missing:
+            except OSError:
+                # Installed, but the sound library it uses isn't on this system: Windows and
+                # macOS get PortAudio with the package, Linux needs it installed (2.1).
+                no_library.append(package)
+        if missing or no_library:
+            said = []
+            if missing:
+                said.append("Local wake-word detection needs: {}. Install with "
+                            "'pip install {}'.".format(", ".join(missing), " ".join(missing)))
+            if no_library:
+                said.append("{} is installed, but the PortAudio sound library it uses isn't on this "
+                            "system (on Linux, install libportaudio2).".format(", ".join(no_library)))
             self._availability = {
                 "available": False,
-                "missing": missing,
-                "detail": "Local wake-word detection needs: {}. Install with "
-                          "'pip install {}'.".format(", ".join(missing), " ".join(missing)),
+                "missing": missing + no_library,
+                "detail": " ".join(said),
             }
         else:
             self._availability = {"available": True, "missing": [],
@@ -869,8 +886,54 @@ class HotwordService:
         await self._log("wake word listening stopped", {})
         return self.status()
 
-    async def listen_now(self) -> Dict[str, Any]:
+    def can_follow_up(self) -> str:
+        """Why it can't listen for an answer by itself now, or '' if it can. Never while the owner has paused
+        it, a call or a game has, it's already recording, or it has followed up three times in a row."""
+        from .follow_up import MAX_IN_A_ROW
+
+        if not self._capture_commands:
+            return "local command capture is off"
+        if not (self._thread is not None and self._thread.is_alive()):
+            return "the wake word isn't running"
+        if self.held():
+            return "paused by the owner"
+        if self._auto_reason:
+            return f"waiting by itself ({self._auto_reason})"
+        if self._capturing or self._capture_requested:
+            return "already recording"
+        if self._follow_ups >= MAX_IN_A_ROW:
+            return f"already listened for {MAX_IN_A_ROW} answers in a row"
+        return ""
+
+    def reset_follow_ups(self) -> None:
+        """A reply that asked nothing, or the owner starting afresh: the count of answers in a row starts over."""
+        self._follow_ups = 0
+
+    def heard_lately(self) -> bool:
+        """A spoken command was heard a moment ago, so what's said now is the answer to it."""
+        from .follow_up import HEARD_LATELY_S
+
+        return bool(self._last_command_at) and time.time() - self._last_command_at < HEARD_LATELY_S
+
+    async def follow_up(self, spoken: str, voice_settings: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        """After JARVIS has said `spoken` out loud: if it ended with a question, listen for the answer."""
+        from .follow_up import SETTLE_S, ends_with_question, follow_up_on
+
+        if not ends_with_question(spoken):
+            self.reset_follow_ups()
+            return {"ok": False, "reason": "it didn't ask anything"}
+        settings = voice_settings if voice_settings is not None else (
+            (self.settings_store.get_cached("voice", {}) or {}) if self.settings_store is not None else {})
+        if not follow_up_on(settings):
+            return {"ok": False, "reason": "listening for answers is switched off"}
+        await asyncio.sleep(SETTLE_S)
+        return await self.listen_now(follow_up=True)
+
+    async def listen_now(self, follow_up: bool = False) -> Dict[str, Any]:
         """Record a command now, as if the wake word had just fired.
+
+        `follow_up`: JARVIS has just asked a question and this is listening for the answer. Unlike the
+        button it doesn't override a pause, and it plays the listening chime so the owner knows to answer.
 
         This is what the microphone button should do. Recording in the page
         instead means recording through whatever input the browser prefers,
@@ -890,7 +953,20 @@ class HotwordService:
         if self._capturing:
             return {"ok": False, "reason": "Already recording."}
 
+        if follow_up:
+            why_not = self.can_follow_up()
+            if why_not:
+                logger.info("hotword: not listening for an answer: %s", why_not)
+                return {"ok": False, "reason": why_not}
+            self._follow_ups += 1
+            self._follow_up_requested = True
+            self._capture_requested = True
+            logger.info("hotword: listening for the answer (%d in a row)", self._follow_ups)
+            return {"ok": True, "detail": "Listening for the answer.", "follow_up": True,
+                    "device": self._device["name"] if self._device else ""}
+
         # Clear any suspension: the user has explicitly asked to be heard.
+        self.reset_follow_ups()
         self.resume()
         self._capture_requested = True
         return {"ok": True, "detail": "Listening.", "device":
@@ -961,7 +1037,7 @@ class HotwordService:
             import numpy as np
             import sounddevice as sd
             from openwakeword.model import Model
-        except ImportError as exc:                           # pragma: no cover
+        except (ImportError, OSError) as exc:                # pragma: no cover
             self._fail("Wake-word packages are missing: {}".format(exc))
             return
 
@@ -1074,6 +1150,15 @@ class HotwordService:
                     # considers the default -- the silent one here. Handling
                     # it on the stream that is already open and known to work
                     # makes the button behave like the wake word.
+                    if self._capture_requested and self._follow_up_requested:
+                        # The answer to a question JARVIS asked: not over a reply, and not
+                        # if a pause began in the moment since it was asked.
+                        self._capture_requested = self._follow_up_requested = False
+                        if not (speaking or self.held() or self._auto_reason):
+                            self._listen_for_answer(stream, np)
+                            model.reset()
+                            last_fire = time.time()
+                        continue
                     if self._capture_requested:
                         self._capture_requested = False
                         if speaking:
@@ -1140,8 +1225,24 @@ class HotwordService:
         self._score = 0.0
 
     # -- capturing the command ---------------------------------------------
+    def _listen_for_answer(self, stream, np) -> None:
+        """The chime, a WAKE_WORD with follow_up for the pages, then a recording that waits longer for
+        speech to start (on the capture thread)."""
+        from .follow_up import LEAD_IN_S
+
+        payload = {"score": 0.0, "model": self._model_key, "device": self._device["name"] if self._device else "",
+                   "at": now_iso(), "interrupted": False, "follow_up": True, "pc_speaks": self._pc_speaks()}
+        self._on_loop(bus.publish, Events.WAKE_WORD, payload, source="hotword")
+        if self.on_heard is not None:
+            try:
+                self._skip_until = time.monotonic() + float(self.on_heard() or 0.0)
+            except Exception:
+                logger.debug("hotword: the listening chime failed", exc_info=True)
+        # No pre-roll: what was in the microphone a moment ago is JARVIS asking the question.
+        self._capture_command(stream, np, None, interrupted=True, lead_in=LEAD_IN_S, follow_up=True)
+
     def _capture_command(self, stream, np, preroll=None,
-                         interrupted: bool = False) -> None:
+                         interrupted: bool = False, lead_in: float = 0.0, follow_up: bool = False) -> None:
         """Record what is said after the wake word, then transcribe it.
 
         Runs on the capture thread, holding the same already-open stream, so
@@ -1154,7 +1255,8 @@ class HotwordService:
         self._detail = "Listening for your command..."
         # How loud the room was before the command -- not after talking over
         # a reply, when the pre-roll is mostly JARVIS's own voice.
-        boundary = SpeechBoundary(preroll=None if interrupted else (list(preroll) if preroll else None))
+        boundary = SpeechBoundary(preroll=None if interrupted else (list(preroll) if preroll else None),
+                                  lead_in=lead_in)
 
         # Seed with what was already heard, so the words spoken while the
         # spotter was still making up its mind are not lost -- but only when
@@ -1198,6 +1300,12 @@ class HotwordService:
                     # positive, or the word said in passing. Say so quietly
                     # rather than transcribing a second of room noise and
                     # presenting whatever Whisper hallucinates from it.
+                    if follow_up:
+                        # No answer: it stops listening quietly -- the closing tone, no "sorry", no pop-up.
+                        logger.info("hotword: no answer to the question; listening for the wake word again")
+                        self.reset_follow_ups()
+                        self._publish_command("", "", missed="nothing was said after the question")
+                        return
                     logger.info("hotword: woken, but no command followed")
                     self._publish_command("", "nothing was said after the wake word")
                     return
@@ -1269,7 +1377,7 @@ class HotwordService:
                 logger.debug("hotword: activity log failed", exc_info=True)
         self._publish_command(text, "")
 
-    def _publish_command(self, text: str, problem: str) -> None:
+    def _publish_command(self, text: str, problem: str, missed: str = "") -> None:
         """Announce the command, and run it here rather than in the browser.
 
         The browser used to run it, which meant every open tab ran it: one
@@ -1280,6 +1388,9 @@ class HotwordService:
         """
         payload = {"text": text, "problem": problem, "source": "wake_word", "pc_speaks": self._pc_speaks()}
         self._on_loop(bus.publish, Events.WAKE_COMMAND, payload, source="hotword")
+        if text:
+            self._last_command_at = time.time()
+        problem = problem or missed
         if text and self.run_command is not None:
             self._spawn_async(lambda: self._run_command(text))
         elif not text and self.on_missed is not None:
@@ -1374,6 +1485,7 @@ class HotwordService:
             return False
 
         self._detections += 1
+        self.reset_follow_ups()               # the owner said the name: a fresh start
         self._near_miss = 0.0                 # the rise to this detection wasn't a miss
         self._last_detection = now_iso()
         # The command session that follows owns the microphone next.

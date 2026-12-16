@@ -166,6 +166,22 @@ def _importable(name: str) -> bool:
     return importlib.util.find_spec(name) is not None
 
 
+def apply_waiting_update() -> None:
+    """A downloaded update JARVIS got ready before it stopped (scripts/apply_update.py) goes in now,
+    before the backend starts -- never while it's running."""
+    if not (ROOT / ".update" / "pending.json").exists():
+        return
+    try:
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location("jarvis_apply_update", str(ROOT / "scripts" / "apply_update.py"))
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        module.apply_and_install(ROOT, lambda line: say(f"  {ARROW}  {line}", C_DIM))
+    except Exception as exc:
+        say(f"  !  The waiting update couldn't be put in place: {exc}", C_YELLOW)
+
+
 # ---------------------------------------------------------------------------
 def start_backend() -> subprocess.Popen:
     say(f"  {ARROW}  Backend  http://127.0.0.1:{BACKEND_PORT}", C_DIM)
@@ -228,6 +244,7 @@ def main() -> int:
     args = parser.parse_args()
 
     banner()
+    apply_waiting_update()
     say("  Pre-flight", C_CYAN)
     if not preflight(build_mode=args.build, prebuilt=args.prebuilt):
         say("\n  Startup aborted - fix the items above and try again.\n", C_RED)

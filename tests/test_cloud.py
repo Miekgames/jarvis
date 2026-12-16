@@ -71,8 +71,9 @@ def _anthropic_with(reply, seen):
                      "body": json.loads(request.content)})
         return httpx.Response(200, json=reply)
 
-    client = anthropic.AsyncAnthropic(
-        api_key="test-key", http_client=httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+    # anthropic 0.40+ ships its own httpx client class, and newer releases refuse a plain httpx.AsyncClient.
+    made = getattr(anthropic, "DefaultAsyncHttpxClient", httpx.AsyncClient)
+    client = anthropic.AsyncAnthropic(api_key="test-key", http_client=made(transport=httpx.MockTransport(handler)))
     return ap.AnthropicProvider("test-key", "claude-opus-5-5", name="cloud", client=client)
 
 

@@ -19,17 +19,18 @@ import logging
 import re
 import time
 from datetime import timedelta
-from typing import Any, AsyncIterator, Dict, List, Optional, Tuple
+from typing import Any, AsyncIterator, Dict, List, Optional, Sequence, Tuple
 
-from .steps import (NEXT_STEP, STEP_CHECK, WISH_CONTEXT, drop_false_claims, expected_tools, not_done_note,
-                    plan_context, refers_back, split_steps, wish_options, wish_said)
+from .steps import (DRAFT_ONLY, NEXT_STEP, SENDING_TOOLS, STEP_CHECK, WISH_CONTEXT, drop_false_claims, expected_tools,
+                    holds_back, not_done_note, plan_context, refers_back, split_steps, wish_options, wish_said,
+                    with_context, without_sending)
 from .tools.registry import ToolResult
 from .understand import asked_for
 from ..core.background import BACKGROUND
 from ..core.events import Events, bus
 from ..core.util import new_id, now_iso, truncate, utcnow
 from ..db.database import dumps, loads
-from .providers.anthropic_provider import AnthropicProvider, estimate_cost
+from .providers.anthropic_provider import AnthropicProvider
 from .providers.base import Completion, Provider, ProviderError, RateLimited
 from .providers.ollama_provider import OllamaProvider
 from .honesty import from_memory_note
@@ -545,6 +546,10 @@ class Orchestrator:
             return local
         privacy = self.settings_store.get_cached("privacy", {})
         if privacy.get("privacy_mode") or not privacy.get("cloud_ai", True):
+            return local
+        # This month's AI spending limit reached (ai/spending.py): local models only until the 1st.
+        spending = getattr(self, "spending", None)
+        if spending is not None and spending.over():
             return local
         order = [name for name in ("anthropic",) if name in self.providers]
         cloud = self._cloud()
@@ -1066,6 +1071,12 @@ class Orchestrator:
         # "Tell me more": the model, at length; none of the instant routes below.
         deeper = source == MORE_SOURCE
         steps = [plain] if answer is not None or deeper else (split_steps(plain) if len(plain) <= 800 else [plain])
+        # "Draft an email to my boss ... and show me before sending": nothing that sends runs for this request --
+        # not a plain phrase, not a command worked out, and the model is offered no sending tool.
+        held = answer is None and holds_back(plain)
+        if held:
+            steps = [plain]
+            extra_context = "\n\n".join(b for b in (extra_context, DRAFT_ONLY) if b)
         later_steps: List[str] = []
         step_done: List[Tuple[str, str]] = []
         done: Optional[str] = None
@@ -1074,7 +1085,7 @@ class Orchestrator:
             for index, step in enumerate(steps):
                 if index and refers_back(step):
                     break                   # "email the results": needs what came before
-                reply = await self._step_plainly(step, conversation_id, source)
+                reply = await self._step_plainly(step, conversation_id, source, before=step_done)
                 if reply is None:
                     break
                 step_done.append((step, reply))
@@ -1084,8 +1095,8 @@ class Orchestrator:
             logger.info("request in %d steps: %d done directly, %d for the model",
                         len(steps), len(step_done), len(later_steps))
         else:
-            done = answer if answer is not None else None if deeper else await self._plain_chain(plain, conversation_id)
-            if done is None and not deeper:
+            done = answer if answer is not None else None if deeper or held else await self._plain_chain(plain, conversation_id)
+            if done is None and not deeper and not held:
                 # "I have a job interview tomorrow at 10, remind me at 8 to iron my
                 # shirt": the reminder is the "remind me at 8..." part, at 8.
                 clause = reminder_clause(plain)
@@ -1108,7 +1119,7 @@ class Orchestrator:
             # order to open Discord. One offer, and a yes does it.
             wish = True
             extra_context = "\n\n".join(b for b in (extra_context, WISH_CONTEXT, wish_options(self.registry)) if b)
-        elif done is None and not early and not deeper:
+        elif done is None and not early and not deeper and not held:
             # With a "remind me at 8 to..." in it, that part is the request.
             focus = reminder_clause(plain) or plain
             understood = await self._understood(focus, conversation_id, source)
@@ -1214,6 +1225,8 @@ class Orchestrator:
             compact_prompt = f"{compact_prompt}\n{SPOKEN_SHORT}"
         # A wish gets an offer, not an action: nothing to run until they say yes.
         tools = None if wish else self.registry.schemas()
+        if held:
+            tools = without_sending(tools)
         available_tools = {t.get("name") for t in (tools or [])
                            if isinstance(t, dict)}
         unknown_attempts = 0
@@ -1277,8 +1290,7 @@ class Orchestrator:
                 if completion is None:
                     raise ProviderError("Provider returned no completion.", retryable=False)
 
-                await self._record_usage(completion, purpose)
-                telemetry.add(completion)
+                telemetry.add(completion, await self._record_usage(completion, purpose))
 
                 # ---- plain answer: we're done ---------------------------
                 if not completion.wants_tools:
@@ -1410,6 +1422,12 @@ class Orchestrator:
                             f"Not run: what the owner said doesn't ask for {call['name']}. Answer them "
                             f"directly in plain language instead of using a tool.")
                     else:
+                        if call["name"] in ("add_to_checklist", "make_checklist") and isinstance(
+                                (call.get("input") or {}).get("items"), list):
+                            # The items as the owner typed them ("mac n cheese"), not the model's respelling.
+                            from .tools.checklist_tools import in_their_words
+
+                            call["input"] = {**call["input"], "items": in_their_words(call["input"]["items"], message)}
                         result = await self.registry.dispatch(
                             call["name"], call["input"], conversation_id=conversation_id
                         )
@@ -1505,6 +1523,9 @@ class Orchestrator:
                     logger.debug("energy reading failed", exc_info=True)
                 meter = None
             measured = telemetry.finish(energy)
+            held = self._held_note(conversation_id)
+            if held:
+                measured["held"] = held                  # shown under the reply (2.1)
             await self._record_telemetry(conversation_id, measured)
             # Afterwards, and never in the way of the answer: keep anything
             # durable the owner said about themselves, and fold whatever
@@ -1717,8 +1738,11 @@ class Orchestrator:
                 await self.activity.record(
                     f"{provider_name} unavailable -- switching to fallback provider", level="warn", source="ai"
                 )
+        held = getattr(self, "spending", None)
         raise ProviderError(
-            "No AI provider could handle the request. " + ("; ".join(failures) or str(last_error)),
+            ("This month's AI spending limit is reached, so only the local model can answer -- and it couldn't. "
+             if held is not None and held.over() else "")
+            + "No AI provider could handle the request. " + ("; ".join(failures) or str(last_error)),
             retryable=False,
         )
 
@@ -1973,16 +1997,52 @@ class Orchestrator:
         return ("Said in the owner's other conversations in the last half hour (the same person, "
                 "on another screen; use it if they refer to it):\n" + "\n".join(lines))
 
-    async def _record_usage(self, completion: Completion, purpose: str) -> None:
+    def _held_by_limit(self) -> bool:
+        """Only local models answer because of this month's AI spending limit -- not the owner's own choice
+        (local only, privacy mode, cloud AI off), and there's a cloud AI that would have answered."""
+        spending = getattr(self, "spending", None)
+        if spending is None or self.settings.local_only or not spending.over():
+            return False
+        privacy = self.settings_store.get_cached("privacy", {})
+        if privacy.get("privacy_mode") or not privacy.get("cloud_ai", True):
+            return False
+        cloud = getattr(self, "_cloud", None)
+        return "anthropic" in self.providers or bool(cloud() if callable(cloud) else "")
+
+    def _held_note(self, conversation_id: Optional[str]) -> str:
+        """The limit's words, once per conversation a month; "" otherwise."""
+        if not self._held_by_limit():
+            return ""
+        from .spending import month_key
+
+        told = self.__dict__.setdefault("_held_told", set())
+        key = (conversation_id or "", month_key(self.spending._clock()))
+        if key in told:
+            return ""
+        told.add(key)
+        return self.spending.held_words()
+
+    async def _record_usage(self, completion: Completion, purpose: str) -> float:
         tokens_in = int(completion.usage.get("input_tokens", 0))
         tokens_out = int(completion.usage.get("output_tokens", 0))
-        cost = estimate_cost(completion.model, tokens_in, tokens_out) if completion.provider == "anthropic" else 0.0
+        provider = completion.provider
+        if provider == "cloud" and hasattr(self, "cloud_config"):
+            provider = self.cloud_config().get("provider") or "cloud"      # the one chosen in setup, by name
+        # Every provider priced (ai/pricing.py), and added to this month's spending (ai/spending.py).
+        spending = getattr(self, "spending", None)
+        if spending is not None:
+            cost = await spending.record(provider, completion.model, tokens_in, tokens_out)
+        else:
+            from . import pricing
+
+            cost = pricing.cost(provider, completion.model, tokens_in, tokens_out)[0]
         await self.db.execute(
             "INSERT INTO usage (ts, provider, model, tokens_in, tokens_out, cost, purpose, latency_ms, ok)"
             " VALUES (?,?,?,?,?,?,?,?,?)",
-            (now_iso(), completion.provider, completion.model, tokens_in, tokens_out, cost, purpose,
+            (now_iso(), provider, completion.model, tokens_in, tokens_out, cost, purpose,
              completion.latency_ms, 1),
         )
+        return cost
 
     async def _plain_setting(self, message: str, conversation_id: Optional[str] = None) -> Optional[str]:
         """"Turn on the wake word", "switch to the Ember theme": done, and said.
@@ -2170,10 +2230,13 @@ class Orchestrator:
             messages += [{"role": "assistant", "content": blocks},
                          {"role": "user", "content": results}]
 
-    async def _step_plainly(self, step: str, conversation_id: Optional[str], source: str) -> Optional[str]:
+    async def _step_plainly(self, step: str, conversation_id: Optional[str], source: str,
+                            before: Sequence[Tuple[str, str]] = ()) -> Optional[str]:
         """One step of a longer request, done the way a request of its own would be
         without the model: a plain phrase, or a command understood and run. None:
-        the model has to do it."""
+        the model has to do it. `before`: the steps already done, so "write hello world"
+        after "open notepad" is written in Notepad."""
+        step = with_context(step, before)
         done = await self._plain_chain(step, conversation_id)
         if done is None:
             clause = reminder_clause(step)
@@ -2182,6 +2245,8 @@ class Orchestrator:
         if done is None:
             focus = reminder_clause(step) or step
             understood = await self._understood(focus, conversation_id, source)
+            if understood is not None and understood[1] in SENDING_TOOLS and holds_back(step):
+                understood = None
             if understood is not None:
                 reworded, meant = understood
                 if reworded and straighten(reworded).lower() != focus.lower():
@@ -2416,8 +2481,9 @@ class Orchestrator:
                 active = await workouts.current() is not None
             except Exception:
                 active = False
-        music = active and spotify is not None and await spotify.connected()
-        found = workout_said(message, active=active, music=music)
+        connected = spotify is not None and await spotify.connected()
+        music = active and connected
+        found = workout_said(message, active=active, music=music, spotify=connected)
         if found is None or self.registry.get(found[0]) is None:
             return None
         tool, arguments = found
@@ -2773,6 +2839,13 @@ class Orchestrator:
             " FROM usage WHERE ts > ? GROUP BY provider, model",
             (since(hours * 3600),),
         )
+        from . import pricing
+
+        prices = (self.settings_store.get_cached("spending", {}) or {}).get("prices") or {}
+        for row in rows:          # priced now, so other providers' rows aren't $0 and a price set later counts
+            row["cost"], row["basis"] = pricing.cost(row.get("provider") or "", row.get("model") or "",
+                                                     int(row.get("tokens_in") or 0), int(row.get("tokens_out") or 0),
+                                                     prices)
         total_cost = sum(float(r["cost"] or 0) for r in rows)
         return {
             "window_hours": hours,

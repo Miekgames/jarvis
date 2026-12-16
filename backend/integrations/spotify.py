@@ -14,13 +14,22 @@ sealed with Windows' own encryption before it's stored.
 Spotify only lets apps start or skip music for Premium accounts, and only on a
 device where Spotify is open (the phone's app counts). Both are said plainly
 when they're the problem.
+
+Spotify's rules for apps like this one changed in 2026 (its "February 2026" Web
+API changes, for apps in Development Mode): a playlist's song count is now under
+`items` instead of `tracks` (and only for playlists the owner made or shares),
+search gives at most 10 results, an app works only for its owner and up to five
+people they add to the app's user list, and each app has a usage allowance. Each
+of those is said plainly when it's what stopped something (`problem()`).
 """
 from __future__ import annotations
 
 import base64
 import difflib
+import asyncio
 import hashlib
 import logging
+import re
 import secrets
 import time
 from typing import Any, Dict, List, Optional
@@ -33,8 +42,71 @@ TOKEN_URL = "https://accounts.spotify.com/api/token"
 API = "https://api.spotify.com/v1"
 SCOPES = "user-read-playback-state user-modify-playback-state playlist-read-private playlist-read-collaborative"
 DASHBOARD = "https://developer.spotify.com/dashboard"
+SEARCH_LIMIT = 5          # Development Mode: at most 10 results a type (Feb 2026)
 # How long a sign-in link stays good.
 PENDING_S = 30 * 60
+# Spotify's busy signal (429): waited out and tried again when it's short, at most this many times.
+RETRY_429 = 3
+RETRY_WAIT_MAX_S = 5.0
+NOT_ON_LIST = ("Spotify won't let JARVIS in for this account: it isn't on your Spotify app's user list. "
+               "Apps like JARVIS's work only for the person who made the app and up to 5 people they add. "
+               f"Open {DASHBOARD}, choose the app, then User Management, and add the name and email of "
+               "the Spotify account you sign in with. Then ask again.")
+
+
+def song_count(playlist: Dict[str, Any]) -> Optional[int]:
+    """How many songs a playlist has. Spotify's 2026 rules moved it from `tracks` to `items`, and give it
+    only for playlists the owner made or shares -- None when it isn't given."""
+    for key in ("items", "tracks"):
+        block = playlist.get(key)
+        if isinstance(block, dict) and isinstance(block.get("total"), int):
+            return block["total"]
+    return None
+
+
+def _wait_words(seconds: float) -> str:
+    seconds = max(1, int(round(seconds)))
+    if seconds < 90:
+        return f"{seconds} seconds"
+    minutes = round(seconds / 60)
+    if minutes < 90:
+        return f"{minutes} minutes"
+    return f"{round(minutes / 60)} hours"
+
+
+def problem(response) -> str:
+    """What stopped a Spotify request, in words; "" when it worked."""
+    status = response.status_code
+    if status in (200, 201, 202, 204):
+        return ""
+    text, reason, message = "", "", ""
+    try:
+        text = response.text or ""
+    except Exception:
+        pass
+    try:
+        error = (response.json() or {}).get("error") or {}
+        if isinstance(error, dict):
+            reason, message = str(error.get("reason") or ""), str(error.get("message") or "")
+        else:
+            message = str(error)
+    except Exception:
+        pass
+    said = f"{text} {message}".lower()
+    if status == 403 and re.search(r"not\s+(?:be\s+)?registered|developer\.spotify\.com/dashboard|developer\s+dashboard"
+                                   r"|user\s+management", said):
+        return NOT_ON_LIST
+    if status == 429:
+        wait = _wait_words(float(response.headers.get("Retry-After") or 30))
+        if reason == "QUOTA_EXCEEDED" or "quota" in said:
+            return (f"Your Spotify app has used up its Spotify allowance for now, so Spotify isn't taking requests "
+                    f"from it. Try again in about {wait}.")
+        return f"Spotify asked JARVIS to slow down for a moment. Try again in about {wait}."
+    if status == 403 or reason == "PREMIUM_REQUIRED":
+        return "Spotify only lets apps control music on Premium accounts."
+    if status == 404 or reason == "NO_ACTIVE_DEVICE":
+        return "Spotify doesn't see a device to play on. Open the Spotify app on your phone, then ask again."
+    return f"Spotify said no ({status}{': ' + reason if reason else ''})."
 
 
 def from_landing_page(address: str) -> Dict[str, str]:
@@ -53,6 +125,10 @@ class SpotifyError(Exception):
     pass
 
 
+class NoSuchPlaylist(SpotifyError):
+    """None of the owner's playlists has that name."""
+
+
 class Spotify:
     def __init__(self, settings_store: Any, port: int = 8000, http: Any = None):
         self.store = settings_store
@@ -60,6 +136,7 @@ class Spotify:
         self._http = http
         self._pending: Dict[str, str] = {}          # sign-in state -> PKCE verifier
         self._access = ("", 0.0)                    # token, when it runs out
+        self._held: Optional[Dict[str, Any]] = None  # Spotify's "not now" (429): until when (2.1)
 
     # -- settings ---------------------------------------------------------------------
     async def config(self) -> Dict[str, Any]:
@@ -130,6 +207,9 @@ class Spotify:
 
     async def _token_request(self, form: Dict[str, str]) -> Dict[str, Any]:
         response = await self._client().post(TOKEN_URL, data=form)
+        if response.status_code in (403, 429) and problem(response).startswith(("Spotify won't", "Your Spotify app",
+                                                                               "Spotify asked")):
+            raise SpotifyError(problem(response))
         if response.status_code != 200:
             detail = ""
             try:
@@ -160,15 +240,60 @@ class Spotify:
         await self._keep(tokens)
         return self._access[0]
 
+    def limited(self) -> Optional[Dict[str, Any]]:
+        """While Spotify isn't taking requests from JARVIS's app (its 429, 2.1): until when, and why.
+        None once that time has passed."""
+        held = self._held
+        if held is None or time.time() >= held["until"]:
+            self._held = None
+            return None
+        return {**held, "wait": _wait_words(held["until"] - time.time())}
+
+    def _note_limit(self, response) -> None:
+        try:
+            wait = max(1.0, float(response.headers.get("Retry-After") or 30))
+        except ValueError:
+            wait = 30.0
+        try:
+            used_up = ((response.json() or {}).get("error") or {}).get("reason") == "QUOTA_EXCEEDED"
+        except Exception:
+            used_up = False
+        self._held = {"until": time.time() + wait, "used_up": used_up or "quota" in (response.text or "").lower(),
+                      "since": time.time()}
+
     async def _api(self, method: str, path: str, **kwargs: Any):
-        for attempt in (1, 2):
+        held = self.limited()
+        if held is not None:
+            # Spotify said when it would take requests again: asking sooner only extends the wait (its rules).
+            raise SpotifyError(
+                ("Your Spotify app has used up its Spotify allowance for now" if held["used_up"]
+                 else "Spotify asked JARVIS to slow down") + f", so JARVIS isn't asking it again until "
+                f"{time.strftime('%H:%M', time.localtime(held['until']))} (about {held['wait']}).")
+        refreshed, busy = False, 0
+        while True:
             response = await self._client().request(
                 method, API + path, headers={"Authorization": f"Bearer {await self._token()}"}, **kwargs)
-            if response.status_code == 401 and attempt == 1:
+            if response.status_code == 401 and not refreshed:
                 self._access = ("", 0.0)                # expired early: once more with a fresh one
+                refreshed = True
                 continue
+            if response.status_code == 429 and busy < RETRY_429:
+                # A short "slow down" is waited out; a used-up allowance (QUOTA_EXCEEDED) isn't retried.
+                try:
+                    wait = float(response.headers.get("Retry-After") or 1)
+                except ValueError:
+                    wait = 1.0
+                try:
+                    used_up = ((response.json() or {}).get("error") or {}).get("reason") == "QUOTA_EXCEEDED"
+                except Exception:
+                    used_up = False
+                if not used_up and wait <= RETRY_WAIT_MAX_S:
+                    busy += 1
+                    await asyncio.sleep(max(wait, 0.0))
+                    continue
+            if response.status_code == 429:
+                self._note_limit(response)
             return response
-        return response
 
     # -- music ------------------------------------------------------------------------
     async def playlists(self) -> List[Dict[str, Any]]:
@@ -177,10 +302,11 @@ class Spotify:
         while offset < 300:
             response = await self._api("GET", f"/me/playlists?limit=50&offset={offset}")
             if response.status_code != 200:
-                raise SpotifyError(f"Spotify wouldn't list your playlists ({response.status_code}).")
+                raise SpotifyError(problem(response) if response.status_code in (403, 429)
+                                   else f"Spotify wouldn't list your playlists ({response.status_code}).")
             page = response.json()
-            found += [{"name": p.get("name", ""), "uri": p.get("uri", ""),
-                       "tracks": (p.get("tracks") or {}).get("total")} for p in page.get("items") or [] if p]
+            found += [{"name": p.get("name", ""), "uri": p.get("uri", ""), "songs": song_count(p),
+                       "tracks": song_count(p)} for p in page.get("items") or [] if p]
             if not page.get("next"):
                 break
             offset += 50
@@ -208,6 +334,8 @@ class Spotify:
 
     async def devices(self) -> List[Dict[str, Any]]:
         response = await self._api("GET", "/me/player/devices")
+        if response.status_code in (403, 429):
+            raise SpotifyError(problem(response))       # not "no device": say what really stopped it
         if response.status_code != 200:
             return []
         return response.json().get("devices") or []
@@ -222,10 +350,11 @@ class Spotify:
         return (active or phones or devices or [None])[0]
 
     async def play_playlist(self, name: str = "", prefer: str = "phone") -> Dict[str, Any]:
+        """Raises NoSuchPlaylist when none of theirs is called that (then it may be a song or an artist)."""
         playlist = await self.find_playlist(name)
         if playlist is None:
             names = ", ".join(p["name"] for p in (await self.playlists())[:8])
-            raise SpotifyError(f"I couldn't find a playlist called “{name or 'workout'}”."
+            raise NoSuchPlaylist(f"I couldn't find a playlist called “{name or 'workout'}”."
                                + (f" Yours include: {names}." if names else ""))
         device = self._pick(await self.devices(), prefer)
         if device is None:
@@ -234,7 +363,8 @@ class Spotify:
         response = await self._api("PUT", f"/me/player/play?device_id={device['id']}",
                                    json={"context_uri": playlist["uri"]})
         self._explain(response)
-        return {"playlist": playlist["name"], "device": device.get("name", ""), "type": device.get("type", "")}
+        return {"playlist": playlist["name"], "device": device.get("name", ""), "type": device.get("type", ""),
+                "songs": playlist.get("songs")}
 
     async def control(self, action: str) -> str:
         paths = {"next": ("POST", "/me/player/next", "Skipped."), "previous": ("POST", "/me/player/previous", "Back one."),
@@ -256,18 +386,147 @@ class Spotify:
         player = response.json() or {}
         return bool(player.get("is_playing")) and ((player.get("device") or {}).get("type") or "").lower() != "computer"
 
+    # -- more music (2.1): by name, what's on, volume, shuffle -------------------------
+    # Only the permissions JARVIS already asked for (SCOPES): searching needs none, and the player ones
+    # are user-read-playback-state / user-modify-playback-state -- nobody signs in to Spotify again.
+    async def search(self, query: str, kinds: str = "track") -> Dict[str, List[Dict[str, Any]]]:
+        """Spotify's best matches, in its own order: {"track": [...], "artist": [...], "album": [...]}.
+
+        Development Mode apps get at most 10 results a type (5 unless asked), so 5 are asked for."""
+        query = " ".join((query or "").split())[:200]
+        if not query:
+            return {}
+        response = await self._api("GET", "/search?" + urlencode({"q": query, "type": kinds, "limit": SEARCH_LIMIT}))
+        if response.status_code != 200:
+            raise SpotifyError(problem(response) if response.status_code in (403, 429)
+                               else f"Spotify's search didn't answer ({response.status_code}).")
+        page = response.json() or {}
+        found: Dict[str, List[Dict[str, Any]]] = {}
+        for kind in kinds.split(","):
+            items = ((page.get(kind + "s") or {}).get("items") or [])
+            found[kind] = [{"name": i.get("name", ""), "uri": i.get("uri", ""), "kind": kind,
+                            "by": ", ".join(a.get("name", "") for a in i.get("artists") or [] if a)}
+                           for i in items if i and i.get("uri")]
+        return found
+
+    @staticmethod
+    def _closest(wanted: str, items: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+        """Spotify's order, unless one of the first few is named exactly what was asked for."""
+        if not items:
+            return None
+        key = re.sub(r"[^a-z0-9]+", " ", (wanted or "").lower()).strip()
+        for item in items[:5]:
+            if re.sub(r"[^a-z0-9]+", " ", item["name"].lower()).strip() == key:
+                return item
+        return items[0]
+
+    async def play_named(self, name: str, kind: str = "", artist: str = "", prefer: str = "active") -> Dict[str, Any]:
+        """Play a song, an artist or an album by name. kind: "track", "artist", "album" or "" (best guess)."""
+        name, artist = " ".join((name or "").split()), " ".join((artist or "").split())
+        if not name and not artist:
+            raise SpotifyError("What should I play?")
+        if kind == "artist" or (not name and artist):
+            found = self._closest(name or artist, (await self.search(name or artist, "artist")).get("artist") or [])
+        elif kind in ("track", "album"):
+            query = (f'{"track" if kind == "track" else "album"}:{name} artist:{artist}' if artist else name)
+            results = (await self.search(query, kind)).get(kind) or []
+            if not results and artist:              # "Stand by Me" isn't "Stand" by Me: the words as said
+                results = (await self.search(f"{name} by {artist}", kind)).get(kind) or []
+            found = self._closest(name, results)
+        else:
+            results = await self.search(name, "track,artist,album")
+            artists, tracks, albums = results.get("artist") or [], results.get("track") or [], results.get("album") or []
+            key = re.sub(r"[^a-z0-9]+", " ", name.lower()).strip()
+            named = lambda items: next((i for i in items[:3]
+                                        if re.sub(r"[^a-z0-9]+", " ", i["name"].lower()).strip() == key), None)
+            found = named(artists) or named(tracks) or named(albums) or (tracks or artists or albums or [None])[0]
+        if found is None:
+            what = {"artist": "an artist", "album": "an album", "track": "a song"}.get(kind, "anything")
+            raise SpotifyError(f"Spotify didn't find {what} called “{name or artist}”"
+                               + (f" by {artist}" if artist and name else "") + ".")
+        device = self._pick(await self.devices(), prefer)
+        if device is None:
+            raise SpotifyError("Spotify doesn't see a device to play on. Open the Spotify app on your phone or "
+                               "PC, then ask again.")
+        body = {"uris": [found["uri"]]} if found["kind"] == "track" else {"context_uri": found["uri"]}
+        response = await self._api("PUT", f"/me/player/play?device_id={device['id']}", json=body)
+        self._explain(response)
+        return {**found, "device": device.get("name", ""), "type": device.get("type", "")}
+
+    async def queue_named(self, name: str, artist: str = "") -> Dict[str, Any]:
+        """Add a song to play next, after the one that's on (POST /me/player/queue; the permission to control
+        playback JARVIS already has)."""
+        name, artist = " ".join((name or "").split()), " ".join((artist or "").split())
+        if not name:
+            raise SpotifyError("Which song should play next?")
+        query = f"track:{name} artist:{artist}" if artist else name
+        results = (await self.search(query, "track")).get("track") or []
+        if not results and artist:
+            results = (await self.search(f"{name} by {artist}", "track")).get("track") or []
+        found = self._closest(name, results)
+        if found is None:
+            raise SpotifyError(f"Spotify didn't find a song called “{name}”" + (f" by {artist}" if artist else "") + ".")
+        response = await self._api("POST", "/me/player/queue?" + urlencode({"uri": found["uri"]}))
+        if response.status_code == 404:
+            raise SpotifyError("Nothing is playing on Spotify, so there's no queue to add to. Play something first, "
+                               "or say “play " + name + "”.")
+        self._explain(response)
+        return found
+
+    async def now_playing(self) -> Optional[Dict[str, Any]]:
+        """What Spotify is playing (or paused on) and where; None when nothing is."""
+        response = await self._api("GET", "/me/player?additional_types=episode")
+        if response.status_code == 204:
+            return None
+        if response.status_code != 200:
+            raise SpotifyError(problem(response) or f"Spotify didn't say what's playing ({response.status_code}).")
+        player = response.json() or {}
+        item = player.get("item") or {}
+        if not item:
+            return None
+        device = player.get("device") or {}
+        by = ", ".join(a.get("name", "") for a in item.get("artists") or [] if a) or (item.get("show") or {}).get("name", "")
+        return {"name": item.get("name", ""), "by": by, "album": (item.get("album") or {}).get("name", ""),
+                "kind": item.get("type", "track"), "playing": bool(player.get("is_playing")),
+                "device": device.get("name", ""), "volume": device.get("volume_percent"),
+                "can_change_volume": device.get("supports_volume", True) is not False,
+                "shuffle": bool(player.get("shuffle_state")),
+                "at": int(player.get("progress_ms") or 0) // 1000, "length": int(item.get("duration_ms") or 0) // 1000}
+
+    async def _player(self) -> Dict[str, Any]:
+        response = await self._api("GET", "/me/player")
+        if response.status_code == 204:
+            raise SpotifyError("Nothing is playing on Spotify right now.")
+        if response.status_code != 200:
+            raise SpotifyError(problem(response) or f"Spotify didn't answer ({response.status_code}).")
+        return response.json() or {}
+
+    async def set_volume(self, level: Optional[int] = None, change: int = 0) -> Dict[str, Any]:
+        """Volume on the device that's playing: a level 0-100, or up/down by `change`."""
+        device = (await self._player()).get("device") or {}
+        name = device.get("name") or "that device"
+        if device.get("supports_volume") is False:
+            raise SpotifyError(f"Spotify can't change the volume on {name} -- use its own buttons.")
+        now = device.get("volume_percent")
+        if level is None:
+            level = int(now if now is not None else 50) + int(change)
+        level = max(0, min(100, int(level)))
+        response = await self._api("PUT", "/me/player/volume?" + urlencode(
+            {"volume_percent": level, **({"device_id": device["id"]} if device.get("id") else {})}))
+        if response.status_code == 403 and "VOLUME_CONTROL_DISALLOW" in (response.text or ""):
+            raise SpotifyError(f"Spotify can't change the volume on {name} -- use its own buttons.")
+        self._explain(response)
+        return {"volume": level, "was": now, "device": name}
+
+    async def set_shuffle(self, on: bool) -> Dict[str, Any]:
+        device = (await self._player()).get("device") or {}
+        response = await self._api("PUT", "/me/player/shuffle?" + urlencode(
+            {"state": "true" if on else "false", **({"device_id": device["id"]} if device.get("id") else {})}))
+        self._explain(response)
+        return {"shuffle": bool(on), "device": device.get("name", "")}
+
     @staticmethod
     def _explain(response) -> None:
-        if response.status_code in (200, 202, 204):
-            return
-        reason = ""
-        try:
-            reason = ((response.json() or {}).get("error") or {}).get("reason", "")
-        except Exception:
-            pass
-        if response.status_code == 403 or reason == "PREMIUM_REQUIRED":
-            raise SpotifyError("Spotify only lets apps control music on Premium accounts.")
-        if response.status_code == 404 or reason == "NO_ACTIVE_DEVICE":
-            raise SpotifyError("Spotify doesn't see a device to play on. Open the Spotify app on your phone, "
-                               "then ask again.")
-        raise SpotifyError(f"Spotify said no ({response.status_code}{': ' + reason if reason else ''}).")
+        said = problem(response)
+        if said:
+            raise SpotifyError(said)

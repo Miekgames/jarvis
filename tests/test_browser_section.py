@@ -157,7 +157,7 @@ async def test_forgetting_one_browser_closes_only_it(tmp_path):
 def test_not_connected_says_what_to_do(tmp_path):
     extension = BrowserExtension(tmp_path)
     with pytest.raises(ConnectionError, match="Chrome or Edge"):
-        asyncio.get_event_loop().run_until_complete(extension.ask("tabs"))
+        asyncio.run(extension.ask("tabs"))          # no get_event_loop(): newer Pythons have no loop to get
 
 
 # -- what the extension says by itself ----------------------------------------------------------------

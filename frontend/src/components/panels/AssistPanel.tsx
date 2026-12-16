@@ -3,9 +3,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError } from '../../lib/api';
 import { useStore } from '../../state/store';
 import { LoopsSection, MailSection } from './AssistSections';
-import { Extension, ExtensionSection, FormDetailsSection } from './BrowserSections';
+import { Extension, ExtensionSection, FormDetailsSection, OwnBrowserSection } from './BrowserSections';
 import { OvernightSection } from './OvernightSection';
 import { PersonalSections } from './PersonalSections';
+import { SpotifySection } from './SpotifySection';
 
 /**
  * The assistant layer in one place: screen watching, pictures found by look,
@@ -80,6 +81,7 @@ export function AssistPanel() {
       <PersonalSections />
       <OvernightSection />
       <MailSection />
+      <SpotifySection />
 
       <div className="panel__section">
         <div className="control__label">Screen watching</div>
@@ -116,6 +118,8 @@ export function AssistPanel() {
           <button className="mini-action" onClick={() => compose('find the picture of ')}>find one…</button>
         </div>
       </div>
+
+      <OwnBrowserSection />
 
       <ExtensionSection extension={extension} reload={load} />
 

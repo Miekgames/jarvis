@@ -90,6 +90,7 @@ DEFAULTS: Dict[str, Any] = {
         "wake_word_enabled": False,
         "push_to_talk_key": "Space",
         "interruptible": True,       # talk mode: speak over JARVIS to stop it (2.0)
+        "follow_up": True,           # a reply that ends with a question: listen for the answer (2.1)
         "continuous": False,
         "auto_pause_calls": True,    # the wake word waits during calls (2.0)
         "auto_pause_games": True,    # ... and while a game is running

@@ -302,6 +302,10 @@ export function Conversation() {
               <Sources utterance={utterance} />
             )}
 
+            {utterance.role === 'jarvis' && !utterance.streaming && utterance.telemetry?.held && (
+              <div className="xray__held" role="note">{utterance.telemetry.held}</div>
+            )}
+
             {utterance.role === 'jarvis' && !utterance.streaming && utterance.telemetry && (
               <XRay telemetry={utterance.telemetry} />
             )}
@@ -410,6 +414,12 @@ function useUnreadInTitle(
  *
  * Ported idea: OpenJarvis's per-message "X-ray" footer.
  */
+/** A reply's cost: a few hundredths of a cent read as such, not as $0.00. */
+function dollars(amount: number): string {
+  if (amount < 0.0001) return 'under $0.0001';
+  return `$${amount < 0.01 ? amount.toFixed(4) : amount < 1 ? amount.toFixed(3) : amount.toFixed(2)}`;
+}
+
 function XRay({ telemetry: t }: { telemetry: Telemetry }) {
   const [open, setOpen] = useState(false);
 
@@ -418,6 +428,7 @@ function XRay({ telemetry: t }: { telemetry: Telemetry }) {
     t.total_ms != null ? seconds(t.total_ms) : '',
     t.tokens_per_sec ? `${Math.round(t.tokens_per_sec)} tok/s` : '',
     t.energy_j != null ? `${t.energy_j < 10 ? t.energy_j.toFixed(1) : Math.round(t.energy_j)} J` : '',
+    t.cost_usd ? dollars(t.cost_usd) : '',
   ].filter(Boolean).join(' · ');
   if (!brief) return null;
 
@@ -437,7 +448,12 @@ function XRay({ telemetry: t }: { telemetry: Telemetry }) {
       + (t.avg_power_w ? ` · ${t.avg_power_w} W average` : '')
       + (t.tokens_per_joule ? ` · ${t.tokens_per_joule} tokens per joule` : '')]);
   }
-  if (t.cloud_cost_usd != null) {
+  if (t.cost_usd) {
+    rows.push(['Cost', `${dollars(t.cost_usd)} — added to this month's AI spending (System → AI spending)`]);
+  } else if (t.cost_usd === 0) {
+    rows.push(['Cost', 'Free — answered on this PC or by a free model']);
+  }
+  if (t.cloud_cost_usd != null && !t.cost_usd) {
     rows.push(['Cloud price', `≈ $${t.cloud_cost_usd < 0.01 ? t.cloud_cost_usd.toFixed(4)
       : t.cloud_cost_usd.toFixed(3)} at $3 / $15 per million tokens — free here`]);
   }

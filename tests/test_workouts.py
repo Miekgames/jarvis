@@ -202,7 +202,7 @@ async def test_spotify_signs_in_without_a_secret_and_plays_on_the_phone():
     stored = (await spotify.config())["refresh"]
     assert stored != "R" and unseal(stored) == "R", "the refresh token is sealed"
     played = await spotify.play_playlist("")                 # no name: the playlist that sounds like a workout
-    assert played == {"playlist": "Gym Hype", "device": "iPhone", "type": "Smartphone"}
+    assert played == {"playlist": "Gym Hype", "device": "iPhone", "type": "Smartphone", "songs": None}
 
 
 async def test_spotify_says_plainly_what_stops_it():

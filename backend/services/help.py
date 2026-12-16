@@ -47,7 +47,7 @@ SECTIONS: Tuple[Section, ...] = (
         Line('done with the landlord email', 'ticks it off (“drop …” to let it go)', 'close_loop'),
         Line('good morning', 'your brief: weather, calendar, reminders, your plate, a note worth a second look', 'brain_brief'),
         Line('good night', "the day's wrap-up, kept as your journal", 'brain_brief'),
-        Line('send my morning brief at 7am', 'the brief comes by itself every day (evening wrap-up at 9pm, review on Sundays)', 'brain_rhythm'),
+        Line('send my morning brief at 7am', 'the brief comes by itself every day (evening wrap-up at 9pm, with only what changed since the night before; review on Sundays)', 'brain_rhythm'),
     )),
     Section('lookup', 'Ask and look things up', ('ask', 'look up', 'lookups', 'facts', 'web', 'weather'),
             "today's facts with sources, web search, weather, units and currency, world clock, Wikipedia, definitions, maths, dice", (
@@ -131,6 +131,7 @@ SECTIONS: Tuple[Section, ...] = (
                                      'bookmark', 'bookmarks', 'history', 'download', 'downloads', 'form', 'forms',
                                      'phishing'),
             "JARVIS's own browser, and your Chrome and Edge through the JARVIS extension", (
+        Line('open your browser', "opens JARVIS's own browser window, on a search page", 'browser_open'),
         Line('open bbc.co.uk in your browser', "opens it in JARVIS's own browser window (not your Chrome)", 'browser_open'),
         Line('search for flights to Denver in your browser', 'a web search there', 'browser_open'),
         Line('click Sign up on the page', 'clicks on the page (asks before submitting anything)', 'browser_click'),
@@ -322,7 +323,8 @@ SECTIONS: Tuple[Section, ...] = (
         Line('delete the old installers', 'to a recoverable trash, after asking', 'delete_file'),
     )),
     Section('computer', 'Your computer', ('computer', 'pc', 'apps', 'system', 'volume', 'screen', 'terminal',
-                                          'updates', 'bluetooth', 'printer', 'display', 'troubleshoot', 'startup'),
+                                          'updates', 'bluetooth', 'printer', 'display', 'troubleshoot', 'startup',
+                                          'spending', 'ai cost', 'ai costs', 'budget'),
             "apps, sound and devices, updates, terminal commands, fixing problems, system health, what's on screen", (
         Line('open Spotify', 'opens apps', 'launch_app'),
         Line('close Chrome', 'closes them', 'close_app'),
@@ -351,6 +353,9 @@ SECTIONS: Tuple[Section, ...] = (
         Line('use devstral for coding', 'coding questions, the coding specialist and changes to JARVIS itself, all at once', 'switch_model'),
         Line('how fast is gemma4:26b?', 'asks it one short question and times it on this PC', 'try_model'),
         Line('use gemma3 for pictures', 'picks the local model for one kind of work', 'use_model'),
+        Line('how much have I spent on AI this month?', 'every cloud AI priced, local models free; also System → AI spending', 'ai_spending'),
+        Line('set my AI spending limit to $20', 'at the limit JARVIS uses only the local model until the 1st; '
+             'raising or removing it asks first', 'set_ai_spending_limit'),
         Line('set up https for my phone', 'so voice mode can use the phone microphone', 'phone_https'),
     )),
     Section('command', 'Command Center', ('command center', 'command centre', 'dashboard', 'overview', 'models',
@@ -478,7 +483,8 @@ SECTIONS: Tuple[Section, ...] = (
         Line('pause my Spanish goal', 'pause, resume, drop, or “I reached my savings goal”', 'life_goal_status'),
         Line('what are my habits?', 'your routines', 'my_habits'),
     )),
-    Section('workout', 'Workouts', ('workout', 'workouts', 'gym', 'lifting', 'exercise', 'training', 'spotify'),
+    Section('workout', 'Workouts', ('workout', 'workouts', 'gym', 'lifting', 'exercise', 'training', 'spotify',
+                                    'music', 'song', 'shuffle'),
             'a workout by voice: a call, your playlist, sets logged, and progress over time', (
         Line("it's time to work out", 'calls you on Discord, starts your playlist on your phone, says the first exercise',
              'start_workout'),
@@ -498,6 +504,10 @@ SECTIONS: Tuple[Section, ...] = (
         Line('connect Spotify', 'set up once, so workouts start your playlist', 'connect_spotify'),
         Line('my workout playlist is Gym Hype', 'the playlist workouts start', 'set_workout_playlist'),
         Line('skip this song on Spotify', 'the phone\'s Spotify, during a workout', 'spotify_control'),
+        Line('play Yellow by Coldplay', 'or “play some Daft Punk”, “play the album Discovery”: on the device Spotify is using', 'spotify_play_music'),
+        Line("what's playing?", 'the song, artist and album on Spotify, and where', 'spotify_now_playing'),
+        Line('turn the music up', 'or “set the Spotify volume to 40”, “shuffle on”', 'spotify_volume'),
+        Line('play Yellow next', 'or “queue up Mr. Brightside”: after the song that\'s on', 'spotify_queue'),
     )),
     Section('listening', 'Voice and listening', ('listening', 'wake word', 'microphone', 'mic', 'talk mode',
                                                  'speak over', 'barge in', 'pause listening'),
@@ -508,6 +518,8 @@ SECTIONS: Tuple[Section, ...] = (
         Line('turn off pausing the wake word in calls', 'it waits during calls unless you say so', 'change_setting'),
         Line('turn off speaking over you', 'in talk mode, talking over a reply stops it (on by default)',
              'change_setting'),
+        Line('turn off listening for my answer', 'when a spoken reply ends with a question, the microphone opens '
+             'for the answer by itself, with no wake word (on by default)', 'change_setting'),
         Line('would a bigger model hear me better?', 'measures small.en against the speech model in use (asks '
              'before downloading it); never switches by itself', 'compare_speech_models'),
     )),
@@ -565,7 +577,8 @@ SECTIONS: Tuple[Section, ...] = (
         Line('which model edits your code?', 'the code model', 'self_edit_model'),
     ), needs="self_edit_model"),
     Section('self', 'JARVIS itself', ('itself', 'jarvis itself', 'yourself', 'version', 'update', 'updates', 'release',
-                                      'publish', 'self-aware', 'self aware', 'your github'),
+                                      'publish', 'self-aware', 'self aware', 'your github', 'problem report',
+                                      'bug report', 'report'),
             'what JARVIS knows about itself, checking itself, and publishing its own updates', (
         Line('tell me about yourself', 'its version, its code, how long it has been up, errors in its log', 'about_yourself'),
         Line('what version are you?', 'its version and where its code lives', 'about_yourself'),
@@ -574,6 +587,13 @@ SECTIONS: Tuple[Section, ...] = (
         Line('check yourself for bugs', 'runs its whole test suite and reads its own log; the result comes back here',
              'check_yourself'),
         Line('how many people have downloaded you?', 'stars, downloads and open issues on its GitHub', 'your_github'),
+        Line('is there a new version of JARVIS?', 'checks its GitHub releases; a copy installed from the download is '
+             'also told once, by itself, when one is out', 'check_jarvis_update'),
+        Line('update JARVIS', 'asks first, then downloads the new version, checks it and restarts to put it in place; '
+             'your chats, memories, notes, settings and keys stay as they are', 'update_jarvis'),
+        Line('stop telling me about new versions', 'or “tell me when a new version is out”', 'jarvis_update_alerts'),
+        Line('make a problem report', 'a text file on your desktop to send to whoever helps you with JARVIS: no chats, '
+             "no keys, personal details taken out; it isn't sent anywhere", 'problem_report'),
         Line('publish an update', 'gets one ready (version, notes, a check for anything private, the tests), then '
              'asks you before it goes to GitHub', 'publish_update'),
         Line("how's the update going?", 'where it stands', 'update_status'),
@@ -591,10 +611,15 @@ SECTIONS: Tuple[Section, ...] = (
                                                            'permissions', 'permission report', 'retention', 'tidy',
                                                            'data', 'keys', 'secrets', 'how long', 'virus',
                                                            'malware', 'download safe', 'suspicious', 'block site',
-                                                           'blocked sites', 'unblock'),
+                                                           'blocked sites', 'unblock', 'recovery code', 'recovery',
+                                                           'windows reset', 'reset'),
             'how safe JARVIS is set up, who may do what, and how long it keeps things', (
         Line('run a security check', 'encryption, sealed keys, who can get in, devices, backups, antivirus and more',
              'security_checkup'),
+        Line('make a recovery code', 'shown once on the Security screen, at the PC, and never kept: if Windows is '
+             'ever reset, it opens your conversations, memories and notes again', 'recovery_code'),
+        Line('use my recovery code', 'after a Windows reset: enter it under Security → Recovery code to unlock '
+             'your data', 'recovery_code'),
         Line('permission report', 'what each device and agent may do, what is connected, and every change',
              'permission_report'),
         Line('save the permission report', 'a copy in Documents\\JARVIS Reports', 'permission_report'),

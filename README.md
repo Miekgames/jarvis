@@ -70,6 +70,14 @@ After an update it installs only what's new.
 `start.bat --check` lists what's installed. `start.bat --setup` runs every
 install step again.
 
+**Updating.** A copy installed from the zip checks GitHub twice a day and tells
+you when a new version is out. Say **“update JARVIS”**: it asks first, downloads
+the release, checks it against GitHub's checksum and restarts to put it in place.
+Your `data/` folder (conversations, memories, notes, settings), `.env`, keys and
+backups aren't touched, and the files it replaces are kept, so a failed update
+is put back. “Stop telling me about new versions” turns the check off. The
+same is on screen in JARVIS itself → Updating JARVIS.
+
 ## Quick start (from source)
 
 You need **Windows 10 or 11**, **Python 3.9+** and **Node.js 18+**.
@@ -146,6 +154,21 @@ an estimated cost under each reply.
   a local SQLite database in `data/`. Nothing is uploaded anywhere except what
   you send to the AI provider you chose, and the services you connect yourself.
 - **Privacy mode** (Settings) switches to local models only.
+- **Recovery code.** Conversations, memories and notes are encrypted with
+  Windows' per-user encryption, so resetting Windows would make them unreadable.
+  Say **“make a recovery code”** (or Security → Recovery code) and keep the code
+  somewhere safe: after a reset, enter it at the PC to get everything back.
+  JARVIS never shows it again or stores it. Setup offers one at the end.
+- **What the AI costs.** System → AI spending shows this month's estimated cost
+  for every provider (from list prices; local models are free) and takes an
+  optional monthly limit. At the limit JARVIS uses only the local model until
+  the 1st, and says so under the reply. Each reply's cost is under it too.
+  “How much have I spent on AI this month?” works too. The prices were read
+  from each provider's own price list; JARVIS says when they're over 90 days old.
+- **Problem reports.** “Make a problem report” saves a text file to your desktop
+  with JARVIS's version, set-up and recent errors to send to whoever helps you.
+  It has no conversations, keys or personal details, and JARVIS sends it nowhere.
+  JARVIS itself → Problem report shows exactly what's in it first.
 
 ---
 
@@ -199,7 +222,8 @@ off in Permissions says which switch turns it on.
     on my plate?" lists it, and "done with …" ticks it off.
   - "good morning" gives a daily brief and "good night" a wrap-up kept as a
     journal. There's a weekly review on Sundays, and the brief can arrive by
-    itself ("send my morning brief at 7am").
+    itself ("send my morning brief at 7am"). The 9 pm wrap-up that arrives by
+    itself says only what changed since the night before.
 - **Goals, medium and long term:**
   - Set one by saying it. "my goal is to save $5,000 by December" is tracked
     by its number. "long-term goal: learn Spanish by next summer" is tracked
@@ -364,7 +388,9 @@ off in Permissions says which switch turns it on.
   few new exercises, and workouts then go through the days in turn.
 - **Spotify (optional):** with your own free Spotify app's Client ID
   ("connect Spotify" explains it, and the sign-in is a button), workouts start
-  your workout playlist on your phone and "skip this song" skips. Starting
+  your workout playlist on your phone and "skip this song" skips. "Play Yellow
+  by Coldplay", "play Yellow next", "what's playing" and "turn the music up"
+  work too, and Assist → Spotify has the buttons, volume and shuffle. Starting
   music from an app needs Spotify Premium.
 - **A web filter:** adult sites never come back from a search, a page read or
   JARVIS's own browser. You pick how strict at setup: Light (adult sites),

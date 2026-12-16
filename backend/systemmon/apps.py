@@ -343,6 +343,10 @@ def list_processes(limit: int = 25, sort_by: str = "cpu") -> List[Dict[str, Any]
             except (psutil.NoSuchProcess, psutil.AccessDenied):
                 continue
         time.sleep(_CPU_SAMPLE_S)    # runs in an executor, never on the loop
+    elif now - _last_sampled_at < _CPU_SAMPLE_S:
+        # Asked again straight away: a window of a few milliseconds is under one tick of
+        # Windows' process clock (15.6 ms), so everything read 0.0. Wait out the rest of one.
+        time.sleep(_CPU_SAMPLE_S - (now - _last_sampled_at))
     _last_sampled_at = time.monotonic()
 
     rows: List[Dict[str, Any]] = []
@@ -358,7 +362,8 @@ def list_processes(limit: int = 25, sort_by: str = "cpu") -> List[Dict[str, Any]
             rows.append({
                 "pid": process.pid,
                 "name": name,
-                "cpu": round((process.cpu_percent(None) or 0.0) / cores, 1),
+                # A short window can read a little over 100% of the machine: never shown above it.
+                "cpu": round(min(100.0, max(0.0, (process.cpu_percent(None) or 0.0) / cores)), 1),
                 "handle": process,
             })
         except (psutil.NoSuchProcess, psutil.AccessDenied):

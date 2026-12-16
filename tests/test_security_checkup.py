@@ -455,6 +455,7 @@ def by_id(result):
     return {c["id"]: c for c in result["checks"]}
 
 
+@pytest.mark.windows                    # reads Windows' encryption and its antivirus
 async def test_the_check_up_reads_what_is_really_there(checkup, monkeypatch):
     from backend.security import vault
 

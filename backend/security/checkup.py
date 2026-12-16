@@ -148,6 +148,13 @@ class CheckUp:
         from . import vault
 
         title = _TITLES["encryption"]
+        if vault.locked():
+            return check("encryption", title, "bad",
+                         "This Windows account can't open the key to your conversations, memories and notes "
+                         "(usually after Windows was reset), so they can't be read.",
+                         "Enter your recovery code under Security → Recovery code, at the PC."
+                         if vault.locked().get("recoverable") else "No recovery code was made, so they can't be "
+                         "opened here.", {"kind": "open", "label": "Recovery code", "section": "recovery"})
         if not vault.active():
             return check("encryption", title, "bad",
                          "The vault isn't open, so new personal text is being saved without encryption.",
@@ -182,9 +189,19 @@ class CheckUp:
                          f"{_plural(plain, 'entry', 'entries')} in {', '.join(sorted(set(where)))} "
                          "aren't encrypted yet.",
                          "They're encrypted the next time JARVIS starts. Restart it to do it now.")
+        store = self._get("settings_store")
+        recovery = (await vault.recovery_status(store)) if store is not None else {"has_code": True}
+        if not recovery["has_code"]:
+            return check("encryption", title, "ok",
+                         "Chats, memory, notes, the activity log and everything else personal are encrypted on "
+                         "disk with a key only this Windows account can open. There's no recovery code yet, so "
+                         "if Windows is ever reset they can't be read again.",
+                         "Make a recovery code under Security → Recovery code, at the PC.",
+                         {"kind": "open", "label": "Make a recovery code", "section": "recovery"})
         return check("encryption", title, "ok",
                      "Chats, memory, notes, the activity log and everything else personal are encrypted on "
-                     "disk with a key only this Windows account can open.")
+                     "disk with a key only this Windows account can open, and a recovery code opens it after a "
+                     "Windows reset.")
 
     async def secrets_on_disk(self) -> Dict[str, Any]:
         from .sealed_env import env_copies, plain_secrets, sealed_names

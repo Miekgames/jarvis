@@ -76,6 +76,7 @@ class _Audit:
         self.records.append((action, subject, detail, result))
 
 
+@pytest.mark.windows                    # runs PowerShell
 async def test_a_command_that_only_looks_runs_without_asking():
     asked, audit = _Asked(False), _Audit()
     registry = build_registry({"guardian": _Guardian(), "confirmations": asked, "audit": audit})
@@ -111,12 +112,14 @@ async def test_with_discord_connected_it_says_nothing_about_it():
     assert "Discord isn't connected" not in asked.asked[0]["summary"]
 
 
+@pytest.mark.windows
 async def test_a_failing_command_reports_its_exit_code():
     registry = build_registry({"guardian": _Guardian(), "confirmations": _Asked(True)})
     result = await registry.dispatch("run_command", {"command": "Get-Item C:/no/such/place/at/all"})
     assert not result.ok and "exit code 1" in result.message
 
 
+@pytest.mark.windows
 async def test_a_command_that_runs_too_long_is_stopped(tmp_path):
     result = await terminal.run("Start-Sleep -Seconds 20", folder=str(tmp_path), timeout_s=2)
     assert result["timed_out"] and result["exit_code"] is None and result["seconds"] < 15
@@ -278,6 +281,7 @@ def test_display_modes():
     assert peripherals.DISPLAY_MODES["main only"] == "/internal"
 
 
+@pytest.mark.windows                    # connects through Windows' own Bluetooth
 async def test_bluetooth_says_honestly_what_it_cant_connect(monkeypatch):
     async def devices():
         return [{"name": "Xbox Wireless Controller", "connected": False}]

@@ -73,7 +73,7 @@ _SAID: List[Tuple[str, "re.Pattern[str]"]] = [
     ("show", re.compile(rf"(?:show|open|pull\s+up|bring\s+up|read)\s+(?:me\s+)?(?:my|the)\s+(?P<name>.+?)\s+{_LIST}"
                         rf"|what'?s\s+on\s+(?:my|the)\s+(?P<name2>.+?)\s+{_LIST}", re.I)),
     ("make", re.compile(rf"(?:make|create|start|new)\s+(?:me\s+)?(?:a\s+|an\s+|my\s+)?(?:new\s+)?(?P<name>[\w' -]*?)\s*(?P<kind>{_LIST})"
-                        rf"(?:\s+(?:for|called|named)\s+(?P<name2>[^:]+?))?(?:\s*(?::|with|of|-)\s*(?P<items>.+))?", re.I)),
+                        rf"(?:\s+(?P<join>for|called|named|titled)\s+(?P<name2>[^:]+?))?(?:\s*(?P<with>:|with|of|-)\s*(?P<items>.+))?", re.I)),
     ("add", re.compile(rf"(?:add|put)\s+(?P<items>.+?)\s+(?:to|on(?:to)?)\s+(?:my|the)\s+(?P<name>.*?)\s*{_LIST}", re.I)),
     # "Uncheck everything off of my workout": the list word can be left out
     # once "everything" says it's a whole list.
@@ -133,11 +133,22 @@ def checklist_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
         if action == "show":
             return "show_checklists", {"checklist": name}
         if action == "make":
-            base = (group.get("name2") or group.get("name") or "").strip()
             kind = (group.get("kind") or "").lower().replace(" ", "")
-            title = base if (kind == "checklist" or not base or base.lower().endswith("list")) else f"{base} list"
-            return "make_checklist", {"title": tidy_title(title or "Checklist"),
-                                      "items": split_items(group.get("items") or "")}
+            first = (group.get("name") or "").strip()
+            second = (group.get("name2") or "").strip()
+            items = group.get("items") or ""
+            if second and (group.get("join") or "").lower() != "for":
+                title = second                                     # "a grocery list called weekly shop"
+            elif first and second:
+                # "a packing list for my trip", "a to do list for tomorrow": both halves are the name.
+                title = f"{first} {'checklist' if kind == 'checklist' else 'list'} for {second}"
+            else:
+                base = second or first
+                title = base if (kind == "checklist" or not base or base.lower().endswith("list")) else f"{base} list"
+            if not (first or second) and (group.get("with") or "").lower() == "of" and not re.search(r"[,;]", items):
+                # "a list of movies to watch": that's what the list is, not its only item.
+                title, items = items, ""
+            return "make_checklist", {"title": tidy_title(title or "Checklist"), "items": split_items(items)}
         if action == "add":
             return "add_to_checklist", {"items": split_items(group["items"]), "checklist": name}
         if action in ("check", "uncheck"):
@@ -192,6 +203,41 @@ async def _which(service, words: str) -> Tuple[Optional[Dict[str, Any]], str]:
     if words:
         return None, f"There's no checklist called “{words}”. You have: {names}."
     return None, f"Which checklist? You have: {names}."
+
+
+# "mac n cheese", "mac 'n' cheese", "mac & cheese" and "mac and cheese" are one item.
+_AND_WORDS = re.compile(r"(?<=\w)\s*(?:&|\+)\s*(?=\w)|(?<=\w)\s+'?n'?\s+(?=\w)", re.I)
+_TOKEN = re.compile(r"[\w'&+.-]+")
+
+
+def _same_words(text: str) -> List[str]:
+    text = _AND_WORDS.sub(" and ", (text or "").lower())
+    return [w.strip("'.-") for w in re.findall(r"[\w'.-]+", text) if w.strip("'.-")]
+
+
+def in_their_words(items: List[Any], message: str) -> List[Any]:
+    """Each item as the owner typed it, when the AI's version is the same words respelled.
+
+    The model wrote "Mac and cheese" for "add mac n cheese to my list": the list keeps what they wrote.
+    An item that isn't in their words (the model's own suggestion) is left as it is."""
+    tokens = [(m.group(0), m.start(), m.end()) for m in _TOKEN.finditer(message or "")]
+    if not tokens:
+        return list(items)
+    out: List[Any] = []
+    for item in items:
+        wanted = _same_words(str(item))
+        found = None
+        if wanted:
+            for start in range(len(tokens)):
+                for end in range(start + 1, min(len(tokens), start + len(wanted) + 4) + 1):
+                    span = (message or "")[tokens[start][1]:tokens[end - 1][2]]
+                    if _same_words(span) == wanted:
+                        found = span.strip(" ,.;:!?")
+                        break
+                if found:
+                    break
+        out.append(found or item)
+    return out
 
 
 def register(registry: ToolRegistry) -> None:

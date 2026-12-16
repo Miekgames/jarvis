@@ -28,14 +28,32 @@ def tidy_title(words: str) -> str:
     return (words[:1].upper() + words[1:])[:80] if words else "Checklist"
 
 
+# Things that are one thing with an "and" in them: "mac and cheese" is one item, "salt and pepper chips" too.
+_PAIRS = re.compile(
+    r"\b(?:mac(?:aroni)?\s+and\s+cheese|salt\s+and\s+(?:pepper|vinegar)|fish\s+and\s+chips|bread\s+and\s+butter|"
+    r"peanut\s+butter\s+and\s+(?:jelly|jam)|pb\s+and\s+j|ham\s+and\s+cheese|cheese\s+and\s+onion|"
+    r"sweet\s+and\s+(?:sour|salty|spicy)|cookies\s+and\s+cream|spaghetti\s+and\s+meatballs|chips\s+and\s+(?:salsa|dip)|"
+    r"rice\s+and\s+beans|bangers\s+and\s+mash|surf\s+and\s+turf|steak\s+and\s+(?:eggs|chips|ale)|bacon\s+and\s+eggs|"
+    r"chicken\s+and\s+(?:rice|waffles|dumplings|chips)|biscuits\s+and\s+gravy|strawberries\s+and\s+cream|"
+    r"oil\s+and\s+vinegar|shampoo\s+and\s+conditioner|head\s+and\s+shoulders|wash\s+and\s+go|"
+    r"nuts\s+and\s+bolts|pen\s+and\s+paper|pros\s+and\s+cons|rock\s+and\s+roll|black\s+and\s+white|"
+    r"trial\s+and\s+error|arts\s+and\s+crafts|lock\s+and\s+key|needle\s+and\s+thread|cream\s+and\s+sugar|"
+    r"milk\s+and\s+cookies|tea\s+and\s+biscuits|half\s+and\s+half|lemon\s+and\s+(?:lime|herb)|"
+    r"(?:pork|beef|chicken)\s+and\s+(?:leek|ale|mushroom|apple|broccoli)|sour\s+cream\s+and\s+onion|"
+    r"m\s*&\s*ms?|r\s+and\s+b|q\s+and\s+a|b\s+and\s+q|d\s+and\s+d|dungeons\s+and\s+dragons)\b", re.I)
+_KEEP = "\u2063"        # an invisible joiner while splitting: the "and" in a pair isn't a separator
+
+
 def split_items(text: str) -> List[str]:
     """ "eggs, milk and bread" -> three items; "eggs milk and bread" said aloud
     has no commas, so "and" separates too. With commas, only the first "and"
     of the last part does: "butter, jam and mac and cheese" keeps the mac and
-    cheese together."""
+    cheese together. A pair that is one thing ("mac and cheese", "salt and pepper
+    chips") is never split."""
     text = (text or "").strip(" .!?")
     if not text:
         return []
+    text = _PAIRS.sub(lambda m: re.sub(r"\s+and\s+", f" {_KEEP} ", m.group(0), flags=re.I), text)
     if "," in text or ";" in text or "\n" in text:
         parts = re.split(r"\s*[,;\n]\s*", text)
         parts = parts[:-1] + re.split(r"\s+and\s+", parts[-1], maxsplit=1)
@@ -44,14 +62,16 @@ def split_items(text: str) -> List[str]:
     items = []
     for part in parts:
         part = re.sub(r"^(?:and|also|some|a\s+few)\s+", "", part.strip(" .-*•"), flags=re.I)
+        part = part.replace(f" {_KEEP} ", " and ").replace(_KEEP, "and")
         if part:
             items.append(part[:200])
     return items
 
 
 def _key(words: str) -> str:
-    """What a name or an item is, for matching: "my Groceries list" ~ "grocery"."""
-    words = _FILLER.sub(" ", (words or "").lower())
+    """What a name or an item is, for matching: "my Groceries list" ~ "grocery"; "mac n cheese" ~ "mac and cheese"."""
+    words = re.sub(r"(?<=\w)\s*(?:&|\+)\s*(?=\w)|(?<=\w)\s+'?n'?\s+(?=\w)", " and ", (words or "").lower())
+    words = _FILLER.sub(" ", words)
     words = re.sub(r"[^a-z0-9 ]", " ", words)
     out = []
     for word in words.split():

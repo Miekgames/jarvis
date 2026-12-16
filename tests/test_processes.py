@@ -14,14 +14,62 @@ psutil = pytest.importorskip("psutil")
 from backend.systemmon import apps
 
 
-def test_cpu_figures_are_real_rather_than_zero():
+def _busy_while(call):
+    """Run `call` with this process using a core, so a CPU reading has something to see whatever else the
+    PC is doing (an idle PC read 0.0 everywhere and failed this now and then)."""
+    import threading
+
+    stop = threading.Event()
+
+    def spin():
+        while not stop.is_set():
+            pass
+
+    worker = threading.Thread(target=spin, daemon=True)
+    worker.start()
+    try:
+        return call()
+    finally:
+        stop.set()
+        worker.join()
+
+
+def test_cpu_figures_are_real_rather_than_zero(monkeypatch):
     """`cpu_percent` reports usage since the last time you asked, so a single
     pass over fresh handles returns 0.0 for everything -- which is what the
     panel showed, under a column it was sorting by."""
-    rows = apps.list_processes(limit=25, sort_by="cpu")
+    monkeypatch.setattr(apps, "_last_sampled_at", 0.0)       # a fresh measurement, whatever ran before
+    rows = _busy_while(lambda: apps.list_processes(limit=25, sort_by="cpu"))
     assert rows, "something must be running"
     assert any(row["cpu"] > 0 for row in rows), (
         "every CPU reading was zero -- the measurement window is missing")
+
+
+def test_asking_twice_in_a_row_still_measures(monkeypatch):
+    """The second of two quick calls had a window of a few milliseconds -- under one tick of Windows'
+    process clock -- so it read 0.0 for everything. It now waits out a full window."""
+    monkeypatch.setattr(apps, "_last_sampled_at", 0.0)
+    apps.list_processes(limit=5)
+    rows = _busy_while(lambda: apps.list_processes(limit=25, sort_by="cpu"))
+    assert any(row["cpu"] > 0 for row in rows)
+
+
+def test_a_reading_over_the_whole_machine_is_shown_as_100(monkeypatch):
+    class _Spike:
+        pid = 424242
+
+        def cpu_percent(self, _interval=None):
+            return (psutil.cpu_count() or 1) * 100.0 + 37.0      # a short window can overshoot
+
+        def name(self):
+            return "spike.exe"
+
+        def memory_info(self):
+            return type("M", (), {"rss": 1 << 20})()
+
+    monkeypatch.setattr(psutil, "process_iter", lambda *a, **k: [_Spike()])
+    rows = apps.list_processes(limit=5, sort_by="cpu")
+    assert rows and rows[0]["cpu"] == 100.0
 
 
 def test_cpu_is_on_the_same_scale_as_the_system_reading():

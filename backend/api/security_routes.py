@@ -34,6 +34,69 @@ def at_the_pc(request: Request) -> bool:
     return is_loopback(host) and not any(h in request.headers for h in _PROXY_HEADERS)
 
 
+# ======================================================================
+# The recovery code (security/vault.py, 2.1): made and used at the PC itself, shown once, never kept
+# ======================================================================
+class RecoveryCode(BaseModel):
+    code: str = ""
+
+
+def _at_pc_only(request: Request, what: str) -> None:
+    if not at_the_pc(request):
+        raise HTTPException(403, f"{what} only works at the PC itself.")
+
+
+@router.get("/security/recovery", tags=["security"])
+async def recovery_status(request: Request, user: Dict[str, Any] = Depends(current_user)):
+    from ..security import vault
+
+    return {**await vault.recovery_status(_service("settings_store", "Settings")), "at_pc": at_the_pc(request)}
+
+
+@router.post("/security/recovery/make", tags=["security"])
+async def recovery_make(request: Request, user: Dict[str, Any] = Depends(current_user)):
+    from ..security import vault
+
+    _at_pc_only(request, "Making a recovery code")
+    store = _service("settings_store", "Settings")
+    try:
+        code = await vault.make_recovery(store)
+    except RuntimeError as exc:
+        raise HTTPException(409, str(exc))
+    audit = container.get("audit")
+    if audit is not None:
+        await audit.record("security.recovery_code", "made a new recovery code (not kept)", {}, result="ok")
+    return {"code": code, **await vault.recovery_status(store)}
+
+
+@router.post("/security/recovery/saved", tags=["security"])
+async def recovery_saved(request: Request, user: Dict[str, Any] = Depends(current_user)):
+    from ..security import vault
+
+    store = _service("settings_store", "Settings")
+    await vault.recovery_saved(store)
+    return await vault.recovery_status(store)
+
+
+@router.post("/security/recovery/use", tags=["security"])
+async def recovery_use(payload: RecoveryCode, request: Request, user: Dict[str, Any] = Depends(current_user)):
+    from ..security import vault
+
+    _at_pc_only(request, "Using the recovery code")
+    store = _service("settings_store", "Settings")
+    try:
+        done = await vault.recover(store, container.get("db"), payload.code)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    except RuntimeError as exc:
+        raise HTTPException(409, str(exc))
+    audit = container.get("audit")
+    if audit is not None:
+        await audit.record("security.recovery_used", "opened the data key with the recovery code",
+                           {"swept": sum((done.get("swept") or {}).values())}, result="ok")
+    return {**done, **await vault.recovery_status(store)}
+
+
 @router.get("/security/status", tags=["security"])
 async def status(user: Dict[str, Any] = Depends(current_user)):
     guardian = _guardian()

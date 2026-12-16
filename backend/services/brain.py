@@ -32,6 +32,7 @@ logger = logging.getLogger("jarvis.brain")
 
 KINDS = ("note", "idea", "todo", "journal")
 DEFAULT_RHYTHM = {"morning": "08:00", "evening": "21:00", "weekly": "sun 18:00"}
+LAST_EVENING = "brain_last_evening"            # what the last nightly brief said, for "only what changed"
 _STOP = {"the", "a", "an", "and", "or", "of", "to", "in", "on", "at", "for", "with", "about", "my", "me", "i",
          "what", "did", "do", "say", "said", "that", "this", "was", "is", "it", "you", "your", "we", "our",
          "when", "where", "which", "who", "how", "have", "has", "had", "note", "notes", "noted", "idea", "thing",
@@ -367,8 +368,11 @@ class Brain:
         parts.append("Say “note: …” any time to add to your brain.")
         return "\n\n".join(parts)
 
-    async def evening(self, keep: bool = True) -> str:
+    async def evening(self, keep: bool = True, changes_only: bool = False) -> str:
+        """The day in a few lines. `changes_only` (the scheduled one each night, 2.1): what's open is said
+        as what changed since last night's, and a line that's the same as last night's is left out."""
         now = datetime.now().astimezone()
+        last = (await self.settings_store.get(LAST_EVENING, {}) or {}) if changes_only else {}
         start = now.replace(hour=0, minute=0, second=0, microsecond=0)
         parts = [f"🌙 **Your day, {now.strftime('%A %d %B')}**"]
         asked = await self.db.fetch_all(
@@ -397,18 +401,35 @@ class Brain:
         if noted:
             parts.append("🧠 Noted today: " + "; ".join(truncate(n["title"], 50) for n in noted[:6]))
         loops = await self.open_loops(50)
+        still_open = ""
         if loops:
-            parts.append(f"📋 Still open: {len(loops)}" + (f", like “{truncate(loops[0]['text'], 70)}”" if loops else ""))
+            still_open = f"📋 Still open: {len(loops)}" + f", like “{truncate(loops[0]['text'], 70)}”"
+            parts.append(still_open)
         tomorrow = (start + timedelta(days=1))
         reminders = await self._reminders_between(tomorrow, tomorrow.replace(hour=23, minute=59))
         if reminders:
             parts.append("⏰ Tomorrow: " + "; ".join(reminders[:5]))
-        parts.append("Anything to remember from today? Say “note: …” or “journal: …”.")
-        text = "\n\n".join(parts)
+        closing = "Anything to remember from today? Say “note: …” or “journal: …”."
+        whole = "\n\n".join(parts + [closing])               # the journal keeps the whole day
+        if changes_only:
+            said_before = set(last.get("lines") or [])
+            fresh = [part for part in parts[1:] if part not in said_before and part != still_open]
+            if last.get("open") is not None:
+                change = _open_change(loops, last.get("open") or [])
+                if change:
+                    fresh.append(change)
+            elif still_open:
+                fresh.append(still_open)                       # the first night: how many are open
+            # Remembered for tomorrow night: what was open, and the lines said.
+            await self.settings_store.set(LAST_EVENING, {"day": now.date().isoformat(),
+                                                         "open": [loop["id"] for loop in loops],
+                                                         "lines": parts[1:]})
+            parts = parts[:1] + (fresh or ["Nothing new since last night's."])
+        text = "\n\n".join(parts + [closing])
         if keep:
             await self._highlights_to_timeline(now, [r["text"] for r in closed], [n["title"] for n in noted])
             try:
-                await self.notes.journal_append(text.replace("**", ""))
+                await self.notes.journal_append(whole.replace("**", ""))
             except Exception:
                 logger.debug("journal not written", exc_info=True)
             # What JARVIS picked up about the owner on its own, put to them in one short
@@ -633,7 +654,10 @@ class Brain:
                 await self.set_rhythm(which, True, item.get("at", DEFAULT_RHYTHM[which]))
 
     async def deliver(self, which: str) -> Dict[str, Any]:
-        text = await {"morning": self.morning, "evening": self.evening, "weekly": self.weekly}[which]()
+        if which == "evening":
+            text = await self.evening(changes_only=True)       # each night: only what changed (2.1)
+        else:
+            text = await {"morning": self.morning, "weekly": self.weekly}[which]()
         notifications = self.services.get("notifications")
         if notifications is not None:
             title = {"morning": "Good morning", "evening": "Your day", "weekly": "Your week"}[which]
@@ -646,6 +670,22 @@ class Brain:
             await notifications.create(title=title, body=body, priority="normal", source="brain",
                                        action={"panel": "brain"})
         return {"which": which, "text": text}
+
+
+def _open_change(loops: List[Dict[str, Any]], before: List[Any]) -> str:
+    """ "📋 2 new to do since last night (like “…”); 3 done or dropped. 12 open." -- "" when nothing changed."""
+    was = {str(i) for i in before}
+    now = {str(loop["id"]) for loop in loops}
+    new = [loop for loop in loops if str(loop["id"]) not in was]
+    gone = len(was - now)
+    if not new and not gone:
+        return ""
+    bits = []
+    if new:
+        bits.append(f"{len(new)} new to do since last night (like “{truncate(new[0]['text'], 70)}”)")
+    if gone:
+        bits.append(f"{gone} done or dropped")
+    return "📋 " + "; ".join(bits) + f". {len(loops)} open."
 
 
 def _looks_todo(text: str) -> bool:

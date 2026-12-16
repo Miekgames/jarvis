@@ -741,6 +741,7 @@ function SystemPanel() {
       </div>
 
       <Efficiency />
+      <Spending />
 
       <div className="panel__section">
         <div className="panel__section-title">Subsystem health</div>
@@ -856,6 +857,131 @@ function Efficiency() {
             Energy is measured from {data.gpu || 'the GPU'}'s own counter while each reply is
             written. The cloud figure is what the same tokens would cost at {data.cloud_reference}.
           </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+/**
+ * AI spending this month (2.1, backend/ai/spending.py): every cloud AI priced from list prices, local
+ * models free, and an optional monthly limit. At the limit JARVIS uses only the local model until the 1st.
+ * A model with no known price (a custom server) can be given one here, so it isn't counted as $0.
+ */
+function Spending() {
+  const [data, setData] = useState<any>(null);
+  const [error, setError] = useState('');
+  const [limit, setLimit] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [price, setPrice] = useState<Record<string, { in: string; out: string }>>({});
+
+  const load = () => api.get<any>('/ai/spending')
+    .then((result) => { setData(result); setLimit(result.limit != null ? String(result.limit) : ''); setError(''); })
+    .catch((exc) => setError((exc as Error).message));
+  useEffect(() => { void load(); }, []);
+
+  const change = async (body: Record<string, unknown>) => {
+    setSaving(true);
+    try {
+      const result = await api.put<any>('/ai/spending', body);
+      setData(result);
+      setLimit(result.limit != null ? String(result.limit) : '');
+      setError('');
+    } catch (exc) {
+      setError((exc as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+  const dollars = (n: number) => (n > 0 && n < 0.005 ? 'under 1¢' : `$${n.toFixed(2)}`);
+  const asked = Number(limit);
+  const paid = (data?.by_model ?? []).filter((r: any) => r.basis !== 'free');
+  const local = (data?.by_model ?? []).filter((r: any) => r.basis === 'free');
+  const typed = (model: string) => price[model] ?? { in: '', out: '' };
+  const usable = (model: string) => typed(model).in.trim() !== '' && Number(typed(model).in) >= 0
+    && (typed(model).out.trim() === '' || Number(typed(model).out) >= 0);
+
+  return (
+    <div className="panel__section">
+      <div className="panel__section-title">AI spending</div>
+      {error && <div className="control__help control__help--bad">{error}</div>}
+      {data && (
+        <>
+          <Metric label="This month"
+                  value={`${dollars(data.spent)}${data.limit != null ? ` of ${dollars(data.limit)}` : ''}`} />
+          {data.over && (
+            <div className="control__help control__help--bad">
+              The limit is reached, so only the local model answers until {data.resets}.
+            </div>
+          )}
+          {paid.map((row: any) => (
+            <div key={`${row.provider}/${row.model}`}>
+              <div className="control">
+                <div>
+                  <div className="control__label" style={{ fontFamily: 'var(--mono)', fontSize: '0.72rem' }}>{row.model}</div>
+                  <div className="control__help">
+                    {row.provider} · {row.requests} request{row.requests === 1 ? '' : 's'} ·{' '}
+                    {(row.tokens_in + row.tokens_out).toLocaleString()} tokens
+                    {row.basis === 'estimated' && ' · estimated price'}
+                    {row.basis === 'yours' && ' · your price'}
+                    {row.basis === 'unknown' && ' · price unknown, so not counted'}
+                  </div>
+                </div>
+                <span className="row__meta">{row.basis === 'unknown' ? '?' : dollars(row.cost)}</span>
+              </div>
+              {row.basis === 'unknown' && (
+                <div className="control" style={{ gap: '0.4rem' }}>
+                  <input className="text-input" style={{ flex: 1, maxWidth: 'none' }} inputMode="decimal"
+                         placeholder="$ per million in" value={typed(row.model).in}
+                         onChange={(e) => setPrice({ ...price, [row.model]: { ...typed(row.model), in: e.target.value } })} />
+                  <input className="text-input" style={{ flex: 1, maxWidth: 'none' }} inputMode="decimal"
+                         placeholder="$ per million out" value={typed(row.model).out}
+                         onChange={(e) => setPrice({ ...price, [row.model]: { ...typed(row.model), out: e.target.value } })} />
+                  <button className="mini-action" disabled={saving || !usable(row.model)}
+                          onClick={() => void change({ model: row.model, price_in: Number(typed(row.model).in),
+                                                       price_out: Number(typed(row.model).out || typed(row.model).in) })}>
+                    Use this price
+                  </button>
+                </div>
+              )}
+            </div>
+          ))}
+          {Object.keys(data.prices ?? {}).map((model) => (
+            <div className="control" key={`price-${model}`}>
+              <div className="control__help">
+                Your price for {model}: ${data.prices[model].in} in, ${data.prices[model].out} out per million tokens
+              </div>
+              <button className="mini-action" disabled={saving}
+                      onClick={() => void change({ model, remove_price: true })}>Stop using it</button>
+            </div>
+          ))}
+          {paid.length === 0 && (
+            <div className="control__help">
+              {local.length ? 'Everything this month ran on local models, which cost nothing.' : 'No AI use this month yet.'}
+            </div>
+          )}
+          <div className="control" style={{ gap: '0.4rem', marginTop: '0.6rem' }}>
+            <div style={{ flex: 1 }}>
+              <div className="control__label">Monthly limit</div>
+              <div className="control__help">
+                Optional. At the limit JARVIS uses only the local model until the 1st. Raising or removing it
+                by voice asks first.
+              </div>
+            </div>
+            <input className="text-input" style={{ width: '6rem', flex: 'none' }} inputMode="decimal" placeholder="no limit"
+                   value={limit} onChange={(e) => setLimit(e.target.value)} />
+            <button className="mini-action" disabled={saving || !(asked > 0) || asked === data.limit}
+                    onClick={() => void change({ monthly_limit: asked })}>Save</button>
+            {data.limit != null && (
+              <button className="mini-action" disabled={saving}
+                      onClick={() => void change({ no_limit: true })}>No limit</button>
+            )}
+          </div>
+          <div className="control__help">
+            Estimated from each provider's list prices as of {data.prices_as_of}, without discounts or free
+            tiers; your provider's bill is the real figure.
+          </div>
+          {data.prices_note && <div className="control__help control__help--warn" role="status">{data.prices_note}</div>}
         </>
       )}
     </div>

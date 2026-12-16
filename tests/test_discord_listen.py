@@ -24,6 +24,19 @@ KEY = bytes(range(32))
 OWNER = 42
 
 
+def _opus_loads() -> bool:
+    try:
+        if not discord.opus.is_loaded():
+            discord.opus._load_default()
+        return discord.opus.is_loaded()
+    except Exception:
+        return False
+
+
+# Making test audio needs the Opus library: it comes with discord.py on Windows, Linux needs libopus0 (2.1).
+needs_opus = pytest.mark.skipif(not _opus_loads(), reason="needs the Opus sound library (on Linux: libopus0)")
+
+
 def _frames(seconds: float):
     """Opus frames of a 300 Hz tone: something with sound in it."""
     if not discord.opus.is_loaded():
@@ -53,6 +66,7 @@ def _packet(opus: bytes, seq: int, ssrc: int = 1234, extension: bool = True, cou
     return bytes(header) + sealed + nonce[:4]
 
 
+@needs_opus
 @pytest.mark.parametrize("extension", [True, False])
 def test_an_audio_packet_opens_to_its_opus_frame(extension):
     frame = _frames(0.02)[0]
@@ -60,6 +74,7 @@ def test_an_audio_packet_opens_to_its_opus_frame(extension):
     assert opened == (1234, frame)
 
 
+@needs_opus
 def test_a_wrong_key_or_a_report_opens_to_nothing():
     frame = _frames(0.02)[0]
     assert open_transport(_packet(frame, 7), bytes(32)) is None
@@ -84,6 +99,7 @@ class Voice:
                                            dave_protocol_version=0, dave_session=None)
 
 
+@needs_opus
 async def test_a_spoken_sentence_reaches_jarvis_after_a_pause(monkeypatch):
     monkeypatch.setattr(discord_listen, "PAUSE_S", 0.2)
     voice = Voice()
@@ -112,6 +128,7 @@ async def test_a_spoken_sentence_reaches_jarvis_after_a_pause(monkeypatch):
     assert voice.listeners == []
 
 
+@needs_opus
 async def test_nothing_is_heard_while_jarvis_talks_or_from_a_cough(monkeypatch):
     monkeypatch.setattr(discord_listen, "PAUSE_S", 0.2)
     voice = Voice()

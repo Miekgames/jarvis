@@ -137,3 +137,88 @@ async def save_notes(payload: NotesRequest, user: Dict[str, Any] = Depends(curre
 @router.post("/self/check", tags=["self"])
 async def check(user: Dict[str, Any] = Depends(current_user)):
     return await _tool("check_yourself", {})
+
+
+# -- updating this copy from the download (2.1) ----------------------------------------------------------------
+class AlertsRequest(BaseModel):
+    on: bool
+
+
+def _updater():
+    service = container.get("jarvis_update")
+    if service is None:
+        raise HTTPException(503, "Looking for JARVIS updates isn't running.")
+    return service
+
+
+@router.get("/self/jarvis-update", tags=["self"])
+async def jarvis_update(fresh: bool = False, user: Dict[str, Any] = Depends(current_user)):
+    """This copy's version, the newest one on GitHub (public data, no sign-in), and whether it can update itself."""
+    service = _updater()
+    settings = await service.settings()
+    state: Dict[str, Any] = {"current": service.current, "downloaded": service.downloaded,
+                             "can_install": service.can_install(), "tell_me": settings["tell_me"],
+                             "latest": "", "newer": False, "release": None, "problem": ""}
+    if fresh:
+        from ..services.jarvis_update import UpdateError
+
+        try:
+            result = await service.check(fresh=True)
+        except UpdateError as exc:
+            state["problem"] = str(exc)
+        except Exception as exc:
+            state["problem"] = f"GitHub couldn't be reached ({type(exc).__name__}). Try again later."
+        else:
+            release = result.get("release") or {}
+            state.update(latest=result.get("latest", ""), newer=bool(result.get("newer")),
+                         release={"version": release.get("version", ""), "page": release.get("page", ""),
+                                  "published": release.get("published", ""), "size": release.get("size", 0),
+                                  "notes": (release.get("notes") or "")[:1200]} if release else None)
+    return state
+
+
+@router.put("/self/jarvis-update/alerts", tags=["self"])
+async def jarvis_update_alerts(payload: AlertsRequest, user: Dict[str, Any] = Depends(current_user)):
+    return await _tool("jarvis_update_alerts", {"on": payload.on})
+
+
+@router.post("/self/jarvis-update/install", tags=["self"], dependencies=[device_may("self_edit")])
+async def jarvis_update_install(user: Dict[str, Any] = Depends(current_user)):
+    """The same as saying "update JARVIS": it asks the owner first, on every screen, so this only starts it."""
+    why = _updater().can_install()
+    if why:
+        raise HTTPException(409, why)
+    orchestrator = container.get("orchestrator")
+    if orchestrator is None or orchestrator.registry is None:
+        raise HTTPException(503, "JARVIS isn't ready yet.")
+
+    async def run() -> None:
+        try:
+            result = await orchestrator.registry.dispatch("update_jarvis", {})
+            from ..core.events import bus
+
+            bus.publish("self_release.said", {"text": result.message, "ok": result.ok}, source="jarvis_update")
+        except Exception:
+            logger.exception("updating JARVIS from the panel failed")
+
+    task = asyncio.ensure_future(run())
+    _running.add(task)
+    task.add_done_callback(_running.discard)
+    return {"started": True, "said": "I've asked you to confirm the update -- answer on the card."}
+
+
+# -- the problem report (2.1): read it here first, then save it to the desktop ------------------------------
+@router.get("/self/problem-report", tags=["self"])
+async def problem_report_preview(user: Dict[str, Any] = Depends(current_user)):
+    """The report as it would be saved, already scrubbed. Nothing is written, and nothing is sent anywhere."""
+    report = container.get("problem_report")
+    if report is None:
+        raise HTTPException(503, "Problem reports aren't available here.")
+    text = await report.build()
+    return {"text": text, "lines": text.count("\n") + 1}
+
+
+@router.post("/self/problem-report", tags=["self"])
+async def problem_report_save(user: Dict[str, Any] = Depends(current_user)):
+    """The same as saying "make a problem report": the tool, its permission and its audit entry."""
+    return await _tool("problem_report", {})

@@ -57,7 +57,7 @@ def value_noise(shape: Tuple[int, int], grid: int, rng: np.random.Generator) -> 
     cells_x = max(MIN_GRID, int(round(grid * aspect)))
 
     coarse = rng.random((cells_y, cells_x), dtype=np.float32)
-    image = Image.fromarray((coarse * 255).astype(np.uint8), mode="L")
+    image = Image.fromarray((coarse * 255).astype(np.uint8))      # L, from the uint8 array (no mode=: Pillow 13)
     resized = image.resize((width, height), Image.BICUBIC)
     return np.asarray(resized, dtype=np.float32) / 255.0
 
@@ -213,7 +213,7 @@ def to_png_array(image: np.ndarray, rng: Optional[np.random.Generator] = None,
 
 
 def to_image(array: np.ndarray, rng: Optional[np.random.Generator] = None) -> Image.Image:
-    return Image.fromarray(to_png_array(array, rng), mode="RGB")
+    return Image.fromarray(to_png_array(array, rng))       # RGB, from the array's shape (no mode=: Pillow 13)
 
 
 def mean_flat_run(array: np.ndarray) -> float:

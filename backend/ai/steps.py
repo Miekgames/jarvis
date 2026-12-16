@@ -20,7 +20,7 @@ specific thing it can do, and waits for a yes.
 from __future__ import annotations
 
 import re
-from typing import List, Optional, Sequence, Set, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
 # A job word starting a step: what the owner asks JARVIS to do.
 ACTION = (r"(?:e-?mail|send|text|message|dm|forward|reply|remind|tell|save|add|put|note|log|open|launch|close|"
@@ -84,13 +84,138 @@ _REFERS_BACK = re.compile(r"\b(?:it(?!'s|\s+is)|them|that|those|this|these|the\s
                           r"report|links?|info(?:rmation)?|details|best\s+ones?|ones?|picks?))\b", re.I)
 
 
+# "Go through my email, and check for anything from Apple": where to look, then what to look for -- one
+# request. Split, the second half ran on its own and the 3D print check answered it.
+_LOOK_IN = re.compile(r"^(?:please\s+)?(?:go\s+(?:through|into|over|to|on)|look\s+(?:through|in|into|at|over)|check|"
+                      r"search|scan|open|read|pull\s+up|dig\s+through|comb\s+through|skim|bring\s+up)\b", re.I)
+_LOOK_FOR = re.compile(r"^(?:please\s+)?(?:tell\s+me|let\s+me\s+know|show\s+me|give\s+me|see\s+(?:if|whether|what|when|how)|"
+                       r"check\s+(?:for|if|whether|on|that)|find|look\s+for|search\s+(?:for|it)|write|type|list|"
+                       r"read\s+me|count|how\s+(?:many|much|long))\b", re.I)
+# "...and show me before sending": how the step before it is done, never a step of its own.
+_HOLD_BACK = re.compile(r"^(?:please\s+)?(?:(?:show|let)\s+me\s+(?:see\s+)?(?:it\s+|them\s+|the\s+draft\s+)?(?:first|before)|"
+                        r"(?:but\s+)?(?:don'?t|do\s+not|never)\s+send|wait\s+(?:for\s+me\s+)?before\s+sending|"
+                        r"(?:just\s+)?(?:keep\s+it\s+(?:as\s+)?a\s+draft|draft\s+(?:it\s+)?only))\b", re.I)
+# "What's the weather tomorrow and what's on my calendar": two questions, each answered.
+_QUESTION = (r"(?:what(?:'?s|\s+is|\s+are|\s+about|\s+time|\s+day|\s+date)|how(?:'?s|\s+is|\s+are|\s+many|\s+much|\s+long)|"
+             r"when(?:'?s|\s+is|\s+are)|"
+             r"where(?:'s|\s+is|\s+are)|who(?:'s|\s+is)|is\s+there|are\s+there|do\s+i\s+have|have\s+i\s+got)\b")
+_QUESTION_JOIN = re.compile(r",?\s+and\s+(?=" + _QUESTION + ")", re.I)
+
+
+def holds_back(text: str) -> bool:
+    """The request says not to send yet: "...and show me before sending"."""
+    return any(_HOLD_BACK.match(part) for part in re.split(r",?\s+(?:and|but)\s+|[,;]\s*", text or "") if part)
+
+
+# Commands that send something out of the PC. "...and show me before sending" takes them away for that request.
+SENDING_TOOLS = frozenset({
+    "send_email", "send_mail_reply", "discord_notify", "discord_send_project", "send_photo", "send_file_to_device",
+    "send_screenshot", "send_wallpapers_to_phone", "send_built_app_to_device", "send_project_overnight",
+})
+DRAFT_ONLY = ("The owner wants to see it before anything goes out. Write it as a draft only (draft_message never "
+              "sends) and show it to them in full. Don't send, post or forward anything, and never say it was sent.")
+
+
+def without_sending(tools: Optional[List[Dict[str, Any]]]) -> Optional[List[Dict[str, Any]]]:
+    """The tool list with nothing that sends: for a request that says to show it first."""
+    if tools is None:
+        return None
+    return [t for t in tools if not (isinstance(t, dict) and t.get("name") in SENDING_TOOLS)]
+
+
+_OPENED = re.compile(r"^(?:open|launch|start|run|go\s+to|pull\s+up|bring\s+up|switch\s+to)\s+(?:up\s+)?(?:the\s+|my\s+)?"
+                     r"(?P<where>[\w.' -]{2,40}?)(?:\s+(?:app|website|site|page|window))?$", re.I)
+_TYPED = re.compile(r"^(?:write|type|put|enter|paste)\b|^(?:search(?:\s+for)?|look\s+up|look\s+for|find)\b", re.I)
+_SITES = re.compile(r"\.|\b(?:youtube|google|amazon|ebay|reddit|wikipedia|netflix|twitch|spotify|github|bing|duckduckgo)\b", re.I)
+
+
+def with_context(step: str, done: Sequence[Tuple[str, str]]) -> str:
+    """A later step, with what the earlier ones set up: after "open notepad", "write hello world" is "write
+    hello world in notepad"; after "go to youtube", "search for lofi" is "search for lofi on youtube". A step
+    that already says where is left alone."""
+    if not done or not _TYPED.match(step or "") or re.search(r"\b(?:in|on|into|at)\s+(?:the\s+|my\s+)?\w", step):
+        return step
+    opened = _OPENED.match(done[-1][0].strip(" .!?"))
+    if opened is None:
+        return step
+    where = opened.group("where").strip()
+    return f"{step} {'on' if _SITES.search(where) else 'in'} {where}"
+
+
+def _together(steps: List[str]) -> List[str]:
+    """Rejoin halves that are one request: where to look and what to look for, or a step and how it's done."""
+    joined: List[str] = []
+    for step in steps:
+        if joined and (_HOLD_BACK.match(step) or (
+                _LOOK_IN.match(joined[-1]) and _LOOK_FOR.match(step) and len(joined[-1].split()) <= 9)):
+            joined[-1] = f"{joined[-1]} and {step}"
+        else:
+            joined.append(step)
+    return joined
+
+
 def _pieces(text: str, pattern: "re.Pattern") -> List[str]:
     return [piece.strip(" ,.;") for piece in pattern.split(text) if piece and piece.strip(" ,.;")]
+
+
+# "What's the weather tomorrow and my calendar": two things asked for by name, each its own step,
+# with the time said once ("tomorrow") going to the ones it fits.
+_THINGS = {
+    "weather": ("what's the weather", True), "forecast": ("what's the weather", True),
+    "calendar": ("what's on my calendar", True), "schedule": ("what's on my calendar", True),
+    "agenda": ("what's on my calendar", True), "meetings": ("what meetings do I have", True),
+    "appointments": ("what's on my calendar", True), "plans": ("what's on my calendar", True),
+    "email": ("any new emails", False), "emails": ("any new emails", False), "inbox": ("any new emails", False),
+    "mail": ("any new emails", False), "messages": ("any new messages", False),
+    "reminders": ("what are my reminders", True), "tasks": ("what's on my plate", True),
+    "to-do list": ("what's on my to-do list", False), "todo list": ("what's on my to-do list", False),
+    "to do list": ("what's on my to-do list", False), "news": ("what's the news", False),
+    "headlines": ("what's the news", False), "notifications": ("any notifications", False),
+    "countdowns": ("show my countdowns", False), "goals": ("how are my goals going", False),
+}
+_THING = "|".join(sorted((re.escape(t) for t in _THINGS), key=len, reverse=True))
+_WHEN = (r"(?:today|tonight|tomorrow(?:\s+(?:morning|afternoon|evening|night))?|this\s+(?:morning|afternoon|evening|"
+         r"week|weekend)|next\s+week|on\s+(?:mon|tues|wednes|thurs|fri|satur|sun)day|(?:for|on)\s+(?:today|tomorrow|"
+         r"the\s+week|the\s+weekend))")
+_BARE_THING = re.compile(rf"(?:(?P<asked>what(?:'?s|\s+is|\s+are)\s+)?(?:on\s+)?(?:my|the|today'?s|tomorrow'?s)\s+)?"
+                         rf"(?P<thing>{_THING})(?:\s+(?P<when>{_WHEN}))?", re.I)
+_THINGS_LEAD = re.compile(r"^(?:please\s+|can\s+you\s+|could\s+you\s+)?(?:(?:what(?:'?s|\s+is|\s+are)|how(?:'?s|\s+is|\s+are)|"
+                          r"tell\s+me|give\s+me|show\s+me|read\s+me|get\s+me|check|read|show)\s+)?(?:about\s+)?", re.I)
+
+
+def _things_asked(text: str) -> Optional[List[str]]:
+    """ "what's the weather tomorrow and my calendar" -> ["what's the weather tomorrow",
+    "what's on my calendar tomorrow"]; None unless every part is one of _THINGS."""
+    body = text[_THINGS_LEAD.match(text).end():].strip(" ?.!")
+    parts = [p.strip(" ?.!,") for p in re.split(r"\s*,\s*(?:and\s+)?(?:also\s+)?|\s+and\s+(?:also\s+)?|\s+plus\s+", body)
+             if p.strip(" ?.!,")]
+    if len(parts) < 2:
+        return None
+    found = []
+    for part in parts:
+        m = _BARE_THING.fullmatch(part)
+        if m is None:
+            return None
+        found.append((m.group("thing").lower(), (m.group("when") or "").strip(), bool(m.group("asked"))))
+    times = {when.lower() for _, when, _ in found if when}
+    shared = next((when for _, when, _ in found if when), "") if len(times) == 1 else ""
+    steps: List[str] = []
+    for thing, when, asked in found:
+        words, timed = _THINGS[thing]
+        # "...and my calendar" takes the time said once; "...and what's on my calendar" is asked on its own.
+        when = when or (shared if timed and not asked else "")
+        step = f"{words} {when}".strip()
+        if step not in steps:
+            steps.append(step)
+    return steps if len(steps) > 1 else None
 
 
 def split_steps(message: str) -> List[str]:
     """The jobs in a request, in order. One job: a list of one."""
     text = " ".join((message or "").split())
+    things = _things_asked(text) if text else None
+    if things:
+        return things
     if not text or len(text.split()) < 5:
         return [text] if text else []
     if agent_job(text) is not None:
@@ -106,7 +231,9 @@ def split_steps(message: str) -> List[str]:
     else:
         steps = []
         for piece in _pieces(text, _STRONG):
-            steps += _pieces(piece, _WEAK)
+            for part in _pieces(piece, _WEAK):
+                steps += _pieces(part, _QUESTION_JOIN) if re.match(_QUESTION, part, re.I) else [part]
+        steps = _together(steps)
     # A condition keeps its "then": "if it rains then remind me" is one thing.
     if _CONDITION.search(text) and re.search(r"\bthen\b", text, re.I):
         steps = [text]

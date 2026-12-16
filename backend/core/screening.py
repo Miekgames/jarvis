@@ -84,6 +84,8 @@ _CREDENTIALS: List[Tuple[str, str]] = [
     ("bearer_token", r"(?i)\bBearer\s+[A-Za-z0-9_\-.=]{20,}"),
     ("jwt", r"\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}"),
     ("password_in_url", r"(?<=://)[^/\s:@]{1,64}:[^/\s@]{3,128}(?=@)"),
+    # JARVIS's own recovery code (security/vault.py): four groups of five, nothing either side.
+    ("recovery_code", r"(?i)(?<![\w-])[0-9A-Z]{5}-[0-9A-Z]{5}-[0-9A-Z]{5}-[0-9A-Z]{5}(?![\w-])"),
 ]
 
 

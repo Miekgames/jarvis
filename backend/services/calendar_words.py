@@ -31,6 +31,8 @@ _WHEN_START = re.compile(
     r"all\s+day|between|starting|the\s+(?:\d{1,2}(?:st|nd|rd|th)|day\s+after)|"
     r"the\s+(?:first|second|third|fourth|last|1st|2nd|3rd|4th)\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|"
     r"\d{1,2}(?::\d{2})?\s*(?:am|pm)?\s*-\s*\d{1,2}(?::\d{2})?\s*(?:am|pm)|(?:" + "|".join(WEEKDAYS) + r")\b|"
+    r"\d{1,2}(?::\d{2})?\s*(?:-|to|till|until)\s*\d{1,2}(?::\d{2})?(?=\s+(?:every|each|on|tomorrow|today|tonight|this|next|daily|"
+    r"weekdays?|weekends?|mondays?|tuesdays?|wednesdays?|thursdays?|fridays?|saturdays?|sundays?)\b|\s*$)|"
     r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\s+\d|\d{1,2}(?::\d{2})?\s*(?:am|pm)\b|"
     r"\d{1,2}/\d{1,2}\b|\d{4}-\d{2}-\d{2})\b)", re.I)
 
@@ -121,48 +123,78 @@ def day_in(text: str, today: date, day_first: bool = False) -> Optional[date]:
 
 
 def _hour_guess(hour: int, minute: int, text: str) -> Tuple[time, str]:
-    """"at 7": a time with no am or pm."""
+    """"at 7": a time with no am or pm. The same guess reminders make (event_dates.likely_hour), plus the
+    calendar's own clue: dinner, a game or a party is in the evening. A coin flip is said back."""
+    shown = f"{hour}:{minute:02d}" if minute else f"{hour}"
     if hour == 0 or hour > 12:
         return time(hour % 24, minute), ""
     if hour == 12 or 1 <= hour <= 6 or _EVENING.search(text):
         pm = hour % 12 + 12
-        return time(pm, minute), "" if hour <= 6 or hour == 12 else f"in the evening (say “{hour}am” if you meant the morning)"
-    return time(hour, minute), f"in the morning (say “{hour}pm” if you meant the evening)"
+        return time(pm, minute), "" if hour <= 6 or hour == 12 else f"in the evening (say “{shown}am” if you meant the morning)"
+    return time(hour, minute), f"in the morning (say “{shown}pm” if you meant the evening)"
+
+
+def _end_after(start: time, hour: int, minute: int) -> Optional[time]:
+    """"from 5 to 7": the end with no am or pm is the first one after the start (7 after 5pm is 7pm)."""
+    for h in (hour % 12, hour % 12 + 12):
+        if (h, minute) > (start.hour, start.minute):
+            return time(h, minute)
+    return None
 
 
 def times_in(text: str, context: str = "") -> Tuple[Optional[time], Optional[time], str]:
     """(start, end, what was assumed) from "at 3pm", "2-4pm", "from 2 to 4", "until 5pm", "at noon". `context` (the
     whole request) helps with "at 7": dinner is in the evening."""
     said = _tidy(text).lower()
-    rng = re.search(r"\b(?:from\s+|between\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*(?:-|to|until|till|and)\s*"
-                    r"(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b", said)
+    rng = re.search(r"\b(from\s+|between\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*"
+                    r"(?:-|to|until|till|and)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)?(?![\d:/])", said)
+    if rng and not (rng.group(4) or rng.group(7)):
+        # No am or pm either end: only "from 5 to 7", "between 2 and 4" or "9 to 5" -- never "jan 5 to 7",
+        # "the 5th to the 7th" or "2 to 3 days".
+        before = said[:rng.start()].split()[-1:] if rng.start() else []
+        after = said[rng.end():]
+        if (before and re.match(r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*$|the$|ages?$|chapters?$|pages?$",
+                                before[0])) or re.match(r"\s*(?:st|nd|rd|th|minutes?|mins?|hours?|hrs?|days?|weeks?|months?|"
+                                                        r"people|players|of\b|/)", after):
+            rng = None
+        elif not rng.group(1) and rng.group(0).split()[1:2] == ["and"]:
+            rng = None                                       # "2 and 4" with no "between"
     if rng and not re.search(r"\d\s*(?:-|to)\s*\d+\s*(?:minutes|mins|hours)", said):
-        end_h, end_m, end_ap = int(rng.group(4)), int(rng.group(5) or 0), rng.group(6)
-        start_ap = rng.group(3) or end_ap
-        start_h, start_m = int(rng.group(1)), int(rng.group(2) or 0)
-        if 1 <= start_h <= 12 and 1 <= end_h <= 12:
-            s = time(start_h % 12 + (12 if start_ap == "pm" else 0), start_m)
-            e = time(end_h % 12 + (12 if end_ap == "pm" else 0), end_m)
-            if not rng.group(3) and s > e:                       # "11-1pm": 11am to 1pm
-                s = time(start_h % 12, start_m)
-            return s, e, ""
-    clock = event_dates.time_in_words(said)
+        start_h, start_m, start_ap = int(rng.group(2)), int(rng.group(3) or 0), rng.group(4)
+        end_h, end_m, end_ap = int(rng.group(5)), int(rng.group(6) or 0), rng.group(7)
+        if 1 <= start_h <= 12 and 1 <= end_h <= 12 and start_m < 60 and end_m < 60:
+            if end_ap:
+                start_ap = start_ap or end_ap
+                s = time(start_h % 12 + (12 if start_ap == "pm" else 0), start_m)
+                e = time(end_h % 12 + (12 if end_ap == "pm" else 0), end_m)
+                if not rng.group(4) and s > e:                   # "11-1pm": 11am to 1pm
+                    s = time(start_h % 12, start_m)
+                return s, e, ""
+            if start_ap:
+                s = time(start_h % 12 + (12 if start_ap == "pm" else 0), start_m)
+                assumed = ""
+            else:
+                # "from 5 to 7", "work 9 to 5": both ends guessed, the end after the start.
+                s, assumed = _hour_guess(start_h, start_m, said + " " + (context or "").lower())
+            e = _end_after(s, end_h, end_m)
+            if e is not None:
+                return s, e, assumed
+    found = event_dates.read_clock(said)
     assumed = ""
-    if not clock:
-        m = re.search(r"\b(?:at|@)\s*(\d{1,2})(?:[:.](\d{2}))?\b(?!\s*(?:st|nd|rd|th|%|/|minutes|mins|hours|days))", said)
-        if m and int(m.group(1)) <= 23:
-            start, assumed = _hour_guess(int(m.group(1)), int(m.group(2) or 0), said + " " + (context or "").lower())
-            clock = start.strftime("%H:%M")
-        elif re.search(r"\bnoon\b|\bmidday\b|\blunchtime\b", said):
-            clock = "12:00"
-        elif re.search(r"\bmidnight\b", said):
-            clock = "00:00"
+    clock = ""
+    if found is not None and found.sure:
+        clock = found.text            # "3pm", "15:30", "at 6 tomorrow morning", "at 10 tonight", "noon"
+    elif found is not None:
+        start, assumed = _hour_guess(found.hour, found.minute, said + " " + (context or "").lower())
+        clock = start.strftime("%H:%M")
     start = time(int(clock[:2]), int(clock[3:5])) if clock else None
     end = None
-    until = re.search(r"\b(?:until|till|to)\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b", said)
-    if until and start is not None:
-        h = int(until.group(1)) % 12 + (12 if until.group(3) == "pm" else 0)
-        end = time(h, int(until.group(2) or 0))
+    until = re.search(r"\b(?:until|till|to)\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?(?![\d:])", said)
+    if until and start is not None and (until.group(3) or re.match(r"(?:until|till)", until.group(0))):
+        if until.group(3):
+            end = time(int(until.group(1)) % 12 + (12 if until.group(3) == "pm" else 0), int(until.group(2) or 0))
+        elif 1 <= int(until.group(1)) <= 12:
+            end = _end_after(start, int(until.group(1)), int(until.group(2) or 0))
     return start, end, assumed
 
 

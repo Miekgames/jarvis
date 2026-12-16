@@ -117,6 +117,27 @@ def _key(name: str) -> str:
     return "".join(w[:-1] if len(w) > 3 and w.endswith("s") and not w.endswith("ss") else w for w in words)
 
 
+# The words that finish an exercise's name: "bench" is short for "Bench Press", "lat" for "Lat Pulldown".
+# Only these, so "how's my morning going" isn't "Morning Run" and "my day" isn't "Leg Day Stretches".
+_MOVES = {"press", "row", "curl", "raise", "extension", "fly", "flye", "pulldown", "pushdown", "pullover",
+          "squat", "deadlift", "lunge", "dip", "up", "down", "machine", "kickback", "shrug", "thrust", "crunch",
+          "bridge", "pull", "push", "walk", "hold"}
+
+
+def _words(name: str) -> List[str]:
+    words = re.sub(r"[^a-z0-9 ]", " ", (name or "").lower()).split()
+    return [w[:-1] if len(w) > 3 and w.endswith("s") and not w.endswith("ss") else w for w in words]
+
+
+def short_for(said: str, name: str) -> bool:
+    """ "bench" names "Bench Press"; "incline bench" names "Incline Bench Press"; "press" alone names nothing."""
+    short, full = _words(said), _words(name)
+    if not short or len(short) >= len(full) or full[:len(short)] != short:
+        return False
+    rest = full[len(short):]
+    return all(word in _MOVES for word in rest) and not all(word in _MOVES for word in short)
+
+
 def describe_set(row: Dict[str, Any]) -> str:
     """"3 sets of 10 at 50 lb", "10 at 50 lb", "12 reps"."""
     weight = row.get("weight")
@@ -193,7 +214,39 @@ class Workouts:
             item = self.checklists.find_item(listed, exercise)
             if item is not None:
                 return item["text"]
+        full = await self.full_name(exercise) if exercise else None
+        if full:
+            return full                       # "bench" -> "Bench Press", logged or on a workout day's list
         return " ".join(w.capitalize() if w.islower() else w for w in exercise.split())
+
+    async def _names(self) -> List[str]:
+        """Every exercise JARVIS knows: on the Workout list or a day's list, or logged before."""
+        names: List[str] = []
+        if self.checklists is not None:
+            for listed in await self.checklists.all():
+                title = (listed.get("title") or "").lower()
+                if "workout" in title or title.endswith(" day"):
+                    full = await self.checklists.get(listed["id"])
+                    names += [item.get("text") or "" for item in (full or {}).get("items") or []]
+        rows = await self.db.fetch_all("SELECT DISTINCT exercise FROM workout_sets")
+        names += [row["exercise"] or "" for row in rows]
+        return [name for name in names if name.strip()]
+
+    async def full_name(self, exercise: str) -> Optional[str]:
+        """The exercise's full name: the same name, or the one name it's short for ("bench" -> "Bench Press").
+        None when it's none of them, or short for more than one ("leg" -> Leg Press or Leg Curl: ask)."""
+        wanted = _key(exercise)
+        if not wanted:
+            return None
+        names = await self._names()
+        same = next((name for name in names if _key(name) == wanted), None)
+        if same:
+            return same
+        short = {}
+        for name in names:
+            if short_for(exercise, name):
+                short.setdefault(_key(name), name)
+        return next(iter(short.values())) if len(short) == 1 else None
 
     async def next_exercise(self, checklist: str = "Workout") -> Optional[str]:
         listed = await self._checklist(checklist)
@@ -204,6 +257,7 @@ class Workouts:
 
     async def last_time(self, exercise: str, before_session: str = "") -> Optional[Dict[str, Any]]:
         """The heaviest set of this exercise in the latest earlier session that had it."""
+        exercise = await self.full_name(exercise) or exercise
         rows = await self.db.fetch_all(
             "SELECT * FROM workout_sets WHERE session_id != ? ORDER BY created_at DESC LIMIT 400", (before_session,))
         wanted = _key(exercise)
@@ -273,17 +327,10 @@ class Workouts:
     # -- how it's going ------------------------------------------------------------------
     async def known(self, exercise: str) -> bool:
         """On the Workout list or one of its days, or logged before -- so "how's my savings
-        goal going" isn't one."""
-        if self.checklists is not None:
-            for listed in await self.checklists.all():
-                title = (listed.get("title") or "").lower()
-                if "workout" in title or title.endswith(" day"):
-                    full = await self.checklists.get(listed["id"])
-                    if self.checklists.find_item(full, exercise) is not None:
-                        return True
-        row = await self.db.fetch_one("SELECT 1 AS hit FROM workout_sets WHERE exercise = ? LIMIT 1",
-                                      (await self.canonical(exercise),))
-        return row is not None
+        goal going" isn't one. The whole name has to match: "how's my day looking" isn't "Leg day
+        stretches", and "my morning" isn't "Morning run" (part of a name was enough before 2.1)."""
+        # "bench" is known when it's short for one exercise: "Bench Press" (2.1, first time asked).
+        return await self.full_name(exercise) is not None
 
     async def best_before(self, exercise: str, set_id: str) -> Optional[Dict[str, Any]]:
         """The heaviest set of this exercise ever, before this one."""
@@ -293,6 +340,7 @@ class Workouts:
 
     async def progress(self, exercise: str, sessions: int = 8) -> List[Dict[str, Any]]:
         """The best set of each of the last few sessions with this exercise, oldest first."""
+        exercise = await self.full_name(exercise) or exercise
         rows = await self.db.fetch_all("SELECT * FROM workout_sets ORDER BY created_at DESC LIMIT 2000")
         best: Dict[str, Dict[str, Any]] = {}
         order: List[str] = []

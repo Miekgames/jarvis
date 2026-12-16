@@ -186,6 +186,7 @@ async def test_a_broken_server_does_not_stop_the_others(manager, registry, stdio
         await manager.stop()
 
 
+@pytest.mark.windows                    # kept with Windows' own encryption (DPAPI)
 def test_secrets_are_sealed_on_disk_and_never_shown(manager):
     config = MCPManager.normalise({"command": "x", "env": {"API_KEY": "sk-secret-value-123456",
                                                              "OTHER": "${HOME_TOKEN}"},

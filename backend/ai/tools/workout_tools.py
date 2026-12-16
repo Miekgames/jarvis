@@ -76,11 +76,13 @@ _MUSIC = [("next", re.compile(r"skip(?:\s+(?:this|the|that))?(?:\s+(?:song|track
           ("resume", re.compile(r"(?:resume|unpause|play)(?:\s+(?:the|my))?\s+(?:music|song|spotify)|resume", re.I))]
 
 
-def workout_said(message: str, active: bool = False, music: bool = False) -> Optional[Tuple[str, Dict[str, Any]]]:
+def workout_said(message: str, active: bool = False, music: bool = False,
+                 spotify: bool = False) -> Optional[Tuple[str, Dict[str, Any]]]:
     """(tool, arguments) for a plainly worded workout request, else None.
 
     `active`: a workout is going on, so "next", "did 12" and "15 reps" mean it.
-    `music`: Spotify is connected and the workout's on, so "skip this song" is the phone's."""
+    `music`: Spotify is connected and the workout's on, so "skip this song" is the phone's.
+    `spotify`: Spotify is connected, so "play Yellow by Coldplay" and "what's playing" are its (2.1)."""
     from ...services.workouts import digits, set_said
 
     said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
@@ -112,6 +114,12 @@ def workout_said(message: str, active: bool = False, music: bool = False) -> Opt
     m = _PLAYLIST.fullmatch(said)
     if m:
         return "set_workout_playlist", {"playlist": (m.group("name") or m.group("name2") or "").strip()}
+    if spotify:
+        from .music_tools import music_said
+
+        found = music_said(said)
+        if found is not None:
+            return found
     m = _PLAY.fullmatch(said)
     if m:
         return "spotify_play", {"playlist": (m.group("name") or "").strip()}
@@ -170,7 +178,7 @@ async def _rest_then_say(ctx, seconds: int, exercise: str) -> None:
 
 
 def register(registry: ToolRegistry) -> None:
-    from ...integrations.spotify import DASHBOARD, SpotifyError
+    from ...integrations.spotify import DASHBOARD, NoSuchPlaylist, SpotifyError
     from ...services.workouts import describe_set, suggestion
 
     def services(ctx):
@@ -641,9 +649,22 @@ def register(registry: ToolRegistry) -> None:
             return fail("Spotify isn't available here.")
         try:
             played = await spotify.play_playlist(playlist or (await spotify.config()).get("playlist", ""))
+        except NoSuchPlaylist as exc:
+            if not playlist.strip():
+                return fail(str(exc))
+            # "Play Bohemian Rhapsody on Spotify": not one of their playlists, so a song, artist or album (2.1).
+            try:
+                found = await spotify.play_named(playlist)
+            except SpotifyError:
+                return fail(str(exc))
+            by = f" by {found['by']}" if found.get("by") and found["kind"] != "artist" else ""
+            return ok(found, f"🎵 None of your playlists is called that, so I'm playing **{found['name']}**{by} "
+                             f"on {found['device'] or 'Spotify'}.")
         except SpotifyError as exc:
             return fail(str(exc))
-        return ok(played, f"🎵 Playing **{played['playlist']}** on {played['device'] or 'your phone'}.")
+        songs = played.get("songs")
+        count = f" ({songs} song{'' if songs == 1 else 's'})" if isinstance(songs, int) else ""
+        return ok(played, f"🎵 Playing **{played['playlist']}**{count} on {played['device'] or 'your phone'}.")
 
     @registry.add(
         "spotify_control",

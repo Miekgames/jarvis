@@ -687,9 +687,14 @@ class EmailAccount:
         return {**result, "unread_only": unread_only, "address": self.address}
 
     async def search(self, query: str, limit: int = 15, full: bool = False) -> Dict[str, Any]:
+        from .mail_query import imap_criteria, mail_query
+
         query = " ".join((query or "").split())
         if not query:
             raise EmailError("Say what to search for.")
+        # "purchase failures from apple" -> from:apple (payment OR purchase ...) (failed OR ...): said as a
+        # sentence, every word ("from", "any") had to be in the mail and nothing matched.
+        words = mail_query(query)
         config, password = self._credentials()
         limit = max(1, min(int(limit or 15), MAX_LIST))
 
@@ -704,12 +709,17 @@ class EmailAccount:
                         folder, where = found, "a"
                 validity = self._examine(imap, folder)
                 ascii_only = query.isascii()
+                criteria = None if gmail or not ascii_only else imap_criteria(words, quote)
                 if gmail:
-                    if ascii_only:
-                        status, data = imap.uid("SEARCH", None, "X-GM-RAW", quote(query))
+                    searched = str(words["gmail"])
+                    if searched.isascii():
+                        status, data = imap.uid("SEARCH", None, "X-GM-RAW", quote(searched))
                     else:
-                        imap.literal = query.encode("utf-8")
+                        imap.literal = searched.encode("utf-8")
                         status, data = imap.uid("SEARCH", "CHARSET", "UTF-8", "X-GM-RAW")
+                elif criteria:
+                    # Every keyword (any of its close words), and one of the senders named.
+                    status, data = imap.uid("SEARCH", None, *criteria)
                 elif ascii_only:
                     term = quote(query)
                     status, data = imap.uid("SEARCH", None, "OR", "FROM", term,
@@ -729,7 +739,7 @@ class EmailAccount:
         result = await self._run(fetch)
         if not full:
             self._last_listing = result["messages"]
-        return {**result, "query": query}
+        return {**result, "query": str(words["shown"]), "asked": query}
 
     async def newest(self) -> str:
         """A cheap "anything new?": the inbox's UIDVALIDITY and UIDNEXT (no message is read). It changes when mail

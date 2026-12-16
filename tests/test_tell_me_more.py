@@ -74,8 +74,9 @@ def test_the_turn_skips_the_instant_routes_when_pressed():
 
     source = inspect.getsource(orch.Orchestrator._chat_turn)
     assert "deeper = source == MORE_SOURCE" in source
-    for guard in ("None if deeper else await self._plain_chain", "not early and not deeper and wish_said",
-                  "elif done is None and not early and not deeper:", "if source in SPOKEN_SOURCES:"):
+    # (2.1: "...and show me before sending" -- `held` -- skips them too.)
+    for guard in ("None if deeper or held else await self._plain_chain", "not early and not deeper and wish_said",
+                  "elif done is None and not early and not deeper and not held:", "if source in SPOKEN_SOURCES:"):
         assert guard in source, guard
     if "_selfedit_said" in source:                     # spoken self-edit (this copy has it)
         assert "if done is None and not later_steps and not deeper" in source

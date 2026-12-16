@@ -25,6 +25,14 @@ The one cost: if the Windows account itself is lost (a reset, a new PC
 without migrating the profile), these columns can't be read again. Values
 written before encryption existed, or by anything this layer doesn't
 recognise, stay readable and are encrypted by the sweep at the next start.
+
+2.1 adds a way back: a recovery code. The owner makes one (Security, or
+"make a recovery code") and saves it somewhere of their own; it's shown once
+and never stored. The data key is also kept locked with that code -- scrypt
+turns the code into a key that seals the data key with AES-GCM -- so after a
+Windows reset, entering the code opens the data key again, which is then sealed
+for the new Windows account. Without the code, the copy kept for it is useless:
+the code is 20 random characters (100 bits), not something to guess.
 """
 from __future__ import annotations
 
@@ -68,6 +76,14 @@ FINGERPRINTED: Dict[str, Tuple[str, ...]] = {
     "command_patterns": ("normalised",),
 }
 UNREADABLE = "[encrypted with a key this Windows account doesn't have]"
+# Recovery codes: 20 characters from Crockford's base 32 (no I, L, O or U to misread), in fours of five.
+CODE_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+CODE_LENGTH = 20
+_SCRYPT = {"n": 2 ** 15, "r": 8, "p": 1}
+_RECOVERY_AAD = b"jarvis recovery v1"
+# Wrong codes: after this many in a row, a pause before the next try.
+TRIES = 8
+PAUSE_S = 300.0
 
 
 class Vault:
@@ -76,6 +92,7 @@ class Vault:
 
         if len(key) != 32:
             raise ValueError("the data key must be 32 bytes")
+        self._key = key                              # kept for locking it with a recovery code
         self._aead = AESGCM(key)
         self._fingerprint_key = hmac.new(key, b"jarvis fingerprint v1", hashlib.sha256).digest()
 
@@ -103,11 +120,20 @@ class Vault:
 
 
 _active: Optional[Vault] = None
+# Set when the data key exists but this Windows account can't open it (a reset): what to tell the owner.
+_locked: Dict[str, Any] = {}
 
 
 def activate(vault: Optional[Vault]) -> None:
     global _active
     _active = vault
+    if vault is not None:
+        _locked.clear()
+
+
+def locked() -> Dict[str, Any]:
+    """{"recoverable": bool} when the data key can't be opened here; {} otherwise."""
+    return dict(_locked)
 
 
 def active() -> bool:
@@ -236,7 +262,10 @@ async def open_vault(settings_store) -> Optional[Vault]:
         try:
             key = base64.b64decode(unseal(sealed))
         except Exception:
-            logger.error("the data key can't be unsealed by this Windows account; encrypted text stays unreadable")
+            _locked.clear()
+            _locked.update({"recoverable": bool(stored.get("recovery"))})
+            logger.error("the data key can't be unsealed by this Windows account; encrypted text stays unreadable"
+                         + (" until the recovery code is entered" if stored.get("recovery") else ""))
             return None
         return Vault(key)
     probe = seal("probe")
@@ -303,3 +332,129 @@ async def sweep(db) -> Dict[str, int]:
         if count:
             done[table] = done.get(table, 0) + count
     return done
+
+
+# -- the recovery code (2.1) --------------------------------------------------------------------
+def make_code() -> str:
+    """A new recovery code: XXXXX-XXXXX-XXXXX-XXXXX, 100 random bits."""
+    import secrets
+
+    raw = "".join(secrets.choice(CODE_ALPHABET) for _ in range(CODE_LENGTH))
+    return "-".join(raw[i:i + 5] for i in range(0, CODE_LENGTH, 5))
+
+
+def tidy_code(text: str) -> str:
+    """The code as typed -> its 20 characters (any case, spaces or dashes; O read as 0, I and L as 1).
+    "" when it can't be a recovery code."""
+    raw = re.sub(r"[\s\-_.]", "", str(text or "")).upper().translate(str.maketrans("OIL", "011"))
+    return raw if len(raw) == CODE_LENGTH and all(c in CODE_ALPHABET for c in raw) else ""
+
+
+def _code_key(code: str, salt: bytes) -> bytes:
+    return hashlib.scrypt(code.encode("ascii"), salt=salt, dklen=32, maxmem=128 * 1024 * 1024, **_SCRYPT)
+
+
+def lock_with_code(key: bytes, code: str) -> Dict[str, Any]:
+    """The data key sealed with the recovery code: what's kept. The code itself isn't in it."""
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+    from ..core.util import now_iso
+
+    raw = tidy_code(code)
+    if not raw:
+        raise ValueError("that isn't a recovery code")
+    salt, nonce = os.urandom(16), os.urandom(12)
+    sealed = AESGCM(_code_key(raw, salt)).encrypt(nonce, key, _RECOVERY_AAD)
+    return {"kdf": "scrypt", **_SCRYPT, "salt": base64.b64encode(salt).decode("ascii"),
+            "sealed": base64.b64encode(nonce + sealed).decode("ascii"), "made": now_iso()}
+
+
+def open_with_code(kept: Dict[str, Any], code: str) -> bytes:
+    """The data key, from what lock_with_code kept and the code. ValueError when the code is wrong."""
+    from cryptography.exceptions import InvalidTag
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+    raw = tidy_code(code)
+    if not raw:
+        raise ValueError("That isn't a recovery code: it's 20 letters and numbers, like ABCDE-12345-FGHJK-67890.")
+    try:
+        salt = base64.b64decode(kept["salt"])
+        blob = base64.b64decode(kept["sealed"])
+        key = AESGCM(_code_key(raw, salt)).decrypt(blob[:12], blob[12:], _RECOVERY_AAD)
+    except (InvalidTag, KeyError, ValueError, TypeError):
+        raise ValueError("That recovery code doesn't open this JARVIS's data. Check it and try again.")
+    if len(key) != 32:
+        raise ValueError("That recovery code doesn't open this JARVIS's data.")
+    return key
+
+
+async def recovery_status(settings_store) -> Dict[str, Any]:
+    stored = await settings_store.get("vault", {}) or {}
+    recovery = stored.get("recovery") or {}
+    return {"encrypted": active(), "has_code": bool(recovery), "made": recovery.get("made", ""),
+            "saved": bool(recovery.get("saved")), "locked": bool(_locked),
+            "recoverable": bool(_locked.get("recoverable"))}
+
+
+async def make_recovery(settings_store) -> str:
+    """Make a new recovery code (the old one stops working) and return it, to be shown once."""
+    if _active is None:
+        raise RuntimeError("Personal text isn't encrypted here, so there's nothing for a recovery code to open."
+                           if not _locked else
+                           "The data key can't be opened on this Windows account yet: enter your recovery code first.")
+    code = make_code()
+    kept = lock_with_code(_active._key, code)
+    if open_with_code(kept, code) != _active._key:
+        raise RuntimeError("the recovery code failed its own check")
+    stored = dict(await settings_store.get("vault", {}) or {})
+    stored["recovery"] = kept
+    await settings_store.set("vault", stored)
+    logger.info("made a new recovery code (the code itself is never stored)")
+    return code
+
+
+async def recovery_saved(settings_store) -> None:
+    """The owner says they've put the code somewhere safe: stop reminding them."""
+    stored = dict(await settings_store.get("vault", {}) or {})
+    if stored.get("recovery"):
+        stored["recovery"] = {**stored["recovery"], "saved": True}
+        await settings_store.set("vault", stored)
+
+
+_wrong = {"count": 0, "until": 0.0}
+
+
+async def recover(settings_store, db, code: str) -> Dict[str, Any]:
+    """After a Windows reset: open the data key with the recovery code, seal it for this Windows account,
+    and encrypt anything written in the meantime. Returns what was swept."""
+    import time
+
+    from ..core.secrets import PLAIN, seal
+
+    if _active is not None:
+        return {"already": True, "swept": {}}
+    now = time.monotonic()
+    if now < _wrong["until"]:
+        raise ValueError(f"Too many wrong codes in a row. Try again in {int((_wrong['until'] - now) // 60) + 1} minutes.")
+    stored = dict(await settings_store.get("vault", {}) or {})
+    kept = stored.get("recovery")
+    if not kept:
+        raise ValueError("There's no recovery code for this JARVIS's data, so it can't be opened this way.")
+    try:
+        key = open_with_code(kept, code)
+    except ValueError:
+        _wrong["count"] += 1
+        if _wrong["count"] >= TRIES:
+            _wrong.update(count=0, until=now + PAUSE_S)
+        raise
+    _wrong.update(count=0, until=0.0)
+    resealed = seal(base64.b64encode(key).decode("ascii"))
+    if resealed.startswith(PLAIN):
+        raise RuntimeError("Windows' own encryption isn't available here, so the key can't be kept safely.")
+    stored["key"] = resealed
+    await settings_store.set("vault", stored)
+    activate(Vault(key))
+    swept = await sweep(db) if db is not None else {}
+    logger.info("opened the data key with the recovery code and sealed it for this Windows account")
+    return {"already": False, "swept": swept}
+

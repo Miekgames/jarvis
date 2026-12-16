@@ -31,7 +31,7 @@ async def assist_said(message: str, context) -> Optional[Tuple[str, Dict[str, An
     from .research_extra_tools import research_said
     from .search_tools import search_said
     from .reliability_tools import restore_said
-    from .privacy_tools import privacy_said
+    from .privacy_tools import privacy_said, recovery_said
     from .file_check_tools import file_check_said
     from .site_tools import site_said
     from .custom_page_tools import page_add_said, page_named_said, page_said
@@ -39,6 +39,9 @@ async def assist_said(message: str, context) -> Optional[Tuple[str, Dict[str, An
     from .self_tools import self_said
     from .leaving_tools import leave_said
     from .night_tools import night_said
+    from .jarvis_update_tools import update_said
+    from .report_tools import report_said
+    from .spending_tools import spending_said
     from .models3d_tools import model_named_said, model_said, print_match
     from .writer_tools import document_match, document_said
     from .about_tools import about_said
@@ -102,7 +105,9 @@ async def assist_said(message: str, context) -> Optional[Tuple[str, Dict[str, An
     if calendar is not None:
         return calendar
 
-    for matcher in (night_said, about_said, leave_said, model_said, loop_said, document_said, mail_assistant_said, photo_said, brain_said, screen_said, knowledge_said, automation_said, file_check_said, site_said, page_said, self_said, browser_said, personal_said, voice_said, research_said, search_said, restore_said, privacy_said, device_said, system_said):
+    from .email_tools import email_search_said
+
+    for matcher in (night_said, update_said, report_said, spending_said, recovery_said, email_search_said, about_said, leave_said, model_said, loop_said, document_said, mail_assistant_said, photo_said, brain_said, screen_said, knowledge_said, automation_said, file_check_said, site_said, page_said, self_said, browser_said, personal_said, voice_said, research_said, search_said, restore_said, privacy_said, device_said, system_said):
         found = matcher(message)
         if found is not None:
             return found

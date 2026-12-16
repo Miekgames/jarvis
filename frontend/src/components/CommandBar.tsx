@@ -4,9 +4,10 @@ import { api } from '../lib/api';
 import { useStore } from '../state/store';
 import { claimUtterance, speakerLease } from '../lib/leader';
 import { loadDraft, recallList, rememberSent, saveDraft } from '../lib/recall';
-import { speakable, voice } from '../lib/voice';
+import { endsWithQuestion, FOLLOW_UPS_IN_A_ROW, speakable, voice } from '../lib/voice';
 import { canRecord, endsTalk, isHandheld, listenOnce, releaseMicrophone, secureOrWhy, transcribe, wakeAudio, waitForBargeIn } from '../lib/talk';
 import { matchWakeWord } from '../lib/wakeword';
+import { holdRecoveryCode, recoveryCodeIn } from '../lib/recovery';
 
 /**
  * The command interface: text, voice, push-to-talk and wake word, in a shell
@@ -172,7 +173,13 @@ export function CommandBar() {
   // gate: voice on, awake, this tab holds the lease, and not the same line
   // twice.
   const lastSaidRef = useRef<{ text: string; at: number }>({ text: '', at: 0 });
-  const say = useCallback((text: string) => {
+  // Listening for the answer when a reply ends with a question (2.1). With the PC's microphone the backend
+  // does it; with only this browser's, this page does -- after the whole reply was read out, at most three
+  // times in a row, and only when it was spoken to.
+  const followUpsRef = useRef(0);
+  // The phone's way of listening (record here, JARVIS writes it down): set once `talk` exists, below.
+  const talkRef = useRef<((once?: boolean) => Promise<void>) | null>(null);
+  const say = useCallback((text: string, reply = false) => {
     if (!voiceEnabled || sleeping) return;
     if (!speakerLease.shouldSpeak) return;
 
@@ -196,9 +203,23 @@ export function CommandBar() {
       engine: voiceSettings.tts_engine === 'browser' ? 'browser' : 'edge',
       voice: voiceSettings.voice,
       rate: voiceSettings.rate ?? 1,
+    }).then(() => {
+      if (!reply || localCommands || voice.lastSpeakInterrupted || !lastInputWasSpokenRef.current) return;
+      if (voiceSettings.follow_up === false || !endsWithQuestion(clean)
+          || followUpsRef.current >= FOLLOW_UPS_IN_A_ROW) {
+        followUpsRef.current = 0;
+        return;
+      }
+      followUpsRef.current += 1;
+      // The same way the microphone button listens here: the browser's own speech recognition at the PC,
+      // otherwise (a phone, or a browser without it) recording that JARVIS writes down (2.1).
+      window.setTimeout(() => {
+        if (atPcRef.current && voice.recognitionSupported) void startListeningRef.current?.(false);
+        else void talkRef.current?.(true);
+      }, 400);
     });
   }, [voiceEnabled, sleeping, voiceSettings.tts_engine, voiceSettings.voice,
-      voiceSettings.rate]);
+      voiceSettings.rate, voiceSettings.follow_up, localCommands]);
 
   // -- speak new JARVIS replies, but only to spoken input -------------------
   //
@@ -215,7 +236,7 @@ export function CommandBar() {
     spokenRef.current.add(last.id);
     // "Tell me more" brought the long answer to read: it's never spoken.
     if (!lastInputWasSpokenRef.current || last.quiet) return;
-    say(last.text);
+    say(last.text, true);
   }, [utterances, say]);
 
   // -- automations, schedules, and replies the backend produced -------------
@@ -231,7 +252,7 @@ export function CommandBar() {
     const onReply = (event: Event) => {
       if (!lastInputWasSpokenRef.current) return;
       const detail = (event as CustomEvent<string>).detail;
-      if (detail) say(detail);
+      if (detail) say(detail, true);
     };
     window.addEventListener('jarvis:speak', onAutomation);
     // Speaking up unasked: away from the PC only a phone says it, not a JARVIS page left open on the desk.
@@ -263,6 +284,14 @@ export function CommandBar() {
     (value: string, source = 'text') => {
       const trimmed = value.trim();
       if (!trimmed) return;
+      // A recovery code is never sent as a chat message: the Security screen takes it instead.
+      const code = recoveryCodeIn(trimmed);
+      if (code && source === 'text') {
+        holdRecoveryCode(code);
+        setText('');
+        useStore.setState({ panel: 'security' });
+        return;
+      }
       // Decides whether the reply is spoken. Recorded at submit time rather
       // than read later, because by the time the answer arrives the input
       // field has been cleared and the source is gone.
@@ -512,6 +541,8 @@ export function CommandBar() {
     }
   }, [setState, setAmplitude, submit, say, stopTalking]);
 
+  useEffect(() => { talkRef.current = talk; }, [talk]);
+
   const toggleListening = useCallback(() => {
     if (talkingRef.current) {
       if (onceRef.current) finishedRef.current = true;          // "that's all": send it
@@ -583,7 +614,18 @@ export function CommandBar() {
   useEffect(() => {
     const onWake = (event: Event) => {
       if (!voiceEnabled || sleeping || !atPc) return;      // said at the PC: not to this phone
-      const detail = (event as CustomEvent<{ interrupted?: boolean; pc_speaks?: boolean }>).detail ?? {};
+      const detail = (event as CustomEvent<{ interrupted?: boolean; pc_speaks?: boolean; follow_up?: boolean }>)
+        .detail ?? {};
+      // The PC is listening for the answer to the question it just asked: it starts the moment the reply
+      // ends, so neither the echo window nor the cooldown applies.
+      if (detail.follow_up) {
+        if (localCommands) {
+          setListening(true);
+          setState('listening');
+        }
+        return;
+      }
+      followUpsRef.current = 0;
 
       // Interrupting a reply.
       //

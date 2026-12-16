@@ -240,6 +240,7 @@ async def test_a_token_that_isnt_one_is_refused(bridge):
         await bridge.set_token("hunter2")
 
 
+@pytest.mark.windows                    # kept with Windows' own encryption (DPAPI)
 async def test_the_token_is_sealed_and_never_shown(bridge, settings_store, monkeypatch):
     async def no_restart():
         return None

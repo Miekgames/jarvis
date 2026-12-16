@@ -141,3 +141,27 @@ async def test_the_reminder_is_at_the_time_it_was_asked_for(db, settings_store, 
     brain = Brain(db, NotesService(db), settings_store, None, reminders, None)
     await brain.capture("I need to pack for the interview tomorrow at 10, remind me at 8 to iron my shirt", "todo")
     assert reminders.added == ["at 8 to iron my shirt"]
+
+
+async def test_the_nightly_brief_says_only_what_changed_since_last_night(brain):
+    """2.1 (second list): the scheduled evening brief, each night, leaves out what it said last night and says
+    what's open as what changed. Asking "how was my day?" still gets all of it."""
+    await brain.capture("Email the landlord tomorrow at 3", "todo")
+    first = (await brain.deliver("evening"))["text"]
+    assert "Still open: 1" in first                                     # the first night: as before
+
+    second = (await brain.deliver("evening"))["text"]                   # nothing new since
+    assert "Still open" not in second and "Noted today" not in second
+    assert "Nothing new since last night's." in second
+
+    fresh = await brain.capture("Book the dentist", "todo")
+    old = [loop for loop in await brain.open_loops() if loop["id"] != fresh["loop"]["id"]]
+    await brain.close_loop(old[0]["id"])
+    third = (await brain.deliver("evening"))["text"]
+    assert "1 new to do since last night (like “Book the dentist”)" in third and "1 done or dropped" in third
+    assert "1 open." in third
+
+    asked = await brain.evening(keep=False)                              # asked for: the whole day
+    assert "Still open: 1" in asked
+    journal = (await brain.notes.journal())["body"]
+    assert journal.count("Still open") == 3, "the journal keeps the whole day each night, not just the changes"

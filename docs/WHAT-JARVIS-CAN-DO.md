@@ -4,6 +4,21 @@ JARVIS runs on your PC and you use it in the browser (on the PC, or on your phon
 
 Say **“help”** in the app for this list, or **“help <area>”** (“help email”) for one part of it. **Ctrl+K** opens the command palette (go to any screen, search everything). **Ctrl+Shift+J** opens the Command Center.
 
+## New in 2.1
+
+- **It listens for your answer**: when JARVIS ends a reply with a question, it listens for your answer without “Jarvis” first, at the PC and on your phone. “Turn off listening for my answer” (or the switch in Voice) stops it.
+- **Times read the way you say them**: “at 2:30” is the afternoon, “every night at 10” is 10 PM, “at 6 tomorrow morning” is 6 AM, and “in an hour and a half”, “half past 7”, “quarter to 5”, “every other day”, “on the 20th”, “on Christmas” and “every day except Sunday” all work. When a time could be either, JARVIS says which it picked. “From 5 to 7” on the calendar is 5 to 7 PM, not all day.
+- **Requests with “and”**: “go through my email and check for failed payments from Apple” stays one search, “…show me before sending” only drafts, and “what's the weather tomorrow and my calendar” answers both for tomorrow.
+- **Email search**: a sentence becomes keywords (from:apple, failed or declined), and when nothing matches, JARVIS says what it searched for.
+- **Lists the way you wrote them**: “mac n cheese” and “salt and pepper chips” stay one item, spelled as you said them, and lists get proper names (“Packing list for my trip”, “Movies to watch”).
+- **Workouts**: “bench” finds Bench Press the first time, and “how's my day looking” gets your day, not your workouts.
+- **Updating JARVIS**: a copy installed from the download says when there's a new version. Say “update JARVIS” (or open JARVIS itself > Updating JARVIS): it asks first, checks the download and keeps your data.
+- **Recovery code**: “make a recovery code” (or Security > Recovery code, also offered at the end of setup) lets you get your encrypted conversations and notes back after resetting Windows.
+- **Problem report**: “make a problem report” saves a text file for whoever helps you, with no conversations, keys or personal details. JARVIS itself > Problem report shows what's in it first.
+- **What the AI costs**: System > AI spending shows this month's cost per provider, each reply's cost is under it, and an optional monthly limit switches JARVIS to the local model until the 1st. The prices were read from each provider's own price list, and JARVIS tells you when they're over 90 days old.
+- **Spotify**: “play Yellow by Coldplay”, “play Yellow next”, “what's playing”, “turn the music up” and Assist > Spotify (buttons, volume, shuffle). When Spotify asks JARVIS to slow down, it waits and says until when.
+- **Your evening wrap-up**: the 9 PM wrap-up that arrives by itself says only what changed since the night before. “Good night” still gives the whole day.
+
 ## New in 2.0.4
 
 - **Sleep mode turns the screen off**: say “go to sleep” (or press sleep) and the monitor goes off while the PC stays on. Any key or mouse move turns it back on and wakes JARVIS.
@@ -81,7 +96,7 @@ Note anything in one breath, find it again (or search everything at once), keep 
 - “done with the landlord email” — ticks it off (“drop …” to let it go)
 - “good morning” — your brief: weather, calendar, reminders, your plate, a note worth a second look
 - “good night” — the day's wrap-up, kept as your journal
-- “send my morning brief at 7am” — the brief comes by itself every day (evening wrap-up at 9pm, review on Sundays)
+- “send my morning brief at 7am” — the brief comes by itself every day (evening wrap-up at 9pm, with only what changed since the night before; review on Sundays)
 
 ### Ask and look things up
 
@@ -168,6 +183,7 @@ People, projects, events, files and memories, and how they connect.
 
 JARVIS's own browser, and your Chrome and Edge through the JARVIS extension.
 
+- “open your browser” — opens JARVIS's own browser window, on a search page
 - “open bbc.co.uk in your browser” — opens it in JARVIS's own browser window (not your Chrome)
 - “search for flights to Denver in your browser” — a web search there
 - “click Sign up on the page” — clicks on the page (asks before submitting anything)
@@ -377,6 +393,8 @@ Apps, sound and devices, updates, terminal commands, fixing problems, system hea
 - “use devstral for coding” — coding questions, the coding specialist and changes to JARVIS itself, all at once
 - “how fast is gemma4:26b?” — asks it one short question and times it on this PC
 - “use gemma3 for pictures” — picks the local model for one kind of work
+- “how much have I spent on AI this month?” — every cloud AI priced, local models free; also System → AI spending
+- “set my AI spending limit to $20” — at the limit JARVIS uses only the local model until the 1st; raising or removing it asks first
 - “set up https for my phone” — so voice mode can use the phone microphone
 
 ### Command Center
@@ -516,6 +534,10 @@ A workout by voice: a call, your playlist, sets logged, and progress over time.
 - “connect Spotify” — set up once, so workouts start your playlist
 - “my workout playlist is Gym Hype” — the playlist workouts start
 - “skip this song on Spotify” — the phone's Spotify, during a workout
+- “play Yellow by Coldplay” — or “play some Daft Punk”, “play the album Discovery”: on the device Spotify is using
+- “what's playing?” — the song, artist and album on Spotify, and where
+- “turn the music up” — or “set the Spotify volume to 40”, “shuffle on”
+- “play Yellow next” — or “queue up Mr. Brightside”: after the song that's on
 
 ### Voice and listening
 
@@ -526,6 +548,7 @@ Pause the wake word, waiting during calls and games, speaking over JARVIS, the w
 - “are you listening?” — says whether it is, and why not (a call, a game, a pause)
 - “turn off pausing the wake word in calls” — it waits during calls unless you say so
 - “turn off speaking over you” — in talk mode, talking over a reply stops it (on by default)
+- “turn off listening for my answer” — when a spoken reply ends with a question, the microphone opens for the answer by itself, with no wake word (on by default)
 - “would a bigger model hear me better?” — measures small.en against the speech model in use (asks before downloading it); never switches by itself
 
 ### Settings, just by saying it
@@ -587,6 +610,10 @@ What JARVIS knows about itself, checking itself, and publishing its own updates.
 - “what's new since your last release?” — what's waiting to be published
 - “check yourself for bugs” — runs its whole test suite and reads its own log; the result comes back here
 - “how many people have downloaded you?” — stars, downloads and open issues on its GitHub
+- “is there a new version of JARVIS?” — checks its GitHub releases; a copy installed from the download is also told once, by itself, when one is out
+- “update JARVIS” — asks first, then downloads the new version, checks it and restarts to put it in place; your chats, memories, notes, settings and keys stay as they are
+- “stop telling me about new versions” — or “tell me when a new version is out”
+- “make a problem report” — a text file on your desktop to send to whoever helps you with JARVIS: no chats, no keys, personal details taken out; it isn't sent anywhere
 - “publish an update” — gets one ready (version, notes, a check for anything private, the tests), then asks you before it goes to GitHub
 - “how's the update going?” — where it stands
 - “open JARVIS itself” — the panel: about it, its GitHub, and the update with its notes
@@ -606,6 +633,8 @@ Watches every action JARVIS takes; lock it down any time.
 How safe JARVIS is set up, who may do what, and how long it keeps things.
 
 - “run a security check” — encryption, sealed keys, who can get in, devices, backups, antivirus and more
+- “make a recovery code” — shown once on the Security screen, at the PC, and never kept: if Windows is ever reset, it opens your conversations, memories and notes again
+- “use my recovery code” — after a Windows reset: enter it under Security → Recovery code to unlock your data
 - “permission report” — what each device and agent may do, what is connected, and every change
 - “save the permission report” — a copy in Documents\JARVIS Reports
 - “what data do you keep” — each kind of record, how many, and for how long

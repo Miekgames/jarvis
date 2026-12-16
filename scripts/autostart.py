@@ -348,6 +348,14 @@ def run(delay: float = 8.0, open_browser: bool = True, supervise: bool = True) -
     opened = False
 
     while True:
+        # An update JARVIS got ready before it stopped goes in now, while it isn't running.
+        if (ROOT / ".update" / "pending.json").exists():
+            try:
+                import apply_update
+
+                apply_update.apply_and_install(ROOT, log)
+            except Exception as exc:
+                log(f"! the waiting update couldn't be put in place: {exc}")
         log(f"starting the backend on {port}")
         started_at = time.time()
         process, handle = spawn_backend(backend_log)

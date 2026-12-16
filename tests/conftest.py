@@ -15,6 +15,22 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+
+def pytest_configure(config):
+    config.addinivalue_line(
+        "markers", "windows: needs Windows itself (its encryption, registry, PowerShell or sound); "
+                   "skipped on other systems")
+
+
+def pytest_collection_modifyitems(config, items):
+    """A test marked `windows` is skipped on Linux and macOS, where what it checks doesn't exist."""
+    if sys.platform == "win32":
+        return
+    skip = pytest.mark.skip(reason="needs Windows")
+    for item in items:
+        if "windows" in item.keywords:
+            item.add_marker(skip)
+
 from backend.ai.tools.registry import ToolContext, ToolRegistry  # noqa: E402
 from backend.automations.actions import ActionRunner  # noqa: E402
 from backend.automations.engine import AutomationEngine  # noqa: E402

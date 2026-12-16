@@ -81,10 +81,13 @@ class VisionService:
         sensitive thing JARVIS handles, so 'stay on this machine' has to be a
         real option, not a refusal."""
         privacy = await self.settings_store.get("privacy", {})
+        spending = getattr(self.orchestrator, "spending", None)
+        over_limit = spending is not None and spending.over()   # this month's AI limit reached (ai/spending.py)
         local_only = bool(
             self.settings.local_only                     # configured local-only
             or privacy.get("privacy_mode")
             or not privacy.get("cloud_ai", True)
+            or over_limit
         )
 
         ollama = self.orchestrator.providers.get("ollama")
@@ -102,6 +105,8 @@ class VisionService:
                         "local": True}
             why = ("JARVIS is running on local models only"
                    if self.settings.local_only
+                   else "This month's AI spending limit is reached, so only local models are used"
+                   if over_limit
                    else "Privacy mode keeps screenshots on this machine")
             return {
                 "ok": False,

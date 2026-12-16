@@ -261,6 +261,40 @@ async def usage(hours: int = Query(24, le=24 * 30), user: Dict[str, Any] = Depen
     return await container.get("orchestrator").usage_summary(hours)
 
 
+class SpendingChange(BaseModel):
+    monthly_limit: Optional[float] = None   # dollars a month; 0 or None with no_limit removes it
+    no_limit: bool = False
+    model: str = ""                         # with price_in/price_out: the owner's own price for a model
+    price_in: Optional[float] = None
+    price_out: Optional[float] = None
+    remove_price: bool = False
+
+
+@router.get("/ai/spending", tags=["ai"])
+async def spending(user: Dict[str, Any] = Depends(current_user)):
+    """This month's AI spending, by model, and the monthly limit (ai/spending.py)."""
+    return await container.get("spending").status()
+
+
+@router.put("/ai/spending", tags=["ai"])
+async def change_spending(body: SpendingChange, user: Dict[str, Any] = Depends(current_user)):
+    service = container.get("spending")
+    audit = container.get("audit")
+    try:
+        if body.no_limit or body.monthly_limit is not None:
+            result = await service.set_limit(None if body.no_limit else body.monthly_limit)
+            await audit.record("settings.spending_limit", subject="monthly AI spending limit",
+                               detail={"before": result["before"], "after": result["limit"]})
+        if body.model:
+            await service.set_price(body.model, None if body.remove_price else body.price_in,
+                                    None if body.remove_price else body.price_out)
+            await audit.record("settings.spending_price", subject=body.model,
+                               detail={"in": body.price_in, "out": body.price_out, "removed": body.remove_price})
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    return await service.status()
+
+
 @router.get("/ai/efficiency", tags=["ai"])
 async def efficiency(hours: int = Query(24, ge=1, le=24 * 365),
                      user: Dict[str, Any] = Depends(current_user)):
@@ -457,8 +491,13 @@ async def voice_state(payload: VoiceStateRequest, user: Dict[str, Any] = Depends
         voice.speaking_started(payload.text)
         orchestrator.set_state("speaking")
     elif payload.state == "speaking_end":
+        said = getattr(voice, "speaking_text", "") or ""
         voice.speaking_ended(payload.interrupted)
         orchestrator.set_state("idle")
+        # A page read out the answer to a spoken command, and it ended with a question: the PC's
+        # microphone listens for the answer (2.1). Not after being talked over.
+        if hotword is not None and said and not payload.interrupted and hotword.heard_lately():
+            asyncio.create_task(hotword.follow_up(said))
     elif payload.state == "listening_start":
         voice.listening_started()
         orchestrator.set_state("listening")

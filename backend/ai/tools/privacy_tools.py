@@ -70,9 +70,43 @@ def days_said(text: str) -> Optional[int]:
     return count * _UNITS[m.group(2)]
 
 
+_CODE_SHAPE = re.compile(r"(?<![\w-])[0-9A-Za-z]{5}-[0-9A-Za-z]{5}-[0-9A-Za-z]{5}-[0-9A-Za-z]{5}(?![\w-])")
+_RECOVERY = r"(?:a\s+|my\s+|the\s+|a\s+new\s+|another\s+)?recovery\s+(?:code|key)"
+_MAKE_CODE = re.compile(rf"(?:make|create|give\s+me|set\s+up|get|generate|show\s+me\s+how\s+to\s+make)\s+(?:me\s+)?"
+                        rf"{_RECOVERY}|new\s+recovery\s+code", re.I)
+_USE_CODE = re.compile(rf"(?:use|enter|type\s+in|put\s+in)\s+{_RECOVERY}|i\s+(?:have|got)\s+{_RECOVERY}"
+                       r"|(?:get|bring)\s+(?:back\s+)?my\s+(?:data|conversations|chats|memories|notes)\s+back"
+                       rf"(?:\s+with\s+{_RECOVERY})?|unlock\s+my\s+(?:data|conversations|memories|notes)"
+                       rf"(?:\s+with\s+{_RECOVERY})?|restore\s+(?:my\s+)?(?:data|conversations)\s+with\s+{_RECOVERY}", re.I)
+_CODE_STATUS = re.compile(rf"(?:do\s+i\s+have|have\s+i\s+made|is\s+there)\s+{_RECOVERY}"
+                          rf"|what'?s\s+(?:a|my)\s+recovery\s+code(?:\s+for)?", re.I)
+
+
+def recovery_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
+    """"make a recovery code", "use my recovery code" -- and a code typed into the chat, which is pointed to
+    the right place instead (the code itself is never passed on)."""
+    if _CODE_SHAPE.search(message or "") and re.search(r"recovery|code|unlock", message or "", re.I):
+        return "recovery_code", {"action": "use", "typed": True}
+    said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
+    said = re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+", "", said, flags=re.I)
+    said = re.sub(r"^(?:please\s+|can\s+you\s+|could\s+you\s+|i\s+want\s+to\s+|i'?d\s+like\s+to\s+)", "", said, flags=re.I)
+    if not re.search(r"recovery|back|unlock", said, re.I):
+        return None
+    if _MAKE_CODE.fullmatch(said):
+        return "recovery_code", {"action": "make"}
+    if _USE_CODE.fullmatch(said):
+        return "recovery_code", {"action": "use"}
+    if _CODE_STATUS.fullmatch(said):
+        return "recovery_code", {"action": "status"}
+    return None
+
+
 def privacy_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     from ...security.retention import kind_called
 
+    found = recovery_said(message)
+    if found is not None:
+        return found
     said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
     said = re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+", "", said, flags=re.I)
     said = re.sub(r"^(?:please\s+|can\s+you\s+|could\s+you\s+)", "", said, flags=re.I)
@@ -167,6 +201,54 @@ def let_back_in(settings) -> str:
 
 
 def register(registry: ToolRegistry) -> None:
+
+    @registry.add(
+        "recovery_code",
+        "The recovery code for JARVIS's encrypted data (conversations, memories, notes): whether there is one, "
+        "making one, or using one after Windows was reset. The code is only ever shown and typed on the Security "
+        "screen at the PC -- never in the chat -- so this opens that screen and says what to do there.",
+        {"type": "object", "properties": {
+            "action": {"type": "string", "enum": ["status", "make", "use"]},
+        }},
+        permission="system.info",
+        category="security recovery code encryption reset windows data back",
+    )
+    async def recovery_code(ctx, action: str = "status", typed: bool = False):
+        from ...core.events import bus
+        from ...security import vault
+
+        store = ctx.get("settings_store")
+        if store is None:
+            return fail("JARVIS's settings aren't available.")
+        status = await vault.recovery_status(store)
+        bus.publish("ui.open_panel", {"panel": "security"}, source="ui")
+        where = "Security → Recovery code (I've opened it), at the PC itself"
+        if typed:
+            return ok(status, "Please don't type the recovery code in the chat -- chats are kept. Enter it under "
+                              f"{where}, where it's used and never kept. To take this message out of the chat, "
+                              "say “clear keys from my chats”.")
+        if status["locked"]:
+            if not status["recoverable"]:
+                return ok(status, "This Windows account can't open your conversations, memories and notes (usually "
+                                  "after Windows was reset), and no recovery code was made for them, so they can't "
+                                  "be read here.")
+            return ok(status, f"Your conversations, memories and notes are locked on this Windows account. Enter your "
+                              f"recovery code under {where} to get them back.")
+        if not status["encrypted"]:
+            return ok(status, "Your personal text isn't encrypted on this PC (Windows' own encryption isn't "
+                              "available), so there's nothing for a recovery code to open.")
+        if action == "make" or (action == "status" and not status["has_code"]):
+            lead = ("Making a new code stops the old one working. " if status["has_code"] else
+                    "You don't have one yet. " if action == "status" else "")
+            return ok(status, f"{lead}Make it under {where}: press Make a recovery code. It's shown once -- write "
+                              "it down or keep it in a password manager. If Windows is ever reset, it's the only way "
+                              "to read your conversations, memories and notes again.")
+        if action == "use":
+            return ok(status, "Your data opens fine on this Windows account, so the recovery code isn't needed. "
+                              "Keep it safe for if Windows is ever reset.")
+        made = status["made"][:10] if status["made"] else "earlier"
+        return ok(status, f"You have a recovery code (made {made}). It isn't kept anywhere by JARVIS, so it's wherever "
+                          f"you saved it. You can make a new one under {where} (the old one then stops working).")
 
     @registry.add(
         "sign_out_everywhere",

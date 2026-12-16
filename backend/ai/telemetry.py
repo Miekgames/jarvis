@@ -42,13 +42,16 @@ class ReplyTelemetry:
         self.load_ms = 0
         self.provider = ""
         self.model = ""
+        self.cost: Optional[float] = None          # priced by ai/pricing.py, as the monthly total is
 
     def token(self) -> None:
         """Something visible reached the user."""
         if self.first_token is None:
             self.first_token = time.monotonic()
 
-    def add(self, completion: Any) -> None:
+    def add(self, completion: Any, cost: Optional[float] = None) -> None:
+        if cost is not None:
+            self.cost = (self.cost or 0.0) + float(cost)
         usage = getattr(completion, "usage", None) or {}
         self.calls += 1
         self.input_tokens += int(usage.get("input_tokens", 0) or 0)
@@ -97,4 +100,6 @@ class ReplyTelemetry:
             "tokens_per_joule": per_joule,
             "cloud_cost_usd": round(cloud, 5),
             "cloud_reference": REFERENCE_LABEL,
+            # What it really cost (2.1): 0 on this PC or a free model; None when it couldn't be priced.
+            "cost_usd": round(self.cost, 6) if self.cost is not None else None,
         }

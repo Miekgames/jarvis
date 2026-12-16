@@ -46,8 +46,8 @@ class ToolContext:
 
 # Tools that always ask the owner, whatever the confirmation settings: they
 # send email in the owner's name or from JARVIS's own mailbox, put all of
-# JARVIS's data back as an older backup had it, or publish JARVIS itself.
-ALWAYS_ASK = {"send_email", "send_mail_reply", "restore_backup", "publish_update"}
+# JARVIS's data back as an older backup had it, publish JARVIS itself, or install a new version of it.
+ALWAYS_ASK = {"send_email", "send_mail_reply", "restore_backup", "publish_update", "update_jarvis"}
 # How long a request texted to the owner on Discord waits for their answer.
 DISCORD_APPROVAL_S = 600.0
 

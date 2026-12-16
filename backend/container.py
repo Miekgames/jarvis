@@ -214,6 +214,10 @@ class Container:
 
         orchestrator = Orchestrator(db, self.settings, settings_store, registry, memory, activity)
         self.services["orchestrator"] = orchestrator
+        # This month's AI spending and the optional monthly limit (ai/spending.py).
+        from .ai.spending import Spending
+
+        orchestrator.spending = self.services["spending"] = Spending(db, settings_store, notifications)
         # What JARVIS learns when the owner corrects it ("no, I meant ...").
         from .ai.lessons import Lessons
 
@@ -772,6 +776,32 @@ class Container:
         self._step("vault", "ENCRYPTION", "online",
                    "personal text encrypted" + (f" ({sum(swept.values())} rows just now)" if swept else ""))
 
+    async def _recovery_notice(self) -> None:
+        from .core.util import now_iso
+        from .security import vault
+
+        store, notifications = self.get("settings_store"), self.get("notifications")
+        if store is None or notifications is None:
+            return
+        status = await vault.recovery_status(store)
+        if status["locked"]:
+            await notifications.create(
+                "Your conversations, memories and notes are locked",
+                "This Windows account can't open them -- usually after Windows was reset. "
+                + ("Enter your recovery code under Security → Recovery code, at the PC, to get them back."
+                   if status["recoverable"] else "No recovery code was made for them, so they can't be read here."),
+                priority="high", source="security", action={"panel": "security"})
+        elif status["encrypted"] and not status["has_code"]:
+            stored = dict(await store.get("vault", {}) or {})
+            if not stored.get("asked_for_code"):
+                await notifications.create(
+                    "Make a recovery code",
+                    "If Windows is ever reset, it's the only way to read your conversations, memories and notes "
+                    "again. Open Security → Recovery code at the PC, or say “make a recovery code”.",
+                    source="security", action={"panel": "security"})
+                stored["asked_for_code"] = now_iso()
+                await store.set("vault", stored)
+
     async def _start_guardian(self) -> None:
         """The Guardian, and what a lockdown stops."""
         from .security.guardian import Guardian
@@ -875,7 +905,15 @@ class Container:
         # that may be closed, muted by the browser, or on the phone.
         speaker = self.get("pc_speaker")
         if speaker is not None and reply:
-            await speaker.say(reply)
+            spoke = await speaker.say(reply)
+            # "Want me to add it?": listen for the answer without the wake word (voice/follow_up.py). Only
+            # when the whole reply was said -- not cut off, not talked over.
+            hotword = self.get("hotword")
+            if hotword is not None:
+                try:
+                    await hotword.follow_up(getattr(speaker, "last_spoken", "") if spoke else "")
+                except Exception:
+                    logger.debug("couldn't listen for the answer", exc_info=True)
 
     def _wire_pc_speaker(self, hotword) -> None:
         """The wake word's chime, "didn't catch that", and spoken replies, from the PC."""
@@ -1012,6 +1050,34 @@ class Container:
             restart=_control.restart_signed_in if on_this_pc else None, idle=_idle_seconds,
             signs_in=_control.signs_back_in if on_this_pc else None, booted=_booted)
         s["night_restart"].start()
+        # A downloaded copy updating itself (services/jarvis_update.py): told once when a new version is out,
+        # "update JARVIS" installs it. What the last update did is said once, now.
+        from .config import ROOT as _jarvis_root
+        from .services.jarvis_update import JarvisUpdate
+        s["jarvis_update"] = JarvisUpdate(_jarvis_root, s["settings_store"], notifications=s.get("notifications"),
+                                          audit=s.get("audit"))
+        try:
+            await s["jarvis_update"].after_start()
+        except Exception:
+            logger.exception("couldn't read what the last update did")
+        if "PYTEST_CURRENT_TEST" not in _os.environ:
+            s["jarvis_update"].start()
+        try:
+            await s["spending"].refresh()
+        except Exception:
+            logger.debug("couldn't add up this month's AI spending", exc_info=True)
+        # A problem report to send to whoever helps (services/problem_report.py): no chats, keys or personal details.
+        from .services.problem_report import ProblemReport
+        from .services.self_release import _private_terms
+        s["problem_report"] = ProblemReport(
+            _jarvis_root, self.settings, lambda name: self.boot_log if name == "boot_log" else self.get(name),
+            owner=getattr(self.settings, "OWNER_NAME", ""), extra_private=[t[1] for t in _private_terms()])
+        # The recovery code (security/vault.py): said plainly when this Windows account can't open the data key
+        # (a reset), and asked for once when there isn't one yet -- on a new install, that's at setup.
+        try:
+            await self._recovery_notice()
+        except Exception:
+            logger.exception("couldn't check the recovery code")
         if s.get("presence") is not None:
             asyncio.create_task(s["presence"].resume(), name="presence-resume")
         from .integrations.assistant_mail import AssistantMail
@@ -1111,6 +1177,8 @@ class Container:
             self.get("announcer").stop()
         if self.get("night_restart") is not None:
             await self.get("night_restart").stop()
+        if self.get("jarvis_update") is not None:
+            await self.get("jarvis_update").stop()
         if self.get("calendar_feeds") is not None:
             await self.get("calendar_feeds").stop()
         desktop = self.get("desktop_notifications")

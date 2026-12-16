@@ -84,6 +84,157 @@ function day(iso: string | undefined | null): string {
   return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
+interface JarvisUpdateState {
+  current: string;
+  downloaded: boolean;
+  can_install: string;
+  tell_me: boolean;
+  latest: string;
+  newer: boolean;
+  problem: string;
+  release: { version: string; page: string; published: string; size: number; notes: string } | null;
+}
+
+/** Updating this copy from the download (2.1): what's out, the alerts switch, and "Update" -- which asks first,
+ *  exactly as saying "update JARVIS" does. */
+function UpdatingJarvis() {
+  const [state, setState] = useState<JarvisUpdateState | null>(null);
+  const [checked, setChecked] = useState(false);
+  const [looking, setLooking] = useState(false);
+  const [problem, setProblem] = useState('');
+  const [note, setNote] = useState('');
+
+  const load = useCallback(async (fresh = false) => {
+    setProblem('');
+    if (fresh) setLooking(true);
+    try {
+      setState(await api.get<JarvisUpdateState>(`/self/jarvis-update${fresh ? '?fresh=true' : ''}`));
+      if (fresh) setChecked(true);
+    } catch (error) {
+      setProblem(error instanceof ApiError ? error.message : (error as Error).message);
+    } finally {
+      setLooking(false);
+    }
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const alerts = async (on: boolean) => {
+    setProblem('');
+    try {
+      const done = await api.put<{ said?: string }>('/self/jarvis-update/alerts', { on });
+      setNote(done.said ?? '');
+      void load();
+    } catch (error) {
+      setProblem(error instanceof ApiError ? error.message : (error as Error).message);
+    }
+  };
+
+  const install = async () => {
+    setProblem('');
+    try {
+      const done = await api.post<{ said?: string }>('/self/jarvis-update/install', {});
+      setNote(done.said ?? '');
+    } catch (error) {
+      setProblem(error instanceof ApiError ? error.message : (error as Error).message);
+    }
+  };
+
+  return (
+    <div className="panel__section">
+      <div className="panel__section-title">Updating JARVIS</div>
+      {!state && !problem && <div className="control__help">Loading…</div>}
+      {state && (
+        <>
+          <div className="control__help">
+            You have <strong>JARVIS {state.current}</strong>.{' '}
+            {checked && !state.problem && (state.newer && state.release
+              ? <>Version <strong>{state.release.version}</strong> is out
+                  {state.release.size ? ` (${Math.round(state.release.size / 1048576)} MB)` : ''}.{' '}
+                  <a href={state.release.page} target="_blank" rel="noreferrer">What's in it</a></>
+              : state.latest ? 'That is the newest version.' : 'No Windows download was found on GitHub.')}
+          </div>
+          {state.problem && <div className="control__help control__help--warn">{state.problem}</div>}
+          {state.can_install && <div className="control__help">{state.can_install}</div>}
+          <div className="checklist__actions">
+            <button className="btn btn--small" disabled={looking} onClick={() => void load(true)}>
+              {looking ? 'Looking…' : 'Look for an update'}
+            </button>
+            {checked && state.newer && !state.can_install && (
+              <button className="btn btn--small btn--primary" onClick={() => void install()}>
+                Update to {state.release?.version}
+              </button>
+            )}
+          </div>
+          <label className="plugin__switch">
+            <button className={`switch ${state.tell_me ? 'switch--on' : ''}`} role="switch"
+                    aria-checked={state.tell_me} onClick={() => void alerts(!state.tell_me)} />
+            <span>Tell me when a new version is out{state.downloaded ? '' : ' (only copies installed from the download look by themselves)'}</span>
+          </label>
+          <div className="control__help">
+            Updating asks you first, then downloads the new version from GitHub, checks it, and restarts.
+            Your conversations, memories, notes and settings stay as they are.
+          </div>
+        </>
+      )}
+      {note && <div className="control__help" role="status">{note}</div>}
+      {problem && <div className="control__help control__help--warn">{problem}</div>}
+    </div>
+  );
+}
+
+/** The problem report (2.1): read exactly what's in it, then save it to the desktop. It's never sent. */
+function ProblemReport() {
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState('');
+  const [note, setNote] = useState('');
+  const [problem, setProblem] = useState('');
+
+  const run = async (what: 'look' | 'save') => {
+    setBusy(what);
+    setProblem('');
+    setNote('');
+    try {
+      if (what === 'look') {
+        setText((await api.get<{ text: string }>('/self/problem-report')).text);
+      } else {
+        const done = await api.post<{ said?: string }>('/self/problem-report', {});
+        setNote(done.said ?? 'Saved.');
+      }
+    } catch (error) {
+      setProblem(error instanceof ApiError ? error.message : (error as Error).message);
+    } finally {
+      setBusy('');
+    }
+  };
+
+  return (
+    <div className="panel__section">
+      <div className="panel__section-title">Problem report</div>
+      <div className="control__help">
+        One text file for whoever helps you with JARVIS: version, start-up, what's switched on, the AI set-up and
+        recent errors. No conversations, memories, notes, emails or keys, and names, emails, addresses and folder
+        names are taken out. JARVIS sends it nowhere -- you choose who gets it.
+      </div>
+      <div className="checklist__actions">
+        <button className="btn btn--small" disabled={!!busy} onClick={() => void run('look')}>
+          {busy === 'look' ? 'Putting it together…' : text ? 'Look again' : "See what's in it"}
+        </button>
+        <button className="btn btn--small" disabled={!!busy} onClick={() => void run('save')}>
+          {busy === 'save' ? 'Saving…' : 'Save it to my desktop'}
+        </button>
+        {text && <button className="mini-action" onClick={() => setText('')}>hide</button>}
+      </div>
+      {text && (
+        <pre className="control__help" style={{ maxHeight: 320, overflow: 'auto', whiteSpace: 'pre-wrap',
+                                                 fontFamily: 'monospace', fontSize: '0.85em' }}>{text}</pre>
+      )}
+      {note && <div className="control__help" role="status">{note}</div>}
+      {problem && <div className="control__help control__help--warn">{problem}</div>}
+    </div>
+  );
+}
+
 export function SelfPanel() {
   const version = useStore((s) => s.selfReleaseVersion);
   const said = useStore((s) => s.selfReleaseSaid);
@@ -194,6 +345,10 @@ export function SelfPanel() {
           </>
         )}
       </div>
+
+      <UpdatingJarvis />
+
+      <ProblemReport />
 
       {/* -- checking itself ------------------------------------------------------------ */}
       <div className="panel__section">

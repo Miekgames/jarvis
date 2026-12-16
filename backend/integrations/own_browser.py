@@ -129,6 +129,10 @@ def search_url(words: str) -> str:
     return "https://duckduckgo.com/?kp=1&q=" + quote_plus(words)
 
 
+# Where "open your browser" lands with no website named: a search box, with strict safe search.
+START_PAGE = "https://duckduckgo.com/?kp=1"
+
+
 def _refuse_blocked(route) -> None:
     """JARVIS's content filter, in its own browser: adult and 'nudify' sites don't load,
     whether opened, clicked, or redirected to."""
@@ -410,6 +414,24 @@ class OwnBrowser:
     def _close(self) -> None:
         self._shutdown()
 
+    def _status(self) -> Dict[str, Any]:
+        """Open or not, and the page it's on. A window the owner closed themselves counts as closed."""
+        if self._context is None:
+            return {"open": False}
+        try:
+            pages = [p for p in self._context.pages if not p.is_closed()]
+        except Exception:
+            pages = []
+        if not pages:
+            self._shutdown()
+            return {"open": False}
+        page = self._page if self._page is not None and not self._page.is_closed() else pages[-1]
+        try:
+            title = page.title()
+        except Exception:
+            title = ""
+        return {"open": True, "url": page.url, "title": title}
+
     # -- the async face ------------------------------------------------------
     async def open(self, url: str) -> Dict[str, Any]:
         view = await self._run(self._open, url)
@@ -462,6 +484,11 @@ class OwnBrowser:
     async def close(self) -> None:
         if self._pool is not None:
             await self._run(self._close)
+
+    async def status(self) -> Dict[str, Any]:
+        if self._context is None:
+            return {"open": False}
+        return await self._run(self._status)
 
     async def _record(self, event: str, subject: str, detail: Optional[Dict[str, Any]] = None) -> None:
         if self.audit is not None:

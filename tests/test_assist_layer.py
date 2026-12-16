@@ -302,6 +302,7 @@ def test_watch_phrases():
 
 # -- the API hub -------------------------------------------------------------------------------
 
+@pytest.mark.windows                    # kept with Windows' own encryption (DPAPI)
 def test_api_keys_are_sealed_and_never_shown(tmp_path):
     from backend.integrations.api_hub import ApiHub, safe_url
 

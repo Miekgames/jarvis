@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { api, ApiError } from '../lib/api';
 import { useStore } from '../state/store';
+import { RecoverySection } from './panels/SecurityExtras';
 
 /**
  * First-run setup: your name, which AI to use, your API key, what JARVIS may do.
@@ -101,6 +102,8 @@ export function SetupScreen() {
   const [testBusy, setTestBusy] = useState(false);
   const [saveBusy, setSaveBusy] = useState(false);
   const [saveError, setSaveError] = useState('');
+  // After the first save (2.1): the way back to the encrypted data after a Windows reset, offered once.
+  const [offerRecovery, setOfferRecovery] = useState(false);
 
   // Load once signed in; open by itself on a first run.
   useEffect(() => {
@@ -191,10 +194,17 @@ export function SetupScreen() {
       setState(saved);
       setApiKey('');
       await useStore.getState().loadSettings();
-      setOpen(false);
-      setStep(0);
       useStore.getState().notify(
         `${saved.assistant_name} is ready${saved.owner_name ? `, ${saved.owner_name}` : ''}.`);
+      // Encrypted, no recovery code yet, and at the PC (where codes are made): offer one before closing.
+      const recovery = await api.get<{ encrypted: boolean; has_code: boolean; locked: boolean; at_pc: boolean }>(
+        '/security/recovery').catch(() => null);
+      if (recovery && recovery.encrypted && !recovery.has_code && !recovery.locked && recovery.at_pc) {
+        setOfferRecovery(true);
+        return;
+      }
+      setOpen(false);
+      setStep(0);
     } catch (exc) {
       setSaveError(exc instanceof ApiError ? exc.message : 'Could not save.');
     } finally {
@@ -216,6 +226,34 @@ export function SetupScreen() {
   }
 
   const canLeave = state.complete;
+
+  if (offerRecovery) {
+    return (
+      <div className="setup" role="dialog" aria-modal="true" aria-labelledby="setup-title">
+        <div className="setup__box">
+          <div className="setup__top">
+            <div className="setup__mark">{(assistantName || 'JARVIS').toUpperCase()}</div>
+          </div>
+          <section className="setup__page">
+            <h2 id="setup-title" className="setup__title">One more thing: a recovery code.</h2>
+            <p className="setup__hint">
+              Your keys, conversations, memories and notes are encrypted with a key tied to this Windows account. If
+              Windows is ever reset, a recovery code is the only way to read them again. It takes a few seconds.
+            </p>
+            <RecoverySection />
+            <p className="setup__hint">You can make one later too, in Security → Recovery code.</p>
+          </section>
+          <div className="setup__nav">
+            <span />
+            <button type="button" className="btn btn--primary"
+                    onClick={() => { setOfferRecovery(false); setOpen(false); setStep(0); }}>
+              Done
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="setup" role="dialog" aria-modal="true" aria-labelledby="setup-title">

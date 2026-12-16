@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 
 import httpx
+import pytest
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
@@ -72,6 +73,7 @@ async def test_a_push_is_signed_so_the_push_service_takes_it_and_a_gone_device_i
     assert await push.devices() == [], "a device the push service says is gone is forgotten"
 
 
+@pytest.mark.windows                    # kept with Windows' own encryption (DPAPI)
 async def test_jarvis_keeps_one_key_sealed():
     store = _Store()
     first = await WebPush(store).public_key()

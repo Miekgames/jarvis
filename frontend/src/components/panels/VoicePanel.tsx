@@ -262,6 +262,11 @@ function ListeningControls() {
                     aria-checked={on('interruptible')} onClick={() => flip('interruptible')} />
             <span>In talk mode, speaking over me stops my reply</span>
           </label>
+          <label className="plugin__switch">
+            <button className={`switch ${on('follow_up') ? 'switch--on' : ''}`} role="switch"
+                    aria-checked={on('follow_up')} onClick={() => flip('follow_up')} />
+            <span>When I ask you a question, listen for the answer</span>
+          </label>
         </div>
         <div className="control__help">
           Words I listen out for (your projects, checklists and countdowns, so speech recognition spells them right):{' '}

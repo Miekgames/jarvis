@@ -49,6 +49,8 @@ class VoiceController {
    *  hears the reply, triggers again, and the assistant talks to itself. */
   lastSpokeEndedAt = 0;
   lastSpokenText = '';
+  /** The last reply was cut off (talked over, or stopped): a question in it wasn't heard to the end. */
+  lastSpeakInterrupted = false;
 
   /** When a recognition was last aborted.
    *
@@ -139,6 +141,7 @@ class VoiceController {
     this.lastSpokenText = text;
 
     this.stopSpeaking();
+    this.lastSpeakInterrupted = false;
 
     const engine = options.engine ?? 'edge';
     await this.reportState('speaking_start', text);
@@ -302,6 +305,7 @@ class VoiceController {
     this.stopAmplitudeLoop();
     if (this.speaking) {
       this.speaking = false;
+      this.lastSpeakInterrupted = true;
       this.onAmplitude?.(0);
       void this.reportState('speaking_end', '', true);
     }
@@ -584,6 +588,24 @@ if (typeof window !== 'undefined' && window.speechSynthesis) {
     voice.forgetBrowserVoice();
   });
 }
+
+/** Did what was said end by asking something? The same test as backend/voice/follow_up.py: the last
+ *  sentence, without markdown, emoji or closing quotes, ends with "?". */
+export function endsWithQuestion(text: string): boolean {
+  const plain = (text || '')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/[*_`#>~|]+/g, '')
+    .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}]+/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!plain) return false;
+  const sentences = plain.split(/(?<=[.!?])\s+/).filter((s) => s.trim());
+  const last = (sentences[sentences.length - 1] || '').trim().replace(/[\s"'\u201d\u2019)\]}\u00bb]+$/, '');
+  return last.endsWith('?');
+}
+
+/** Listening for an answer by itself stops after this many in a row (backend: follow_up.MAX_IN_A_ROW). */
+export const FOLLOW_UPS_IN_A_ROW = 3;
 
 /** Strip markdown so speech doesn't read asterisks and backticks aloud. */
 export function speakable(text: string): string {

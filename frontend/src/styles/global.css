@@ -2609,6 +2609,7 @@ a { color: var(--accent); }
    What a reply cost to produce. One quiet line; the detail on a click.
    ------------------------------------------------------------------------ */
 .xray { margin-top: 0.35rem; pointer-events: auto; }
+.xray__held { margin-top: 0.35rem; font-size: 0.78rem; color: var(--warn, #e0b050); }
 .xray__line {
   font-family: var(--mono); font-size: 0.58rem; letter-spacing: 0.06em;
   color: var(--ink-ghost);

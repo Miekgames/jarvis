@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { api, ApiError } from '../../lib/api';
+import { takeRecoveryCode } from '../../lib/recovery';
 import { useStore, type Panel } from '../../state/store';
 
 /**
@@ -11,6 +12,7 @@ import { useStore, type Panel } from '../../state/store';
  *  - What JARVIS keeps: how long each kind of record is kept, and tidying (off until turned on;
  *    turning it on, or shortening a limit while it is on, shows what goes and asks first);
  *  - New downloads: what the download watch checked, and its switch (off only at the PC).
+ *  - Recovery code (2.1): made, and used after a Windows reset, at the PC only; shown once, never kept.
  */
 interface Check {
   id: string;
@@ -137,7 +139,9 @@ export function CheckupSection({ onOpenKept }: { onOpenKept: () => void }) {
   const act = (check: Check) => {
     const action = check.action;
     if (!action) return;
-    if (action.kind === 'open' && action.panel) setPanel(action.panel as Panel);
+    if (action.kind === 'open' && action.section === 'recovery') {
+      document.getElementById('jarvis-recovery')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (action.kind === 'open' && action.panel) setPanel(action.panel as Panel);
     else if (action.kind === 'open' && action.section === 'retention') onOpenKept();
     else setAsking(check.id);
   };
@@ -663,6 +667,194 @@ export function DownloadChecksSection() {
           )}
         </>
       )}
+    </div>
+  );
+}
+
+
+interface RecoveryStatus {
+  encrypted: boolean;
+  has_code: boolean;
+  made: string;
+  saved: boolean;
+  locked: boolean;
+  recoverable: boolean;
+  at_pc: boolean;
+}
+
+/** The recovery code: the way back to the encrypted conversations, memories and notes after a Windows reset. */
+export function RecoverySection() {
+  const [status, setStatus] = useState<RecoveryStatus | null>(null);
+  const [error, setError] = useState('');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState('');
+  const [shown, setShown] = useState('');
+  const [typed, setTyped] = useState('');
+  const [replacing, setReplacing] = useState(false);
+
+  const load = useCallback(() => {
+    api.get<RecoveryStatus>('/security/recovery')
+      .then(setStatus)
+      .catch((exc) => setError(`Couldn't read the recovery code's state: ${message(exc)}`));
+  }, []);
+
+  useEffect(() => {
+    load();
+    const pasted = takeRecoveryCode();
+    if (pasted) {
+      setTyped(pasted);
+      setNote("You pasted a recovery code into the chat box. It wasn't sent as a message -- it's here instead.");
+    }
+  }, [load]);
+
+  const make = async () => {
+    setBusy('make');
+    setError('');
+    setNote('');
+    try {
+      const made = await api.post<RecoveryStatus & { code: string }>('/security/recovery/make');
+      setShown(made.code);
+      setStatus(made);
+      setReplacing(false);
+    } catch (exc) {
+      setError(message(exc));
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const saved = async () => {
+    setBusy('saved');
+    try {
+      setStatus(await api.post<RecoveryStatus>('/security/recovery/saved'));
+      setShown('');
+      setNote('Good. JARVIS doesn\'t keep the code, so it\'s only where you saved it.');
+    } catch (exc) {
+      setError(message(exc));
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const use = async () => {
+    setBusy('use');
+    setError('');
+    setNote('');
+    try {
+      const done = await api.post<RecoveryStatus & { swept: Record<string, number> }>(
+        '/security/recovery/use', { code: typed });
+      setStatus(done);
+      setTyped('');
+      setNote('Unlocked: your conversations, memories and notes can be read again, and the key is now sealed '
+        + 'for this Windows account. Your recovery code still works.');
+    } catch (exc) {
+      setError(message(exc));
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const copy = () => {
+    navigator.clipboard?.writeText(shown)
+      .then(() => setNote('Copied. Paste it somewhere safe that isn\'t this PC (a password manager is ideal).'))
+      .catch(() => setError("Couldn't copy it: write it down instead."));
+  };
+
+  const atPc = status?.at_pc ?? false;
+  return (
+    <div className="panel__section" id="jarvis-recovery">
+      <div className="panel__section-title">Recovery code</div>
+      {!status && !error && <div className="control__help">Reading…</div>}
+      {status?.locked && status.recoverable && (
+        <div className="control control--stack">
+          <div className="control__help control__help--bad">
+            This Windows account can't open your conversations, memories and notes -- usually because Windows was
+            reset. Enter your recovery code to get them back.
+          </div>
+          {atPc ? (
+            <>
+              <input className="remote__input" value={typed} maxLength={40} placeholder="XXXXX-XXXXX-XXXXX-XXXXX"
+                     autoComplete="off" spellCheck={false} aria-label="Recovery code"
+                     onChange={(e) => setTyped(e.target.value)} />
+              <button className="btn btn--small" disabled={!!busy || !typed.trim()} onClick={() => void use()}>
+                {busy === 'use' ? 'Checking…' : 'Unlock my data'}
+              </button>
+            </>
+          ) : (
+            <div className="control__help">This only works at the PC itself.</div>
+          )}
+        </div>
+      )}
+      {status?.locked && !status.recoverable && (
+        <div className="control__help control__help--bad">
+          This Windows account can't open your conversations, memories and notes (usually after Windows was reset),
+          and no recovery code was made for them, so they can't be read here.
+        </div>
+      )}
+      {status && !status.locked && !status.encrypted && (
+        <div className="control__help">
+          Personal text isn't encrypted on this PC (Windows' own encryption isn't available), so there's nothing for
+          a recovery code to open.
+        </div>
+      )}
+      {status && !status.locked && status.encrypted && (
+        <div className="control control--stack">
+          {shown ? (
+            <>
+              <div className="control__label">Your recovery code</div>
+              <div className="control__label" style={{ fontFamily: 'monospace', fontSize: '1.3em', letterSpacing: '0.08em',
+                                                       userSelect: 'all' }}>
+                {shown}
+              </div>
+              <div className="control__help">
+                Shown once: JARVIS doesn't keep it. Write it down or put it in a password manager -- somewhere that
+                isn't this PC. If Windows is ever reset, it's the only way to read your conversations, memories and
+                notes again.
+              </div>
+              <div className="control">
+                <button className="btn btn--small" onClick={copy}>Copy</button>
+                <button className="btn btn--small" disabled={!!busy} onClick={() => void saved()}>
+                  I've saved it somewhere safe
+                </button>
+              </div>
+            </>
+          ) : status.has_code ? (
+            <>
+              <div className="control__help">
+                You have a recovery code{status.made ? `, made ${when(status.made)}` : ''}. JARVIS doesn't keep it, so
+                it's wherever you saved it.
+              </div>
+              {atPc && !replacing && (
+                <button className="btn btn--small" onClick={() => setReplacing(true)}>Make a new one</button>
+              )}
+              {atPc && replacing && (
+                <div className="control">
+                  <div className="control__help">The old code stops working once the new one is made.</div>
+                  <button className="btn btn--small" disabled={!!busy} onClick={() => void make()}>
+                    {busy === 'make' ? 'Making…' : 'Make the new code'}
+                  </button>
+                  <button className="btn btn--small" onClick={() => setReplacing(false)}>Keep the old one</button>
+                </div>
+              )}
+            </>
+          ) : (
+            <>
+              <div className="control__help">
+                Your conversations, memories and notes are encrypted with a key tied to this Windows account. If
+                Windows is ever reset, a recovery code is the only way to read them again.
+              </div>
+              {atPc && (
+                <button className="btn btn--small" disabled={!!busy} onClick={() => void make()}>
+                  {busy === 'make' ? 'Making…' : 'Make a recovery code'}
+                </button>
+              )}
+            </>
+          )}
+          {!atPc && <div className="control__help">Recovery codes are made and used only at the PC itself.</div>}
+        </div>
+      )}
+      {note && <div className="control__help">{note}</div>}
+      {error && <div className="control__help control__help--bad">{error}</div>}
     </div>
   );
 }

@@ -37,6 +37,8 @@ jobs:
           mkdir -p "release/$name"
           git archive --format=tar HEAD | tar -x -C "release/$name"
           cp -r frontend/dist "release/$name/frontend/dist"
+          # Marks a copy installed from this download: JARVIS offers to update itself only then.
+          printf '{"version": "%s", "repo": "%s"}\n' "${GITHUB_REF_NAME#v}" "$GITHUB_REPOSITORY" > "release/$name/release.json"
           # Windows batch files need CRLF line endings.
           find "release/$name" -name "*.bat" -exec sed -i 's/\r*$/\r/' {} +
           (cd release && zip -qr9 "$name.zip" "$name")

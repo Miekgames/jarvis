@@ -2,10 +2,11 @@
 watching, the picture index, and the knowledge graph."""
 from __future__ import annotations
 
+import asyncio
 from typing import Any, Dict, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request, WebSocket, WebSocketDisconnect
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .device_guard import device_may
 from ..container import container
@@ -20,6 +21,63 @@ def _need(name: str):
     if service is None:
         raise HTTPException(status_code=503, detail=f"{name} isn't available.")
     return service
+
+
+# -- JARVIS's own browser -----------------------------------------------------
+class BrowserGo(BaseModel):
+    go: str = Field("", max_length=2000)    # a website, a search, or nothing for its start page
+
+
+async def _own_browser_state() -> Dict[str, Any]:
+    browser = _need("own_browser")
+    ready = browser.available()
+    permissions = container.get("permissions")
+    state: Dict[str, Any] = {"open": False}
+    if ready["ok"]:
+        try:
+            state = await asyncio.wait_for(browser.status(), timeout=8)
+        except asyncio.TimeoutError:
+            state = {"open": True, "busy": True}    # in the middle of loading a page
+        except Exception:
+            state = {"open": False}
+    return {"available": bool(ready["ok"]), "reason": ready.get("reason", ""),
+            "allowed": permissions is None or permissions.allowed("browser.own"), **state}
+
+
+async def _own_browser_tool(name: str, arguments: Dict[str, Any]) -> Dict[str, Any]:
+    """Through the tool runner, as saying it does: permissions, device switches, the web filter,
+    fake-site warnings and the audit log."""
+    orchestrator = container.get("orchestrator")
+    if orchestrator is None or orchestrator.registry is None:
+        raise HTTPException(status_code=503, detail="JARVIS isn't ready yet.")
+    result = await orchestrator.registry.dispatch(name, arguments)
+    if not result.ok:
+        raise HTTPException(status_code=400, detail=result.message or "That couldn't be done.")
+    return {**await _own_browser_state(), "said": result.message}
+
+
+@router.get("/own-browser", tags=["browser"])
+async def own_browser_status(user: Dict[str, Any] = Depends(current_user)):
+    return await _own_browser_state()
+
+
+@router.post("/own-browser/open", tags=["browser"])
+async def own_browser_open(body: BrowserGo, user: Dict[str, Any] = Depends(current_user)):
+    from ..integrations.own_browser import address_of
+
+    go = " ".join(body.go.split())
+    arguments = {} if not go else ({"address": go} if address_of(go) else {"search": go})
+    return await _own_browser_tool("browser_open", arguments)
+
+
+@router.post("/own-browser/back", tags=["browser"])
+async def own_browser_back(user: Dict[str, Any] = Depends(current_user)):
+    return await _own_browser_tool("browser_back", {})
+
+
+@router.post("/own-browser/close", tags=["browser"])
+async def own_browser_close(user: Dict[str, Any] = Depends(current_user)):
+    return await _own_browser_tool("browser_close", {})
 
 
 # -- the Chrome extension ----------------------------------------------------
@@ -583,3 +641,69 @@ async def push_unsubscribe(body: PushEndpoint, user: Dict[str, Any] = Depends(cu
 async def push_test(user: Dict[str, Any] = Depends(current_user)):
     result = await _need("web_push").send("JARVIS", "Notifications on this device are working. 👋")
     return {"ok": result["sent"] > 0, **result}
+
+
+# -- Spotify on screen (2.1): what's playing, the buttons, volume, shuffle -- and when it's out of requests ----
+class SpotifyAction(BaseModel):
+    action: str = Field(pattern="^(next|previous|pause|resume)$")
+
+
+class SpotifyVolume(BaseModel):
+    level: int = Field(ge=0, le=100)
+
+
+class SpotifyShuffle(BaseModel):
+    on: bool
+
+
+def _spotify_limit(held: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    if not held:
+        return None
+    return {"used_up": bool(held.get("used_up")), "until_ms": int(held["until"] * 1000), "wait": held.get("wait", "")}
+
+
+@router.get("/spotify", tags=["spotify"])
+async def spotify_state(user: Dict[str, Any] = Depends(current_user)):
+    """Connected?, what's playing, and -- while Spotify isn't taking requests -- until when (it isn't asked then)."""
+    from ..integrations.spotify import SpotifyError
+
+    spotify = container.get("spotify")
+    if spotify is None:
+        return {"available": False, "connected": False, "limited": None, "playing": None, "problem": ""}
+    state: Dict[str, Any] = {"available": True, "connected": await spotify.connected(),
+                             "limited": _spotify_limit(spotify.limited()), "playing": None, "problem": ""}
+    if state["connected"] and state["limited"] is None:
+        try:
+            state["playing"] = await spotify.now_playing()
+        except SpotifyError as exc:
+            state["problem"] = str(exc)
+        except Exception as exc:
+            state["problem"] = f"Spotify couldn't be reached ({type(exc).__name__})."
+        state["limited"] = _spotify_limit(spotify.limited())
+    return state
+
+
+async def _spotify_tool(name: str, arguments: Dict[str, Any]) -> Dict[str, Any]:
+    """Through the tool runner, as saying it does: the media permission, device switches and the activity log."""
+    orchestrator = container.get("orchestrator")
+    if orchestrator is None or orchestrator.registry is None:
+        raise HTTPException(status_code=503, detail="JARVIS isn't ready yet.")
+    result = await orchestrator.registry.dispatch(name, arguments)
+    if not result.ok:
+        raise HTTPException(status_code=400, detail=result.message or "Spotify didn't do that.")
+    return {"said": result.message}
+
+
+@router.post("/spotify/control", tags=["spotify"])
+async def spotify_control(payload: SpotifyAction, user: Dict[str, Any] = Depends(current_user)):
+    return await _spotify_tool("spotify_control", {"action": payload.action})
+
+
+@router.put("/spotify/volume", tags=["spotify"])
+async def spotify_volume(payload: SpotifyVolume, user: Dict[str, Any] = Depends(current_user)):
+    return await _spotify_tool("spotify_volume", {"level": payload.level})
+
+
+@router.put("/spotify/shuffle", tags=["spotify"])
+async def spotify_shuffle(payload: SpotifyShuffle, user: Dict[str, Any] = Depends(current_user)):
+    return await _spotify_tool("spotify_shuffle", {"on": payload.on})

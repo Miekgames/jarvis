@@ -83,7 +83,8 @@ def _upsample(field: np.ndarray, width: int, height: int) -> np.ndarray:
     """Resample a 0..1 field up to the output size, smoothly."""
     if field.shape == (height, width):
         return field
-    image = Image.fromarray((np.clip(field, 0, 1) * 65535).astype(np.uint16), mode="I;16")
+    # No mode=: Pillow reads I;16 from a uint16 array itself, and Pillow 13 refuses the argument.
+    image = Image.fromarray((np.clip(field, 0, 1) * 65535).astype(np.uint16))
     resized = image.resize((width, height), Image.BICUBIC)
     return np.asarray(resized, dtype=np.float32) / 65535.0
 

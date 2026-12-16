@@ -25,7 +25,7 @@ import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from ...integrations.own_browser import DETAIL_NAMES, address_of, page_summary, plan_fill, search_url
+from ...integrations.own_browser import START_PAGE, DETAIL_NAMES, address_of, page_summary, plan_fill, search_url
 from ...services import site_check
 from ...systemmon.uia import risky_target
 from .app_tools import ask_owner
@@ -34,6 +34,9 @@ from .registry import ToolRegistry, fail, ok
 _YOURS = r"(?:in|on|with)\s+(?:your|jarvis'?s?|the\s+jarvis)\s+(?:own\s+)?browser"
 _PAGE = r"(?:on|in)\s+(?:the|this|that)\s+(?:page|site|website)"
 _SAID: List[Tuple[str, "re.Pattern[str]"]] = [
+    # "open your browser": the window on its own, no website named.
+    ("start", re.compile(r"(?:open|start|launch|fire\s+up|bring\s+up|pull\s+up)\s+(?:up\s+)?(?:your|jarvis'?s?|the\s+jarvis)"
+                         r"\s+(?:own\s+)?(?:web\s+)?browser(?:\s+window)?", re.I)),
     ("open", re.compile(rf"(?:open|go\s+to|browse\s+to|visit|load|pull\s+up)\s+(?P<where>\S+)\s+{_YOURS}", re.I)),
     ("site_search", re.compile(r"search\s+(?P<site>[\w-]+\.[a-z]{2,}[\w./-]*|amazon|ebay|etsy|walmart|target|youtube|wikipedia|reddit|github|bestbuy)\s+for\s+(?P<words>.+?)(?:\s+" + _YOURS + r")?" + r"|(?:search|look)\s+(?:for\s+)?(?P<words2>.+?)\s+on\s+(?P<site2>[\w.-]+\.[a-z]{2,}|amazon|ebay|etsy|walmart|target|youtube|wikipedia|reddit|github)(?:\s+" + _YOURS + r")?", re.I)),
     ("search", re.compile(rf"(?:search|look)\s+(?:for\s+|up\s+)?(?P<words>.+?)\s+{_YOURS}", re.I)),
@@ -93,6 +96,8 @@ def browser_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
         if m is None:
             continue
         g = {k: (v or "").strip() for k, v in m.groupdict().items()}
+        if action == "start":
+            return "browser_open", {}
         if action == "open":
             return "browser_open", {"address": g["where"]}
         if action == "site_search":
@@ -257,7 +262,7 @@ def register(registry: ToolRegistry) -> None:
         "browser_open",
         "Open a website (or a web search) in JARVIS's own browser -- a separate window with its own "
         "profile, not the owner's Chrome -- and read it: 'open bbc.co.uk in your browser', 'search for "
-        "flights to Denver in your browser'.",
+        "flights to Denver in your browser'. With no address or search it just opens the window: 'open your browser'.",
         {"type": "object", "properties": {
             "address": {"type": "string"}, "search": {"type": "string"},
         }},
@@ -271,7 +276,8 @@ def register(registry: ToolRegistry) -> None:
             return fail((browser.available()["reason"] if browser else "My browser isn't available here."))
         if on_site and search:
             return await _site_search(browser, address, search)
-        url = search_url(search) if search else address_of(address)
+        started = not (address or "").strip() and not (search or "").strip()
+        url = START_PAGE if started else (search_url(search) if search else address_of(address))
         if url is None:
             return fail(f"“{address}” isn't a web address. Try “open example.com in your browser”, or "
                         f"“search for {address} in your browser”.")
@@ -287,6 +293,9 @@ def register(registry: ToolRegistry) -> None:
             view = await browser.open(url)
         except Exception as exc:
             return fail(f"The page didn't open: {type(exc).__name__}: {str(exc)[:200]}")
+        if started:
+            return ok(view, "🌐 My browser is open: a separate window on the PC, not your Chrome. Say “open <a website> "
+                            "in your browser”, or type in it yourself.")
         if not warning and any(f.get("type") == "password" for f in view.get("fields") or []):
             warning = site_check.said(site_check.check(view.get("url") or url, password=True))
         return ok(view, (warning + "\n" if warning else "") + "🌐 " + page_summary(view, 1500))
