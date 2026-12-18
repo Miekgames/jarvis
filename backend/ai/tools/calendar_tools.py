@@ -17,7 +17,7 @@ from datetime import date, datetime, time, timedelta
 from typing import Any, Dict, List, Optional, Tuple
 
 from ...core.permissions import Risk
-from ...core.util import iso, parse_iso
+from ...core.util import clock as say_clock, clock_span, iso, parse_iso
 from ...services import calendar_repeat, calendar_words
 from ...services.calendar import nice_alert, when_words
 from .registry import ToolRegistry, fail, ok
@@ -43,7 +43,7 @@ def line(event: Dict[str, Any], with_day: bool = False, today: Optional[date] = 
         last = (end - timedelta(seconds=1)).date() if end else start.date()
         when = f"all day, until {last.strftime('%A')} {last.day}" if last > start.date() else "all day"
     else:
-        when = start.strftime("%H:%M") + (f"-{end.strftime('%H:%M')}" if end and end > start else "")
+        when = clock_span(start, end) if end and end > start else say_clock(start)
     if with_day:
         when = when_words(event, today).replace(" at ", ", ") if not event.get("all_day") else when_words(event, today)
     extra = []
@@ -83,7 +83,7 @@ def listing(events: List[Dict[str, Any]], first: date, last: date, label: str) -
                 said_once.add(series)
                 start, end = _local(event["start_at"]), _local(event.get("end_at"))
                 when = "all day" if event.get("all_day") else \
-                    start.strftime("%H:%M") + (f"-{end.strftime('%H:%M')}" if end and end > start else "")
+                    (clock_span(start, end) if end and end > start else say_clock(start))
                 parts.append(f"{event['title']}, {when}, {event.get('repeat_text') or 'repeating'} ({times[series]} times).")
             continue
         start = _local(event["start_at"]).date()
@@ -105,7 +105,7 @@ def _free_answer(events: List[Dict[str, Any]], day: date, label: str, part: str,
     if at is not None:
         begin = wall(day, at)
         finish = begin + timedelta(minutes=30)
-        span = f"at {at.strftime('%H:%M')}"
+        span = f"at {say_clock(at)}"
     elif part in _PARTS:
         begin, finish = wall(day, _PARTS[part][0]), wall(day, _PARTS[part][1])
         span = f"in the {part}" if part not in ("tonight", "night") else "in the evening"

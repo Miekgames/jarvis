@@ -10,9 +10,13 @@ web, read and write your email, run background tasks and automations, index
 your documents, build small apps while you're away, and remember what matters
 to you. All of it runs on your machine, and every capability has its own switch.
 
-The interface is a single field of GPU particles that reacts to what JARVIS is
+The interface is a field of GPU particles round a glowing core that reacts to what JARVIS is
 doing: converging when it listens, accelerating when it thinks, pulsing when it
-speaks.
+speaks, and a brief glow and check mark when a job is done.
+
+**New in 2.3:** JARVIS finishes jobs instead of describing them ("plan my
+evening" sets the reminders that help), talks more like a person and follows up
+on what you mention, and has a new main screen, a **camera mode** and an **Ultron mode** — see below.
 
 ---
 
@@ -72,11 +76,14 @@ install step again.
 
 **Updating.** A copy installed from the zip checks GitHub twice a day and tells
 you when a new version is out. Say **“update JARVIS”**: it asks first, downloads
-the release, checks it against GitHub's checksum and restarts to put it in place.
-Your `data/` folder (conversations, memories, notes, settings), `.env`, keys and
-backups aren't touched, and the files it replaces are kept, so a failed update
-is put back. “Stop telling me about new versions” turns the check off. The
-same is on screen in JARVIS itself → Updating JARVIS.
+the release, checks it against GitHub's checksum (a release without one isn't
+installed) and restarts to put it in place. Your `data/` folder (conversations,
+memories, notes, settings), `.env`, keys and backups aren't touched. The files it
+replaces, and any the new version no longer has, are kept in
+`.update/previous-<old version>/`, so a failed update is put back, and
+**“undo the last update”** (it asks first) puts that version back and restarts.
+“Stop telling me about new versions” turns the check off. The same is on screen
+in JARVIS itself → Updating JARVIS.
 
 ## Quick start (from source)
 
@@ -212,6 +219,34 @@ off in Permissions says which switch turns it on.
 
 - **Conversation** with streaming replies, tool use, voice in and out, and a
   wake word ("Jarvis, …").
+- **Gets things done, and good to talk to (2.3):** "plan my evening" (or "my
+  day", "tomorrow") checks your calendar, the weather, your reminders and
+  to-dos, then sets the reminders that help — when to leave for something with
+  a place (with an umbrella note if rain is likely) and a free slot for a
+  to-do — and says which defaults it picked. A job of several steps ends with a
+  one-line summary. It answers like a person: short, warm, honest, no
+  "certainly". Mention "I have a chem quiz tomorrow" and it asks how it went
+  afterwards, once; "what are you going to ask me about?", "don't ask about the
+  quiz" and "stop following up" are yours.
+- **Camera mode (2.3):** "activate camera mode" fills the screen with your
+  camera and moves the particles to a corner. Every few seconds JARVIS looks at
+  one small still and asks about what catches its eye ("what's that black
+  rectangle in the middle?"); tell it what something is, or say "look it up",
+  and it finds what it is, with videos, beside the feed. A red **Camera on**
+  badge shows while it's on; "stop camera mode" or the button ends it and
+  releases the camera. Stills are looked at by your local vision model
+  (`ollama pull gemma3`) and never saved; a cloud model only if you turn on
+  "Let a cloud model see the camera" in Settings (never in privacy mode). Off
+  until you turn on **Camera mode** in Permissions. Browsers only allow a
+  camera on the PC itself (localhost) or over https. Say "highlight it" or
+  "highlight the keyboard" and it outlines the thing on the feed; tap the feed
+  to point at something yourself and it says what it is.
+- **Ultron mode (2.3):** "activate Ultron mode" asks if you're sure; on yes the
+  whole screen fades from blue to red and replies get raw, blunt and over the
+  top (more detail, three options instead of one). Only the tone and effort
+  change: permissions, confirmation cards, the Security Guardian and refusals
+  stay exactly the same, and mail to other people stays in your voice. "Back
+  to JARVIS" or the button turns it off.
 - **A second brain:**
   - "note: the spare key is under the blue pot", "idea: …" and "brain dump:
     …" save things in one breath. They're tagged and linked to the people
@@ -279,6 +314,9 @@ off in Permissions says which switch turns it on.
     30%".
   - An API hub for your own web services.
   - "run diagnostics" checks the setup.
+  - The image maker: "make me a blue aurora for my phone" makes 1–6 original
+    abstract images on this PC; "send those images to my phone" (over
+    Tailscale, asks first).
 
   Using your other apps, screen watching, JARVIS's own browser, the Chrome
   extension and the API hub are each off until you turn them on under
@@ -286,12 +324,13 @@ off in Permissions says which switch turns it on.
 - **Just say it:** everything in the sidebar can be done by asking, with no
   menus. "Open my reminders", "close that", "turn on the wake word", "make
   your answers shorter", "switch to the Ember theme", "speak a bit slower",
-  "while I'm away for an hour, build me a habit tracker", "stop the
-  research". Plain requests like these happen at once, without waiting on the
+  "use 24-hour time", "while I'm away for an hour, build me a habit
+  tracker", "stop the research". Plain requests like these happen at once, without waiting on the
   model. Put another way ("skip this song", "stop bugging me about water",
   "hows my pc doing"), a local AI first works out which command you mean,
   keeping your details, and JARVIS runs that. The sidebar lists what JARVIS
-  can do and something to say for each.
+  can do and something to say for each, in six groups (Today, Work, Make, You,
+  Around you, System) that fold away.
   Changed your mind? "Undo that" or "change it back" puts the last setting
   or theme you changed by asking back the way it was.
 - **Reminders and scheduled notifications:** "remind me at 7 to call Dad",
@@ -390,8 +429,11 @@ off in Permissions says which switch turns it on.
   ("connect Spotify" explains it, and the sign-in is a button), workouts start
   your workout playlist on your phone and "skip this song" skips. "Play Yellow
   by Coldplay", "play Yellow next", "what's playing" and "turn the music up"
-  work too, and Assist → Spotify has the buttons, volume and shuffle. Starting
-  music from an app needs Spotify Premium.
+  work too, and Assist → Spotify has the buttons, volume and shuffle. "Like
+  this song" saves what's playing to your Liked Songs ("remove this song from my
+  likes" takes it out); if Spotify was connected before 2.1.1, say "connect
+  Spotify" once more for that permission. Starting music from an app needs
+  Spotify Premium.
 - **A web filter:** adult sites never come back from a search, a page read or
   JARVIS's own browser. You pick how strict at setup: Light (adult sites),
   Standard (also gore and weapons shops) or Strict (also gambling); "make the

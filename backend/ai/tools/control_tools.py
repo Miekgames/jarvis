@@ -64,6 +64,12 @@ async def undo_last(store) -> Tuple[bool, str]:
 
 
 def _shown(key: str, field: str, kind: str, value: Any) -> str:
+    if key == "clock":
+        from ...core.util import clock_hm, set_clock_format
+
+        now_in = set_clock_format(value)                # followed at once, not at the next start
+        example = clock_hm(14, 30)
+        return (f"{now_in}-hour, like {example}" if value else f"the same as Windows ({now_in}-hour, like {example})")
     if kind == "bool":
         return {True: "on", False: "off"}.get(value, str(value))
     if key == "voice" and field == "volume" and isinstance(value, (int, float)):
@@ -114,6 +120,12 @@ SETTINGS: Dict[str, Tuple[str, str, str, Any, Tuple[str, ...]]] = {
               "terse": "terse", "blunt": "terse", "playful": "playful", "funny": "playful"},
              ("personality", "manner", "style")),
     "humour": ("personality", "humour", "scale", (0.0, 1.0, 0.2, 0.2), ("humor", "jokes")),
+    # 2.1.1: "use 24-hour time", "set the clock to 12-hour"
+    "clock": ("clock", "format", "choice",
+              {"12": "12", "24": "24", "am/pm": "12", "am and pm": "12", "military": "24", "system": "",
+               "windows": "", "default": ""},
+              ("12-hour clock", "24-hour clock", "12 hour clock", "24 hour clock", "time format", "clock format",
+               "24-hour time", "12-hour time", "24 hour time", "12 hour time")),
     "privacy mode": ("privacy", "privacy_mode", "bool", None, ("privacy",)),
     "learning about me": ("ai", "learn_automatically", "bool", None,
                           ("learning", "learn about me", "remembering things about me")),
@@ -243,6 +255,10 @@ def plain_setting(message: str):
     said = " ".join((message or "").lower().strip(" .!?").replace("’", "'").split())
     said = re.sub(r"^(?:jarvis,?\s+)?(?:can you\s+|could you\s+)?", "", said)
     said = re.sub(r",?\s+(?:please|for me|now|jarvis)$", "", said)
+    m = re.fullmatch(r"(?:please\s+)?(?:use|switch\s+to|change\s+to|go\s+to|show)\s+(?:the\s+|a\s+)?(12|24)[- ]?hour"
+                     r"(?:\s+(?:time|clock|format|times))?", said)
+    if m:
+        return "clock", m.group(1)
     if re.fullmatch(r"(?:please\s+)?(?:stop|don't|do not)\s+(?:using|use)\s+(?:any\s+)?emojis?", said):
         return "emojis", "off"
     if re.fullmatch(r"(?:please\s+)?(?:start\s+)?(?:using|use)\s+(?:some\s+)?emojis?(?:\s+again)?", said):

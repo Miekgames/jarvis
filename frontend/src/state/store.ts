@@ -10,6 +10,9 @@ import { create } from 'zustand';
 import { api, ApiError, BusEvent, eventStream, streamChat } from '../lib/api';
 import type { FieldContext, FieldState } from '../gl/ParticleField';
 import type { ActiveSkill } from './skillColours';
+import { isMood, type Mood } from '../lib/mood';
+import { prune, reduceWork, seedFromTasks, type Board, type WorkItem } from '../lib/stage';
+import { voice } from '../lib/voice';
 
 /** Live state of the wake word, so the UI can show it honestly. */
 export interface WakeStatus {
@@ -185,6 +188,13 @@ export interface Metrics {
   processes?: number;
 }
 
+/** 2.2 camera mode: what was looked up about the thing in front of the camera. */
+export interface CameraInfo {
+  thing: string;
+  pages: { title: string; url: string; snippet: string }[];
+  videos: { id: string; title: string; url: string; thumb: string }[];
+}
+
 export interface BootStep {
   key: string;
   label: string;
@@ -196,7 +206,7 @@ export type Panel =
   | null | 'tasks' | 'settings' | 'history' | 'automations'
   | 'system' | 'memory' | 'calendar' | 'integrations' | 'activity' | 'notifications'
   | 'goals' | 'agents' | 'research' | 'developer' | 'selfedit' | 'voice'
-  | 'workshop' | 'away' | 'skills' | 'plugins' | 'documents' | 'email' | 'countdowns' | 'everyday' | 'reminders'
+  | 'images' | 'away' | 'skills' | 'plugins' | 'documents' | 'email' | 'countdowns' | 'everyday' | 'reminders'
   | 'discord' | 'checklists' | 'assist' | 'brain' | 'remote' | 'devices' | 'apps' | 'you'
   | 'command' | 'security' | 'models' | 'mypages' | 'self' | 'models3d'
   // Not a side panel: the full-screen Directions view (components/Navigation.tsx),
@@ -209,9 +219,15 @@ interface Store {
   sleeping: boolean;
   connected: boolean;
   booted: boolean;
+  /** The start-up screen has gone (the core assembles itself after it). */
+  bootOver: boolean;
   bootSteps: BootStep[];
   mode: string;
   amplitude: number;
+  /** 2.2 camera mode: the feed fills the screen; the particles sit in a corner. */
+  cameraOn: boolean;
+  /** What camera mode looked up about the thing in front of it (shown beside the feed). */
+  cameraInfo: CameraInfo | null;
   wakeMessage: string;
 
   // -- conversation --------------------------------------------------------
@@ -279,6 +295,27 @@ interface Store {
   customPageFocus: { id: string | null; at: number } | null;
   /** Screen watching is on: shown in the status rail. */
   screenWatch: boolean;
+
+  // -- the stage (the UI pass after 2.2) ----------------------------------
+  /** Jobs on the stage, a card each: from the task and research events (lib/stage.ts). */
+  works: WorkItem[];
+  /** Cards shrunk to a chip in the corner (by id): the core goes back to the middle. */
+  chipped: string[];
+  /** The results board on screen, or none. */
+  board: Board | null;
+  /** TIDY was pressed: the board's panels sit square in a grid. */
+  boardTidy: boolean;
+  /** The time-of-day mood by the PC's clock (null when the owner turned it off). */
+  mood: Mood | null;
+  /** Whether the PC has said what the mood is yet (until then the screen doesn't start fading anywhere). */
+  moodKnown: boolean;
+  loadStage: () => Promise<void>;
+  loadMood: () => Promise<void>;
+  /** CLEAR VIEW: the board fades out, cards shrink to chips, the core goes back to the middle. */
+  clearView: () => Promise<void>;
+  tidyBoard: () => void;
+  chipWork: (id: string, small: boolean) => void;
+  pruneWorks: () => void;
 
   // -- ui ------------------------------------------------------------------
   panel: Panel;
@@ -417,9 +454,12 @@ export const useStore = create<Store>((set, get) => ({
   sleeping: false,
   connected: false,
   booted: false,
+  bootOver: false,
   bootSteps: [],
   mode: 'normal',
   amplitude: 0,
+  cameraOn: false,
+  cameraInfo: null,
   wakeMessage: '',
 
   utterances: [],
@@ -455,6 +495,57 @@ export const useStore = create<Store>((set, get) => ({
   models3dFocus: null,
   customPageFocus: null,
   screenWatch: false,
+  works: [],
+  chipped: [],
+  board: null,
+  boardTidy: false,
+  mood: null,
+  moodKnown: false,
+
+  async loadStage() {
+    try {
+      const now = await api.get<{ board: Board | null; mood: { mood: string | null } }>('/stage');
+      const mood = isMood(now.mood?.mood) ? now.mood.mood : null;
+      voice.setMood(mood);
+      set({ board: now.board && now.board.panels?.length ? now.board : null, mood, moodKnown: true });
+    } catch { /* an older backend, or offline: the stage just stays idle */ }
+  },
+
+  async loadMood() {
+    try {
+      const now = await api.get<{ mood: string | null }>('/mood');
+      const mood = isMood(now.mood) ? now.mood : null;
+      voice.setMood(mood);
+      if (mood !== get().mood || !get().moodKnown) set({ mood, moodKnown: true });
+    } catch { /* keep the last one */ }
+  },
+
+  async clearView() {
+    const board = get().board;
+    set((s) => ({ board: null, boardTidy: false,
+                  chipped: [...new Set([...s.chipped, ...s.works.map((w) => w.id)])] }));
+    if (board) {
+      try { await api.post('/stage/board/clear', { id: board.id }); } catch { /* it's off this screen anyway */ }
+    }
+  },
+
+  tidyBoard() {
+    if (get().board) set({ boardTidy: true });
+  },
+
+  chipWork(id, small) {
+    set((s) => ({ chipped: small ? [...new Set([...s.chipped, id])] : s.chipped.filter((c) => c !== id) }));
+  },
+
+  pruneWorks() {
+    const now = Date.now();
+    set((s) => {
+      const works = prune(s.works, now);
+      if (works.length === s.works.length) return {};
+      const ids = new Set(works.map((w) => w.id));
+      return { works, chipped: s.chipped.filter((c) => ids.has(c)) };
+    });
+  },
 
   panel: null,
   toast: null,
@@ -486,6 +577,8 @@ export const useStore = create<Store>((set, get) => ({
         if (connected) void checkBackendInstance(set);
       });
       eventStream.subscribe((event) => handleEvent(event, set, useStore.getState));
+      // The time-of-day mood moves with the PC's clock: looked at once a minute (and when the setting changes).
+      window.setInterval(() => { if (!document.hidden) void useStore.getState().loadMood(); }, 60_000);
     }
     eventStream.connect();
 
@@ -505,6 +598,7 @@ export const useStore = create<Store>((set, get) => ({
 
       await Promise.all([
         get().refreshTasks(),
+        get().loadStage(),
         get().refreshNotifications(),
         get().loadSettings(),
         api.get<{ screen_watch?: { on: boolean } }>('/assist/status')
@@ -648,6 +742,8 @@ export const useStore = create<Store>((set, get) => ({
                             ...(event.photos?.length ? { photos: [...(u.photos ?? []), ...event.photos] } : {}),
                             ...(event.links?.length ? { links: event.links } : {}) }));
             set({ conversationId: event.conversation_id ?? get().conversationId });
+            // 2.2: something got done -- the small "done" animation (DoneBurst, ParticleStage).
+            if (event.done) window.dispatchEvent(new CustomEvent('jarvis:done'));
             break;
           case 'error':
             finished = true;
@@ -839,7 +935,8 @@ export const useStore = create<Store>((set, get) => ({
   async refreshTasks() {
     try {
       const result = await api.get<{ tasks: TaskRecord[] }>('/tasks?limit=60');
-      set({ tasks: result.tasks });
+      // Jobs already running when this page opened get their card too.
+      set((s) => ({ tasks: result.tasks, works: seedFromTasks(s.works, result.tasks, Date.now()) }));
     } catch { /* transient */ }
   },
 
@@ -879,8 +976,38 @@ export const useStore = create<Store>((set, get) => ({
 }));
 
 // ===========================================================================
+const STAGE_EVENTS = new Set(['task.created', 'task.started', 'task.resumed', 'task.progress', 'task.paused',
+  'task.completed', 'task.failed', 'task.cancelled', 'research.progress', 'research.completed', 'research.failed']);
+
 function handleEvent(event: BusEvent, set: any, get: () => Store) {
+  // The stage's cards follow the same events (lib/stage.ts); the cases below still do their own work.
+  if (STAGE_EVENTS.has(event.type)) {
+    const now = Date.now();
+    set((s: Store) => ({ works: prune(reduceWork(s.works, event as any, now), now) }));
+    if (['task.completed', 'task.failed', 'task.cancelled', 'research.completed', 'research.failed']
+      .includes(event.type)) {
+      window.setTimeout(() => get().pruneWorks(), 3000);     // the DONE card goes after its moment
+    }
+  }
   switch (event.type) {
+    case 'stage.board':
+      if (event.data?.panels?.length) set({ board: event.data as Board, boardTidy: false });
+      break;
+
+    case 'stage.board.cleared':
+      if (!event.data?.id || get().board?.id === event.data.id) set({ board: null, boardTidy: false });
+      break;
+
+    // "Clear the view" and "tidy the board", said: the same as the top bar's buttons, on every screen.
+    case 'stage.clear':
+      set((s: Store) => ({ board: null, boardTidy: false,
+                           chipped: [...new Set([...s.chipped, ...s.works.map((w) => w.id)])] }));
+      break;
+
+    case 'stage.tidy':
+      get().tidyBoard();
+      break;
+
     case 'jarvis.state':
       if (!get().sleeping) set({ state: event.data.state as FieldState });
       break;
@@ -966,6 +1093,7 @@ function handleEvent(event: BusEvent, set: any, get: () => Store) {
       }
       if (event.type === 'task.completed') {
         set({ toast: `Task finished: ${event.data.name}` });
+        window.dispatchEvent(new CustomEvent('jarvis:done'));
       } else if (event.type === 'task.failed') {
         set({ toast: `Task failed: ${event.data.name}` });
       }
@@ -1005,6 +1133,7 @@ function handleEvent(event: BusEvent, set: any, get: () => Store) {
     // A setting changed by asking ("switch to the Ember theme").
     case 'settings.changed':
       void get().loadSettings();
+      if (event.data?.key === 'mood') void get().loadMood();
       break;
 
     // "Open my reminders": the backend says which, this opens it.
@@ -1043,21 +1172,12 @@ function handleEvent(event: BusEvent, set: any, get: () => Store) {
       window.dispatchEvent(new CustomEvent('jarvis:models'));
       break;
 
-    case 'business.progress':
-      window.dispatchEvent(new CustomEvent('jarvis:business-progress',
-                                           { detail: event.data }));
+    case 'images.made':
+      window.dispatchEvent(new CustomEvent('jarvis:images', { detail: event.data }));
       break;
 
-    case 'business.built':
-      window.dispatchEvent(new CustomEvent('jarvis:business-built',
-                                           { detail: event.data }));
-      set({ toast: `Finished '${event.data.name}' — ${event.data.files} files.` });
-      break;
-
-    case 'business.failed':
-      window.dispatchEvent(new CustomEvent('jarvis:business-failed',
-                                           { detail: event.data }));
-      set({ toast: `The pack build failed: ${event.data.error}` });
+    case 'goal.completed':
+      window.dispatchEvent(new CustomEvent('jarvis:done'));
       break;
 
     case 'notification.new':
@@ -1201,8 +1321,22 @@ function handleEvent(event: BusEvent, set: any, get: () => Store) {
       set({ toast: event.data.message });
       break;
 
+    // Asleep by voice, chat, an automation or the button: the screen does exactly what the button does.
     case 'jarvis.sleep':
-      set({ sleeping: true, state: 'sleep' });
+      set({ sleeping: true, state: 'sleep', cameraOn: false, panel: null });
+      break;
+
+    case 'camera.mode':
+      set({ cameraOn: !!event.data.on, ...(event.data.on ? {} : { cameraInfo: null }) });
+      break;
+
+    case 'camera.info':
+      set({ cameraInfo: event.data as CameraInfo });
+      break;
+
+    // 2.2: an outline round something on the camera feed (CameraMode draws it).
+    case 'camera.highlight':
+      window.dispatchEvent(new CustomEvent('jarvis:camera-highlight', { detail: event.data }));
       break;
 
     case 'jarvis.wake':
@@ -1284,7 +1418,9 @@ function handleEvent(event: BusEvent, set: any, get: () => Store) {
         // Spoken to, so answer aloud. Guarded inside the voice controller
         // against repeating itself. Never a reply that went to Discord: the
         // owner is on their phone there, not at this PC.
-        if (!via && !more) window.dispatchEvent(new CustomEvent('jarvis:spoke', { detail: text }));
+        // Camera mode's questions are always said out loud: asking is the point (2.2).
+        if (event.data.speak && !via && !more) window.dispatchEvent(new CustomEvent('jarvis:speak', { detail: text }));
+        else if (!via && !more) window.dispatchEvent(new CustomEvent('jarvis:spoke', { detail: text }));
       }
       break;
     }

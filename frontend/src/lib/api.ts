@@ -81,6 +81,8 @@ export interface ChatEvent {
   sources?: { title: string; url: string; source: string }[];
   /** Measurements of the reply, sent with `final`. */
   telemetry?: Telemetry;
+  /** With `final`: something got done (made, set, sent), or a job of several steps finished -- the "done" animation. */
+  done?: boolean;
 }
 
 /** What one reply cost to produce, as measured. */

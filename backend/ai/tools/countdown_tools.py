@@ -14,6 +14,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from ...services import event_dates
 from ...services.countdowns import LIMIT, CountdownError
+from ..plainly import listed
 from .registry import ToolRegistry, fail, ok
 
 
@@ -164,7 +165,9 @@ def register(registry: ToolRegistry) -> None:
             target = event_dates.target_moment(item["day"], item["clock"])
             rows.append({"n": n, "event": item["title"], "on": _nice(target.date()),
                          "time": item["clock"], "left": event_dates.in_words(now, target)})
-        return ok(rows, f"{len(rows)} of {LIMIT} countdowns. Use the 'left' values exactly as given.")
+        return ok(rows, listed("countdown", [
+            f"{r['event']}: {r['left']} left ({r['on']}{' at ' + r['time'] if r['time'] else ''})" for r in rows],
+            limit=LIMIT))
 
     @registry.add(
         "how_long_until",

@@ -1,6 +1,7 @@
-"""The wallpaper workshop.
+"""The image maker.
 
-Generating images and packaging them into downloadable sets. Entirely local:
+Generating original abstract images from a palette and a style (2.2: the
+wallpaper-pack maker that packaged them into sets was removed). Entirely local:
 a test asserts these modules cannot even import a network library, so the
 whole of it is safe to drive by voice or from a phone.
 

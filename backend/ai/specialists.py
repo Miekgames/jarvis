@@ -378,12 +378,33 @@ _JUST_A_SUM = re.compile(
     r"evaluate)?\s*(?P<sum>[-+(\d][^a-wyz]*?|\d[\d,.]*\s*(?:%|percent)\s+of\s+\d[\d,.]*)\s*[=?.!'\"”]*\s*$", re.I)
 
 
+_ROOT = re.compile(
+    r"(?:(?:hey\s+)?jarvis\W+)?(?:what'?s|whats|what\s+is|calculate|work\s+out|find)?\s*(?:the\s+)?(?:"
+    r"(?P<root>square|cube|cubed)\s+root\s+of\s+(?P<of>\d[\d,]*(?:\.\d+)?)|(?P<base>\d[\d,]*(?:\.\d+)?)\s+(?P<power>squared|cubed))"
+    r"\s*[?.!]*", re.I)
+
+
+def _root_or_power(found: "re.Match") -> str:
+    """"The square root of 144" -> "√144 = 12": it took the maths model 48 seconds to say so."""
+    if found.group("base"):
+        base, power = float(found.group("base").replace(",", "")), 2 if found.group("power").lower() == "squared" else 3
+        return f"{_pretty(base)}{'²' if power == 2 else '³'} = {_pretty(base ** power)}"
+    number = float(found.group("of").replace(",", ""))
+    cube = found.group("root").lower().startswith("cube")
+    root = number ** (1 / 3) if cube else number ** 0.5
+    exact = abs(round(root) ** (3 if cube else 2) - number) < 1e-9 * max(1.0, number)
+    return f"{'∛' if cube else '√'}{_pretty(number)} {'=' if exact else '≈'} {_pretty(round(root) if exact else round(root, 6))}"
+
+
 def plain_sum(question: str) -> Optional[str]:
     """ "What's 347 * 29?" -> "347 × 29 = 10,063": worked out exactly, straight away.
 
     Only when the whole question is the sum -- anything more ("if a train
     leaves at...") is a problem for the maths model to think through."""
     said = " ".join((question or "").replace("’", "'").split())
+    root = _ROOT.fullmatch(said)
+    if root is not None:
+        return _root_or_power(root)
     for pattern, symbol in _WORD_OPERATORS:
         said = pattern.sub(symbol, said)
     match = _JUST_A_SUM.match(said)

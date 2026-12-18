@@ -25,7 +25,7 @@ import { qualityDecision } from './quality';
 
 export type FieldState =
   | 'idle' | 'listening' | 'thinking' | 'speaking'
-  | 'working' | 'error' | 'offline' | 'sleep';
+  | 'working' | 'done' | 'error' | 'offline' | 'sleep';
 
 /** Contextual mode — what kind of work the field is depicting. */
 export type FieldContext = 'neutral' | 'research' | 'coding' | 'meeting' | 'focus';
@@ -66,6 +66,8 @@ const PROFILES: Record<FieldState, StateProfile> = {
   thinking:  { energy: 0.95, converge: 0.28, orbit: 0.18, dispersion: 0.00, chaos: 0.95, alpha: 1.00, trail: 0.09, sizeScale: 1.02, pullTask: 0.55, pullCore: 0.30, release: 0.00, ripple: 1.00, flow: 0.25 },
   speaking:  { energy: 0.34, converge: 0.42, orbit: 0.00, dispersion: 0.00, chaos: 0.34, alpha: 1.00, trail: 0.12, sizeScale: 1.08, pullTask: 0.25, pullCore: 0.45, release: 0.00, ripple: 0.35, flow: 0.10 },
   working:   { energy: 0.52, converge: 0.16, orbit: 0.92, dispersion: 0.00, chaos: 0.34, alpha: 1.00, trail: 0.10, sizeScale: 0.98, pullTask: 0.80, pullCore: 0.15, release: 0.00, ripple: 0.30, flow: 0.55 },
+  // 2.2: a job finished -- gathered in, bright and calm, then a soft release outward. Shown for a moment only.
+  done:      { energy: 0.40, converge: 0.55, orbit: 0.22, dispersion: 0.00, chaos: 0.18, alpha: 1.00, trail: 0.10, sizeScale: 1.16, pullTask: 0.20, pullCore: 0.35, release: 0.45, ripple: 0.70, flow: 0.00 },
   error:     { energy: 0.30, converge: 0.00, orbit: 0.00, dispersion: 0.60, chaos: 0.75, alpha: 0.94, trail: 0.14, sizeScale: 1.04, pullTask: 0.10, pullCore: 0.00, release: 0.25, ripple: 0.10, flow: 0.00 },
   offline:   { energy: 0.03, converge: 0.00, orbit: 0.00, dispersion: 0.05, chaos: 0.12, alpha: 0.42, trail: 0.22, sizeScale: 0.86, pullTask: 0.00, pullCore: 0.00, release: 0.10, ripple: 0.00, flow: 0.00 },
   sleep:     { energy: 0.01, converge: 0.30, orbit: 0.00, dispersion: 0.00, chaos: 0.05, alpha: 0.00, trail: 0.30, sizeScale: 0.70, pullTask: 0.00, pullCore: 0.00, release: 0.00, ripple: 0.00, flow: 0.00 },
@@ -133,6 +135,7 @@ export class ParticleField {
   private current: StateProfile = { ...PROFILES.idle };
   private target: StateProfile = { ...PROFILES.idle };
   private state: FieldState = 'idle';
+  private doneTimer = 0;
   private amplitude = 0;
   private amplitudeTarget = 0;
   private pointer: [number, number] = [0, 0];
@@ -704,6 +707,16 @@ export class ParticleField {
     this.bridgeTarget = Math.max(this.bridgeTarget, Math.min(1, strength));
   }
 
+  /** 2.2: a job finished. The "done" look for a moment, then back to whatever it was doing.
+   *  Under reduced motion the field already moves at a third of the speed; it stays that gentle. */
+  celebrate(ms = 1500) {
+    if (this.state === 'sleep' || this.state === 'offline') return;
+    this.pulseCompletion();
+    this.target = { ...PROFILES.done };
+    window.clearTimeout(this.doneTimer);
+    this.doneTimer = window.setTimeout(() => { this.target = { ...PROFILES[this.state] }; }, ms);
+  }
+
   /** A completed task: particles collapse to the core, then release outward. */
   pulseCompletion() {
     this.current.pullCore = Math.min(1, this.current.pullCore + 0.6);
@@ -841,6 +854,7 @@ export class ParticleField {
 
   /** Full teardown. Called on sleep so nothing is left running. */
   destroy() {
+    window.clearTimeout(this.doneTimer);
     this.stop();
     const gl = this.gl;
     if (!gl) return;

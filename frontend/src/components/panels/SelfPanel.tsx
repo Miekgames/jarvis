@@ -89,10 +89,12 @@ interface JarvisUpdateState {
   downloaded: boolean;
   can_install: string;
   tell_me: boolean;
+  undo?: { version: string; from: string; files: number } | null;
   latest: string;
   newer: boolean;
   problem: string;
-  release: { version: string; page: string; published: string; size: number; notes: string } | null;
+  release: { version: string; page: string; published: string; size: number; notes: string;
+             checksum?: boolean; unchecked?: string } | null;
 }
 
 /** Updating this copy from the download (2.1): what's out, the alerts switch, and "Update" -- which asks first,
@@ -140,6 +142,17 @@ function UpdatingJarvis() {
     }
   };
 
+  // 2.1.1: put the version before the last update back. It asks on a card first, like updating.
+  const undo = async () => {
+    setProblem('');
+    try {
+      const done = await api.post<{ said?: string }>('/self/jarvis-update/undo', {});
+      setNote(done.said ?? '');
+    } catch (error) {
+      setProblem(error instanceof ApiError ? error.message : (error as Error).message);
+    }
+  };
+
   return (
     <div className="panel__section">
       <div className="panel__section-title">Updating JARVIS</div>
@@ -156,13 +169,22 @@ function UpdatingJarvis() {
           </div>
           {state.problem && <div className="control__help control__help--warn">{state.problem}</div>}
           {state.can_install && <div className="control__help">{state.can_install}</div>}
+          {checked && state.newer && !state.can_install && state.release?.unchecked && (
+            <div className="control__help control__help--warn">{state.release.unchecked}</div>
+          )}
           <div className="checklist__actions">
             <button className="btn btn--small" disabled={looking} onClick={() => void load(true)}>
               {looking ? 'Looking…' : 'Look for an update'}
             </button>
-            {checked && state.newer && !state.can_install && (
+            {checked && state.newer && !state.can_install && !state.release?.unchecked && (
               <button className="btn btn--small btn--primary" onClick={() => void install()}>
                 Update to {state.release?.version}
+              </button>
+            )}
+            {state.undo && (
+              <button className="btn btn--small" onClick={() => void undo()}
+                      title={`Puts back the ${state.undo.files} files the ${state.undo.from} update changed`}>
+                Undo last update (back to {state.undo.version})
               </button>
             )}
           </div>

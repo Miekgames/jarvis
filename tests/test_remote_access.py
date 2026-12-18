@@ -193,4 +193,5 @@ def test_an_unrunnable_firewall_check_returns_none_not_empty(ra, monkeypatch):
     monkeypatch.setattr(ra, "PROBE", ra.ROOT / "does-not-exist.ps1")
     rules, detail = ra.competing_rules()
     assert rules is None
-    assert "missing" in detail
+    # Windows: the check's script is missing; elsewhere there's no Windows Firewall to look at -- None either way.
+    assert ("missing" in detail) if ra.IS_WINDOWS else detail == "not Windows"

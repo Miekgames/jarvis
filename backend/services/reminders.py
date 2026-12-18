@@ -16,6 +16,7 @@ from typing import Any, Dict, List, Optional
 from ..core.events import bus
 from ..core.util import iso, parse_iso
 from ..scheduler import phrases
+from . import event_dates
 
 logger = logging.getLogger("jarvis.reminders")
 
@@ -66,6 +67,20 @@ class Reminders:
             raise ReminderError(str(exc))
         bus.publish("schedule.changed", {"id": record["id"]}, source="reminders")
         return {**self._shape(record), "assumed": found.assumed}
+
+    async def same_one(self, message: str, when: str, now: Optional[datetime] = None) -> Optional[Dict[str, Any]]:
+        """The reminder already set for these words at this very time, if there is one (asked twice)."""
+        message = " ".join((message or "").split()).strip(" .")[:MAX_MESSAGE].lower()
+        found = self.understand(when, now)
+        first = iso(found.run_at.astimezone().astimezone(timezone.utc)) if found.run_at else None
+        for schedule in await self.scheduler.list(enabled_only=True, limit=500):
+            action = schedule.get("action") or {}
+            if (_is_reminder(schedule) and schedule.get("next_run") and schedule.get("kind") == found.kind
+                    and str(action.get("body") or "").lower() == message
+                    and (schedule.get("run_at") == first if first else
+                         (schedule.get("cron"), schedule.get("interval_seconds")) == (found.cron, found.interval_seconds))):
+                return self._shape(schedule)
+        return None
 
     def _shape(self, schedule: Dict[str, Any]) -> Dict[str, Any]:
         action = schedule.get("action") or {}
@@ -118,4 +133,4 @@ def _when_said(moment: datetime) -> str:
         label = moment.strftime("%A")
     else:
         label = moment.strftime("%a %d %b").replace(" 0", " ")
-    return f"{label} at {moment.strftime('%H:%M')}"
+    return f"{label} at {event_dates.short_clock(moment.hour, moment.minute)}"

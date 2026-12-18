@@ -158,9 +158,11 @@ async def jarvis_update(fresh: bool = False, user: Dict[str, Any] = Depends(curr
     settings = await service.settings()
     state: Dict[str, Any] = {"current": service.current, "downloaded": service.downloaded,
                              "can_install": service.can_install(), "tell_me": settings["tell_me"],
+                             "undo": (lambda last: {"version": last["from"], "from": last["version"],
+                                                    "files": last["files"]} if last else None)(service.last_update()),
                              "latest": "", "newer": False, "release": None, "problem": ""}
     if fresh:
-        from ..services.jarvis_update import UpdateError
+        from ..services.jarvis_update import UpdateError, unchecked_why
 
         try:
             result = await service.check(fresh=True)
@@ -173,8 +175,36 @@ async def jarvis_update(fresh: bool = False, user: Dict[str, Any] = Depends(curr
             state.update(latest=result.get("latest", ""), newer=bool(result.get("newer")),
                          release={"version": release.get("version", ""), "page": release.get("page", ""),
                                   "published": release.get("published", ""), "size": release.get("size", 0),
-                                  "notes": (release.get("notes") or "")[:1200]} if release else None)
+                                  "notes": (release.get("notes") or "")[:1200],
+                                  "checksum": bool(release.get("sha256")),
+                                  "unchecked": "" if release.get("sha256") else unchecked_why(release)}
+                         if release else None)
     return state
+
+
+@router.post("/self/jarvis-update/undo", tags=["self"], dependencies=[device_may("self_edit")])
+async def jarvis_update_undo(user: Dict[str, Any] = Depends(current_user)):
+    """The same as saying "undo the last update": it asks the owner first, on every screen (2.1.1)."""
+    why = _updater().can_undo()
+    if why:
+        raise HTTPException(409, why)
+    orchestrator = container.get("orchestrator")
+    if orchestrator is None or orchestrator.registry is None:
+        raise HTTPException(503, "JARVIS isn't ready yet.")
+
+    async def run() -> None:
+        try:
+            result = await orchestrator.registry.dispatch("undo_jarvis_update", {})
+            from ..core.events import bus
+
+            bus.publish("self_release.said", {"text": result.message, "ok": result.ok}, source="jarvis_update")
+        except Exception:
+            logger.exception("undoing the JARVIS update from the panel failed")
+
+    task = asyncio.ensure_future(run())
+    _running.add(task)
+    task.add_done_callback(_running.discard)
+    return {"started": True, "said": "I've asked you to confirm undoing the update -- answer on the card."}
 
 
 @router.put("/self/jarvis-update/alerts", tags=["self"])

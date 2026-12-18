@@ -18,17 +18,19 @@ import json
 import logging
 import re
 import time
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any, AsyncIterator, Dict, List, Optional, Sequence, Tuple
 
+from .plainly import for_owner, only_a_count
 from .steps import (DRAFT_ONLY, NEXT_STEP, SENDING_TOOLS, STEP_CHECK, WISH_CONTEXT, drop_false_claims, expected_tools,
                     holds_back, not_done_note, plan_context, refers_back, split_steps, wish_options, wish_said,
+                    wrap_up,
                     with_context, without_sending)
 from .tools.registry import ToolResult
-from .understand import asked_for
+from .understand import asked_for, is_talk
 from ..core.background import BACKGROUND
 from ..core.events import Events, bus
-from ..core.util import new_id, now_iso, truncate, utcnow
+from ..core.util import clock, new_id, now_iso, truncate, utcnow
 from ..db.database import dumps, loads
 from .providers.anthropic_provider import AnthropicProvider
 from .providers.base import Completion, Provider, ProviderError, RateLimited
@@ -116,6 +118,19 @@ _CLAIMED = re.compile(
     r"|[—-]\s*the\s+window\s+(?:changed|now\s+shows)",
     re.I | re.M,
 )
+# "Sure, I'll clean up the desktop... Summary: Cleaned desktop and JARVIS Backups folders." and "Screen tidied by
+# closing unused windows." -- nothing ran for either. Only about things on the PC: "I'll change the recipe to use
+# tofu" is an answer, not a claim.
+_ON_THE_PC = (r"(?:view|screens?|desktop|windows?|folders?|files?|downloads|tabs?|colou?rs?|theme|wallpaper|volume|"
+              r"brightness|settings?|lights?|board|panels?|layout|3d\s+model|notifications?|recycle\s+bin|clipboard)")
+_DID = (r"(?:cleaned|cleared|tidied|organi[sz]ed|sorted|moved|closed|adjusted|changed|updated|rearranged|arranged|"
+        r"removed|deleted|renamed|reset|dimmed|lowered|raised|switched|turned|emptied|minimi[sz]ed|restored)")
+_CLAIMED_HERE = re.compile(
+    rf"(?:^|(?<=[.!?])\s+)\W*summary\W*\s*(?:[^.\n]{{0,60}}\b)?{_DID}\b[^.\n]{{0,80}}\b{_ON_THE_PC}\b"
+    rf"|(?:^|(?<=[.!?])\s+)\W*summary\W*\s*[^.\n]{{0,60}}\b{_ON_THE_PC}\b[^.\n]{{0,40}}\b{_DID}\b"
+    rf"|\b(?:i'?ll|i\s+will|let\s+me)\s+(?:now\s+)?(?:clean|clear|tidy|organi[sz]e|sort|adjust|rearrange|close|move|"
+    rf"change|reset|empty|minimi[sz]e|dim)(?:\s+(?:up|out|down|away))?\s+(?:the|that|this|your|all|any)\s+"
+    rf"(?:[\w'-]+\s+){{0,3}}{_ON_THE_PC}\b", re.I | re.M)
 CLAIM_CHECK = (
     "(Check from JARVIS itself, not the owner: your last reply says an action was taken, but you "
     "didn't call any tool, so nothing actually happened. Call the right tool now to really do it. "
@@ -125,7 +140,8 @@ CLAIM_CHECK = (
 
 def claims_action(reply: str) -> bool:
     """True when a reply says an action happened (to be checked against what ran)."""
-    return bool(_CLAIMED.search(reply or ""))
+    said = (reply or "").replace("\u2019", "'")
+    return bool(_CLAIMED.search(said) or _CLAIMED_HERE.search(said))
 
 
 # Background work (task handlers, the local coder) waits before a model call
@@ -165,7 +181,9 @@ def reminder_clause(said: str) -> str:
 
 def needs_wording(tool: str, message: str) -> bool:
     """Whether a tool's result has to be put into words for the owner."""
-    return tool in DATA_TOOLS or not (message or "").strip() or bool(_FOR_THE_MODEL.search(message or ""))
+    # "3 research project(s)." says how many and not which: the answer is in what came with it.
+    return (tool in DATA_TOOLS or not for_owner(message).strip() or bool(_FOR_THE_MODEL.search(message or ""))
+            or only_a_count(message))
 
 
 _STRAIGHT = str.maketrans({"’": "'", "‘": "'", "ʼ": "'", "“": '"', "”": '"',
@@ -189,6 +207,21 @@ LOCAL_HISTORY_TOKENS = 3000
 # Rough bytes-per-token for English prose. Good enough to budget with, and far
 # cheaper than running a real tokeniser over every message on every turn.
 CHARS_PER_TOKEN = 4
+
+
+_THANKS = re.compile(r"(?:ok(?:ay)?|great|perfect|cool|nice|awesome)?[\s,!.]*(?:thanks?(?:\s+(?:you|a\s+lot|so\s+much|"
+                     r"very\s+much))?|thank\s+you(?:\s+(?:so|very)\s+much)?|thx|ty|cheers)(?:[\s,]+(?:jarvis|man|buddy|"
+                     r"mate|again))*[\s!.]*", re.I)
+_JUST_ASKED = re.compile(r"(?:what\s+did\s+i\s+(?:just\s+)?(?:ask|say|tell)(?:\s+to)?(?:\s+you)?(?:\s+just\s+now)?|"
+                         r"what\s+was\s+(?:my\s+last\s+(?:question|message)|(?:it\s+)?i\s+just\s+(?:asked|said)(?:\s+you)?))"
+                         r"[\s?.!]*", re.I)
+
+
+_NOW_END = r"(?:\s+(?:right\s+now|now|today|please|jarvis))*[\s?.!]*"
+_TIME_NOW = re.compile(r"(?:(?:hey\s+)?jarvis[\s,]+)?(?:(?:do\s+you\s+know|tell\s+me)\s+)?(?:what\s+time\s+(?:is\s+it|it\s+is)|"
+                       r"(?:what(?:'s|\s+is)\s+)?the\s+(?:current\s+)?time)" + _NOW_END, re.I)
+_DATE_NOW = re.compile(r"(?:(?:hey\s+)?jarvis[\s,]+)?(?:(?:do\s+you\s+know|tell\s+me)\s+)?(?:what\s+(?:day|date)\s+(?:is\s+(?:it|today)|it\s+is)|"
+                       r"what(?:'s|\s+is)\s+(?:the\s+(?:date|day)|today'?s\s+date)|(?:the|today'?s)\s+date)" + _NOW_END, re.I)
 
 
 class JarvisState:
@@ -234,6 +267,8 @@ def research_topic_in(message: str) -> Optional[str]:
     if not m:
         return None
     topic = said[m.start(1):m.end(1)].strip(" ,")
+    if re.search(r"\b(?:quickly|real\s+quick|briefly|fast|in\s+a\s+(?:minute|hurry|few\s+(?:seconds|minutes)))$", topic, re.I):
+        return None                                   # "research 3D printers quickly": the quick one, not 17 minutes
     if topic.lower() in ("it", "that", "this", "them", "those", "this topic", "that topic"):
         return None                                   # needs the conversation: the model's job
     if re.match(r"(?:my|our|why\s+my|what'?s\s+wrong\s+with\s+my)(?:\s|$)", topic, re.I):
@@ -261,8 +296,25 @@ def safe_links(links: Any) -> List[Dict[str, str]]:
     return kept[:3]
 
 
-def _keep_extras(owner: Any, conversation_id: Optional[str], result: Any) -> None:
+# 2.2: what counts as a job done, for the small "done" animation on screen: something made, set, sent or
+# changed for the owner -- not a lookup, not opening a panel, not the volume or the next song.
+DOING_PERMISSIONS = frozenset({"files.write", "calendar.write", "email.send", "contacts.write", "tasks.create",
+                               "automation.manage", "code.self_modify", "dev.git_write", "github.write"})
+
+
+def did_something(registry: Any, tool: str, result: Any) -> bool:
+    """Did this tool call get something done (worth the "done" animation)?"""
+    if not getattr(result, "ok", False) or registry is None:
+        return False
+    found = registry.get(tool) if hasattr(registry, "get") else None
+    return found is not None and getattr(found, "permission", "") in DOING_PERMISSIONS
+
+
+def _keep_extras(owner: Any, conversation_id: Optional[str], result: Any, tool: str = "") -> None:
     """Pictures and link buttons a tool produced on the direct path, kept for the answer."""
+    acted = getattr(owner, "_plain_acted", None)
+    if acted is not None and tool and did_something(getattr(owner, "registry", None), tool, result):
+        acted.add(conversation_id or "")
     photos = getattr(owner, "_plain_photos", None)
     if photos is not None and result.meta.get("photos"):
         photos[conversation_id or ""] = result.meta["photos"]
@@ -278,7 +330,9 @@ _CLOSE_APP = re.compile(r"^(?:(?:hey\s+)?jarvis,?\s+)?(?:please\s+|can\s+you\s+|
 # for itself; "close that" is a panel; "kill it" says nothing about which app.
 _NOT_AN_APP = {"it", "that", "this", "them", "everything", "all", "panel", "the panel", "menu", "down", "up", "door",
                "window", "app", "tab", "loop", "list", "task", "research", "project", "computer", "pc", "laptop",
-               "system", "windows", "jarvis", "yourself", "you", "browser", "your browser", "the browser"}
+               "system", "windows", "jarvis", "yourself", "you", "browser", "your browser", "the browser",
+               "camera mode", "the camera mode", "sleep mode", "the sleep mode", "sleep", "ultron",
+               "ultron mode", "the ultron mode"}
 
 
 def _app_known(app: str) -> bool:
@@ -350,6 +404,8 @@ class Orchestrator:
         self._plain_photos: Dict[str, List[Dict[str, Any]]] = {}
         # Buttons a tool offered ("Sign in to Spotify"), shown under the answer.
         self._plain_links: Dict[str, List[Dict[str, Any]]] = {}
+        # Conversations where a plainly worded request just got something done (the "done" animation).
+        self._plain_acted: set = set()
         # When the owner last talked to JARVIS: background work that needs the
         # graphics card (describing pictures) waits while a conversation is on.
         self.last_chat_at = 0.0
@@ -902,7 +958,7 @@ class Orchestrator:
                 result = await self.registry.dispatch(
                     "forget_lesson", {"all": kind == "forget_all", **({"number": number} if number else {})},
                     conversation_id=conversation_id)
-            answer = result.message or ("Done." if result.ok else "That didn't work.")
+            answer = for_owner(result.message) or ("Done." if result.ok else "That didn't work.")
         elif pending is not None and not declined(plain):
             # The answer to "what did you mean?"
             learning = pending
@@ -1053,6 +1109,13 @@ class Orchestrator:
             {"conversation_id": conversation_id, "role": "user", "text": shown, "source": source},
             source="ai",
         )
+        # 2.2: "I have a chem quiz tomorrow" -- kept, to ask how it went afterwards (services/followups.py).
+        try:
+            from ..services import followups
+
+            await followups.notice(self.settings_store, shown)
+        except Exception:
+            logger.debug("noticing a follow-up failed", exc_info=True)
 
         self.set_state(JarvisState.THINKING)
         yield {"type": "start", "conversation_id": conversation_id}
@@ -1091,7 +1154,7 @@ class Orchestrator:
                 step_done.append((step, reply))
                 later_steps = steps[index + 1:]
             if not later_steps:
-                done = "\n\n".join(reply for _, reply in step_done)
+                done = "\n\n".join(reply for _, reply in step_done) + wrap_up(step_done)
             logger.info("request in %d steps: %d done directly, %d for the model",
                         len(steps), len(step_done), len(later_steps))
         else:
@@ -1145,6 +1208,9 @@ class Orchestrator:
         if done is not None:
             photos = self._plain_photos.pop(conversation_id or "", [])
             links = self._plain_links.pop(conversation_id or "", [])
+            acted = (conversation_id or "") in self._plain_acted
+            self._plain_acted.discard(conversation_id or "")
+            finished_job = acted or len(step_done) >= 2
             blocks = ([{"type": "text", "text": early + done}] + ([{"type": "photos", "photos": photos}] if photos else [])
                       + ([{"type": "links", "links": links}] if links else []))
             await self._save_message(conversation_id, "assistant", early + done, blocks)
@@ -1154,7 +1220,7 @@ class Orchestrator:
             self.set_state(JarvisState.IDLE)
             yield {"type": "delta", "text": done}
             yield {"type": "final", "text": early + done, "conversation_id": conversation_id, "photos": photos,
-                   "links": links}
+                   "links": links, "done": finished_job}
             return
 
         # Learn from the command before answering it, so the very next turn can
@@ -1234,6 +1300,7 @@ class Orchestrator:
         # during it, why a command that didn't, didn't, and the steps that never ran.
         step_at = 0
         ran_ok: set = set()
+        turn_acted = False                  # something got done this turn (the "done" animation)
         tool_failed: Dict[str, str] = {}
         step_nudged = False
         undone_steps: List[Tuple[str, str]] = []
@@ -1433,6 +1500,7 @@ class Orchestrator:
                         )
                     if result.ok:
                         ran_ok.add(call["name"])
+                        turn_acted = turn_acted or did_something(self.registry, call["name"], result)
                     else:
                         tool_failed[call["name"]] = truncate(result.message or "it didn't work", 160)
                     screen = result.meta.get("screen") or {}
@@ -1534,7 +1602,7 @@ class Orchestrator:
             self._summarise_later(conversation_id)
             self.set_state(JarvisState.IDLE)
             yield {"type": "final", "text": final_text, "conversation_id": conversation_id,
-                   "telemetry": measured, "links": turn_links[:3]}
+                   "telemetry": measured, "links": turn_links[:3], "done": turn_acted}
 
         except asyncio.CancelledError:
             if meter is not None:
@@ -1729,8 +1797,13 @@ class Orchestrator:
                     last_error = exc
                     if not exc.retryable:
                         break
+                    # Nothing is listening there (Ollama closed): one more try a moment later, in case it's just
+                    # starting. Three tries with waits kept the owner waiting 40 seconds to hear it.
+                    tries = 2 if getattr(exc, "not_running", False) else MAX_RETRIES
+                    if attempt + 1 >= tries:
+                        break
                     logger.warning("%s failed (try %d of %d), trying again: %s",
-                                   provider_name, attempt + 1, MAX_RETRIES, exc)
+                                   provider_name, attempt + 1, tries, exc)
                     await asyncio.sleep(1.5 * (attempt + 1))
             logger.warning("provider %s exhausted: %s", provider_name, last_error)
             failures.append(f"{provider_name}: {last_error}")
@@ -1742,7 +1815,9 @@ class Orchestrator:
         raise ProviderError(
             ("This month's AI spending limit is reached, so only the local model can answer -- and it couldn't. "
              if held is not None and held.over() else "")
-            + "No AI provider could handle the request. " + ("; ".join(failures) or str(last_error)),
+            # Just Ollama, and it's closed: said plainly. With several providers, each one's reason.
+            + (str(last_error) if len(failures) <= 1 and getattr(last_error, "not_running", False)
+               else "No AI provider could handle the request. " + ("; ".join(failures) or str(last_error))),
             retryable=False,
         )
 
@@ -1790,7 +1865,8 @@ class Orchestrator:
             except Exception as exc:
                 last_error = exc
                 logger.exception("stream via %s crashed", provider_name)
-        raise ProviderError("No AI provider could answer. " + ("; ".join(failures) or str(last_error)),
+        raise ProviderError(str(last_error) if len(failures) <= 1 and getattr(last_error, "not_running", False)
+                            else "No AI provider could answer. " + ("; ".join(failures) or str(last_error)),
                             retryable=False)
 
     # ==================================================================
@@ -1863,7 +1939,8 @@ class Orchestrator:
 
         # What was just said in another chat -- the app, Discord, a call -- so
         # moving between them doesn't start from nothing.
-        if conversation_id:
+        # Not for "hey" or "ok": with nothing asked, the model said its last greeting again, made-up plans and all.
+        if conversation_id and not is_talk(user_message or ""):
             try:
                 elsewhere = await self._elsewhere(conversation_id)
                 if elsewhere:
@@ -1995,7 +2072,8 @@ class Orchestrator:
             who = "Owner" if row["role"] == "user" else "JARVIS"
             lines.append(f"- [{where}] {who}: {truncate(' '.join(row['text'].split()), 220)}")
         return ("Said in the owner's other conversations in the last half hour (the same person, "
-                "on another screen; use it if they refer to it):\n" + "\n".join(lines))
+                "on another screen; use it only if they refer to it. JARVIS's lines are what it said then, not facts: "
+                "never say them again, or take a plan or an appointment from them):\n" + "\n".join(lines))
 
     def _held_by_limit(self) -> bool:
         """Only local models answer because of this month's AI spending limit -- not the owner's own choice
@@ -2055,7 +2133,7 @@ class Orchestrator:
         # "Undo that" / "change it back" straight after one of these.
         if self.registry is not None and plain_undo(message):
             result = await self.registry.dispatch("undo_setting", {}, conversation_id=conversation_id)
-            return result.message or ("Done." if result.ok else "That couldn't be undone.")
+            return for_owner(result.message) or ("Done." if result.ok else "That couldn't be undone.")
         # "Set your personality to calm, dry wit" -- before the settings, which would read it as a tone.
         personality = plain_personality(message)
         if personality is not None and self.registry is not None:
@@ -2068,14 +2146,14 @@ class Orchestrator:
                         "manner. Say “set your personality to …” in your own words to change that.")
             result = await self.registry.dispatch("set_personality", {"description": words},
                                                   conversation_id=conversation_id)
-            return result.message or ("Done." if result.ok else "The personality couldn't be changed.")
+            return for_owner(result.message) or ("Done." if result.ok else "The personality couldn't be changed.")
         found = plain_setting(message)
         if found is None or self.registry is None:
             return None
         setting, value = found
         result = await self.registry.dispatch("change_setting", {"setting": setting, "value": value},
                                               conversation_id=conversation_id)
-        return result.message or ("Done." if result.ok else "That setting couldn't be changed.")
+        return for_owner(result.message) or ("Done." if result.ok else "That setting couldn't be changed.")
 
     async def _live_lookup(self, question: str, conversation_id: Optional[str]):
         """Run live_lookup through the registry (permissions, audit, screening).
@@ -2267,7 +2345,7 @@ class Orchestrator:
         if found is None:
             return None
         result = await self.registry.dispatch(found[0], found[1], conversation_id=conversation_id)
-        return result.message or ("Done." if result.ok else "That couldn't be done.")
+        return for_owner(result.message) or ("Done." if result.ok else "That couldn't be done.")
 
     async def _plain_security(self, plain: str, conversation_id: Optional[str]) -> Optional[str]:
         """"Lock down", "unlock", "security status": first, and never through the
@@ -2279,7 +2357,7 @@ class Orchestrator:
         if found is None or self.registry is None or self.registry.get(found[0]) is None:
             return None
         result = await self.registry.dispatch(found[0], found[1], conversation_id=conversation_id)
-        return result.message or ("Done." if result.ok else "That couldn't be done.")
+        return for_owner(result.message) or ("Done." if result.ok else "That couldn't be done.")
 
     async def _plain_memory(self, plain: str, conversation_id: Optional[str]) -> Optional[str]:
         """"Put it back" right after a memory was updated, and the answer to the evening's
@@ -2299,7 +2377,7 @@ class Orchestrator:
             if self.registry.get("restore_memory") is None:
                 return None
             result = await self.registry.dispatch("restore_memory", {}, conversation_id=conversation_id)
-            return result.message or ("Done." if result.ok else "That couldn't be put back.")
+            return for_owner(result.message) or ("Done." if result.ok else "That couldn't be put back.")
 
         try:
             batch = await memory.awaiting_answer()
@@ -2313,7 +2391,7 @@ class Orchestrator:
         right, wrong = answer
         result = await self.registry.dispatch("confirm_memories", {"right": sorted(right), "wrong": sorted(wrong)},
                                               conversation_id=conversation_id)
-        return result.message or ("Done." if result.ok else "That couldn't be saved.")
+        return for_owner(result.message) or ("Done." if result.ok else "That couldn't be saved.")
 
     async def _just_asked(self, batch: List[Dict[str, Any]], conversation_id: Optional[str], plain: str) -> bool:
         """Is this the answer to the batch -- said right after it, or saying what it's about?"""
@@ -2326,9 +2404,35 @@ class Orchestrator:
             "SELECT COUNT(*) FROM messages WHERE role = 'user' AND text != '' AND created_at > ?", (asked,), default=0)
         return int(since or 0) <= 1         # only this message since the question went out
 
+    async def _plain_small_talk(self, plain: str, conversation_id: Optional[str]) -> Optional[str]:
+        """The time and date, "thanks", and "what did I just ask you?" -- answered here, where nothing can be made up.
+
+        The small model answered "thanks" with an appointment at 3 PM that didn't exist, and looked through the
+        notes for what had just been asked. Ultron mode keeps its own manners."""
+        if _TIME_NOW.fullmatch(plain):
+            return f"It's {clock(datetime.now())}."
+        if _DATE_NOW.fullmatch(plain):
+            today = datetime.now()
+            return f"It's {today:%A}, {today.day} {today:%B %Y}."
+        if _THANKS.fullmatch(plain):
+            on = self.settings_store.get_cached("ultron", {}) if self.settings_store is not None else {}
+            return None if isinstance(on, dict) and on.get("on") else "You're welcome."
+        if _JUST_ASKED.fullmatch(plain):
+            rows = []
+            if conversation_id:
+                rows = await self.db.fetch_all(
+                    "SELECT text FROM messages WHERE conversation_id = ? AND role = 'user' AND text != ''"
+                    " ORDER BY created_at DESC, rowid DESC LIMIT 2", (conversation_id,))
+            earlier = [r["text"] for r in rows if straighten(r["text"]).strip().lower() != plain.strip().lower()]
+            return (f"You said: “{truncate(earlier[0], 300)}”." if earlier
+                    else "That's the first thing you've asked me in this conversation.")
+        return None
+
     async def _plain_chain(self, plain: str, conversation_id: Optional[str]) -> Optional[str]:
         """Everything said one of the ways JARVIS knows, done without the model."""
-        done = await self._plain_security(plain, conversation_id)
+        done = await self._plain_small_talk(plain, conversation_id)
+        if done is None:
+            done = await self._plain_security(plain, conversation_id)
         if done is None:
             done = await self._plain_directions(plain, conversation_id)
         if done is None:
@@ -2415,19 +2519,19 @@ class Orchestrator:
             return None
         logger.info("running %s%s for %r", tool, json.dumps(args, default=str)[:160], said[:80])
         result = await self.registry.dispatch(tool, args, conversation_id=conversation_id)
-        _keep_extras(self, conversation_id, result)
+        _keep_extras(self, conversation_id, result, tool)
         if not result.ok:
             if tool in DATA_TOOLS or tool in ("wikipedia_lookup", "define_word"):
                 # A look-up that didn't work ("invalid syntax" from the
                 # calculator for a savings question): the model answers instead.
                 logger.info("%s didn't work for %r (%s); the model answers instead", tool, said[:80], result.message)
                 return None
-            return result.message or "That couldn't be done."
+            return for_owner(result.message) or "That couldn't be done."
         if needs_wording(tool, result.message):
             # "Any new emails?" came back as "3 unread email(s). To open one,
             # call read_email..." -- a note for the model, not an answer.
             return await self._word_result(said, tool, result)
-        return result.message or None
+        return for_owner(result.message) or None
 
     async def _word_result(self, said: str, tool: str, result) -> Optional[str]:
         """The answer to what was asked, written from a tool's result. One call
@@ -2445,8 +2549,8 @@ class Orchestrator:
                 purpose="conversation", max_tokens=450, temperature=0.3), 90)
         except Exception as exc:
             logger.info("couldn't word the %s result: %s", tool, exc)
-            return result.message or None
-        return (text or "").strip() or result.message or None
+            return for_owner(result.message) or None
+        return (text or "").strip() or for_owner(result.message) or None
 
     async def _last_reply(self, conversation_id: Optional[str]) -> str:
         """JARVIS's last word in this conversation."""
@@ -2490,8 +2594,8 @@ class Orchestrator:
         if tool == "exercise_progress" and (workouts is None or not await workouts.known(arguments["exercise"])):
             return None                                   # "how's my savings goal going": not an exercise
         result = await self.registry.dispatch(tool, arguments, conversation_id=conversation_id)
-        _keep_extras(self, conversation_id, result)
-        return result.message or ("Done." if result.ok else "That couldn't be done.")
+        _keep_extras(self, conversation_id, result, tool)
+        return for_owner(result.message) or ("Done." if result.ok else "That couldn't be done.")
 
     async def _plain_assist(self, message: str, conversation_id: Optional[str] = None) -> Optional[str]:
         """Using other apps, watching the screen, finding pictures, the knowledge
@@ -2506,8 +2610,8 @@ class Orchestrator:
             return None
         tool, arguments = found
         result = await self.registry.dispatch(tool, arguments, conversation_id=conversation_id)
-        _keep_extras(self, conversation_id, result)
-        return result.message or ("Done." if result.ok else "That couldn't be done.")
+        _keep_extras(self, conversation_id, result, tool)
+        return for_owner(result.message) or ("Done." if result.ok else "That couldn't be done.")
 
     async def _plain_dev(self, message: str, conversation_id: Optional[str] = None) -> Optional[str]:
         """Snapshots, going back, fixing, packaging, iPhone builds and publishing, said plainly.
@@ -2529,8 +2633,8 @@ class Orchestrator:
             if folder is None:
                 return None
         result = await self.registry.dispatch(tool, arguments, conversation_id=conversation_id)
-        _keep_extras(self, conversation_id, result)
-        return result.message or ("Done." if result.ok else "That couldn't be done.")
+        _keep_extras(self, conversation_id, result, tool)
+        return for_owner(result.message) or ("Done." if result.ok else "That couldn't be done.")
 
     async def _plain_project(self, message: str, conversation_id: Optional[str] = None) -> Optional[str]:
         """"Build me a habit tracker app": a project for Claude Code, started at once.
@@ -2545,8 +2649,8 @@ class Orchestrator:
             return None
         tool, arguments = found
         result = await self.registry.dispatch(tool, arguments, conversation_id=conversation_id)
-        _keep_extras(self, conversation_id, result)
-        return result.message or ("Done." if result.ok else "That couldn't be started.")
+        _keep_extras(self, conversation_id, result, tool)
+        return for_owner(result.message) or ("Done." if result.ok else "That couldn't be started.")
 
     async def _plain_checklist(self, message: str, conversation_id: Optional[str] = None) -> Optional[str]:
         """"Show me my checklists", "add milk to my grocery list", "check off
@@ -2561,8 +2665,8 @@ class Orchestrator:
             return None
         tool, arguments = found
         result = await self.registry.dispatch(tool, arguments, conversation_id=conversation_id)
-        _keep_extras(self, conversation_id, result)
-        return result.message or ("Done." if result.ok else "That couldn't be done.")
+        _keep_extras(self, conversation_id, result, tool)
+        return for_owner(result.message) or ("Done." if result.ok else "That couldn't be done.")
 
     async def _plain_discord(self, message: str, conversation_id: Optional[str] = None) -> Optional[str]:
         """"Pair Discord", "turn off Discord": done at once, through the tool runner."""
@@ -2573,8 +2677,8 @@ class Orchestrator:
             return None
         tool, arguments = found
         result = await self.registry.dispatch(tool, arguments, conversation_id=conversation_id)
-        _keep_extras(self, conversation_id, result)
-        return result.message or ("Done." if result.ok else "That couldn't be done.")
+        _keep_extras(self, conversation_id, result, tool)
+        return for_owner(result.message) or ("Done." if result.ok else "That couldn't be done.")
 
     async def _plain_agents(self, message: str, conversation_id: Optional[str] = None) -> Optional[str]:
         """"Get my agents to ...", "have the research agent ...": straight to them.
@@ -2594,7 +2698,7 @@ class Orchestrator:
         else:
             result = await self.registry.dispatch("run_agent", {"objective": job, "agent": agent},
                                                   conversation_id=conversation_id)
-        return result.message or ("On it." if result.ok else "The agents couldn't be started.")
+        return for_owner(result.message) or ("On it." if result.ok else "The agents couldn't be started.")
 
     async def _plain_research(self, message: str, conversation_id: Optional[str] = None) -> Optional[str]:
         """"Research X", "look into X": the 15-20 minute research, started at once.
@@ -2608,14 +2712,14 @@ class Orchestrator:
         if stop is not None:
             result = await self.registry.dispatch("stop_task", {"which": stop},
                                                   conversation_id=conversation_id)
-            return result.message or ("Stopped." if result.ok else "Nothing was stopped.")
+            return for_owner(result.message) or ("Stopped." if result.ok else "Nothing was stopped.")
         topic = research_topic_in(message)
         if topic is None:
             return None
         result = await self.registry.dispatch("research_topic", {"topic": topic},
                                               conversation_id=conversation_id)
         if not result.ok:
-            return result.message or "The research couldn't be started."
+            return for_owner(result.message) or "The research couldn't be started."
         minutes = (result.data or {}).get("minutes", 17) if isinstance(result.data, dict) else 17
         return (f"Researching “{topic}” now. It takes about {minutes} minutes: I'll put the report "
                 "here (what I found, and what's next) and send a notification. Say “stop the "
@@ -2648,10 +2752,14 @@ class Orchestrator:
         if found is None:
             return None
         app = found.group("app").strip(" .!")
+        from ..services import camera_mode
+
+        if app.lower() in ("camera", "the camera") and camera_mode.CURRENT is not None and camera_mode.CURRENT.on:
+            return None                     # "close the camera" in camera mode ends the mode (2.2)
         if app.lower() in _NOT_AN_APP or not await asyncio.get_event_loop().run_in_executor(None, _app_known, app):
             return None
         result = await self.registry.dispatch("close_app", {"name": app}, conversation_id=conversation_id)
-        return result.message or ("Done." if result.ok else "That couldn't be done.")
+        return for_owner(result.message) or ("Done." if result.ok else "That couldn't be done.")
 
     def _open_or_close(self, message: str) -> Optional[str]:
         """The reply to "open <part of JARVIS>" / "close that", having done it;

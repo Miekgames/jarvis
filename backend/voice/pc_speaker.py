@@ -73,6 +73,16 @@ class PcSpeaker:
     def _voice(self) -> dict:
         return (self.settings_store.get_cached("voice", {}) or {}) if self.settings_store is not None else {}
 
+    def _mood(self):
+        from ..services import mood
+
+        if self.settings_store is None:
+            return None
+        try:
+            return mood.current(self.settings_store.get_cached(mood.SETTING, mood.DEFAULT))
+        except Exception:
+            return None
+
     @property
     def enabled(self) -> bool:
         """On unless "voice replies" or "speaking from the PC" is switched off."""
@@ -132,7 +142,16 @@ class PcSpeaker:
             return False
         settings = self._voice()
         try:
-            mp3 = await self.voice.synthesise(spoken, rate=float(settings.get("rate", 1.0) or 1.0))
+            rate = float(settings.get("rate", 1.0) or 1.0)
+            hour_mood = self._mood()
+            if hour_mood and hour_mood != "day":       # the time-of-day mood: sleepy late at night (services/mood.py)
+                from ..services import mood
+
+                shaped = mood.voice_args(hour_mood, rate)
+                mp3 = await self.voice.synthesise(spoken, rate=rate, pitch=shaped["pitch"], volume=shaped["volume"],
+                                                  rate_arg=shaped["rate"])
+            else:
+                mp3 = await self.voice.synthesise(spoken, rate=rate)
             pcm = await asyncio.get_event_loop().run_in_executor(None, mp3_to_pcm, mp3)
         except Exception as exc:
             logger.warning("couldn't make the reply into speech: %s", exc)

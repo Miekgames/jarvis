@@ -5,6 +5,7 @@ bare repository in the test folder, so commits, pushes and tags really happen --
 """
 from __future__ import annotations
 
+import re
 import subprocess
 from pathlib import Path
 
@@ -70,6 +71,10 @@ async def service(copies, settings, settings_store, db, activity, audit, monkeyp
     monkeypatch.setattr(sr.Path, "home", classmethod(lambda cls: Path("C:/Users/sam")))
     for key in [k for k in list(sr.os.environ) if sr._SECRET_ENV.search(k)]:
         monkeypatch.delenv(key, raising=False)
+    # git reads GIT_CONFIG_COUNT with GIT_CONFIG_KEY_n / GIT_CONFIG_VALUE_n (CI sets them): the KEYs went with the
+    # secrets above, and a count with no keys stops every git command. All of them go (2.1.1).
+    for key in [k for k in list(sr.os.environ) if re.match(r"GIT_CONFIG_(?:COUNT|PARAMETERS|KEY_\d+|VALUE_\d+)$", k)]:
+        monkeypatch.delenv(key, raising=False)
     monkeypatch.setenv("JARVIS_TEST_API_KEY", "zq" + "8f3k2m9x7v4b1n6c")
 
     async def tests_pass(folder=None):
@@ -124,6 +129,36 @@ async def test_the_release_folder_and_its_github_are_found(service, copies):
     with pytest.raises(ReleaseError):
         await service.next_version("2.0.0")                  # not newer than the last release
     assert await service.next_version("2.1.0") == "2.1.0"
+
+
+@pytest.fixture
+def git_config_from_outside(monkeypatch):
+    """What CI leaves in the environment: config handed to git through variables."""
+    monkeypatch.setenv("GIT_CONFIG_COUNT", "1")
+    monkeypatch.setenv("GIT_CONFIG_KEY_0", "safe.directory")
+    monkeypatch.setenv("GIT_CONFIG_VALUE_0", "*")
+
+
+async def test_git_config_in_the_environment_doesnt_stop_git(git_config_from_outside, service):
+    assert await service.last_tag() == "v2.0.1"
+    assert not [key for key in sr.os.environ if key.startswith("GIT_CONFIG_")]
+
+
+async def test_its_own_git_config_is_added_after_what_the_environment_gives(service, monkeypatch):
+    monkeypatch.setenv("GIT_CONFIG_COUNT", "1")
+    monkeypatch.setenv("GIT_CONFIG_KEY_0", "safe.directory")
+    monkeypatch.setenv("GIT_CONFIG_VALUE_0", "*")
+    seen = {}
+
+    async def fake_exec(*args, **kwargs):
+        seen.update(kwargs["env"])
+        raise OSError("not run")
+
+    monkeypatch.setattr(sr.asyncio, "create_subprocess_exec", fake_exec)
+    with pytest.raises(OSError):
+        await service._git(Path("."), "status", extra_config={"http.extraHeader": "x"})
+    assert seen["GIT_CONFIG_COUNT"] == "2" and seen["GIT_CONFIG_KEY_0"] == "safe.directory"
+    assert seen["GIT_CONFIG_KEY_1"] == "http.extraHeader" and seen["GIT_CONFIG_VALUE_1"] == "x"
 
 
 async def test_without_a_clone_it_says_there_is_nowhere_to_publish(settings, settings_store, tmp_path):

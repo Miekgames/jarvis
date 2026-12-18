@@ -204,6 +204,15 @@ def _serve(root: Path):
     return server
 
 
+NO_BROWSER = ("JARVIS's own browser isn't installed yet, so this check couldn't run. start.bat downloads it; "
+              "to get it now, run: python -m playwright install chromium")
+
+
+def browser_missing(exc: BaseException) -> bool:
+    """Playwright's launch error when its Chromium was never downloaded ("Executable doesn't exist at ...")."""
+    return "Executable doesn't exist" in str(exc)
+
+
 async def check_installable(root: Path) -> Dict[str, Any]:
     """In a real browser over http: the service worker takes control, the manifest and its icons load,
     and the page still opens offline."""
@@ -215,7 +224,12 @@ async def check_installable(root: Path) -> Dict[str, Any]:
     found = {"service_worker": False, "manifest": False, "icons": False, "offline": False}
     try:
         async with async_playwright() as playwright:
-            browser = await playwright.chromium.launch(headless=True)
+            try:
+                browser = await playwright.chromium.launch(headless=True)
+            except Exception as exc:
+                if browser_missing(exc):      # said plainly, not Playwright's raw box of text
+                    return {"installable": False, **found, "problems": [NO_BROWSER]}
+                raise
             context = await browser.new_context()
             page = await context.new_page()
             await page.goto(url, wait_until="load", timeout=20000)

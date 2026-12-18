@@ -216,7 +216,7 @@ class OwnBrowser:
             page.wait_for_load_state("networkidle", timeout=4000)
         except Exception:
             pass
-        found = page.evaluate("""() => {
+        found = page.evaluate(r"""() => {
             const visible = el => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el);
                 return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none'; };
             const label = el => (el.getAttribute('aria-label') || (el.labels && el.labels[0] && el.labels[0].innerText)

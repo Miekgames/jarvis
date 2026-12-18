@@ -215,6 +215,165 @@ def test_a_copy_that_fails_part_way_is_put_back(tmp_path):
     assert ju.version_in(root) == "2.0.5" and (root / "start.py").read_text() == "print('old')\n"
 
 
+# -- 2.1.1: files the new version dropped are moved aside, not left behind -------------------------------------
+def _pending(root, stage):
+    (root / ".update" / "pending.json").write_text(json.dumps(
+        {"version": "2.0.6", "from": "2.0.5", "stage": stage.relative_to(root / ".update").as_posix()}))
+
+
+def test_files_the_new_version_dropped_are_moved_aside(tmp_path):
+    apply_update = _apply_module()
+    root = _install(tmp_path)
+    (root / "backend" / "old_module.py").write_text("old code")
+    (root / "scripts" / "gone").mkdir(parents=True)
+    (root / "scripts" / "gone" / "helper.py").write_text("old helper")
+    (root / "release-files.txt").write_text("\n".join([
+        "backend/__init__.py", "start.py", "START.PY", "backend/old_module.py", "scripts/gone/helper.py",
+        "data/jarvis.db", ".env", "backups/jarvis-1.db", "../outside.txt", "release.json"]) + "\n")
+    (tmp_path / "outside.txt").write_text("not JARVIS's")
+    stage = ju.safe_unpack(_make_zip(tmp_path / "u.zip", extra={"release-files.txt": "backend/__init__.py\nstart.py\n"}),
+                           root / ".update" / "stage-2.0.6")
+    _pending(root, stage)
+    result = apply_update.apply_pending(root, log=lambda line: None)
+    assert result["ok"] and result["removed"] == 2
+    previous = root / ".update" / "previous-2.0.5"
+    assert (previous / "backend" / "old_module.py").read_text() == "old code"
+    assert (previous / "scripts" / "gone" / "helper.py").read_text() == "old helper"
+    assert not (root / "backend" / "old_module.py").exists() and not (root / "scripts" / "gone").exists()
+    assert (root / "start.py").read_text() == "print('new')\n", "a file the new version has stays, in any spelling"
+    assert (root / "data" / "jarvis.db").read_bytes() == b"MY CONVERSATIONS" and (root / ".env").exists()
+    assert (root / "backups" / "jarvis-1.db").exists() and (tmp_path / "outside.txt").exists()
+    assert (root / "my-notes.txt").read_text() == "the owner's own file", "not on the list: the owner's"
+    assert "start.py" in json.loads((root / ".update" / "files.json").read_text())
+
+
+def test_with_no_list_of_the_old_versions_files_nothing_is_removed(tmp_path):
+    apply_update = _apply_module()
+    root = _install(tmp_path)
+    (root / "backend" / "old_module.py").write_text("old code")
+    stage = ju.safe_unpack(_make_zip(tmp_path / "u.zip"), root / ".update" / "stage-2.0.6")
+    _pending(root, stage)
+    result = apply_update.apply_pending(root, log=lambda line: None)
+    assert result["ok"] and result["removed"] == 0 and (root / "backend" / "old_module.py").exists()
+    # the next update knows: the list the last one wrote
+    assert apply_update.release_files(root) is not None
+    assert PurePosixPath("start.py") in apply_update.release_files(root)
+
+
+def test_a_move_that_fails_puts_everything_back(tmp_path):
+    apply_update = _apply_module()
+    root = _install(tmp_path)
+    (root / "backend" / "old_module.py").write_text("old code")
+    (root / "zzz").mkdir()
+    (root / "zzz" / "late.py").write_text("late")
+    (root / "release-files.txt").write_text("backend/old_module.py\nzzz/late.py\n")
+    stage = ju.safe_unpack(_make_zip(tmp_path / "u.zip"), root / ".update" / "stage-2.0.6")
+    previous = root / ".update" / "previous-2.0.5"
+    previous.mkdir(parents=True)
+    (previous / "zzz").write_text("a file where a folder is needed")        # the second move fails
+    result = apply_update.apply(root, stage, previous)
+    assert result["ok"] is False
+    assert (root / "backend" / "old_module.py").read_text() == "old code" and (root / "zzz" / "late.py").exists()
+    assert ju.version_in(root) == "2.0.5" and (root / "start.py").read_text() == "print('old')\n"
+
+
+def test_the_next_start_says_what_was_moved_aside(tmp_path):
+    root = _install(tmp_path)
+    (root / ".update").mkdir()
+    notes = _Notes()
+    service = ju.JarvisUpdate(root, _Store(), notifications=notes, current="2.0.6")
+    (root / ".update" / "result.json").write_text(json.dumps(
+        {"ok": True, "version": "2.0.6", "from": "2.0.5", "removed": 3, "previous": "previous-2.0.5"}))
+    _run(service.after_start())
+    assert "3 files the old version had and this one doesn't were moved to .update/previous-2.0.5" in notes.sent[0]["body"]
+
+
+def test_each_release_lists_its_own_files():
+    workflow = ROOT / ".github" / "workflows" / "release.yml"
+    if not workflow.exists():
+        pytest.skip("this copy has no release workflow")
+    before_zip = workflow.read_text(encoding="utf-8").split("zip -qr9", 1)[0]
+    assert "release-files.txt" in before_zip and before_zip.index("release.json") < before_zip.index("release-files.txt")
+
+
+# -- 2.1.1: undoing the last update ---------------------------------------------------------------------------
+def test_the_last_update_can_be_undone(tmp_path):
+    apply_update = _apply_module()
+    root = _install(tmp_path)
+    (root / "backend" / "old_module.py").write_text("old code")
+    (root / "release-files.txt").write_text("backend/__init__.py\nstart.py\nbackend/old_module.py\nrelease.json\n")
+    stage = ju.safe_unpack(_make_zip(tmp_path / "u.zip", extra={"backend/new_module.py": "new code"}),
+                           root / ".update" / "stage-2.0.6")
+    _pending(root, stage)
+    assert apply_update.apply_pending(root, log=lambda line: None)["ok"]
+    assert ju.version_in(root) == "2.0.6" and not (root / "backend" / "old_module.py").exists()
+
+    stopped = []
+    service = ju.JarvisUpdate(root, _Store(), current="2.0.6", stop=lambda: stopped.append(True),
+                              supervised=lambda: True)
+    assert service.can_undo() == "" and service.last_update()["from"] == "2.0.5"
+    undone = _run(service.undo())
+    assert undone["version"] == "2.0.5" and stopped == [True]
+    assert ju.version_in(root) == "2.0.6", "nothing changes while JARVIS is running"
+
+    result = apply_update.apply_pending(root, log=lambda line: None)        # the next start
+    assert result["ok"] and result["undo"] and result["version"] == "2.0.5"
+    assert ju.version_in(root) == "2.0.5" and (root / "start.py").read_text() == "print('old')\n"
+    assert (root / "backend" / "old_module.py").read_text() == "old code", "the file the update dropped is back"
+    assert not (root / "backend" / "new_module.py").exists(), "the file the update added is moved aside"
+    assert (root / ".update" / "undone-2.0.6" / "backend" / "new_module.py").read_text() == "new code"
+    assert (root / "data" / "jarvis.db").read_bytes() == b"MY CONVERSATIONS"
+    assert (root / ".env").read_text() == "ANTHROPIC_API_KEY=mine\n"
+    assert (root / "my-notes.txt").read_text() == "the owner's own file"
+
+    notes = _Notes()
+    back = ju.JarvisUpdate(root, _Store(), notifications=notes, current="2.0.5")
+    _run(back.after_start())
+    assert notes.sent[0]["title"] == "Back to JARVIS 2.0.5" and "2.0.6 update was undone" in notes.sent[0]["body"]
+    assert back.last_update() is None and "no update to undo" in back.can_undo(), "undone once, not twice"
+
+
+def test_nothing_to_undo_says_so(tmp_path):
+    service = ju.JarvisUpdate(_install(tmp_path), _Store(), current="2.0.5")
+    assert "no update to undo" in service.can_undo()
+    with pytest.raises(ju.UpdateError, match="no update to undo"):
+        _run(service.undo())
+    git_copy = ju.JarvisUpdate(_install(tmp_path / "git", downloaded=False), _Store(), current="2.0.5")
+    assert "git" in git_copy.can_undo()
+
+
+def test_an_update_put_in_by_an_older_helper_can_be_undone_too(tmp_path):
+    root = _install(tmp_path, version="2.0.6")
+    previous = root / ".update" / "previous-2.0.5"
+    (previous / "backend").mkdir(parents=True)
+    (previous / "backend" / "__init__.py").write_text('__version__ = "2.0.5"\n')
+    (root / ".update" / "result.json").write_text(json.dumps(
+        {"ok": True, "version": "2.0.6", "from": "2.0.5", "previous": "previous-2.0.5"}))
+    service = ju.JarvisUpdate(root, _Store(), current="2.0.6")
+    _run(service.after_start())
+    assert service.last_update()["from"] == "2.0.5" and service.can_undo() == ""
+
+
+def test_undoing_always_asks_first_and_says_what_is_kept():
+    from backend.ai.tools import registry as reg
+    from backend.ai.tools import jarvis_update_tools
+    from backend.core.permissions import Risk
+
+    assert "undo_jarvis_update" in reg.ALWAYS_ASK
+    registry = reg.ToolRegistry(reg.ToolContext())
+    jarvis_update_tools.register(registry)
+    tool = registry.get("undo_jarvis_update")
+    assert tool.risk == Risk.HIGH and tool.prepare is not None
+    summary = tool.confirm_summary({"current": "2.0.6", "version": "2.0.5", "files": 12,
+                                    "kept": ".update/previous-2.0.5"})
+    assert "2.0.6 back to 2.0.5" in summary and "12 files" in summary and "aren't touched" in summary
+
+
+def test_the_panel_offers_undo_only_when_there_is_one():
+    panel = (ROOT / "frontend" / "src" / "components" / "panels" / "SelfPanel.tsx").read_text(encoding="utf-8")
+    assert "{state.undo && (" in panel and "/self/jarvis-update/undo" in panel
+
+
 def test_the_launchers_put_a_waiting_update_in_before_jarvis_starts():
     start = (ROOT / "start.py").read_text(encoding="utf-8")
     assert "apply_waiting_update()" in start.split("def main()", 1)[1].split("start_backend()", 1)[0]
@@ -251,8 +410,10 @@ def test_not_told_when_switched_off_or_not_a_download(tmp_path):
     assert _run(git_copy.tell_if_new()) is None and notes.sent == []
 
 
-def _service_with(tmp_path, zip_path, digest="", stopped=None, launched=None, supervised=True):
+def _service_with(tmp_path, zip_path, digest=None, stopped=None, launched=None, supervised=True):
     data = zip_path.read_bytes()
+    if digest is None:                                  # GitHub's checksum for it, as GitHub gives it
+        digest = "sha256:" + hashlib.sha256(data).hexdigest()
 
     async def fetch(url):
         return _release(digest=digest, size=len(data))
@@ -297,6 +458,35 @@ def test_a_download_that_fails_its_checksum_changes_nothing(tmp_path):
     with pytest.raises(ju.UpdateError, match="checksum"):
         _run(service.install())
     assert stopped == [] and not (root / ".update" / "pending.json").exists()
+
+
+def test_a_release_with_no_checksum_is_refused_before_downloading(tmp_path):
+    zip_path = _make_zip(tmp_path / "rel.zip")
+    stopped, fetched = [], []
+    root, service = _service_with(tmp_path, zip_path, digest="", stopped=stopped)
+    service._download = lambda url, target, limit: fetched.append(url)
+    with pytest.raises(ju.UpdateError, match="no checksum") as caught:
+        _run(service.install())
+    assert "won't be installed" in str(caught.value) and "download it by hand" in str(caught.value)
+    assert fetched == [] and stopped == [] and not (root / ".update" / "pending.json").exists()
+    assert ju.version_in(root) == "2.0.5"
+
+
+def test_with_no_checksum_jarvis_says_so_and_never_asks_to_install(tmp_path, monkeypatch):
+    from backend.ai.tools import registry as reg
+    from backend.ai.tools import jarvis_update_tools
+
+    zip_path = _make_zip(tmp_path / "rel.zip")
+    _root, service = _service_with(tmp_path, zip_path, digest="")
+    registry = reg.ToolRegistry(reg.ToolContext())
+    jarvis_update_tools.register(registry)
+    monkeypatch.setattr(jarvis_update_tools, "_service", lambda ctx: service)
+    ready = _run(registry.get("update_jarvis").prepare(None, {}))
+    told = _run(registry.dispatch("check_jarvis_update", {}))
+    assert not ready.ok and "no checksum" in ready.message, "no card to say yes to"
+    assert "no checksum" in told.message and "update JARVIS" not in told.message
+    summary = registry.get("update_jarvis").confirm_summary({"current": "2.0.5", "version": "2.0.6", "checked": False})
+    assert "GitHub gave no checksum" not in summary and "stops if there isn't one" in summary
 
 
 def test_a_download_claiming_another_version_is_refused(tmp_path):

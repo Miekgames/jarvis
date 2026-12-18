@@ -52,6 +52,16 @@ _QUEUE = re.compile(rf"play\s+(?P<a>.+?)\s+(?:up\s+)?next{_ON}(?:\s+next)?"
                     rf"|put\s+(?P<d>.+?)\s+on\s+next{_ON}", re.I)
 
 
+# "like this song", "save this song", "add this to my liked songs"; "remove this song from my likes", "unlike
+# this" (2.1.1): what's playing, saved to Liked Songs or taken out.
+_MINE = r"my\s+(?:likes|liked\s+songs|library|favou?rites|saved\s+songs)"
+_LIKE = re.compile(rf"(?:like|heart|save|love)\s+(?:this|that|the)\s+(?:song|track|tune|one)(?:\s+(?:on\s+spotify|to\s+{_MINE}))?"
+                   rf"|(?:add|save|put)\s+(?:this|that|it)(?:\s+(?:song|track|tune|one))?\s+(?:to|in|into)\s+{_MINE}", re.I)
+_UNLIKE = re.compile(rf"(?:unlike|unheart|unsave)\s+(?:this|that|it)(?:\s+(?:song|track|tune|one))?"
+                     rf"|(?:remove|take|delete)\s+(?:this|that|it)(?:\s+(?:song|track|tune|one))?\s+(?:out\s+)?(?:of|from)\s+{_MINE}",
+                     re.I)
+
+
 def _clean(text: Optional[str]) -> str:
     return " ".join((text or "").split()).strip(" ,'\"“”")
 
@@ -67,6 +77,10 @@ def music_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
         return None
     if _NOW.fullmatch(said):
         return "spotify_now_playing", {}
+    if _LIKE.fullmatch(said):
+        return "spotify_like", {"on": True}
+    if _UNLIKE.fullmatch(said):
+        return "spotify_like", {"on": False}
     m = _QUEUE.fullmatch(said)
     if m and not _NOT_MUSIC.search(said):
         wanted = _clean(m.group("a") or m.group("b") or m.group("c") or m.group("d"))
@@ -168,6 +182,27 @@ def register(registry: ToolRegistry) -> None:
             return fail(str(exc))
         by = f" by {found['by']}" if found.get("by") else ""
         return ok(found, f"⏭️ **{found['name']}**{by} plays next.")
+
+    @registry.add(
+        "spotify_like",
+        "Save the song that's playing on Spotify to the owner's Liked Songs ('like this song', 'save this song', "
+        "on=true), or take it out of them ('remove this song from my likes', 'unlike this', on=false).",
+        {"type": "object", "properties": {"on": {"type": "boolean", "description": "true saves it, false removes it"}}},
+        permission="media.control",
+        category="spotify like save heart liked songs library favourite this song remove unlike",
+    )
+    async def spotify_like(ctx, on: bool = True):
+        spotify, problem = await _spotify(ctx)
+        if problem:
+            return problem
+        try:
+            done = await spotify.like_playing(bool(on))
+        except SpotifyError as exc:
+            return fail(str(exc))
+        by = f" by {done['by']}" if done.get("by") else ""
+        if done["liked"]:
+            return ok(done, f"💚 Saved **{done['name']}**{by} to your Liked Songs.")
+        return ok(done, f"Took **{done['name']}**{by} out of your Liked Songs.")
 
     @registry.add(
         "spotify_now_playing",

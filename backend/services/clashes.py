@@ -15,7 +15,7 @@ import logging
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
-from ..core.util import truncate
+from ..core.util import clock as say_clock, truncate
 
 logger = logging.getLogger("jarvis.clashes")
 
@@ -74,7 +74,7 @@ def _brief(event: Dict[str, Any]) -> Dict[str, Any]:
 
 def _clock(value: Any) -> str:
     found = _when(value)
-    return found.astimezone().strftime("%a %H:%M").replace(" 0", " ") if found else "?"
+    return f"{found.astimezone():%a} {say_clock(found.astimezone())}" if found else "?"
 
 
 def said(clash: Dict[str, Any]) -> str:

@@ -84,7 +84,7 @@ ALSO_NEEDS: Dict[str, str] = {
     "chrome_open": "apps.control", "chrome_switch_tab": "apps.control", "chrome_close_tabs": "apps.close",
     "watch_topic": "automation.manage", "trash": "files.write",
     "send_file_to_device": "files.write", "send_built_app_to_device": "files.write",
-    "send_wallpapers_to_phone": "files.write", "send_photo": "files.write", "send_screenshot": "files.write",
+    "send_images_to_phone": "files.write", "send_photo": "files.write", "send_screenshot": "files.write",
 }
 
 _HONEST = ("Report exactly what you did and what you didn't. Never say something worked unless a tool said "

@@ -95,6 +95,9 @@ REGISTRY: List[PermissionDef] = [
     PermissionDef("system.info", "Read system state", "CPU, memory, disk, network, battery and process list.", Risk.LOW, True),
     PermissionDef("system.control", "Control the machine", "Volume, brightness and media keys.", Risk.MEDIUM, True),
     PermissionDef("system.screenshot", "Take screenshots", "Capture the screen to the local data folder.", Risk.MEDIUM, False),
+    # 2.2: camera mode -- a live view the AI looks at every few seconds while the mode is on. Off until chosen.
+    PermissionDef("camera.view", "Camera mode", "Use the camera while camera mode is on; frames are looked at "
+                  "and never saved.", Risk.MEDIUM, False),
     PermissionDef("system.power", "Power control", "Lock, sleep, restart or shut down the computer.", Risk.CRITICAL, False),
     PermissionDef("shell.execute", "Run shell commands", "Execute arbitrary commands. Developer mode only.", Risk.CRITICAL, False),
     PermissionDef("code.self_modify", "Edit its own code",

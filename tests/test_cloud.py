@@ -63,18 +63,39 @@ def test_fallback_only_for_the_models_that_take_it():
     assert not ap.uses_fallback("claude-haiku-5-5") and not ap.uses_fallback("claude-opus-4-8")
 
 
+def _sdk_httpx():
+    """The httpx the anthropic SDK is built on: httpx2 for anthropic 2.x ("this SDK uses httpx2"), else httpx."""
+    import anthropic
+
+    made = getattr(anthropic, "DefaultAsyncHttpxClient", None)
+    try:
+        import httpx2
+    except ImportError:
+        return httpx
+    return httpx2 if made is not None and issubclass(made, httpx2.AsyncClient) else httpx
+
+
 def _anthropic_with(reply, seen):
     import anthropic
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    web = _sdk_httpx()
+
+    def handler(request):
         seen.append({"url": str(request.url), "headers": dict(request.headers),
                      "body": json.loads(request.content)})
-        return httpx.Response(200, json=reply)
+        return web.Response(200, json=reply)
 
     # anthropic 0.40+ ships its own httpx client class, and newer releases refuse a plain httpx.AsyncClient.
-    made = getattr(anthropic, "DefaultAsyncHttpxClient", httpx.AsyncClient)
-    client = anthropic.AsyncAnthropic(api_key="test-key", http_client=made(transport=httpx.MockTransport(handler)))
+    made = getattr(anthropic, "DefaultAsyncHttpxClient", web.AsyncClient)
+    client = anthropic.AsyncAnthropic(api_key="test-key", http_client=made(transport=web.MockTransport(handler)))
     return ap.AnthropicProvider("test-key", "claude-opus-5-5", name="cloud", client=client)
+
+
+def test_the_stand_in_is_built_on_the_same_httpx_as_the_sdk():
+    import anthropic
+
+    made = getattr(anthropic, "DefaultAsyncHttpxClient", None)
+    assert made is None or issubclass(made, _sdk_httpx().AsyncClient)
 
 
 @pytest.mark.asyncio

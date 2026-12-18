@@ -40,7 +40,12 @@ logger = logging.getLogger("jarvis.spotify")
 AUTH_URL = "https://accounts.spotify.com/authorize"
 TOKEN_URL = "https://accounts.spotify.com/api/token"
 API = "https://api.spotify.com/v1"
-SCOPES = "user-read-playback-state user-modify-playback-state playlist-read-private playlist-read-collaborative"
+SCOPES = ("user-read-playback-state user-modify-playback-state playlist-read-private playlist-read-collaborative "
+          "user-library-modify")                       # 2.1.1: "like this song" saves to Liked Songs
+LIBRARY_SCOPE = "user-library-modify"
+NEEDS_LIBRARY = ("Saving songs needs a Spotify permission JARVIS didn't ask for when you connected it. Say “connect "
+                 "Spotify” to connect again -- it asks for that too -- then say it again.")
+HOLD_KEY = "held"                                       # 2.1.1: Spotify's "not now", kept across a restart
 DASHBOARD = "https://developer.spotify.com/dashboard"
 SEARCH_LIMIT = 5          # Development Mode: at most 10 results a type (Feb 2026)
 # How long a sign-in link stays good.
@@ -119,6 +124,13 @@ def from_landing_page(address: str) -> Dict[str, str]:
 
     query = parse_qs(urlparse((address or "").strip()).query)
     return {key: (query.get(key) or [""])[0] for key in ("code", "state", "error")}
+
+
+def _short(moment: time.struct_time) -> str:
+    """A local time in replies, as the clock setting says: "2:30 PM" or "14:30" (2.1.1)."""
+    from ..core.util import clock_hm
+
+    return clock_hm(moment.tm_hour, moment.tm_min)
 
 
 class SpotifyError(Exception):
@@ -225,6 +237,8 @@ class Spotify:
         self._access = (tokens.get("access_token", ""), time.monotonic() + int(tokens.get("expires_in", 3600)) - 60)
         if tokens.get("refresh_token"):
             await self._save(refresh=seal(tokens["refresh_token"]))
+        if tokens.get("scope"):                         # what the owner allowed (2.1.1: saving songs needs more)
+            await self._save(scope=str(tokens["scope"]))
 
     async def _token(self) -> str:
         token, until = self._access
@@ -249,6 +263,24 @@ class Spotify:
             return None
         return {**held, "wait": _wait_words(held["until"] - time.time())}
 
+    async def restore_hold(self) -> None:
+        """At start: Spotify's "not until …" from before a restart, while it still holds (2.1.1). Asking sooner
+        only makes Spotify's wait longer."""
+        try:
+            held = (await self.config()).get(HOLD_KEY) or {}
+            until = float(held.get("until") or 0)
+        except (TypeError, ValueError, AttributeError):
+            return
+        if until > time.time():
+            self._held = {"until": until, "used_up": bool(held.get("used_up")),
+                          "since": float(held.get("since") or until)}
+
+    async def _keep_hold(self) -> None:
+        try:
+            await self._save(**{HOLD_KEY: dict(self._held) if self._held else {}})
+        except Exception:
+            logger.debug("couldn't keep Spotify's wait", exc_info=True)
+
     def _note_limit(self, response) -> None:
         try:
             wait = max(1.0, float(response.headers.get("Retry-After") or 30))
@@ -268,7 +300,7 @@ class Spotify:
             raise SpotifyError(
                 ("Your Spotify app has used up its Spotify allowance for now" if held["used_up"]
                  else "Spotify asked JARVIS to slow down") + f", so JARVIS isn't asking it again until "
-                f"{time.strftime('%H:%M', time.localtime(held['until']))} (about {held['wait']}).")
+                f"{_short(time.localtime(held['until']))} (about {held['wait']}).")
         refreshed, busy = False, 0
         while True:
             response = await self._client().request(
@@ -293,6 +325,7 @@ class Spotify:
                     continue
             if response.status_code == 429:
                 self._note_limit(response)
+                await self._keep_hold()
             return response
 
     # -- music ------------------------------------------------------------------------
@@ -487,11 +520,28 @@ class Spotify:
         device = player.get("device") or {}
         by = ", ".join(a.get("name", "") for a in item.get("artists") or [] if a) or (item.get("show") or {}).get("name", "")
         return {"name": item.get("name", ""), "by": by, "album": (item.get("album") or {}).get("name", ""),
-                "kind": item.get("type", "track"), "playing": bool(player.get("is_playing")),
+                "kind": item.get("type", "track"), "uri": item.get("uri", ""), "playing": bool(player.get("is_playing")),
                 "device": device.get("name", ""), "volume": device.get("volume_percent"),
                 "can_change_volume": device.get("supports_volume", True) is not False,
                 "shuffle": bool(player.get("shuffle_state")),
                 "at": int(player.get("progress_ms") or 0) // 1000, "length": int(item.get("duration_ms") or 0) // 1000}
+
+    async def like_playing(self, on: bool = True) -> Dict[str, Any]:
+        """Save what's playing to the owner's Liked Songs, or take it out of them (2.1.1): PUT / DELETE /me/library
+        with its URI -- Spotify's library endpoints since February 2026 (the /me/tracks ones were removed). They
+        need the user-library-modify permission, which a connection made before 2.1.1 didn't ask for."""
+        scope = (await self.config()).get("scope")
+        if scope is not None and LIBRARY_SCOPE not in str(scope).split():
+            raise SpotifyError(NEEDS_LIBRARY)
+        now = await self.now_playing()
+        if now is None or not now.get("uri"):
+            raise SpotifyError("Nothing is playing on Spotify, so there's no song to "
+                               + ("save." if on else "take out of your Liked Songs."))
+        response = await self._api("PUT" if on else "DELETE", "/me/library?" + urlencode({"uris": now["uri"]}))
+        if response.status_code == 403 and re.search(r"scope", response.text or "", re.I):
+            raise SpotifyError(NEEDS_LIBRARY)
+        self._explain(response)
+        return {**now, "liked": bool(on)}
 
     async def _player(self) -> Dict[str, Any]:
         response = await self._api("GET", "/me/player")

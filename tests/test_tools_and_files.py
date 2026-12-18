@@ -3,6 +3,7 @@ file service."""
 from __future__ import annotations
 
 import asyncio
+import sys
 
 import pytest
 
@@ -199,7 +200,8 @@ def test_paths_inside_the_root_resolve(files, tmp_path):
 
 
 def test_paths_outside_the_root_are_refused(files):
-    for path in ("C:\\Windows\\System32\\config\\SAM", "/etc/passwd"):
+    # /etc/passwd everywhere; a C:\ path is only a path on Windows (elsewhere it's a file name)
+    for path in (("C:\\Windows\\System32\\config\\SAM",) if sys.platform == "win32" else ()) + ("/etc/passwd",):
         with pytest.raises(PathNotAllowed):
             files.resolve(path)
 
@@ -261,7 +263,7 @@ async def test_search_finds_by_name_and_content(files, tmp_path):
 @pytest.mark.asyncio
 async def test_search_outside_the_root_is_refused(files):
     with pytest.raises(PathNotAllowed):
-        await files.search("anything", root="C:\\Windows")
+        await files.search("anything", root="C:\\Windows" if sys.platform == "win32" else "/etc")
 
 
 @pytest.mark.asyncio

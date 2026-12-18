@@ -198,9 +198,9 @@ async def long_research_handler(ctx: TaskContext):
     services = ctx.services
     worker = LongResearch(services["orchestrator"], services["web"], log=ctx.log)
 
-    async def progress(fraction: float, step: str) -> None:
+    async def progress(fraction: float, step: str, counts=None) -> None:
         ctx.checkpoint_now()
-        await ctx.progress(fraction, step)
+        await ctx.progress(fraction, step, counts=counts)
 
     await ctx.log(f"Researching for about {ctx.params.get('minutes', 17)} minutes: {question}")
     # The screen wears the deep-research colour for as long as this runs --
@@ -254,6 +254,15 @@ async def long_research_handler(ctx: TaskContext):
                                          "text": message, "late": True}, source="research")
         except Exception:
             logger.debug("could not post the report to the conversation", exc_info=True)
+
+    # The screen's results board: panels made from this report, its counts and its sources (stage_board.py).
+    try:
+        from ...services import stage_board
+
+        video = await stage_board.find_video(services.get("web"), question)
+        stage_board.show(stage_board.research_board(result, question, video, task_id=ctx.task_id))
+    except Exception:
+        logger.debug("could not put the results on the screen", exc_info=True)
 
     notifications = services.get("notifications")
     if notifications is not None:

@@ -129,9 +129,7 @@ export function ParticleStage() {
           // Communication between clusters lights the bridge between them.
           field.pulseBridge(1);
           break;
-        case 'task.completed':
         case 'goal.milestone':
-        case 'goal.completed':
           // Work collapses into the core, then dissolves outward.
           field.pulseCompletion();
           break;
@@ -145,7 +143,10 @@ export function ParticleStage() {
           break;
       }
     });
-    return unsubscribe;
+    // 2.2: a job finished (a task, a goal, or something done from the chat): the "done" moment.
+    const onDone = () => fieldRef.current?.celebrate();
+    window.addEventListener('jarvis:done', onDone);
+    return () => { unsubscribe(); window.removeEventListener('jarvis:done', onDone); };
   }, []);
 
   useEffect(() => {

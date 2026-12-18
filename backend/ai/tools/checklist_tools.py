@@ -191,6 +191,9 @@ def which_one_answer(message: str, last_reply: str) -> Optional[Tuple[str, Dict[
     return "check_off", {"item": said, "checklist": title, "done": True}
 
 
+_TO_DO = re.compile(r"(?:my\s+)?(?:to[- ]?dos?|tasks?)(?:\s+list)?", re.I)
+
+
 async def _which(service, words: str) -> Tuple[Optional[Dict[str, Any]], str]:
     """The checklist the owner means, or why it isn't clear."""
     found = await service.find(words or "")
@@ -258,6 +261,9 @@ def register(registry: ToolRegistry) -> None:
             return fail("Checklists aren't available.")
         if checklist:
             chosen, why = await _which(service, checklist)
+            if chosen is None and _TO_DO.fullmatch(checklist.strip()) and registry.get("open_loops") is not None:
+                # "Add stamps to my to-do list" goes on their plate (the second brain): so that's what's on it.
+                return await registry.dispatch("open_loops", {})
             if chosen is None:
                 return fail(why)
             _show_on_screen(chosen["id"])

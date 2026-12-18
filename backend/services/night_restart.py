@@ -23,6 +23,8 @@ import re
 from datetime import datetime, time as clock, timedelta
 from typing import Any, Callable, Dict, Optional
 
+from ..core.util import clock as say_clock
+
 logger = logging.getLogger("jarvis.night_restart")
 
 SETTING = "night_restart"
@@ -190,7 +192,7 @@ class NightRestart:
             self.waiting = ""
             if self._why and self.activity is not None:      # it waited all night (not: JARVIS wasn't running)
                 await self.activity.record(f"Skipped the nightly restart: {self._why} until "
-                                           f"{(due + GIVE_UP_AFTER).strftime('%H:%M')}.", source="night_restart")
+                                           f"{say_clock(due + GIVE_UP_AFTER)}.", source="night_restart")
             self._why = ""
             return "too late"
         why = await self._why_not()

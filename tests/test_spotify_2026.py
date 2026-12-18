@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
+import time
 
 import httpx
 import pytest
@@ -156,9 +158,11 @@ def test_signing_in_while_the_allowance_is_used_up_says_so():
 
 
 def test_no_new_sign_in_is_needed():
-    """The new commands use what JARVIS was already allowed: nobody has to sign in to Spotify again."""
-    assert sp.SCOPES.split() == ["user-read-playback-state", "user-modify-playback-state",
-                                 "playlist-read-private", "playlist-read-collaborative"]
+    """The player commands use what JARVIS was already allowed: nobody has to sign in to Spotify again for them.
+    Only saving songs (2.1.1) needs one more permission, and it says so when it's missing."""
+    assert sp.SCOPES.split()[:4] == ["user-read-playback-state", "user-modify-playback-state",
+                                     "playlist-read-private", "playlist-read-collaborative"]
+    assert sp.SCOPES.split()[4:] == [sp.LIBRARY_SCOPE] == ["user-library-modify"]
 
 
 # -- item 30: a song, artist or album by name, what's playing, volume, shuffle -------------------------------
@@ -358,7 +362,7 @@ def test_not_connected_says_how_and_no_new_permissions_are_asked_for():
     result = _run(registry.get("spotify_now_playing").handler(registry.context))
     assert not result.ok and "connect Spotify" in result.message
     assert sp.SCOPES == ("user-read-playback-state user-modify-playback-state playlist-read-private "
-                         "playlist-read-collaborative")
+                         "playlist-read-collaborative user-library-modify")      # 2.1.1: saving songs
 
 
 # -- 2.1, second list: "play X next", the limit's "try again at", Spotify on screen -------------------------
@@ -412,6 +416,95 @@ def test_play_next_with_nothing_playing_says_so():
     assert not result.ok and "Play something first" in result.message
 
 
+# -- 2.1.1: "like this song", and the wait outlives a restart ----------------------------------------------------
+def _playing_server(seen, library_status=200, library_text=""):
+    def server(request):
+        seen.append((request.method, request.url.path, dict(request.url.params)))
+        if request.url.path == "/v1/me/player":
+            return httpx.Response(200, json={"is_playing": True, "device": {"name": "Phone"}, "item": {
+                "name": "Yellow", "type": "track", "uri": "spotify:track:1", "artists": [{"name": "Coldplay"}],
+                "album": {"name": "Parachutes"}, "duration_ms": 1000}})
+        if request.url.path == "/v1/me/library":
+            return httpx.Response(library_status, text=library_text)
+        raise AssertionError(request.url.path)
+    return server
+
+
+@pytest.mark.parametrize("on, method, said", [(True, "PUT", "Saved **Yellow** by Coldplay to your Liked Songs"),
+                                              (False, "DELETE", "Took **Yellow** by Coldplay out of your Liked Songs")])
+def test_like_this_song_saves_whats_playing(on, method, said):
+    seen = []
+    spotify = _connected(_playing_server(seen))
+    spotify.store.values["spotify"]["scope"] = sp.SCOPES
+    registry = _music_registry(spotify)
+    result = _run(registry.get("spotify_like").handler(registry.context, on=on))
+    assert result.ok and said in result.message
+    assert (method, "/v1/me/library", {"uris": "spotify:track:1"}) in seen
+
+
+def test_a_connection_from_before_asks_to_connect_again():
+    seen = []
+    old = _connected(_playing_server(seen))
+    old.store.values["spotify"]["scope"] = "user-read-playback-state user-modify-playback-state"
+    with pytest.raises(sp.SpotifyError, match="connect Spotify"):
+        _run(old.like_playing(True))
+    assert seen == [], "not asked when the permission is plainly missing"
+    unknown = _connected(_playing_server(seen, 403, '{"error": {"status": 403, "message": "Insufficient client scope"}}'))
+    with pytest.raises(sp.SpotifyError, match="connect Spotify"):
+        _run(unknown.like_playing(True))
+
+
+@pytest.mark.parametrize("said, on", [("like this song", True), ("save this song", True), ("Jarvis, like this track", True),
+                                      ("add this to my liked songs", True), ("heart this song", True),
+                                      ("remove this song from my likes", False), ("unlike this", False),
+                                      ("take this song out of my liked songs", False)])
+def test_liking_said_plainly(said, on):
+    from backend.ai.tools.music_tools import music_said
+
+    assert music_said(said) == ("spotify_like", {"on": on})
+
+
+@pytest.mark.parametrize("said", ["i like this song", "do you like this song", "save this file", "like what"])
+def test_not_liking_a_song(said):
+    from backend.ai.tools.music_tools import music_said
+
+    assert (music_said(said) or ("",))[0] != "spotify_like"
+
+
+def test_liking_is_in_the_help():
+    from backend.services import help as help_text
+
+    lines = [line for section in help_text.SECTIONS for line in section.lines if line.tool == "spotify_like"]
+    assert {line.say for line in lines} == {"like this song", "remove this song from my likes"}
+
+
+def test_spotifys_wait_outlives_a_restart():
+    def server(request):
+        return httpx.Response(429, headers={"Retry-After": "1200"},
+                              json={"error": {"status": 429, "message": "quota", "reason": "QUOTA_EXCEEDED"}})
+
+    first = _spotify(server)
+    with pytest.raises(sp.SpotifyError):
+        _run(first.now_playing())
+    kept = first.store.values["spotify"]["held"]
+    assert kept["used_up"] and kept["until"] > time.time() + 1000
+
+    def never(request):
+        raise AssertionError("Spotify isn't asked again before the time it gave")
+
+    again = sp.Spotify(first.store, 8000, http=httpx.AsyncClient(transport=httpx.MockTransport(never)))
+    again._access = ("A", 10 ** 12)
+    _run(again.restore_hold())
+    assert again.limited()["used_up"]
+    with pytest.raises(sp.SpotifyError, match="isn't asking it again until"):
+        _run(again.now_playing())
+
+    first.store.values["spotify"]["held"]["until"] = time.time() - 5             # the time has passed
+    later = sp.Spotify(first.store, 8000)
+    _run(later.restore_hold())
+    assert later.limited() is None
+
+
 def test_out_of_requests_is_remembered_and_spotify_isnt_asked_again_until_then():
     calls = []
 
@@ -428,6 +521,7 @@ def test_out_of_requests_is_remembered_and_spotify_isnt_asked_again_until_then()
     with pytest.raises(sp.SpotifyError) as caught:                         # not asked again before then
         _run(spotify.now_playing())
     assert len(calls) == 1 and "isn't asking it again until" in str(caught.value)
+    assert re.search(r"until \d{1,2}(?::\d{2})? [AP]M \(about", str(caught.value)), "12-hour time (2.1.1); on the hour it's '9 PM'"
     spotify._held["until"] = 0                                             # the time has passed: asked again
     assert spotify.limited() is None
     with pytest.raises(sp.SpotifyError):

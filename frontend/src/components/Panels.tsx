@@ -29,7 +29,7 @@ import { ChecklistsPanel } from './panels/ChecklistsPanel';
 import { YourPagesPanel } from './panels/YourPagesPanel';
 import { Models3DPanel } from './panels/Models3DPanel';
 import { SelfPanel } from './panels/SelfPanel';
-import { WorkshopPanel } from './panels/WorkshopPanel';
+import { ImagesPanel } from './panels/ImagesPanel';
 import { GitHubToken } from './panels/GitHubToken';
 import { YourAppsPanel } from './panels/YourApps';
 import { YouPanel } from './panels/YouPanel';
@@ -77,7 +77,7 @@ export function Panels() {
     developer: 'Developer',
     selfedit: 'Self-editing',
     voice: 'What it heard',
-    workshop: 'Workshop',
+    images: 'Image maker',
     away: 'While you’re away',
     skills: 'Skills',
     plugins: 'Plug-ins',
@@ -119,7 +119,7 @@ export function Panels() {
     developer: <DeveloperPanel />,
     voice: <VoicePanel />,
     selfedit: <SelfEditPanel />,
-    workshop: <WorkshopPanel />,
+    images: <ImagesPanel />,
     away: <AwayPanel />,
     skills: <SkillsPanel />,
     plugins: <PluginsPanel />,
@@ -1434,6 +1434,37 @@ function SettingsPanel() {
       </div>
 
       <div className="panel__section">
+        <div className="panel__section-title">Look and mood</div>
+        <div className="control">
+          <div>
+            <div className="control__label">Look</div>
+            <div className="control__help">Particles with the core's rings round them, or the particles on their own</div>
+          </div>
+          <select className="select" value={theme.look === 'classic' ? 'classic' : 'core'}
+                  onChange={(e) => patch('theme', { look: e.target.value })}>
+            <option value="core">Particles and core</option>
+            <option value="classic">Particles only (classic)</option>
+          </select>
+        </div>
+        <div className="control">
+          <div>
+            <div className="control__label">Time-of-day mood</div>
+            <div className="control__help">Sleepy late at night, brighter in the morning: the voice, the
+              wording and the motion. Confirmations never change.</div>
+          </div>
+          <select className="select" value={(settings.mood?.mode as string) ?? 'auto'}
+                  onChange={(e) => update('mood', { mode: e.target.value })}>
+            <option value="auto">Follow the clock</option>
+            <option value="off">Off</option>
+            <option value="morning">Always morning</option>
+            <option value="day">Always day</option>
+            <option value="evening">Always evening</option>
+            <option value="night">Always late night</option>
+          </select>
+        </div>
+      </div>
+
+      <div className="panel__section">
         <div className="panel__section-title">Particle field</div>
         <div className="control">
           <div>
@@ -1483,6 +1514,18 @@ function SettingsPanel() {
             <option value="warm">Warm</option>
             <option value="terse">Terse</option>
             <option value="playful">Playful</option>
+          </select>
+        </div>
+        <div className="control">
+          <div>
+            <div className="control__label">Times</div>
+            <div className="control__help">How JARVIS says the time in replies, reminders and the brief</div>
+          </div>
+          <select className="select" value={(settings.clock ?? {}).format ?? ''}
+                  onChange={(e) => patch('clock', { format: e.target.value })}>
+            <option value="">Same as Windows</option>
+            <option value="12">12-hour (2:30 PM)</option>
+            <option value="24">24-hour (14:30)</option>
           </select>
         </div>
         <div className="control">
@@ -1588,6 +1631,10 @@ function SettingsPanel() {
         <Toggle label="Cloud AI" help="When off, only the local Ollama model is used"
                 value={privacy.cloud_ai !== false}
                 onChange={(v) => patch('privacy', { cloud_ai: v })} />
+        <Toggle label="Let a cloud model see the camera"
+                help="Camera mode looks with the local vision model. With this on, a cloud model is used when there's no local one (never in privacy mode). Frames are never saved either way."
+                value={!!(settings.camera ?? {}).cloud}
+                onChange={(v) => patch('camera', { cloud: v })} />
       </div>
 
       <div className="panel__section">

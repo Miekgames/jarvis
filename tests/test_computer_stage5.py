@@ -338,6 +338,7 @@ def test_startup_on_and_off_are_written_as_task_manager_does():
     assert off[0] == 3 and len(off) == 12
 
 
+@pytest.mark.windows            # reads Windows' own tools (tasklist) and drives
 async def test_the_pc_checkup_finds_real_numbers():
     report = await troubleshoot.checkup()
     assert 0 <= report["memory_percent"] <= 100 and report["disk_free_gb"] > 0

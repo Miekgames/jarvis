@@ -353,6 +353,29 @@ class VisionService:
             tools=None, model=local["model"], max_tokens=max_tokens, temperature=0.1)
         return (completion.text or "").strip()
 
+    async def describe_frame(self, data: bytes, prompt: str, allow_cloud: bool = False,
+                             media_type: str = "image/jpeg", max_tokens: int = 300) -> str:
+        """2.2 camera mode: what a model sees in one camera frame, given as bytes (never written to disk).
+        The local vision model unless the owner let a cloud model see the camera (and privacy mode is off)."""
+        choice = await self._local_choice()
+        if choice is None and allow_cloud:
+            picked = await self._pick_provider()            # refuses cloud in privacy mode / local-only
+            choice = picked if picked.get("ok") else None
+        if choice is None:
+            raise RuntimeError("Camera mode needs a local vision model (ollama pull gemma3)"
+                               + ("." if allow_cloud else ", or let a cloud model see the camera in Settings."))
+        message = [{"role": "user", "content": [
+            {"type": "image", "source": {"type": "base64", "media_type": media_type,
+                                         "data": base64.b64encode(data).decode("ascii")}},
+            {"type": "text", "text": prompt}]}]
+        completion = await choice["provider"].complete(
+            messages=message, system="You are looking through the owner's camera, at their request. "
+                                     "Report only what you can actually see. Be brief.",
+            tools=None, model=choice["model"], max_tokens=max_tokens, temperature=0.2)
+        if not choice.get("local"):
+            await self.orchestrator._record_usage(completion, "camera")
+        return (completion.text or "").strip()
+
     async def _local_choice(self) -> Optional[Dict[str, Any]]:
         ollama = self.orchestrator.providers.get("ollama")
         if ollama is None:

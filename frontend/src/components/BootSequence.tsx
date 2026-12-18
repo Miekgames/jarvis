@@ -33,6 +33,11 @@ export function BootSequence() {
     return () => window.clearTimeout(timer);
   }, []);
 
+  // The core waits for this screen to go before it assembles itself.
+  useEffect(() => {
+    if (dismissed) useStore.setState({ bootOver: true });
+  }, [dismissed]);
+
   if (dismissed) return null;
 
   const complete = booted && revealed >= steps.length;

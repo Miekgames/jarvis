@@ -40,6 +40,15 @@ EXTRA: Tuple[Tuple[str, str], ...] = (
     ("what's the weather today?", "weather"),
     ("remind me in 20 minutes to take the pizza out", "schedule_notification"),
     ("search Amazon for a wall clock in your browser", "browser_open"),
+    # Asking what there is: "what countdowns do I have" added one (the example's), "what research have I done"
+    # searched for the example's topic.
+    ("what countdowns do I have?", "list_countdowns"),
+    ("what automations do I have?", "list_automations"),
+    ("what's scheduled?", "list_schedules"),
+    ("what reminders do I have?", "list_reminders"),
+    ("what research have I done?", "research_projects"),
+    ("what day is it on Christmas?", "how_long_until"),
+    ("undo that", "undo_setting"),
 )
 
 # Commands that stop, remove or undo something run only when the owner's own
@@ -67,6 +76,9 @@ _UNDO_WORDS_FOR = {
     "forget_lesson": re.compile(rf"\b(?:forget|{_DELETING}|drop|unlearn)\b", re.I),
     "leaving_remove": re.compile(rf"\b(?:{_DELETING}|take\s+\S+(?:\s+\S+)?\s+off|drop|stop\s+(?:checking|reminding)|"
                                  rf"no\s+longer\s+(?:check|remind))\b", re.I),
+    # "Activate sleep mode" is asking for it as much as "turn the screen off" is.
+    "sleep_mode": re.compile(r"\b(?:sleep|asleep|wake|awake|nap|night\s+night|stop|turn\s+(?:it\s+)?off|"
+                             r"screen\s+off|monitor\s+off|standby)\b", re.I),
     "unblock_site": re.compile(r"\b(?:un-?block|allow|stop\s+blocking|lift\s+the\s+block|remove\s+the\s+block|"
                                r"let\s+me\s+(?:on|use|visit|go\s+(?:on|to)|open|see))\b", re.I),
 }
@@ -89,6 +101,7 @@ _ASKS_FOR = {
     "start_loop": r"\b(?:every|each|hourly|keep|repeat\w*|until|loop)\b",
     "watch_topic": r"\b(?:every|each|daily|weekly|watch|keep\s+an\s+eye|track|follow)\b",
     "deep_research": r"\b(?:research|look\s+into|dig\s+into|find\s+out|investigate|study)\b",
+    "quick_research": r"\b(?:research|look\s+into|look\s+up|dig\s+into|find\s+out|investigate|study|sources?|compare)\b",
     "research_topic": r"\b(?:research|look\s+into|dig\s+into|find\s+out|investigate|study)\b",
     # "Help me write an email to my boss" is drafting, not sending.
     # Working another app takes words that ask for something to be done in it.
@@ -122,6 +135,13 @@ _ASKS_FOR = {
     # the goals; "should i stretch before or after lifting", "what to do next".
     "what_should_i_do_next": r"\b(?:what\s+(?:should|do)\s+i\s+do|do\s+next|next\s+thing|now\s+what|supposed\s+to\s+do)\b",
     "plan_my_day": r"\bplan\s+(?:out\s+)?(?:my|the)\s+(?:day|morning|afternoon|evening|week)\b|\bmy\s+day\b",
+    # Sets reminders: only when asked to plan a stretch of time.
+    "plan_my_time": r"\b(?:plan|organi[sz]e|sort\s+out)\b.*\b(?:day|morning|afternoon|evening|tonight|night|tomorrow|today)\b",
+    "camera_mode": r"\bcamera\b",
+    "camera_highlight": r"\b(?:highlight|outline|circle|mark|point\s+(?:at|to|out))\b",
+    "ultron_mode": r"\b(?:ultron|jarvis\s+mode|back\s+to\s+(?:jarvis|normal))\b",
+    "camera_learn_more": r"\b(?:it'?s|that'?s|this\s+is|look\s+(?:it|that)\s+up|tell\s+me\s+(?:more\s+)?about|what\s+is)\b",
+    "follow_ups": r"\b(?:follow(?:ing)?[\s-]?ups?|ask(?:ing)?\s+(?:me\s+)?(?:about|how))\b",
     "life_goals": r"\bgoals?\b",
     "goal_progress": r"\bgoals?\b",
     "set_life_goal": r"\b(?:goal|aim|want\s+to|wanna|trying\s+to|plan\s+to|by\s+(?:next|the\s+end|summer|winter|"
@@ -183,7 +203,9 @@ _ASKS_FOR = {
     "spotify_volume": r"\b(?:volume|louder|quieter|softer|turn\s+(?:it|the\s+music|spotify)\s+(?:up|down)|turn\s+(?:up|down))\b",
     "spotify_shuffle": r"\bshuffl",
     "spotify_queue": r"\b(?:queue|cue|next|up\s+next)\b",
+    "spotify_like": r"\b(?:like|likes|liked|unlike|save|saved|unsave|heart|love|favou?rites?|library)\b",
     "connect_spotify": r"\bspotify\b",
+    "make_images": r"\b(?:make|create|generate|design|render|paint)\b.*\b(?:images?|pictures?|wallpapers?|backgrounds?|art)\b",
     "auto_reset_checklist": r"\b(?:reset|untick|uncheck|clear)\w*\b",
     "log_set": r"\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty)\b",
     # "Translate good morning into spanish" isn't the morning brief.
@@ -191,7 +213,37 @@ _ASKS_FOR = {
                    r"\bwrap[\s-]?up\b|\b(?:weekly\s+)?review\b|\bjournal\b|\bsummar\w+\s+(?:my|the)\s+(?:day|week)\b",
     # "How do I fix a squeaky door" is a question, not "what do you know about Sam?".
     "knowledge_about": r"\b(?:know\s+about|knowledge|connected|connection|linked|related\s+to|who\s+is\s+\w+\s+to\s+me)\b",
-    "how_long_until": r"\b(?:until|till|til|days?\s+(?:to|left|before)|countdown|how\s+(?:long|many\s+\w+)\s+(?:until|till|before|to))\b",
+    "how_long_until": r"\b(?:until|till|til|days?\s+(?:to|left|before)|countdown|how\s+(?:long|many\s+\w+)\s+(?:until|till|before|to))\b"
+                      # "What day is it on Christmas?": worked out, not guessed ("Saturday, 23 December").
+                      r"|\bwhat\s+(?:day|date)\s+(?:is|does|will)\s+(?:it\s+on\s+)?(?!it\b|today\b|tomorrow\b|this\b|that\b|the\b)[\w']{3,}",
+    # Found by saying everyday things to it (2026-12-18): each of these ran for words that never asked for it.
+    "add_countdown": r"^(?!.*\b(?:what|which|list|show|any|how\s+many)\b[^.?!]*\bcount\s*downs\b).*"
+                     r"\b(?:count\s*(?:ing\s+)?downs?|days\s+(?:until|till|til|to))\b",
+    "tell_about_me": r"^(?!\s*(?:what|what's|who|who's|where|why|how|which|are\s+you|do\s+you|did\s+you|is|does"
+                     r"|when\s+(?:do|does|did|is|are|was|were|will|can|should))\b).+",
+    "ask_specialist": r"\b(?:specialist|expert|(?:maths?|mathematics|physics|engineering|science|coding|programming|medical|"
+                      r"health)\s+(?:model|ai|one|brain))\b",
+    "make_page": r"\b(?:pages?|track(?:er|ers|ing|s)?|counters?|dashboards?|screens?|logs?|journal|planner|scoreboard)\b",
+    "create_document": r"\b(?:documents?|docs?|docx|word|pdfs?|spreadsheets?|excel|xlsx|csv|files?|letters?|essays?|reports?|"
+                       r"resumes?|cvs?|memos?|invoices?|contracts?|agendas?|save|sheet|one[- ]pager|handout|flyer|"
+                       r"cover\s+letter|markdown)\b",
+    "downloads": r"\bdownload",
+    "navigation_view": r"\b(?:directions?|navigat\w*|maps?|routes?|drive|driving|walk|get\s+to|way\s+to)\b",
+    "my_images": r"\b(?:images?|pictures?|pics?|photos?|wallpapers?|art|artwork|drawings?|gallery)\b",
+    "undo_document_change": r"\b(?:documents?|docs?|letters?|essays?|files?|spreadsheets?|pages?|paragraphs?|reports?|"
+                            r"changes?|edits?|version|wrote|writing|memo|list)\b",
+    "clear_chat_secrets": r"\b(?:keys?|tokens?|secrets?|passwords?|credentials?)\b",
+    # "My favourite colour is green" is telling, not asking: it got a read-out of everything noticed so far.
+    "jarvis_mood": r"\bmood\b",                                     # "tell me a joke" got the mood
+    "screen_view": r"\b(?:view|screen|boards?|results?|panels?)\b",
+    "next_exercise": r"\b(?:exercises?|sets?|lifts?|workout|work\s+out|gym)\b",      # "what's next" with no workout going
+    "jarvis_update_alerts": r"\b(?:versions?|updates?|releases?)\b",                # "I had a rough day" turned them off
+    # "What time is it" listed the timers.
+    "timer": r"\b(?:timers?|stop\s*-?watch|count\s*down|minutes?|mins?|seconds?|secs?|hours?|hrs?|left|remaining|alarm)\b",
+    "about_me": r"^(?!\s*my\s+fav).*\b(?:about\s+me|know|learn\w*|habits?|routines?|profile|told\s+you|notic\w+|remember\w*|who\s+am\s+i)\b",
+    "summarise_inbox": r"\b(?:inbox|e-?mails?|mail|messages?|gmail|outlook)\b",       # "summarise what I did today"
+    "about_yourself": r"^(?!.*\b(?:mood|feeling|feel)\b)(?=.*\b(?:you|your|yourself|jarvis|version|release|updates?|"
+                      r"errors?|new|code)\b).+",
 }
 # The 3D printer's commands only for words about 3D printing: "check for any purchase failures
 # from apple" was answered by the 3D print check.
@@ -207,7 +259,43 @@ def asked_for(tool: str, said: str) -> bool:
     if tool in ("launch_app", "chrome_open", "browser_open") and _UNDOING_WORDS.search(said or ""):
         return False
     pattern = _ASKS_FOR.get(tool)
-    return pattern is None or bool(pattern.search(said or ""))
+    if pattern is None or pattern.search(said or ""):
+        return True
+    if tool == "ask_specialist":
+        # "Why does a pendulum swing slower on the Moon?" is for the science model; "who is the CEO of
+        # Microsoft" isn't for the engineering one (it took 47 seconds to say it didn't know).
+        from .specialists import subject_of
+
+        return subject_of(said or "") is not None
+    return False
+
+
+# Telling it something: "I had a rough day", "my back hurts". Not "I want you to...", nor a question.
+_TELLING = re.compile(r"^\s*(?:(?:hey\s+)?jarvis[,\s]+)?(?:i|i'?m|i'?ve|i'?d|i'?ll|my|we|we'?re|it|it'?s|that|that'?s|this|he|he'?s|she|she'?s|"
+                      r"they|they'?re|today|work|school|everything|nothing)\s+(?!want\s+you|need\s+you|would\s+like\s+you|said\b|told\s+you)[^?]*$",
+                      re.I)
+_FILLER = frozenset("the and for that this with was were have has had are not but you your its just really very today day "
+                    "been being got get went going one some any all too much more good bad can't don't didn't i'm it's "
+                    "jarvis owner owner's what when how out now then there here from about they them she her him his who "
+                    "will would could should did does doing like know think feel feeling want need".split())
+
+
+def _stems(text: str) -> set:
+    return {w[:5] for w in re.findall(r"[a-z0-9']{3,}", (text or "").replace("’", "'").lower()) if w not in _FILLER}
+
+
+def is_about(tool: Any, said: str, examples: Sequence[str] = ()) -> bool:
+    """Whether something they're telling JARVIS has anything to do with this command at all.
+
+    Questions and requests are the model's call. But "I had a rough day" turned off the news about new
+    versions, and no list of exceptions ever catches the next one: what they say has to share a word with the
+    command, its description or a way to ask for it."""
+    plain = (said or "").replace("’", "'")
+    if not _TELLING.match(plain):
+        return True
+    about = " ".join([str(getattr(tool, "name", "")).replace("_", " "), str(getattr(tool, "description", "")),
+                      str(getattr(tool, "category", "")), *examples])
+    return bool(_stems(plain) & _stems(about))
 
 
 _UNDONE = re.compile(r"\bun(?:check|tick|mark|do)\w*|\bnot\s+(?:done|finished)|\bdidn'?t\b|\bhaven'?t\b|\bundone\b",
@@ -297,6 +385,10 @@ def _which(data: dict, menu: List[Tuple[str, str]], registry: Any) -> str:
     return close[0] if close else ""
 
 
+_QUICKLY = re.compile(r"\b(?:quick(?:ly)?|briefly|fast|in\s+a\s+(?:minute|hurry|few\s+(?:seconds|minutes)))[\s.!?]*$"
+                      r"|^\W*(?:(?:hey\s+)?jarvis\W+)?(?:please\s+|can\s+you\s+)?(?:do\s+(?:a|some)\s+)?quick", re.I)
+
+
 async def understand(ask, registry: Any, said: str,
                      learned: Sequence[Tuple[str, str]] = ()) -> Optional[Tuple[str, str]]:
     """(the request reworded as a JARVIS command, its tool), or None if it isn't one.
@@ -318,11 +410,16 @@ async def understand(ask, registry: Any, said: str,
     tool = _which(data, menu, registry)
     if not tool:
         return None
+    if tool in ("research_topic", "deep_research") and _QUICKLY.search(said) and registry.get("quick_research") is not None:
+        tool = "quick_research"                       # "research 3D printers quickly" started the 17-minute one
     if not allowed(tool, said):
         logger.info("not taking %r as %s: nothing in it says to stop or remove anything", said[:80], tool)
         return None
     if not asked_for(tool, said):
         logger.info("not taking %r as %s: their words don't ask for that", said[:80], tool)
+        return None
+    if not is_about(registry.get(tool), said, [say for say, t in menu if t == tool]):
+        logger.info("not taking %r as %s: it has nothing to do with that", said[:80], tool)
         return None
     reworded = " ".join(str(data.get("say") or "").split())
     if borrowed(reworded, said, [say for say, t in menu if t == tool], [say for say, t in menu if t != tool]):
@@ -353,6 +450,12 @@ def _words(text: str) -> set:
     return {w.strip(".:'").lower() for w in re.findall(r"[\w$£€%.:']+", text or "")}
 
 
+# The last "about ...", "for ...", "to ..." of an example: its own detail, never theirs.
+_SLOT = re.compile(r".*\b(?:about|for|on|to|called|named|of|with|in)\s+(.+?)[\s?!.]*$", re.I | re.S)
+_PLAIN_WORDS = frozenset("have this that them they your mine some with from what when where which today tomorrow tonight "
+                         "week month year list screen phone computer answers please thing things everything".split())
+
+
 def borrowed(reworded: str, said: str, examples: List[str], others: List[str] = ()) -> bool:
     """Whether a rewording carries details that came from an example, not the owner.
 
@@ -364,6 +467,12 @@ def borrowed(reworded: str, said: str, examples: List[str], others: List[str] = 
     from_example = set().union(*(_details(e) for e in examples)) if examples else set()
     if (from_example & mine) - theirs:
         return True
+    # What the example is about ("...say about heat pumps?" for "what research have I done").
+    for example in examples or ():
+        about = _SLOT.search(example)
+        slot = {w for w in _words(about.group(1)) if len(w) > 3 and w not in _PLAIN_WORDS} if about else set()
+        if slot and slot <= mine and not slot & theirs:
+            return True
     phrasing = set().union(*(_words(e) for e in examples)) if examples else set()
     elsewhere = set().union(*(_words(e) for e in others)) if others else set()
     return any(len(w) > 2 and w in elsewhere for w in mine - theirs - phrasing)
@@ -410,6 +519,12 @@ async def arguments(ask, registry: Any, tool: str, said: str, reworded: str) -> 
         # A name or number they never said ("Sam's place" for the weather)
         # is left out, so the command uses its own default.
         if isinstance(value, str) and key not in required and _details(value, sentence=False) - theirs:
+            continue
+        # "Super Bowl 2027" for "what countdowns do I have": the example in the command's own description.
+        if (isinstance(value, str) and key in required and not _words(value) & theirs
+                and len(value) > 3 and value.lower() in json.dumps(parameters, ensure_ascii=False).lower()
+                and value not in ((properties.get(key) or {}).get("enum") or [])):
+            logger.info("%s=%r for %r is the example's, not theirs", key, value[:60], said[:80])
             continue
         # "check leg curl off of my workout" came back as done=false: a
         # reversal they never said. Left out, it's the tool's own default.

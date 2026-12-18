@@ -1,205 +1,237 @@
-"""The wallpaper workshop: one service holding what has been made.
+"""The image maker: one service holding the pictures JARVIS has made.
 
-Everything here is local. Building a pack writes images into its own
-directory and nothing else; this module reaches no network at all, which a
-test enforces, and that is what makes the whole of it safe to drive by voice
-from a phone.
+2.2: the wallpaper-pack maker is gone (packs, zips, a price, a readme and a
+licence -- a shop's worth of packaging). What it was built on stays: original
+abstract images from a palette and a style, made on this PC in a second or
+two, saved as plain PNGs in `data/images/`.
 
-Products live under `data/products/`, on whichever drive the project is on.
-That matters on this machine specifically: C: has about twelve gigabytes
-free and a single pack is a quarter of a gigabyte, so defaulting to the
-project directory rather than a home folder is the difference between
-working and filling the system drive.
+Everything here is local. Making an image writes into that folder and nothing
+else; this package reaches no network at all, which a test enforces, and that
+is what makes it safe to drive by voice or from a phone.
 """
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
+import re
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
-from . import packs, palettes
-from .packs import BuiltPack, PackPlan
-from .wallpapers import RESOLUTIONS, STYLE_DESCRIPTIONS, STYLES
+from . import palettes
+from .wallpapers import RESOLUTIONS, STYLE_DESCRIPTIONS, STYLES, Spec, render_spec
 
 logger = logging.getLogger("jarvis.business")
 
-# A build is minutes of CPU, so only one runs at a time. Two concurrent
-# builds would not be faster and would make the progress reporting a lie.
-_BUILD_LOCK = asyncio.Lock()
+# Rendering is CPU work, so one batch at a time.
+_MAKE_LOCK = asyncio.Lock()
+
+MAX_IMAGES = 6
+DEFAULT_SIZE = "desktop-1080p"
+DEFAULT_PALETTE = "nebula"
+# Said sizes -> the renderer's names.
+SIZES = {
+    "4k": "desktop-4k", "1440p": "desktop-1440p", "1080p": "desktop-1080p",
+    "ultrawide": "ultrawide", "ultra wide": "ultrawide",
+    "android": "phone-android", "iphone": "phone", "phone": "phone",
+    "ipad": "tablet", "tablet": "tablet",
+    "desktop": "desktop-1080p", "computer": "desktop-1080p", "pc": "desktop-1080p",
+    "monitor": "desktop-1080p", "laptop": "desktop-1080p",
+}
+# What people say -> a palette. First match wins, so the specific words come first.
+_PALETTE_WORDS: Tuple[Tuple[str, str], ...] = (
+    (r"black and white|monochrome|grey ?scale|gray ?scale", "monochrome"),
+    (r"storm|thunder", "storm-front"),
+    (r"rain|grey|gray|slate", "slate-rain"),
+    (r"sunset|autumn|fall|copper|bronze", "copper-dusk"),
+    (r"fire|flame|lava|ember|red|orange|warm", "ember"),
+    (r"forest|jungle|green|leaf|leaves|trees?", "deep-forest"),
+    (r"space|galaxy|nebula|stars?|cosmic|purple|violet", "nebula"),
+    (r"tide|lagoon|teal|turquoise|reef", "tidepool"),
+    (r"ocean|sea|harbou?r|night|midnight|blue|water|calm", "midnight-harbour"),
+    (r"ice|icy|snow|winter|arctic|frost|cold", "arctic"),
+    (r"desert|beach|sand|dune|beige|cream", "sand"),
+    (r"pink|rose|flowers?|blossom|bloom|pastel", "bloom"),
+)
+_STYLE_WORDS: Tuple[Tuple[str, str], ...] = (
+    (r"aurora|northern lights", "aurora"),
+    (r"contour|topograph|map|lines", "topographic"),
+    (r"flow|swirl|trails?|streams?|particles?", "flow"),
+    (r"mountains?|hills?|landscape|horizons?|dunes?|layers?", "dunes"),
+    (r"gradient|blend|soft|mesh|smooth", "mesh"),
+)
+
+
+def styles_for(palette: palettes.Palette) -> tuple:
+    """Which styles suit a palette. Flow and aurora add light to a dark ground,
+    so on a light palette they wash out into a pale smear."""
+    if palette.dark:
+        return ("mesh", "aurora", "flow", "topographic", "dunes")
+    return ("mesh", "topographic", "dunes")
+
+
+def size_name(said: Optional[str]) -> str:
+    """'phone', 'desktop-4k', '4K' -> a size the renderer knows."""
+    key = " ".join((said or "").lower().split())
+    if not key:
+        return DEFAULT_SIZE
+    if key in RESOLUTIONS:
+        return key
+    for word, name in SIZES.items():
+        if re.search(rf"\b{re.escape(word)}\b", key):
+            return name
+    raise KeyError(f"No size called {said!r}. Try: desktop, 4K, ultrawide, phone or tablet.")
+
+
+def guess(text: str) -> Dict[str, Optional[str]]:
+    """A palette, a style and a size from how someone asked: "a blue aurora for my phone"."""
+    said = " ".join((text or "").lower().replace("-", " ").split())
+    found: Dict[str, Optional[str]] = {"palette": None, "style": None, "size": None}
+    for palette in palettes.PALETTES:
+        if palette.name.lower() in said or palette.slug in said:
+            found["palette"] = palette.slug
+            break
+    if found["palette"] is None:
+        for pattern, slug in _PALETTE_WORDS:
+            if re.search(rf"\b(?:{pattern})\b", said):
+                found["palette"] = slug
+                break
+    for pattern, style in _STYLE_WORDS:
+        if re.search(rf"\b(?:{pattern})", said):
+            found["style"] = style
+            break
+    for word, name in SIZES.items():
+        if re.search(rf"\b{re.escape(word)}\b", said):
+            found["size"] = name
+            break
+    return found
 
 
 class BusinessService:
-    """Generating, packaging and drafting. Never publishing."""
+    """Making images. Never publishing. (The name is from the old workshop.)"""
 
     def __init__(self, settings, activity=None, audit=None):
         self.settings = settings
         self.activity = activity
         self.audit = audit
-        self.root = Path(settings.DATA_DIR) / "products"
-        self._progress: Dict[str, Any] = {}
+        self.root = Path(settings.DATA_DIR) / "images"
 
     # -- discovery ---------------------------------------------------------
     def catalogue(self) -> Dict[str, Any]:
         """What can be made, for the model and the interface alike."""
         return {
-            "styles": {name: STYLE_DESCRIPTIONS.get(name, name)
-                       for name in sorted(STYLES)},
+            "styles": {name: STYLE_DESCRIPTIONS.get(name, name) for name in sorted(STYLES)},
             "palettes": [
-                {"slug": p.slug, "name": p.name, "mood": p.mood,
-                 "dark": p.dark, "colors": list(p.colors)}
+                {"slug": p.slug, "name": p.name, "mood": p.mood, "dark": p.dark, "colors": list(p.colors)}
                 for p in palettes.PALETTES
             ],
-            "resolutions": {name: list(size) for name, size in RESOLUTIONS.items()},
+            "sizes": {name: list(size) for name, size in RESOLUTIONS.items()},
             "root": str(self.root),
         }
 
-    def products(self) -> List[Dict[str, Any]]:
-        """Packs already built, newest first."""
+    def images(self, limit: int = 60) -> List[Dict[str, Any]]:
+        """Images made so far, newest first."""
         if not self.root.exists():
             return []
-        out = []
-        for directory in sorted(self.root.iterdir()):
-            if not directory.is_dir():
-                continue
-            manifest = directory / "manifest.json"
-            if not manifest.exists():
-                continue
+        found = []
+        for path in self.root.glob("*.png"):
             try:
-                payload = json.loads(manifest.read_text(encoding="utf-8"))
-            except (OSError, ValueError):
+                stat = path.stat()
+            except OSError:
                 continue
-            images = list((directory / "wallpapers").rglob("*.png"))
-            archive = directory / f"{directory.name}.zip"
-            out.append({
-                "slug": directory.name,
-                "name": payload.get("pack", {}).get("name", directory.name),
-                "palette": payload.get("pack", {}).get("palette"),
-                "designs": payload.get("pack", {}).get("count"),
-                "files": len(images),
-                "megabytes": round(
-                    sum(p.stat().st_size for p in images) / 1e6, 1),
-                "archive": str(archive) if archive.exists() else None,
-                "preview": str(directory / "preview.png")
-                if (directory / "preview.png").exists() else None,
-                "built_at": datetime.fromtimestamp(
-                    manifest.stat().st_mtime, tz=timezone.utc).isoformat(),
-                "directory": str(directory),
-            })
-        out.sort(key=lambda p: p["built_at"], reverse=True)
-        return out
+            found.append((stat.st_mtime, path.name, path, stat.st_size))
+        found.sort(key=lambda item: (item[0], item[1]), reverse=True)
+        return [_describe_file(path, mtime, size) for mtime, _, path, size in found[:limit]]
 
-    def find(self, slug: str) -> Optional[Dict[str, Any]]:
-        wanted = slug.strip().lower()
-        for product in self.products():
-            if product["slug"] == wanted or product["name"].lower() == wanted:
-                return product
-        return None
+    def path_of(self, name: str) -> Optional[Path]:
+        """The file for an image's name -- only ever inside the images folder."""
+        clean = Path(name or "").name
+        if not clean.endswith(".png") or clean != name:
+            return None
+        path = self.root / clean
+        return path if path.is_file() else None
 
-    # -- planning ----------------------------------------------------------
-    def plan(self, palette: str, count: int = 8, seed: Optional[int] = None,
-             styles: Optional[List[str]] = None,
-             resolutions: Optional[List[str]] = None,
-             name: Optional[str] = None) -> PackPlan:
-        chosen = packs.suggest(palette, count=count,
-                               seed=seed if seed is not None else _seed_now(),
-                               styles=styles, name=name)
-        if resolutions:
-            chosen.resolutions = tuple(resolutions)
-        chosen.validate()
-        return chosen
+    # -- making ------------------------------------------------------------
+    async def make(self, palette: Optional[str] = None, style: Optional[str] = None, count: int = 1,
+                   size: Optional[str] = None, seed: Optional[int] = None) -> Dict[str, Any]:
+        """Render `count` images (1-6) and save them. Returns what was made, and what was picked."""
+        picked: List[str] = []
+        if not palette:
+            palette = DEFAULT_PALETTE
+            picked.append("palette")
+        chosen = palettes.get(palette)
+        if style and style not in STYLES:
+            raise KeyError(f"No style called {style!r}. Available: {', '.join(sorted(STYLES))}")
+        if not size:
+            picked.append("size")
+        sized = size_name(size)
+        width, height = RESOLUTIONS[sized]
+        wanted = max(1, min(int(count or 1), MAX_IMAGES))
+        start = seed if seed is not None else _seed_now()
+        mix = (style,) if style else styles_for(chosen)
+        specs = [Spec(style=mix[i % len(mix)], palette=chosen.slug, seed=(start + i * 7919) % 1_000_000,
+                      width=width, height=height) for i in range(wanted)]
 
-    def estimate(self, plan: PackPlan) -> Dict[str, Any]:
-        """What a build would cost, including whether there is room for it."""
-        import shutil
-
-        numbers = packs.estimate_size(plan)
-        try:
-            free = shutil.disk_usage(self.root.parent if self.root.parent.exists()
-                                     else Path.cwd()).free
-        except OSError:
-            free = None
-
-        needed = numbers["megabytes_with_archive"] * 1e6
-        numbers["free_megabytes"] = round(free / 1e6, 1) if free else None
-        numbers["fits"] = (free is None) or (free > needed * 1.5)
-        if not numbers["fits"]:
-            numbers["warning"] = (
-                f"This needs about {numbers['megabytes_with_archive']:.0f} MB "
-                f"and only {numbers['free_megabytes']:.0f} MB is free.")
-        return numbers
-
-    # -- building ----------------------------------------------------------
-    @property
-    def progress(self) -> Dict[str, Any]:
-        return dict(self._progress)
-
-    async def build(self, plan: PackPlan, overwrite: bool = False,
-                    on_progress: Optional[Callable[[Dict[str, Any]], None]] = None
-                    ) -> Dict[str, Any]:
-        """Render a pack. Minutes of CPU, so it runs off the event loop."""
-        plan.validate()
-        room = self.estimate(plan)
-        if not room.get("fits", True):
-            raise OSError(room.get("warning", "Not enough disk space."))
-
-        async with _BUILD_LOCK:
+        async with _MAKE_LOCK:
             self.root.mkdir(parents=True, exist_ok=True)
-            loop = asyncio.get_running_loop()
+            paths = await asyncio.to_thread(self._render_all, specs)
 
-            def report(done: int, total: int, name: str) -> None:
-                state = {"slug": plan.slug, "done": done, "total": total,
-                         "file": name,
-                         "percent": round(done / max(total, 1) * 100)}
-                self._progress = state
-                if on_progress is not None:
-                    # Called from the worker thread, so hand it back to the
-                    # loop rather than touching the event bus from here.
-                    loop.call_soon_threadsafe(on_progress, state)
+        made = []
+        for path in paths:
+            stat = path.stat()
+            made.append(_describe_file(path, stat.st_mtime, stat.st_size))
+        await self._record(f"made {len(made)} {chosen.name} image(s) ({sized})")
+        return {"images": made, "palette": chosen.name, "size": sized, "picked": picked,
+                "styles": sorted({s.style for s in specs}), "folder": str(self.root)}
 
-            self._progress = {"slug": plan.slug, "done": 0, "total": 0,
-                              "percent": 0, "file": "starting"}
-            try:
-                built: BuiltPack = await asyncio.to_thread(
-                    packs.build, plan, self.root, report, overwrite)
-            finally:
-                self._progress = {}
-
-        await self._record(
-            f"built the wallpaper pack '{plan.name}' "
-            f"({len(built.images)} files, {built.bytes_written/1e6:.0f} MB)")
-        return built.summary()
-
-
+    def _render_all(self, specs: List[Spec]) -> List[Path]:
+        paths = []
+        for spec in specs:
+            path = self.root / spec.filename()
+            render_spec(spec).save(path, format="PNG")
+            paths.append(path)
+        return paths
 
     # -- internals ---------------------------------------------------------
-    def _plan_from_disk(self, slug: str) -> PackPlan:
-        product = self.find(slug)
-        if product is None:
-            known = ", ".join(p["slug"] for p in self.products()) or "none yet"
-            raise KeyError(f"No pack called {slug!r}. Built so far: {known}")
-        payload = json.loads(
-            (Path(product["directory"]) / "manifest.json").read_text(encoding="utf-8"))
-        fields = dict(payload["pack"])
-        fields["styles"] = tuple(fields.get("styles", ()))
-        fields["resolutions"] = tuple(fields.get("resolutions", ()))
-        return PackPlan(**fields)
-
     async def _record(self, message: str) -> None:
         if self.activity is not None:
             try:
-                await self.activity.record(message, source="business", level="info")
+                await self.activity.record(message, source="images", level="info")
             except Exception:
                 logger.debug("activity log failed", exc_info=True)
         if self.audit is not None:
             try:
-                await self.audit.record("business.pack", subject=message)
+                await self.audit.record("images.make", subject=message)
             except Exception:
                 logger.debug("audit failed", exc_info=True)
 
 
+def describe_name(name: str) -> str:
+    """'midnight-harbour-aurora-004211-1920x1080.png' -> 'Midnight Harbour aurora'."""
+    return _describe_file(Path(name), 0, 0)["title"]
+
+
+def _describe_file(path: Path, mtime: float, size: int) -> Dict[str, Any]:
+    """Filenames are "<palette>-<style>-<seed>-<width>x<height>.png" (the palette may have hyphens)."""
+    parts = path.stem.split("-")
+    palette, style, dims = path.stem, "", ""
+    for index, part in enumerate(parts):
+        if part.isdigit() and index >= 2:
+            palette, style = "-".join(parts[:index - 1]), parts[index - 1]
+            dims = parts[index + 1] if index + 1 < len(parts) else ""
+            break
+    return {
+        "name": path.name,
+        "title": f"{palette.replace('-', ' ').title()} {style}".strip(),
+        "palette": palette,
+        "style": style,
+        "size": dims,
+        "kilobytes": round(size / 1024),
+        "made_at": datetime.fromtimestamp(mtime, tz=timezone.utc).isoformat(),
+        "path": str(path),
+    }
+
+
 def _seed_now() -> int:
     """A seed that varies but stays small enough to read aloud."""
-    return int(datetime.now(timezone.utc).strftime("%j%H%M")) % 100000
+    return int(datetime.now(timezone.utc).strftime("%j%H%M%S")) % 1_000_000

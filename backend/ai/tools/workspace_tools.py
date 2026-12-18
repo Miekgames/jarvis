@@ -5,6 +5,7 @@ from typing import List, Optional
 
 from ...core.permissions import Risk
 from ...core.util import truncate
+from ..plainly import listed
 from .registry import ToolRegistry, fail, ok
 
 
@@ -41,7 +42,7 @@ def register(registry: ToolRegistry) -> None:
                  "indexed": bool(w["indexed_at"]), "files": w["file_count"],
                  "symbols": w["symbol_count"]}
                 for w in listing
-            ]}, f"{len(listing)} workspace(s).")
+            ]}, listed("workspace", [f"{w['name']} ({w['path']})" for w in listing]))
 
         if action == "add":
             if not path:

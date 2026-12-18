@@ -413,16 +413,16 @@ async def test_viewing(tools, cal):
     await cal.create("Dentist", iso(soon(1, 15)), location="the clinic")
     await cal.create("Football", iso(soon(1, 19)), iso(soon(1, 20, 30)), repeat={"every": "week", "interval": 1})
     told = await tools.dispatch("calendar_view", {"day": "tomorrow"})
-    assert told.ok and told.message == ("Tomorrow: 15:00-16:00 Dentist (the clinic); 19:00-20:30 Football, every "
+    assert told.ok and told.message == ("Tomorrow: 3-4 PM Dentist (the clinic); 7-8:30 PM Football, every "
                                         f"{(TODAY + timedelta(days=1)).strftime('%A')}.")
     free = await tools.dispatch("calendar_view", {"day": "tomorrow", "free": True, "at": "afternoon"})
-    assert free.message.startswith("Not completely: tomorrow in the afternoon you have 15:00-16:00 Dentist")
+    assert free.message.startswith("Not completely: tomorrow in the afternoon you have 3-4 PM Dentist")
     morning = await tools.dispatch("calendar_view", {"day": "tomorrow", "free": True, "at": "morning"})
     assert morning.message == "You're free tomorrow in the morning."
     nxt = await tools.dispatch("calendar_view", {"range": "next"})
     assert nxt.message.startswith("Next: Dentist: tomorrow")
     when = await tools.dispatch("calendar_find", {"name": "football"})
-    assert when.message.startswith("Football is tomorrow at 19:00 (every ")
+    assert when.message.startswith("Football is tomorrow at 7 PM (every ")
 
 
 async def test_a_week_says_a_repeating_event_once(tools, cal):
@@ -431,8 +431,8 @@ async def test_a_week_says_a_repeating_event_once(tools, cal):
                      repeat={"every": "day", "interval": 1})
     await cal.create("Dentist", iso(wall(first + timedelta(days=2), time(15))))
     told = await tools.dispatch("calendar_view", {"day": "next week"})
-    assert told.message.count("Standup") == 1 and "Standup, 09:15-09:30, every day (7 times)." in told.message
-    assert "Wednesday" in told.message and "15:00-16:00 Dentist." in told.message
+    assert told.message.count("Standup") == 1 and "Standup, 9:15-9:30 AM, every day (7 times)." in told.message
+    assert "Wednesday" in told.message and "3-4 PM Dentist." in told.message
     await cal.create("Trip", (first + timedelta(days=4)).isoformat(), (first + timedelta(days=7)).isoformat(), all_day=True)
     told = await tools.dispatch("calendar_view", {"day": "next week"})
     assert f"Trip (all day, until Sunday {(first + timedelta(days=6)).day})" in told.message
@@ -445,7 +445,7 @@ async def test_adding_asks_first_and_says_what_it_added(tools, cal):
     assert tools.asked.asked and tools.asked.asked[0]["summary"].startswith("Add to your calendar: Dentist, ")
     clash = await tools.dispatch("calendar_create", {"title": "Call with Sam",
                                                      "start": f"{(TODAY + timedelta(days=2)).strftime('%A')} at 3:30pm"})
-    assert clash.ok and "It overlaps 15:00-16:00 Dentist" in clash.message
+    assert clash.ok and "It overlaps 3-4 PM Dentist" in clash.message
     gone = await tools.dispatch("calendar_create", {"words": "dentist on " + (TODAY - timedelta(days=1)).isoformat() + " at 3pm"})
     assert not gone.ok
 

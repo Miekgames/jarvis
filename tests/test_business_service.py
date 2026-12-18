@@ -1,9 +1,7 @@
-"""The product workshop end to end, and the boundary it must not cross.
+"""The image maker end to end, and the boundary it must not cross (2.2).
 
-The single most important test in this file is the last one: that nothing in
-the business modules can publish, upload or post. The whole design rests on
-the irreversible half not existing yet, and that is only true for as long as
-somebody checks.
+The wallpaper-pack maker was removed; its image maker stays. The single most important test in
+this file is the last one: that nothing in the image modules can publish, upload or post.
 """
 from __future__ import annotations
 
@@ -12,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from backend.business.service import BusinessService
+from backend.business.service import BusinessService, guess, size_name
 
 
 class _Settings:
@@ -25,101 +23,162 @@ def service(tmp_path):
     return BusinessService(_Settings(tmp_path))
 
 
+def _run(coro):
+    loop = asyncio.new_event_loop()
+    try:
+        return loop.run_until_complete(coro)
+    finally:
+        loop.close()
+
+
 # ---------------------------------------------------------------- catalogue
 def test_the_catalogue_lists_what_can_actually_be_made(service):
     catalogue = service.catalogue()
     from backend.business.wallpapers import RESOLUTIONS, STYLES
 
     assert set(catalogue["styles"]) == set(STYLES)
-    assert set(catalogue["resolutions"]) == set(RESOLUTIONS)
+    assert set(catalogue["sizes"]) == set(RESOLUTIONS)
     assert len(catalogue["palettes"]) >= 10
     for palette in catalogue["palettes"]:
         assert set(palette) >= {"slug", "name", "mood", "dark", "colors"}
 
 
-def test_an_empty_workshop_reports_nothing_rather_than_failing(service):
-    assert service.products() == []
-    assert service.find("anything") is None
+def test_nothing_made_yet_is_an_empty_list_not_a_failure(service):
+    assert service.images() == []
+    assert service.path_of("anything.png") is None
 
 
-# ---------------------------------------------------------------- planning
-def test_planning_picks_a_price_and_a_seed(service):
-    plan = service.plan("nebula", count=6)
-    assert plan.price_usd > 0
-    assert plan.seed > 0
-    assert plan.count == 6
+def test_the_pack_maker_is_gone():
+    """The owner asked for the wallpaper maker to go and its image maker to stay."""
+    import importlib.util
+
+    assert importlib.util.find_spec("backend.business.packs") is None
+    root = Path(__file__).resolve().parents[1]
+    assert not (root / "scripts" / "build_pack.py").exists()
+    assert not (root / "frontend/src/components/panels/WorkshopPanel.tsx").exists()
+    from backend.ai.tools import build_registry
+
+    registry = build_registry({})
+    names = {tool.name for tool in registry.all()}
+    assert {"make_images", "my_images", "image_options", "send_images_to_phone"} <= names
+    assert not names & {"wallpaper_pack_create", "wallpaper_estimate", "wallpaper_packs", "wallpaper_options",
+                        "send_wallpapers_to_phone"}
 
 
-def test_planning_rejects_an_unknown_palette(service):
-    with pytest.raises(KeyError):
-        service.plan("octarine")
+# ---------------------------------------------------------------- making
+def test_making_images_saves_them_and_lists_them_newest_first(service, tmp_path):
+    made = _run(service.make("ember", "mesh", count=2, size="phone", seed=42))
+    assert len(made["images"]) == 2 and made["palette"] == "Ember" and made["size"] == "phone"
+    assert made["picked"] == []
+    files = sorted((tmp_path / "images").glob("*.png"))
+    assert len(files) == 2 and all(f.stat().st_size > 1000 for f in files)
+    from PIL import Image
+
+    with Image.open(files[0]) as picture:
+        assert picture.size == (1290, 2796)
+    listed = service.images()
+    assert {i["name"] for i in listed} == {f.name for f in files}
+    assert listed[0]["title"].startswith("Ember")
+    assert service.path_of(listed[0]["name"]) is not None
 
 
-def test_the_estimate_knows_whether_it_fits(service):
-    plan = service.plan("nebula", count=4)
-    estimate = service.estimate(plan)
-    assert estimate["files"] == 4 * len(plan.resolutions)
-    assert "fits" in estimate
+def test_what_wasnt_said_is_picked_and_said(service):
+    made = _run(service.make(count=1, seed=7))
+    assert made["palette"] == "Nebula" and made["size"] == "desktop-1080p"
+    assert made["picked"] == ["palette", "size"]
 
 
-def test_a_build_too_big_for_the_disk_is_refused(service, monkeypatch):
-    """Better a refusal than a half-written pack and a full disk."""
-    plan = service.plan("nebula", count=4)
-    monkeypatch.setattr(service, "estimate",
-                        lambda _: {"fits": False, "warning": "No room."})
-    with pytest.raises(OSError, match="No room"):
-        asyncio.run(service.build(plan))
+def test_at_most_six_at_once(service):
+    made = _run(service.make("monochrome", "dunes", count=50, size="desktop", seed=3))
+    assert len(made["images"]) == 6
 
 
-# ---------------------------------------------------------------- building
-@pytest.fixture
-def built(service):
-    plan = service.plan("ember", count=2, resolutions=["desktop-1080p"],
-                        styles=["mesh"], name="Test Pack")
-    return plan, asyncio.run(service.build(plan))
+@pytest.mark.parametrize("bad", [{"palette": "plaid"}, {"style": "cubist"}, {"size": "billboard"}])
+def test_unknown_choices_say_what_there_is(service, bad):
+    arguments = {"palette": "ember", "style": None, "size": None, **bad}
+    with pytest.raises(KeyError) as caught:
+        _run(service.make(arguments["palette"], arguments["style"], 1, arguments["size"]))
+    assert "Available" in str(caught.value) or "Try" in str(caught.value)
 
 
-def test_building_registers_the_pack(service, built):
-    plan, summary = built
-    assert summary["wallpapers"] == 2
-
-    products = service.products()
-    assert len(products) == 1
-    assert products[0]["slug"] == plan.slug
-    assert products[0]["files"] == 2
-    assert Path(products[0]["archive"]).exists()
-    assert Path(products[0]["preview"]).exists()
+def test_only_images_in_its_own_folder_are_handed_out(service, tmp_path):
+    (tmp_path / "secret.png").write_bytes(b"x")
+    (tmp_path / "images").mkdir()
+    for sneaky in ("../secret.png", "..\\secret.png", str(tmp_path / "secret.png"), "notes.txt", ""):
+        assert service.path_of(sneaky) is None
 
 
-def test_a_pack_can_be_found_by_name_or_slug(service, built):
-    plan, _ = built
-    assert service.find(plan.slug) is not None
-    assert service.find("Test Pack") is not None
-    assert service.find("nonexistent") is None
+@pytest.mark.parametrize("said, palette, style, size", [
+    ("make me an image of the ocean", "midnight-harbour", None, None),
+    ("make me a purple aurora wallpaper for my phone", "nebula", "aurora", "phone"),
+    ("make me 3 pictures of mountains in 4K", None, "dunes", "desktop-4k"),
+    ("make me a black and white background", "monochrome", None, None),
+    ("make an image with the Deep Forest colours", "deep-forest", None, None),
+    ("make me a sunset picture for my ipad", "copper-dusk", None, "tablet"),
+])
+def test_what_was_asked_for_is_understood(said, palette, style, size):
+    assert guess(said) == {"palette": palette, "style": style, "size": size}
 
 
-def test_progress_is_reported_during_a_build_and_cleared_after(service):
-    plan = service.plan("ember", count=2, resolutions=["desktop-1080p"],
-                        styles=["mesh"], name="Progress Pack")
-    seen = []
-
-    async def run():
-        return await service.build(plan, on_progress=seen.append)
-
-    asyncio.run(run())
-    # The callback is handed back to the loop, so it may land after the build
-    # returns; what must be true is that it is not left showing a stale build.
-    assert service.progress == {}
+@pytest.mark.parametrize("said, size", [("", "desktop-1080p"), ("phone", "phone"), ("4K", "desktop-4k"),
+                                        ("desktop-1440p", "desktop-1440p"), ("my ultrawide", "ultrawide")])
+def test_sizes_by_name(said, size):
+    assert size_name(said) == size
 
 
-def test_a_pack_rebuilds_from_its_own_manifest(service, built):
-    """The claim the whole storage model rests on."""
-    plan, _ = built
-    recovered = service._plan_from_disk(plan.slug)
-    assert recovered.specs() == plan.specs()
+@pytest.mark.parametrize("said, tool, arguments", [
+    ("make me an image", "make_images", {"count": 1}),
+    ("Jarvis, make me three blue wallpapers for my phone", "make_images",
+     {"count": 3, "palette": "midnight-harbour", "size": "phone"}),
+    ("can you generate some abstract art", "make_images", {"count": 3}),
+    ("make me 2 aurora pictures", "make_images", {"count": 2, "style": "aurora"}),
+    ("show my images", "my_images", {}),
+    ("what images have you made?", "my_images", {}),
+    ("send those images to my phone", "send_images_to_phone", {"device": "phone"}),
+])
+def test_asking_for_images_plainly(said, tool, arguments):
+    from backend.ai.tools.business_tools import image_said
+
+    assert image_said(said) == (tool, arguments)
 
 
-# ---------------------------------------------------------------- drafting
+@pytest.mark.parametrize("said", [
+    "make me a 3D model of a dragon", "send me a screenshot", "make an image of my screen",
+    "show me the photo of my dog", "make me a sandwich", "send me the picture of the receipt",
+    "make me a checklist of art supplies", "make a page with pictures of my dog", "make me a poster image",
+])
+def test_other_requests_are_not_the_image_maker(said):
+    from backend.ai.tools.business_tools import image_said
+
+    assert image_said(said) is None
+
+
+def test_making_by_asking_says_what_it_did_and_what_it_picked(tmp_path):
+    from backend.ai.tools import build_registry
+
+    registry = build_registry({"business": BusinessService(_Settings(tmp_path))})
+    result = _run(registry.get("make_images").handler(registry.context, count=1))
+    assert result.ok
+    assert "Made 1 Nebula image" in result.message and "I picked" in result.message
+    told = _run(registry.get("make_images").handler(registry.context, palette="ember", size="phone", count=2))
+    assert "Made 2 Ember images" in told.message and "phone size" in told.message
+    assert "I picked" not in told.message
+    listed = _run(registry.get("my_images").handler(registry.context))
+    assert "3 images so far" in listed.message
+
+
+def test_the_image_maker_has_its_own_place_in_the_menu():
+    import re
+
+    root = Path(__file__).resolve().parents[1]
+    sidebar = (root / "frontend/src/components/Sidebar.tsx").read_text(encoding="utf-8")
+    assert "key: 'images', label: 'Image maker'" in sidebar
+    assert "workshop" not in sidebar.lower() and "wallpaper pack" not in sidebar.lower()
+    from backend.ai.tools.ui_tools import which_panel
+
+    for said in ("open the image maker", "open my images", "open the workshop"):
+        assert which_panel(said) == "images", said
+    assert re.search(r"images: <ImagesPanel />", (root / "frontend/src/components/Panels.tsx").read_text(encoding="utf-8"))
 
 
 def test_the_generation_modules_cannot_reach_the_network():

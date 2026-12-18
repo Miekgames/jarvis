@@ -86,6 +86,22 @@ def _when(said):
     ("remind me at 7pm", ("once", "Sun 13 Dec 19:00")),
     ("remind me at 15:45", ("once", "Sun 13 Dec 15:45")),
     ("today", None),
+    # 2.1.1: 6 could be either; a repeat with no evening word leans morning for 5 and 6
+    ("remind me every weekday at 6:45", ("cron", "45 6 * * 1-5")),
+    ("every day at 5:30", ("cron", "30 5 * * *")),
+    ("every monday at 6", ("cron", "0 6 * * 1")),
+    ("every evening at 6", ("cron", "0 18 * * *")),
+    ("every weekday at 6:45pm", ("cron", "45 18 * * 1-5")),
+    ("every day at 4", ("cron", "0 16 * * *")),
+    ("remind me at 6:45", ("once", "Sun 13 Dec 18:45")),
+    ("remind me at 5", ("once", "Sun 13 Dec 17:00")),
+    ("remind me at 6 tomorrow morning", ("once", "Mon 14 Dec 06:00")),
+    # 2.1.1: "in a week" keeps the time of day
+    ("remind me in a week", ("once", "Sun 20 Dec 13:30")),
+    ("in 3 days", ("once", "Wed 16 Dec 13:30")),
+    ("in 2 weeks", ("once", "Sun 27 Dec 13:30")),
+    ("in a day and a half", ("once", "Tue 15 Dec 01:30")),
+    ("in 3 days at 5pm", ("once", "Wed 16 Dec 17:00")),
 ])
 def test_reminder_times(said, expected):
     assert _when(said) == expected
@@ -109,15 +125,114 @@ def test_how_long_is_said_back(said, says):
     ("remind me at 7", "7 in the evening, right? Say “7am” if you meant the morning."),
     ("every monday at 9", "9 in the morning, right? Say “9pm” if you meant the evening."),
     ("at half past 7", "7:30 in the evening, right?"),
+    ("remind me every weekday at 6:45", "6:45 in the morning, right? Say “6:45pm” if you meant the evening."),
+    ("every day at 5:30", "5:30 in the morning, right? Say “5:30pm” if you meant the evening."),
+    ("remind me at 6", "6 in the evening, right? Say “6am” if you meant the morning."),
 ])
 def test_a_guess_at_am_or_pm_is_said_back(said, check):
     assert check in phrases.parse(said, NOW).assumed
 
 
 @pytest.mark.parametrize("said", ["remind me at 2:30", "remind me at 7pm", "every night at 10", "wake me at 6 tomorrow morning",
-                                  "in 20 minutes", "every evening at 8"])
+                                  "in 20 minutes", "every evening at 8", "every evening at 6", "remind me at 5",
+                                  "every weekday at 6:45pm"])
 def test_no_check_when_the_words_say_which(said):
     assert "right?" not in phrases.parse(said, NOW).assumed
+
+
+# -- 2.1.1: replies in 12-hour time -------------------------------------------------------------------------------
+@pytest.mark.parametrize("said, says", [
+    ("remind me tomorrow at 2:30pm", "tomorrow at 2:30 PM"),
+    ("every day at 10pm", "every day at 10 PM"),
+    ("every weekday at 7:30", "every weekday at 7:30 AM"),
+    ("every day at noon", "every day at noon"),
+    ("every monday and friday at 9am", "every Monday and Friday at 9 AM"),
+    ("every hour from 9 to 5", "every hour from 9 AM to 5 PM"),
+    ("in 30 seconds", "in 30 seconds (at 1:30:30 PM)"),
+    ("in 20 minutes", "in 20 minutes (at 1:50 PM)"),
+    ("remind me at 7pm", "today at 7 PM"),
+])
+def test_times_are_said_back_in_12_hour_time(said, says):
+    assert phrases.parse(said, NOW).says == says
+
+
+def test_in_a_week_says_when():
+    found = phrases.parse("remind me in a week", NOW)
+    assert found.says == "in 1 week (Sunday 20 December at 1:30 PM)"
+    assert found.assumed == "You didn't say a time, so it's at this time of day, 1:30 PM."
+
+
+# -- 2.1.1: the clock setting ---------------------------------------------------------------------------------
+def test_times_follow_the_clock_setting():
+    from backend.core import util
+
+    try:
+        util.set_clock_format("24")
+        assert phrases.parse("remind me tomorrow at 2:30pm", NOW).says == "tomorrow at 14:30"
+        assert event_dates.short_clock(9, 5) == "09:05" and util.clock_hm(0, 0) == "00:00"
+        util.set_clock_format("12")
+        assert phrases.parse("remind me tomorrow at 2:30pm", NOW).says == "tomorrow at 2:30 PM"
+        util.set_clock_format("")
+        assert util.clock_format() in ("12", "24"), "the system's own"
+    finally:
+        util.set_clock_format("12")
+
+
+@pytest.mark.parametrize("said, value, shown", [
+    ("use 24-hour time", "24", "24-hour, like 14:30"),
+    ("switch to 12 hour clock", "12", "12-hour, like 2:30 PM"),
+    ("set the clock to 24-hour", "24", "24-hour, like 14:30"),
+])
+def test_the_clock_setting_is_said(said, value, shown):
+    from backend.ai.tools import control_tools
+    from backend.core import util
+
+    class Store:
+        def __init__(self):
+            self.values = {}
+
+        async def get(self, key, default=None):
+            return self.values.get(key, default)
+
+        async def patch(self, key, changes):
+            self.values[key] = {**self.values.get(key, {}), **changes}
+            return self.values[key]
+
+    setting, words = control_tools.plain_setting(said)
+    store = Store()
+    try:
+        done, reply = _run(control_tools.apply(store, setting, words))
+        assert done and store.values["clock"] == {"format": value} and shown in reply
+        assert util.clock_format() == value, "followed at once"
+    finally:
+        util.set_clock_format("12")
+
+
+def _run(coro):
+    import asyncio
+
+    loop = asyncio.new_event_loop()
+    try:
+        return loop.run_until_complete(coro)
+    finally:
+        loop.close()
+
+
+def test_a_missing_time_is_said_in_12_hour_time():
+    assert phrases.parse("remind me tomorrow", NOW).assumed == "You didn't say a time, so it's set for 9 AM."
+
+
+@pytest.mark.parametrize("hour, minute, second, said", [
+    (14, 30, None, "2:30 PM"), (22, 0, None, "10 PM"), (12, 0, None, "noon"), (0, 0, None, "midnight"),
+    (0, 30, None, "12:30 AM"), (12, 15, None, "12:15 PM"), (9, 5, None, "9:05 AM"), (13, 30, 30, "1:30:30 PM"),
+])
+def test_short_clock(hour, minute, second, said):
+    assert event_dates.short_clock(hour, minute, second) == said
+
+
+def test_the_calendar_makes_the_same_guess_at_6():
+    made = calendar_words.new_event("dentist tomorrow at 6", now=NOW.astimezone())
+    assert made.start.strftime("%H:%M") == "18:00" and "6am" in " ".join(made.assumed)
 
 
 @pytest.mark.parametrize("said, clock", [
@@ -204,3 +319,23 @@ def test_list_titles(said, title, items):
 ])
 def test_steps(said, count):
     assert len(split_steps(said)) == count
+
+
+# -- 2.1.1: two whole questions are two steps, unless the second is about the first's answer -----------------------
+@pytest.mark.parametrize("said, steps", [
+    ("what's on my calendar today and is it going to rain", ["what's on my calendar today", "is it going to rain"]),
+    ("what's the weather like and do I need an umbrella", ["what's the weather like", "do I need an umbrella"]),
+    ("is it raining and do I need a coat", ["is it raining", "do I need a coat"]),
+    ("how much does it cost and is it worth it", ["how much does it cost and is it worth it"]),
+    ("what time is the game and will it be on tv", ["what time is the game and will it be on tv"]),
+    ("remind me to call mum and is it going to rain", ["remind me to call mum and is it going to rain"]),
+])
+def test_two_whole_questions(said, steps):
+    assert split_steps(said) == steps
+
+
+def test_the_weathers_it_isnt_about_an_earlier_answer():
+    from backend.ai.steps import refers_back
+
+    assert not refers_back("is it going to rain") and not refers_back("will it be cold tomorrow")
+    assert refers_back("is it worth it") and refers_back("send it to me")

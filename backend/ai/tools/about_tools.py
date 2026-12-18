@@ -39,6 +39,26 @@ _OPEN_FIRST = tuple(re.compile(p, re.I) for p in (
 ))
 
 
+_FAVOURITE = re.compile(r"my\s+favou?rite\s+(?P<what>[\w' -]{2,40}?)\s+(?:is|are)\s+(?P<which>[^,;?]{2,80})", re.I)
+
+
+def without_the_old(before: str, text: str) -> str:
+    """What they said before, less the favourite this one replaces ("my favourite colour is green", then blue)."""
+    new = _FAVOURITE.search(text or "")
+    if new is None:
+        return before
+
+    def about(found) -> str:
+        return re.sub(r"s$", "", " ".join(found.group("what").lower().replace("color", "colour").split()))
+
+    kept = []
+    for part in before.split("; "):
+        old = _FAVOURITE.search(part)
+        if old is None or about(old) != about(new):
+            kept.append(part)
+    return "; ".join(kept)
+
+
 def about_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     said = " ".join((message or "").replace("’", "'").split())
     said = re.sub(r"^(?:(?:hey\s+)?jarvis[,:]?\s+)?(?:please\s+|(?:can|could|would)\s+you\s+(?:please\s+)?)?", "", said, flags=re.I)
@@ -52,6 +72,9 @@ def about_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
         found = pattern.fullmatch(said)
         if found:
             return "tell_about_me", {"topic": "opens", "text": found.group("what"), "when": "first", "replace": True}
+    # "My favourite colour is green" is telling: read as a question, it got a page about JARVIS itself.
+    if _FAVOURITE.fullmatch(said) and not re.search(r"\b(?:is|are)\s+(?:too|so|not|never|always)\b", said, re.I):
+        return "tell_about_me", {"topic": "anything", "text": said}
     return None
 
 
@@ -101,6 +124,7 @@ def register(registry: ToolRegistry) -> None:
             if topic not in _TOPICS:
                 return fail("I can keep: " + ", ".join(_TOPICS) + ".")
             before = next((q["answer"] for q in (await about.overview())["questions"] if q["key"] == topic), "")
+            before = without_the_old(before, text)
             if before and before != "none" and topic in _ADD_TO and not replace and topic != "teams":
                 joiner = ", " if topic in ("interests", "opens") else "; "
                 text = before if text.strip().lower() in before.lower() else before + joiner + text.strip()

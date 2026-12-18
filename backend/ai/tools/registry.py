@@ -47,7 +47,12 @@ class ToolContext:
 # Tools that always ask the owner, whatever the confirmation settings: they
 # send email in the owner's name or from JARVIS's own mailbox, put all of
 # JARVIS's data back as an older backup had it, publish JARVIS itself, or install a new version of it.
-ALWAYS_ASK = {"send_email", "send_mail_reply", "restore_backup", "publish_update", "update_jarvis"}
+ALWAYS_ASK = {"send_email", "send_mail_reply", "restore_backup", "publish_update", "update_jarvis",
+              "undo_jarvis_update"}
+# Tools that always ask for some arguments only: turning Ultron mode on ("Are you sure?"), never turning it off.
+ASK_WHEN: Dict[str, Callable[[Dict[str, Any]], bool]] = {
+    "ultron_mode": lambda arguments: bool(arguments.get("on", True)),
+}
 # How long a request texted to the owner on Discord waits for their answer.
 DISCORD_APPROVAL_S = 600.0
 
@@ -569,7 +574,7 @@ class ToolRegistry:
             # 3. confirmation -------------------------------------------
             # Mail goes out only on the owner's yes to the exact text: no
             # setting and no caller can skip asking for these.
-            must_ask = name in ALWAYS_ASK
+            must_ask = name in ALWAYS_ASK or (name in ASK_WHEN and ASK_WHEN[name](arguments))
             risk = tool.risk
             if tool.risk_for is not None:
                 try:

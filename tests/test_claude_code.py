@@ -329,6 +329,7 @@ async def test_start_project_creates_the_job(registry, permissions, tmp_path, mo
     assert "the local coder will build what it can" in result.message
 
 
+@pytest.mark.windows            # the code page is Windows' (elsewhere the system's encoding is UTF-8)
 def test_output_in_the_windows_code_page_still_reads():
     from backend.autonomy.claude_code import _decode
 

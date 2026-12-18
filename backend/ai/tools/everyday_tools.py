@@ -38,7 +38,7 @@ def register(registry: ToolRegistry) -> None:
             answer = qf.convert_units(amount, from_unit, to_unit)
         except qf.QuickFactError as exc:
             return fail(str(exc))
-        return ok(answer, answer["text"] + " Say exactly this result.")
+        return ok(answer, answer["text"].rstrip(".") + ". Say exactly this result.")
 
     @registry.add(
         "convert_currency",

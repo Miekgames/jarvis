@@ -41,7 +41,9 @@ _STOPWORDS = {
 
 
 def _tokens(text: str) -> List[str]:
-    return [t for t in re.findall(r"[a-z0-9']+", (text or "").lower()) if t not in _STOPWORDS and len(t) > 2]
+    # "My sister's name is Ana" is about a sister: without this, "what do you know about my sister" found nothing.
+    words = (re.sub(r"'s?$", "", t) for t in re.findall(r"[a-z0-9']+", (text or "").lower().replace("\u2019", "'")))
+    return [t for t in words if t not in _STOPWORDS and len(t) > 2]
 
 
 # A thread needs real back-and-forth before it counts as "what we are

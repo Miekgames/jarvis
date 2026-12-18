@@ -18,6 +18,8 @@ logger = logging.getLogger("jarvis.settings")
 
 
 DEFAULTS: Dict[str, Any] = {
+    # 2.1.1: times in replies -- "12" (2:30 PM), "24" (14:30), or "" to follow Windows' region setting.
+    "clock": {"format": ""},
     # -- presentation --------------------------------------------------------
     "theme": {
         "preset": "arc_reactor",
@@ -156,6 +158,12 @@ DEFAULTS: Dict[str, Any] = {
         "vision": True,
         "screenshot_retention_days": 7,
     },
+    # 2.2 camera mode: the local vision model looks; a cloud one only if this is turned on (never in privacy mode).
+    "camera": {"cloud": False},
+    # 2.2 Ultron mode: red, raw and over the top, same safety. Turned on by asking (it asks "are you sure?").
+    "ultron": {"on": False},
+    # The time-of-day mood (services/mood.py): auto, off, or one held ("night").
+    "mood": {"mode": "auto"},
     "gaming": {
         "enabled": True,
         "auto_mode": False,          # switch to gaming mode when a game starts

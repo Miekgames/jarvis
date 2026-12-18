@@ -7,6 +7,7 @@
  * backend when speaking or listening starts and stops so the field stays in
  * sync with what is actually happening.
  */
+import { browserVoice, type Mood } from './mood';
 import { api } from './api';
 
 type AmplitudeCallback = (level: number) => void;
@@ -35,6 +36,13 @@ class VoiceController {
   private audioContext: AudioContext | null = null;
   private analyser: AnalyserNode | null = null;
   private amplitudeFrame = 0;
+  /** The time-of-day mood (lib/mood.ts): the browser's own voice is slower and softer late at night.
+   *  The server voice gets the same from the PC itself. */
+  private mood: Mood | null = null;
+
+  setMood(mood: Mood | null) {
+    this.mood = mood;
+  }
   private onAmplitude: AmplitudeCallback | null = null;
 
   private recognition: any = null;
@@ -275,7 +283,10 @@ class VoiceController {
     if (!this.synthesisSupported) throw new Error('This browser has no speech synthesis.');
 
     const utterance = new SpeechSynthesisUtterance(text);
-    utterance.rate = rate;
+    const shaped = browserVoice(this.mood);
+    utterance.rate = rate * shaped.rate;
+    utterance.pitch = shaped.pitch;
+    utterance.volume = shaped.volume;
     const preferred = this.resolveBrowserVoice(voiceName);
     if (preferred) utterance.voice = preferred;
 

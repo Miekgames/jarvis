@@ -19,8 +19,17 @@ class _Settings:
 
 
 @pytest.fixture
-def taildrop():
-    return Taildrop(_Settings())
+def taildrop(monkeypatch):
+    """Tailscale's CLI is stood in for (2.1.1): the tests pass on a machine without it, and never send anything
+    for real on one with it."""
+    monkeypatch.setattr(Taildrop, "executable", property(lambda self: Path("tailscale-for-tests")))
+
+    async def never(*args, **kwargs):
+        raise AssertionError("the real tailscale CLI isn't run in tests")
+
+    made = Taildrop(_Settings())
+    monkeypatch.setattr(made, "_run", never)
+    return made
 
 
 # -------------------------------------------------------------- addresses
@@ -157,75 +166,53 @@ def test_availability_is_honest_when_tailscale_is_absent(taildrop, monkeypatch):
 
 
 # ------------------------------------------------- choosing what to send
-def test_wallpaper_names_are_readable():
-    """"Sent 623530011" tells nobody anything. The seed is the first
-    all-digit part, and the palette before it may contain hyphens of its
-    own, so splitting from the left guesses wrong."""
-    from backend.ai.tools.business_tools import _describe
+def test_image_names_are_readable():
+    """"Sent 623530011" tells nobody anything. The seed is the first all-digit part, and the
+    palette before it may contain hyphens of its own, so splitting from the left guesses wrong."""
+    from backend.business.service import describe_name
 
-    assert _describe(Path("ember-mesh-623550010-1290x2796.png")) == "ember mesh"
-    assert _describe(Path("midnight-harbour-aurora-623480001-1290x2796.png")) \
-        == "midnight harbour aurora"
+    assert describe_name("ember-mesh-623550-1290x2796.png") == "Ember mesh"
+    assert describe_name("midnight-harbour-aurora-623480-1290x2796.png") == "Midnight Harbour aurora"
     # Nothing numeric: fall back to the stem rather than an empty string.
-    assert _describe(Path("something-odd.png")) == "something-odd"
+    assert describe_name("something-odd.png") == "Something Odd"
+
+
+def _made(tmp_path, names):
+    """A stand-in image maker holding these files, newest first."""
+    import os
+    import time
+
+    folder = tmp_path / "images"
+    folder.mkdir(exist_ok=True)
+    now = time.time()
+    for age, name in enumerate(names):
+        path = folder / name
+        path.write_bytes(b"png")
+        os.utime(path, (now - (age + 1) * 300, now - (age + 1) * 300))
+
+    from backend.business.service import BusinessService
+
+    class _Settings:
+        DATA_DIR = tmp_path
+
+    return BusinessService(_Settings())
 
 
 @pytest.mark.asyncio
-async def test_an_unspecified_request_draws_at_random_across_packs(tmp_path):
-    """"Send an image to my phone" asked twice should not send the same
-    picture twice, which is what picking the newest pack's first file did."""
+async def test_those_images_means_the_last_batch(tmp_path):
+    """"Send those images to my phone" right after making some: the newest batch, not every
+    image ever made, and not the same one picture every time."""
+    import os
+    import time
+
     from backend.ai.tools import build_registry
 
-    packs = []
-    for name in ("alpha", "beta"):
-        folder = tmp_path / name / "wallpapers" / "mobile"
-        folder.mkdir(parents=True)
-        for index in range(8):
-            (folder / f"{name}-mesh-{index:06d}-1290x2796.png").write_bytes(b"x")
-        packs.append({"slug": name, "name": name, "directory": str(tmp_path / name)})
-
-    class _Business:
-        def products(self): return packs
-        def find(self, slug): return next((p for p in packs if p["slug"] == slug), None)
-
-    picked = set()
-
-    class _Taildrop:
-        async def send_many(self, paths, device):
-            for p in paths:
-                picked.add(p.name)
-            return {"ok": True, "sent": len(paths), "total": len(paths),
-                    "results": [{"ok": True, "device": {"name": "phone"}}]}
-
-    registry = build_registry({"business": _Business(), "taildrop": _Taildrop()})
-    tool = registry.get("send_wallpapers_to_phone")
-    for _ in range(25):
-        await tool.handler(registry.context)
-
-    assert len(picked) > 1, "repeated requests must not send the same file"
-    # Both packs should be reachable, not just the first.
-    assert any(n.startswith("alpha") for n in picked)
-    assert any(n.startswith("beta") for n in picked)
-
-
-@pytest.mark.asyncio
-async def test_a_named_pack_is_respected(tmp_path):
-    from backend.ai.tools import build_registry
-
-    folder = tmp_path / "alpha" / "wallpapers" / "mobile"
-    folder.mkdir(parents=True)
-    (folder / "alpha-mesh-000001-1290x2796.png").write_bytes(b"x")
-    other = tmp_path / "beta" / "wallpapers" / "mobile"
-    other.mkdir(parents=True)
-    (other / "beta-mesh-000001-1290x2796.png").write_bytes(b"x")
-
-    packs = [{"slug": "alpha", "name": "alpha", "directory": str(tmp_path / "alpha")},
-             {"slug": "beta", "name": "beta", "directory": str(tmp_path / "beta")}]
-
-    class _Business:
-        def products(self): return packs
-        def find(self, slug): return next((p for p in packs if p["slug"] == slug), None)
-
+    service = _made(tmp_path, ["old-mesh-000001-1290x2796.png"])
+    now = time.time()
+    for index in range(3):
+        path = tmp_path / "images" / f"ember-flow-00001{index}-1290x2796.png"
+        path.write_bytes(b"png")
+        os.utime(path, (now + index, now + index))
     seen = []
 
     class _Taildrop:
@@ -234,47 +221,67 @@ async def test_a_named_pack_is_respected(tmp_path):
             return {"ok": True, "sent": len(paths), "total": len(paths),
                     "results": [{"ok": True, "device": {"name": "phone"}}]}
 
-    registry = build_registry({"business": _Business(), "taildrop": _Taildrop()})
-    tool = registry.get("send_wallpapers_to_phone")
-    for _ in range(5):
-        await tool.handler(registry.context, pack="beta")
+    registry = build_registry({"business": service, "taildrop": _Taildrop()})
+    result = await registry.get("send_images_to_phone").handler(registry.context)
+    assert result.ok, result.message
+    assert sorted(seen) == [f"ember-flow-00001{i}-1290x2796.png" for i in range(3)]
+    assert "Ember flow" in result.message
 
-    assert seen and all(n.startswith("beta") for n in seen)
+
+@pytest.mark.asyncio
+async def test_a_named_image_is_respected_and_others_are_refused(tmp_path):
+    from backend.ai.tools import build_registry
+
+    service = _made(tmp_path, ["alpha-mesh-000001-1290x2796.png", "beta-mesh-000002-1290x2796.png"])
+    seen = []
+
+    class _Taildrop:
+        async def send_many(self, paths, device):
+            seen.extend(p.name for p in paths)
+            return {"ok": True, "sent": len(paths), "total": len(paths),
+                    "results": [{"ok": True, "device": {"name": "phone"}}]}
+
+    registry = build_registry({"business": service, "taildrop": _Taildrop()})
+    tool = registry.get("send_images_to_phone")
+    assert (await tool.handler(registry.context, name="beta-mesh-000002-1290x2796.png")).ok
+    assert seen == ["beta-mesh-000002-1290x2796.png"]
+    # Only a plain file name inside the images folder: never a path somewhere else.
+    for sneaky in ("../secret.png", "C:/Windows/win.png", "nope.png"):
+        assert not (await tool.handler(registry.context, name=sneaky)).ok
+    assert seen == ["beta-mesh-000002-1290x2796.png"]
 
 
-def test_sending_a_packs_wallpapers_from_the_workshop(tmp_path, monkeypatch):
-    """The Workshop panel's "send to my phone": the body is read (its model was missing -- every
-    send was a 422), the pack's phone-sized pictures go to the chosen device, 12 at most."""
-    from types import SimpleNamespace
-
+def test_sending_images_from_the_image_maker(tmp_path, monkeypatch):
+    """The Image maker panel's "send to my phone": the chosen pictures go to the chosen device,
+    6 at most, and a name that isn't one of its images is a 404, not a file from elsewhere."""
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
 
     from backend.api import business_routes
     from backend.api.deps import current_user
 
-    mobile = tmp_path / "pack" / "wallpapers" / "mobile"
-    mobile.mkdir(parents=True)
-    for i in range(15):
-        (mobile / f"w{i:02}.png").write_bytes(b"png")
+    names = [f"dusk-mesh-0000{i:02}-1290x2796.png" for i in range(9)]
+    service = _made(tmp_path, names)
     sent = {}
 
     async def send_many(paths, device):
         sent.update(paths=[p.name for p in paths], device=device)
         return {"ok": True, "sent": len(paths), "total": len(paths)}
 
-    services = {
-        "business": SimpleNamespace(find=lambda slug: {"directory": str(tmp_path / "pack")} if slug == "dusk" else None),
-        "taildrop": SimpleNamespace(send_many=send_many),
-    }
+    from types import SimpleNamespace
+
+    services = {"business": service, "taildrop": SimpleNamespace(send_many=send_many)}
     monkeypatch.setattr(business_routes.container, "get", lambda name: services.get(name))
     app = FastAPI()
     app.include_router(business_routes.router, prefix="/api")
     app.dependency_overrides[current_user] = lambda: {"id": "owner"}
     client = TestClient(app)
-    done = client.post("/api/business/send-wallpapers", json={"pack": "dusk", "count": 3, "device": "phone"})
+    done = client.post("/api/business/send-images", json={"names": names[:3], "device": "phone"})
     assert done.status_code == 200 and done.json()["sent"] == 3
-    assert sent == {"paths": ["w00.png", "w01.png", "w02.png"], "device": "phone"}
-    client.post("/api/business/send-wallpapers", json={"pack": "dusk", "count": 50, "device": "phone"})
-    assert len(sent["paths"]) == 12
-    assert client.post("/api/business/send-wallpapers", json={"pack": "nope", "device": "phone"}).status_code == 404
+    assert sent == {"paths": names[:3], "device": "phone"}
+    client.post("/api/business/send-images", json={"names": names, "device": "phone"})
+    assert len(sent["paths"]) == 6
+    assert client.post("/api/business/send-images",
+                       json={"names": ["../../.env"], "device": "phone"}).status_code == 404
+    assert client.get("/api/business/images/..%2F..%2F.env").status_code == 404
+    assert client.get(f"/api/business/images/{names[0]}").status_code == 200

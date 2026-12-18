@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import {
-  FADE_MS, MIN_SHOW_MS, basePalette, mixPalette, paletteFor, shownPalette, shownSkill,
+  FADE_MS, MIN_SHOW_MS, ULTRON, basePalette, mixPalette, paletteFor, shownPalette, shownSkill,
   type ActiveSkill,
 } from '../state/skillColours';
 import { useStore } from '../state/store';
@@ -13,14 +13,16 @@ import { useStore } from '../state/store';
  * through `shownPalette`. A skill's colour stays at least MIN_SHOW_MS, so
  * one that finishes in half a second still shows. With skill colours turned
  * off ("stop changing colours"), the chosen theme shows; with reduced motion
- * on, colours change without fading.
+ * on, colours change without fading. In Ultron mode (2.2) everything fades to
+ * Ultron red and stays there, whatever skill is in use, until "back to JARVIS".
  */
 export function ThemeFader() {
   const theme = useStore((s) => s.settings.theme) ?? {};
   const active = useStore((s) => s.activeSkills);
+  const ultron = useStore((s) => !!s.settings.ultron?.on);
   const first = useRef(true);
 
-  const wanted = theme.skill_colors === false ? null : shownSkill(active);
+  const wanted = theme.skill_colors === false || ultron ? null : shownSkill(active);
   const [showing, setShowing] = useState<ActiveSkill | null>(wanted);
   const since = useRef(performance.now());
 
@@ -37,7 +39,7 @@ export function ThemeFader() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wanted?.skill, wanted?.color, showing?.skill]);
 
-  const target = showing ? paletteFor(showing.color) : basePalette(theme);
+  const target = ultron ? ULTRON : showing ? paletteFor(showing.color) : basePalette(theme);
   const key = Object.values(target).join(' ');
 
   useEffect(() => {
@@ -63,6 +65,11 @@ export function ThemeFader() {
     // The target's colours are the key: a new skill, or none, starts a fade.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
+
+  // Ultron mode: the red touches that aren't colour variables (global.css, html.ultron).
+  useEffect(() => {
+    document.documentElement.classList.toggle('ultron', ultron);
+  }, [ultron]);
 
   // Which skill is showing, for anything that wants to say so.
   useEffect(() => {

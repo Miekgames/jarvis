@@ -22,6 +22,16 @@ def pytest_configure(config):
                    "skipped on other systems")
 
 
+@pytest.fixture(autouse=True)
+def _twelve_hour_clock():
+    """Times in replies are written 12-hour in the tests, whatever this machine's own setting (2.1.1)."""
+    from backend.core import util
+
+    util.set_clock_format("12")
+    yield
+    util.set_clock_format("12")
+
+
 def pytest_collection_modifyitems(config, items):
     """A test marked `windows` is skipped on Linux and macOS, where what it checks doesn't exist."""
     if sys.platform == "win32":

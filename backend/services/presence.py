@@ -21,6 +21,8 @@ import logging
 from typing import Any, Dict, List, Optional
 
 from ..core.events import Events, bus
+from datetime import timedelta
+
 from ..core.util import humanize_duration, now_iso, parse_iso, utcnow
 
 logger = logging.getLogger("jarvis.presence")
@@ -105,7 +107,15 @@ class PresenceService:
         if self.orchestrator is not None:
             self.orchestrator.set_state("idle")
 
-        greeting_text = self._greeting(summary)
+        follow_up = ""
+        if greeting:
+            try:
+                from . import followups
+
+                follow_up = await followups.greeting_line(self.settings_store)
+            except Exception:
+                logger.debug("follow-up for the greeting failed", exc_info=True)
+        greeting_text = self._greeting(summary, follow_up)
         bus.publish(
             Events.WAKE,
             {"reason": reason, "at": now_iso(), "summary": summary,
@@ -201,28 +211,39 @@ class PresenceService:
             "critical_count": sum(1 for n in notifications if n["priority"] == "critical"),
         }
 
-    def _greeting(self, summary: Dict[str, Any]) -> str:
+    def _greeting(self, summary: Dict[str, Any], follow_up: str = "") -> str:
+        """2.2: hello like a person -- what's next today, how something they mentioned went -- instead of
+        "Good evening, I'm back online." """
+        from ..core.util import clock
+
         hour = utcnow().astimezone().hour
-        part = "morning" if 5 <= hour < 12 else "afternoon" if 12 <= hour < 18 else "evening"
+        part = "Morning" if 5 <= hour < 12 else "Afternoon" if 12 <= hour < 18 else "Evening"
         owner = self.settings.OWNER_NAME
-        line = f"Good {part}, {owner}. I'm back online."
+        line = f"{part}, {owner}!" if owner else f"{part}!"
 
         pieces: List[str] = []
-        finished = summary.get("tasks_finished") or []
-        if finished:
-            pieces.append(f"{len(finished)} task{'s' if len(finished) != 1 else ''} finished while you were away")
-        notifications = summary.get("notifications") or []
-        if notifications:
-            critical = summary.get("critical_count", 0)
-            text = f"{len(notifications)} notification{'s' if len(notifications) != 1 else ''}"
-            if critical:
-                text += f", {critical} critical"
-            pieces.append(text)
         events = summary.get("next_events") or []
         if events:
-            pieces.append(f"next up: {events[0]['title']}")
-
-        return line + (" " + ". ".join(p.capitalize() for p in pieces) + "." if pieces else "")
+            start = parse_iso(events[0].get("start_at"))
+            today = utcnow().astimezone().date()
+            if start is not None and start.astimezone().date() == today:
+                pieces.append(f"Next up: {events[0]['title']} at {clock(start.astimezone())}.")
+            elif start is not None and start.astimezone().date() == today + timedelta(days=1):
+                pieces.append(f"Tomorrow starts with {events[0]['title']} at {clock(start.astimezone())}.")
+        finished = summary.get("tasks_finished") or []
+        if finished:
+            pieces.append(f"{len(finished)} task{'s' if len(finished) != 1 else ''} finished while you were away.")
+        notifications = summary.get("notifications") or []
+        critical = summary.get("critical_count", 0)
+        if critical:
+            pieces.append(f"{critical} important notification{'s' if critical != 1 else ''} to look at.")
+        elif notifications:
+            pieces.append(f"{len(notifications)} new notification{'s' if len(notifications) != 1 else ''}.")
+        if follow_up:
+            pieces.append(follow_up)
+        if not pieces:
+            pieces.append("Nothing new while you were away.")
+        return " ".join([line, *pieces])
 
     # ==================================================================
     async def status(self) -> Dict[str, Any]:

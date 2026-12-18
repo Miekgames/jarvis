@@ -21,7 +21,7 @@ PANELS: Dict[str, Tuple[str, List[str]]] = {
     "notifications": ("Notifications", ["alerts"]),
     "reminders": ("Reminders", ["reminder", "scheduled notifications"]),
     "skills": ("Skills", ["skill"]),
-    "workshop": ("Workshop", ["wallpapers", "wallpaper packs", "packs"]),
+    "images": ("Image maker", ["images", "my images", "pictures", "image maker", "workshop", "wallpapers"]),
     "selfedit": ("Self-edit", ["self edit", "self-editing", "your own code"]),
     "developer": ("Developer", ["code", "git", "workspace", "dev"]),
     "research": ("Research", ["research projects", "reports"]),

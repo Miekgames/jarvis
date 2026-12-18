@@ -47,7 +47,7 @@ def test_where_to_look_and_what_for_is_one_request(said):
 
 
 @pytest.mark.parametrize("said, steps", [
-    ("what's the weather tomorrow and what's on my calendar", ["what's the weather tomorrow", "what's on my calendar"]),
+    ("what's the weather tomorrow and what's on my calendar", ["what's the weather tomorrow", "what's on my calendar tomorrow"]),   # 2.1.1: takes the day
     ("open spotify and play my liked songs", ["open spotify", "play my liked songs"]),
     ("check the weather and email it to sam", ["check the weather", "email it to sam"]),
 ])

@@ -142,6 +142,13 @@ def convert_units(amount: Any, from_unit: str, to_unit: str) -> Dict[str, Any]:
     """amount in from_unit -> to_unit, exactly. Raises QuickFactError."""
     value = _number(amount)
     src, dst = _unit_key(from_unit), _unit_key(to_unit)
+    # "How many ounces in a cup": with a volume, an ounce is a fluid ounce.
+    kinds = {_UNITS[u][0] for u in (src, dst) if u in _UNITS}
+    if "volume" in kinds and "mass" in kinds:
+        if _UNITS[src] == _UNITS[_unit_key("ounce")]:
+            src, from_unit = _unit_key("fluid ounces"), "fluid ounces"
+        elif _UNITS[dst] == _UNITS[_unit_key("ounce")]:
+            dst, to_unit = _unit_key("fluid ounces"), "fluid ounces"
     if src in _TEMPERATURES or dst in _TEMPERATURES:
         if src not in _TEMPERATURES or dst not in _TEMPERATURES:
             raise QuickFactError(f"Cannot convert {from_unit} to {to_unit}: only a temperature "

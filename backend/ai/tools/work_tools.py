@@ -2,6 +2,7 @@
 notifications, modes and sleep."""
 from __future__ import annotations
 
+import re
 from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional
 
@@ -9,7 +10,40 @@ from ...automations.actions import describe_action
 from ...core.permissions import Risk
 from ...core.util import iso, parse_iso, utcnow
 from ...tasks.handlers import catalogue
+from ..plainly import listed
 from .registry import ToolRegistry, fail, ok
+
+
+# "Activate sleep mode" used to reach set_mode("sleep"), which only switched a quiet profile: JARVIS said it was
+# asleep and the screen stayed on. These go straight to sleep_mode -- the same presence.sleep() as the button.
+_SLEEP = re.compile(r"(?:please\s+)?(?:(?:activate|start|turn\s+on|switch\s+on|enable|enter|engage|go\s+(?:in)?to|"
+                    r"switch\s+to|put\s+(?:yourself|jarvis)\s+in(?:to)?)\s+)?(?:the\s+)?sleep\s+mode(?:\s+on)?"
+                    r"(?:\s+(?:now|please))?|(?:you\s+can\s+)?(?:go\s+(?:to\s+)?)?sleep(?:\s+(?:now|please))?|"
+                    r"time\s+(?:to|for\s+you\s+to)\s+sleep|(?:go\s+)?night\s+night", re.I)
+_WAKE = re.compile(r"(?:please\s+)?(?:wake\s+up|wake|(?:turn\s+off|switch\s+off|stop|end|exit|leave|quit|"
+                   r"deactivate|disable|cancel)\s+(?:the\s+)?sleep(?:\s+mode)?|sleep\s+mode\s+off)"
+                   r"(?:\s+(?:now|please))?", re.I)
+
+
+def _next_time(schedule: Dict[str, Any]) -> str:
+    """When a schedule next runs, as it's said: "tomorrow at 9 AM"."""
+    from ...services.reminders import _local, _when_said
+
+    if not schedule.get("enabled"):
+        return "switched off"
+    at = _local(schedule.get("next_run"))
+    return _when_said(at) if at else "no further times"
+
+
+def sleep_said(message: str):
+    """("sleep_mode", {"action": "sleep" | "wake"}) for "activate sleep mode", "go to sleep", "wake up"..."""
+    said = " ".join((message or "").strip().rstrip("?!.").replace("\u2019", "'").split())
+    said = re.sub(r"^(?:(?:hey|ok|okay)\s+)?jarvis[,:]?\s+", "", said, flags=re.I)
+    if _WAKE.fullmatch(said):
+        return "sleep_mode", {"action": "wake"}
+    if _SLEEP.fullmatch(said):
+        return "sleep_mode", {"action": "sleep"}
+    return None
 
 
 def register(registry: ToolRegistry) -> None:
@@ -191,7 +225,10 @@ def register(registry: ToolRegistry) -> None:
             {"id": s["id"], "name": s["name"], "kind": s["kind"], "next_run": s["next_run"],
              "enabled": s["enabled"], "action": s["action"].get("kind")}
             for s in schedules
-        ]}, f"{len(schedules)} schedule(s).")
+        ]}, listed("schedule", [f"{s['name']}: {_next_time(s)}" for s in schedules
+                                # A timer that has already gone off isn't scheduled any more.
+                                if s["enabled"] or s["next_run"] or s["kind"] in ("cron", "interval")],
+                   empty="Nothing is scheduled."))
 
     @registry.add(
         "delete_schedule",
@@ -266,7 +303,9 @@ def register(registry: ToolRegistry) -> None:
              "fire_count": a["fire_count"], "last_fired": a["last_fired"],
              "summary": engine.preview(a)["summary"]}
             for a in records
-        ]}, f"{len(records)} automation(s).")
+        ]}, listed("automation", [f"{a['name']}{'' if a['enabled'] else ' (off)'}: {engine.preview(a)['summary']}"
+                                  for a in records],
+                   empty="You have no automations yet. Say one like “when I open Spotify, set the volume to 40”."))
 
     @registry.add(
         "control_automation",
@@ -482,7 +521,8 @@ def register(registry: ToolRegistry) -> None:
             summary = await service.summarise(ctx.get("orchestrator"))
             return ok(summary, summary["summary"])
         items = await service.list(limit=20)
-        return ok({"notifications": items}, f"{len(items)} pending.")
+        return ok({"notifications": items}, listed("notification", [i.get("title") or i.get("body") for i in items],
+                                                   empty="No notifications waiting."))
 
     @registry.add(
         "set_mode",
@@ -492,8 +532,16 @@ def register(registry: ToolRegistry) -> None:
         category="modes",
     )
     async def set_mode(ctx, mode: str):
+        wanted = re.sub(r"\s+mode$", "", mode.lower().strip())
+        if wanted == "sleep":
+            # The real sleep -- the button's own presence.sleep() -- not just a quiet profile.
+            result = await ctx.get("presence").sleep(reason="voice")
+            return ok(result, result["message"])
+        if wanted in ("camera", "ultron"):
+            return fail(f"{wanted.title()} mode has its own switch: call {wanted}_mode with on true"
+                        + (" (it asks the owner first)." if wanted == "ultron" else "."))
         try:
-            record = await ctx.get("modes").activate(mode.lower().strip())
+            record = await ctx.get("modes").activate(wanted)
         except KeyError as exc:
             available = [m["key"] for m in await ctx.get("modes").list()]
             return fail(f"{exc} Available modes: {', '.join(available)}.")

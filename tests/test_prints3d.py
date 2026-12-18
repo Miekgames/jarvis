@@ -57,8 +57,8 @@ def test_printing_phrases(said, tool, args):
 
 def test_print_times_are_understood():
     now = datetime(2026, 12, 10, 19, 30)
-    assert phrases.parse("in 3h40", now).says == "in 3 hours 40 minutes (at 23:10)"
-    assert phrases.parse("in 3 hours and 40 minutes", now).says == "in 3 hours 40 minutes (at 23:10)"
+    assert phrases.parse("in 3h40", now).says == "in 3 hours 40 minutes (at 11:10 PM)"
+    assert phrases.parse("in 3 hours and 40 minutes", now).says == "in 3 hours 40 minutes (at 11:10 PM)"
     assert phrases.parse("in 2h", now).says.startswith("in 2 hours")
     assert phrases.parse("in 45m", now).says.startswith("in 45 minutes")
     assert phrases.parse("in 1.5 hours", now).says.startswith("in 1.5 hours")       # as before

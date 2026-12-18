@@ -148,6 +148,12 @@ def _candidate_json(text: str) -> List[Dict[str, Any]]:
             trailing = body[offset + len(blob):].strip()
             found.append({"blob": blob, "exclusive": True, "trailing": trailing})
 
+    # The closing tag without its opening one, after a stray word or two ('portun {"name": ...} </tool_call>'): the
+    # tag says what it is, and it was read out as the answer.
+    orphan = re.search(r"(\{.*\})\s*</tool_call>", body, re.DOTALL)
+    if orphan and "<tool_call>" not in body:
+        found.append({"blob": orphan.group(1), "exclusive": True, "trailing": ""})
+
     for match in re.finditer(r"```(?:json)?\s*(\{.*?\})\s*```", body, re.DOTALL):
         remainder = body.replace(match.group(0), "").strip()
         found.append({"blob": match.group(1), "exclusive": not remainder,
@@ -317,12 +323,40 @@ class OllamaProvider(Provider):
         except Exception:
             return False
 
+    # Windows takes about 2 seconds to say nothing is listening, and one request looked at the model list three
+    # or four times before asking anything: with Ollama closed, "what time is it" took 40 seconds to fail.
+    REFUSED_FOR_S = 4.0
+
+    def _refused(self, exc: Exception) -> bool:
+        """Note that nothing answered at Ollama's address (for a moment, the model list isn't asked for again)."""
+        if isinstance(exc, httpx.ConnectError):
+            self._refused_at = time.monotonic()
+            return True
+        return False
+
+    def _just_refused(self) -> bool:
+        at = getattr(self, "_refused_at", None)
+        return at is not None and time.monotonic() - at < self.REFUSED_FOR_S
+
+    def _refused_this_moment(self) -> bool:
+        """The look at what's loaded, made just before this request, found nothing listening: asking is 2 more seconds."""
+        at = getattr(self, "_refused_at", None)
+        return at is not None and time.monotonic() - at < 0.5
+
+    def _not_running(self) -> ProviderError:
+        return ProviderError(f"Ollama isn't running (nothing answers at {self.host}), so I can't think right now. "
+                             "Start Ollama from the Start menu and ask me again.", not_running=True)
+
     async def models(self) -> List[str]:
+        if self._just_refused():
+            return []
         try:
             response = await self._http().get("/api/tags", timeout=5.0)
             response.raise_for_status()
+            self._refused_at = None
             return [m.get("name", "") for m in response.json().get("models", [])]
-        except Exception:
+        except Exception as exc:
+            self._refused(exc)
             return []
 
     async def installed_details(self) -> List[Dict[str, Any]]:
@@ -545,13 +579,16 @@ class OllamaProvider(Provider):
 
     async def loaded(self) -> List[Dict[str, Any]]:
         """Models in memory right now, with how much of the graphics card each holds."""
+        if self._just_refused():
+            return []
         try:
             response = await self._http().get("/api/ps", timeout=5.0)
             response.raise_for_status()
             return [{"model": m.get("name") or m.get("model"), "vram_gb": round((m.get("size_vram") or 0) / 1e9, 1),
                      "size_gb": round((m.get("size") or 0) / 1e9, 1), "until": m.get("expires_at", "")}
                     for m in response.json().get("models", [])]
-        except Exception:
+        except Exception as exc:
+            self._refused(exc)
             return []
 
     async def unload(self, model: str) -> bool:
@@ -666,6 +703,8 @@ class OllamaProvider(Provider):
             payload["think"] = False
 
         started = time.monotonic()
+        if self._refused_this_moment():
+            raise self._not_running()
         try:
             response = await self._http().post("/api/chat", json=payload)
             if response.status_code == 404:
@@ -682,6 +721,8 @@ class OllamaProvider(Provider):
             raise ProviderError(f"The local model ({model}) didn't answer within "
                                 f"{int(time.monotonic() - started)} seconds.", retryable=False) from exc
         except Exception as exc:
+            if self._refused(exc):
+                raise self._not_running() from exc
             raise ProviderError(f"Ollama unreachable at {self.host}: {exc}") from exc
 
         return self._to_completion(data, model, int((time.monotonic() - started) * 1000),
@@ -713,6 +754,8 @@ class OllamaProvider(Provider):
             payload["think"] = False
 
         started = time.monotonic()
+        if self._refused_this_moment():
+            raise self._not_running()
         collected = ""
         # Tool calls arrive on their own chunk, part-way through the stream,
         # and the final `done` chunk carries an empty message. Keeping only
@@ -743,6 +786,8 @@ class OllamaProvider(Provider):
                     if chunk.get("done"):
                         final = chunk
         except Exception as exc:
+            if not collected and self._refused(exc):
+                raise self._not_running() from exc
             raise ProviderError(f"Ollama stream failed: {exc}") from exc
 
         if not final:

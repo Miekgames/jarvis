@@ -51,7 +51,8 @@ _STOP = {"a", "an", "the", "of", "to", "in", "on", "for", "and", "or", "is", "ar
 _SKIP_HOSTS = ("youtube.com", "youtu.be", "tiktok.com", "instagram.com", "facebook.com",
                "x.com", "twitter.com", "pinterest.")
 
-Progress = Callable[[float, str], Awaitable[None]]
+# (fraction, step) -- and, when the callback takes them, the live tallies for the screen's task card.
+Progress = Callable[..., Awaitable[None]]
 
 
 @dataclass
@@ -417,7 +418,9 @@ class LongResearch:
 
         async def say(step: str) -> None:
             if progress is not None:
-                await progress(min(0.9, (clock() - start) / max(1.0, soft) * 0.9), step)
+                # blocks: the findings noted so far; sources: the pages read (the card counts them up live).
+                await progress(min(0.9, (clock() - start) / max(1.0, soft) * 0.9), step,
+                               {"blocks": len(found.notes), "sources": found.pages_read})
 
         queue = wordings(question)
         queue += [q for q in await self.plan(question, queue) if q not in queue]
@@ -487,7 +490,8 @@ class LongResearch:
                 break
 
         if progress is not None:
-            await progress(0.92, f"Writing the report from {len(found.notes)} findings")
+            await progress(0.92, f"Writing the report from {len(found.notes)} findings",
+                           {"blocks": len(found.notes), "sources": found.pages_read})
         report = await self.write(found)
         sources = []
         for note in found.notes:

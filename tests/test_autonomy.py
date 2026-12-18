@@ -476,7 +476,7 @@ def test_a_produced_file_resolves(service_with_output):
 
 @pytest.mark.parametrize("attempt", [
     "../../../../etc/passwd",
-    "..\..\..\Windows\System32\drivers\etc\hosts",
+    r"..\..\..\Windows\System32\drivers\etc\hosts",
     "../../.env",
     "/etc/passwd",
 ])

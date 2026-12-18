@@ -433,8 +433,15 @@ class SpeakRequest(BaseModel):
 async def speak(payload: SpeakRequest, user: Dict[str, Any] = Depends(current_user)):
     """Return MP3 audio for the given text."""
     voice = container.get("voice")
+    # The time-of-day mood: slower, lower and quieter late at night, a touch quicker in the morning.
+    from ..services import mood
+
+    store = container.get("settings_store")
+    now_mood = mood.current(store.get_cached(mood.SETTING, mood.DEFAULT)) if store is not None else None
+    shaped = mood.voice_args(now_mood, payload.rate)
     try:
-        audio = await voice.synthesise(payload.text, payload.voice, payload.rate)
+        audio = await voice.synthesise(payload.text, payload.voice, payload.rate, pitch=shaped["pitch"],
+                                       volume=shaped["volume"], rate_arg=shaped["rate"])
     except (RuntimeError, ValueError) as exc:
         raise HTTPException(status_code=503, detail=str(exc))
     return Response(

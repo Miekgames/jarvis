@@ -8,7 +8,14 @@ import { CommandBar } from './components/CommandBar';
 import { Confirmation } from './components/Confirmation';
 import { Conversation } from './components/Conversation';
 import { AtmosphereFX } from './components/AtmosphereFX';
+import { DoneBurst } from './components/DoneBurst';
+import { CameraMode } from './components/CameraMode';
+import { UltronBadge } from './components/UltronBadge';
 import { HudFrame } from './components/HudFrame';
+import { HudCore } from './components/HudCore';
+import { TopBar } from './components/TopBar';
+import { WorkCard } from './components/WorkCard';
+import { Dashboard } from './components/Dashboard';
 import { Login } from './components/Login';
 import { Navigation } from './components/Navigation';
 import { Panels } from './components/Panels';
@@ -22,6 +29,7 @@ import { Sidebar } from './components/Sidebar';
 import { StatusRail } from './components/StatusRail';
 import { Suggestions } from './components/Suggestions';
 import { useStore } from './state/store';
+import { lookFor } from './lib/mood';
 
 export default function App() {
   const init = useStore((s) => s.init);
@@ -36,6 +44,10 @@ export default function App() {
   const settings = useStore((s) => s.settings);
   const stopAll = useStore((s) => s.stopAll);
   const sleep = useStore((s) => s.sleep);
+  const mood = useStore((s) => s.mood);
+  // The look: the particle field with the core's rings round it (the default), or the particles on their own
+  // (Settings > Theme).
+  const look: 'core' | 'classic' = settings.theme?.look === 'classic' ? 'classic' : 'core';
 
   useEffect(() => { void init(); }, [init]);
 
@@ -54,7 +66,15 @@ export default function App() {
     // colour while the skill is in use, and back to the theme's after.
     root.style.setProperty('--font-scale', String(theme.font_scale ?? 1));
     root.classList.toggle('high-contrast', !!theme.high_contrast);
+    // 2.2: Settings → "Reduce motion" now calms the whole screen, not only the particles.
+    root.classList.toggle('reduce-motion', !!theme.reduced_motion);
+    root.classList.toggle('look-core', theme.look !== 'classic');
   }, [settings.theme]);
+
+  // Cards and panels come in more gently late at night, snappier in the morning (lib/mood.ts).
+  useEffect(() => {
+    document.documentElement.style.setProperty('--entrance-ms', `${Math.round(lookFor(mood).entranceMs)}ms`);
+  }, [mood]);
 
   // Global shortcuts that aren't owned by the command bar.
   useEffect(() => {
@@ -92,18 +112,25 @@ export default function App() {
     <>
       <ThemeFader />
       <ParticleStage />
+      {look === 'core' && !authRequired && <HudCore />}
 
       {authRequired && <Login />}
 
       {!sleeping && !authRequired && (
         <>
           <AtmosphereFX />
+          <CameraMode />
+          <Dashboard />
+          <UltronBadge />
+          <DoneBurst />
           <HudFrame />
           <StatusRail />
           <Clock />
           <Countdowns />
           {wakeMessage && <div className="greeting">{wakeMessage}</div>}
           <Conversation />
+          <WorkCard />
+          <TopBar />
           <Suggestions />
           <CommandBar />
           <Sidebar />

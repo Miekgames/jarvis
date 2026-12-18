@@ -614,7 +614,9 @@ def when_words(event: Dict[str, Any], today: Optional[date] = None) -> str:
         if last > day:
             return f"{said} to {last.strftime('%A')} {last.day} {last.strftime('%B')}"
         return f"{said}, all day"
-    return f"{said} at {start.strftime('%H:%M')}"
+    from ..core.util import clock as say_clock
+
+    return f"{said} at {say_clock(start)}"
 
 
 def _decode(row: Dict[str, Any]) -> Dict[str, Any]:

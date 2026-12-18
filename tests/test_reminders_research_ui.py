@@ -96,7 +96,7 @@ def test_no_time_means_asking(said):
 
 def test_a_missing_time_is_filled_in_and_said():
     found = phrases.parse("next monday", THU)
-    assert found.run_at == datetime(2026, 11, 30, 9, 0) and "09:00" in found.assumed
+    assert found.run_at == datetime(2026, 11, 30, 9, 0) and "9 AM" in found.assumed
 
 
 # ===========================================================================
@@ -108,7 +108,7 @@ async def test_a_reminder_is_scheduled_listed_and_cancelled(scheduler):
 
     reminders = Reminders(scheduler)
     item = await reminders.add("take my tablets", "every weekday at 7:30am")
-    assert item["repeats"] and item["says"] == "every weekday at 07:30"
+    assert item["repeats"] and item["says"] == "every weekday at 7:30 AM"
     once = await reminders.add("call Dad", "in 20 minutes")
     listed = await reminders.list()
     assert [i["message"] for i in listed] == ["call Dad", "take my tablets"], "soonest first"
@@ -544,6 +544,8 @@ async def test_saying_a_setting_changes_it(registry, settings_store):
     ("do some research on solar panels for my roof", "solar panels for my roof"),
     ("find out everything you can about the Avengers Doomsday cast", "the Avengers Doomsday cast"),
     ("quick research on tide times", None),            # quick: the model's quick lookup
+    ("research the best budget 3D printers quickly", None), ("look into tide times real quick", None),
+    ("research fast charging phones", "fast charging phones"),
     ("dig into it", None),                             # needs the conversation
     ("look into my email from sam", None),             # not web research
     ("what's the research on coffee", None),

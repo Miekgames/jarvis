@@ -15,6 +15,18 @@ _LAUNCH = re.compile(r"(?:(?:hey\s+)?jarvis[,:]?\s+)?(?:please\s+|can\s+you\s+|c
                      r"(?P<app>[\w .&'+-]{2,40}?)(?:\s+app)?(?:\s+(?:for\s+me|please))?", re.I)
 
 
+# Asked so often, and so easily read as something else ("any notifications" listed the reminders; "what research have
+# I done" searched the research for those very words).
+_PLEASE = r"(?:(?:hey\s+)?jarvis[\s,]+)?(?:please\s+)?"
+_ASKED = (
+    (re.compile(_PLEASE + r"(?:what(?:'s|\s+is)?|which|list|show(?:\s+me)?)\s+(?:all\s+)?(?:(?:my|the)\s+)?(?:saved\s+|past\s+)?"
+                r"research(?:\s+projects?)?(?:\s+(?:have|did|do)\s+(?:i|we|you)\s+(?:done|do|have|got|saved))?[\s?.!]*", re.I),
+     ("research_projects", {"action": "list"})),
+    (re.compile(_PLEASE + r"(?:(?:do\s+i\s+have|are\s+there|have\s+i\s+got)\s+)?any\s+(?:new\s+|unread\s+)?(?:notifications?|"
+                r"alerts?)(?:\s+for\s+me)?[\s?.!]*", re.I), ("check_notifications", {})),
+)
+
+
 async def assist_said(message: str, context) -> Optional[Tuple[str, Dict[str, Any]]]:
     from .app_tools import app_said
     from .browser_tools import browser_said
@@ -38,6 +50,8 @@ async def assist_said(message: str, context) -> Optional[Tuple[str, Dict[str, An
     from .device_tools import device_said
     from .self_tools import self_said
     from .leaving_tools import leave_said
+    from .business_tools import image_said
+    from .doer_tools import doer_said
     from .night_tools import night_said
     from .jarvis_update_tools import update_said
     from .report_tools import report_said
@@ -46,6 +60,38 @@ async def assist_said(message: str, context) -> Optional[Tuple[str, Dict[str, An
     from .writer_tools import document_match, document_said
     from .about_tools import about_said
     from .sports_tools import sports_match
+
+    # 2.2 camera mode: on and off, and the answer to what it just asked about ("it's my Keychron K2").
+    from .camera_tools import camera_said
+
+    camera = camera_said(message)
+    if camera is not None:
+        return camera
+
+    # 2.2 Ultron mode: "activate Ultron mode" (asks first), "back to JARVIS".
+    from .ultron_tools import ultron_said
+
+    ultron = ultron_said(message)
+    if ultron is not None:
+        return ultron
+
+    # The screen's own buttons and mood, said: "clear the view", "tidy the board", "set the mood to evening".
+    from .stage_tools import stage_said
+
+    for pattern, command in _ASKED:
+        if pattern.fullmatch(message or ""):
+            return command
+
+    stage = stage_said(message)
+    if stage is not None:
+        return stage
+
+    # Sleep mode by voice or chat: the same presence.sleep() as the button ("activate sleep mode", "wake up").
+    from .work_tools import sleep_said
+
+    sleeping = sleep_said(message)
+    if sleeping is not None:
+        return sleeping
 
     # "Done with the landlord email": a to-do finished -- only if one matches, else
     # it's someone else's words (a checklist item, a project).
@@ -107,7 +153,7 @@ async def assist_said(message: str, context) -> Optional[Tuple[str, Dict[str, An
 
     from .email_tools import email_search_said
 
-    for matcher in (night_said, update_said, report_said, spending_said, recovery_said, email_search_said, about_said, leave_said, model_said, loop_said, document_said, mail_assistant_said, photo_said, brain_said, screen_said, knowledge_said, automation_said, file_check_said, site_said, page_said, self_said, browser_said, personal_said, voice_said, research_said, search_said, restore_said, privacy_said, device_said, system_said):
+    for matcher in (night_said, update_said, report_said, spending_said, recovery_said, email_search_said, about_said, leave_said, model_said, loop_said, document_said, mail_assistant_said, photo_said, image_said, doer_said, brain_said, screen_said, knowledge_said, automation_said, file_check_said, site_said, page_said, self_said, browser_said, personal_said, voice_said, research_said, search_said, restore_said, privacy_said, device_said, system_said):
         found = matcher(message)
         if found is not None:
             return found

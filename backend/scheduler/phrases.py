@@ -57,16 +57,16 @@ class When:
     assumed: str = ""                 # what was filled in, to mention
 
 
-def _clock(text: str) -> Tuple[Optional[str], str]:
+def _clock(text: str, repeating: bool = False) -> Tuple[Optional[str], str]:
     """(the time of day as HH:MM -- "HH:MM?" when it could be either am or pm --, the guess to check with the
     owner, or "")."""
     found = event_dates.read_clock(text)
     if found is not None:
         if found.sure:
             return found.text, ""
-        # 1 to 6 is the afternoon and 12 is noon; 7 to 11 could be either (a one-off takes whichever comes
-        # next, "?"), so that guess is said back.
-        hour, either = event_dates.likely_hour(found.hour)
+        # 1 to 5 is the afternoon and 12 is noon; 6 to 11 could be either (a one-off takes whichever comes
+        # next, "?"; a repeat leans morning), so that guess is said back.
+        hour, either = event_dates.likely_hour(found.hour, repeating=repeating)
         return f"{hour:02d}:{found.minute:02d}" + ("?" if either else ""), "guess" if either else ""
     for word, clock in _PARTS.items():
         if re.search(rf"\b{word}\b", text):
@@ -134,7 +134,7 @@ def _span(seconds: int, exact: bool = False) -> str:
 
 
 def _nice_time(moment: datetime) -> str:
-    return moment.strftime("%H:%M")
+    return event_dates.short_clock(moment.hour, moment.minute)
 
 
 def _nice_day(day: date, today: date) -> str:
@@ -178,7 +178,8 @@ def _repeating(said: str, now: datetime, clock: Optional[str], guess: str) -> Op
         step = f"/{n}" if n > 1 else ""
         every = "every hour" if n == 1 else f"every {n} hours"
         return When("cron", cron=f"0 {first}-{last}{step} * * {on}",
-                    says=f"{every} from {first:02d}:00 to {last:02d}:00" + (" on weekdays" if on == "1-5" else ""))
+                    says=f"{every} from {event_dates.short_clock(first, 0)} to {event_dates.short_clock(last, 0)}"
+                         + (" on weekdays" if on == "1-5" else ""))
     # every N minutes / hours / days / weeks; "every other day"
     m = re.search(r"\bevery\s+(?:(other|second)\s+|" + _AMOUNT + r"\s+)?" + _UNIT + r"\b", said)
     if m:
@@ -220,10 +221,10 @@ def _repeating(said: str, now: datetime, clock: Optional[str], guess: str) -> Op
 
     assumed = ""
     if not clock:
-        clock, assumed = "09:00", "You didn't say a time, so it's set for 09:00."
+        clock, assumed = "09:00", "You didn't say a time, so it's set for 9 AM."
     h, mi = _hm(clock)
     assumed = assumed or _checked(guess, h, mi)
-    at = f"{h:02d}:{mi:02d}"
+    at = event_dates.short_clock(h, mi)
 
     # "every day except sunday", "every weekday except friday"
     excluded: List[int] = []
@@ -278,10 +279,11 @@ def parse(text: str, now: Optional[datetime] = None) -> Optional[When]:
     said = " ".join((text or "").lower().replace("’", "'").split())
     if not said:
         return None
-    clock, guess = _clock(said)
+    repeats = bool(re.search(r"\bevery\b|\beach\b|\bdaily\b|\bweekly\b|\bhourly\b|\bmonthly\b|"
+                             r"\bweekdays\b|\bweekends\b|\byearly\b|\bannually\b", said))
+    clock, guess = _clock(said, repeating=repeats)
 
-    if re.search(r"\bevery\b|\beach\b|\bdaily\b|\bweekly\b|\bhourly\b|\bmonthly\b|"
-                 r"\bweekdays\b|\bweekends\b|\byearly\b|\bannually\b", said):
+    if repeats:
         return _repeating(said, now, clock, guess)
 
     # -- once --------------------------------------------------------------------
@@ -304,8 +306,19 @@ def parse(text: str, now: Optional[datetime] = None) -> Optional[When]:
         if seconds < 30:
             return None
         at = now + timedelta(seconds=seconds)
-        return When("once", run_at=at, says=f"in {_span(seconds, exact=bool(more))} "
-                                             f"(at {at.strftime('%H:%M:%S') if seconds < 60 else _nice_time(at)})")
+        shown = event_dates.short_clock(at.hour, at.minute, at.second) if seconds < 60 else _nice_time(at)
+        return When("once", run_at=at, says=f"in {_span(seconds, exact=bool(more))} (at {shown})")
+    if m and not clock and not re.search(r"\b(?:morning|afternoon|evening|night|tonight|noon|midday|midnight)\b", said):
+        # "remind me in a week" / "in 3 days": that long from now, at the time it is now -- not 9 AM (2.1.1).
+        unit = m.group(3)
+        amount = (_amount(m.group(1)) or 0) + (0.5 if (m.group(2) or m.group(4)) else 0)
+        if amount > 0:
+            at = (now + timedelta(seconds=int(amount * _UNIT_S[unit]))).replace(second=0, microsecond=0)
+            days = amount * _UNIT_S[unit] / 86400
+            how_long = (f"{amount:g} week{'s' if amount != 1 else ''}" if unit == "week"
+                        else f"{days:g} day{'s' if days != 1 else ''}")
+            return When("once", run_at=at, says=f"in {how_long} ({_nice_day(at.date(), today)} at {_nice_time(at)})",
+                        assumed=f"You didn't say a time, so it's at this time of day, {_nice_time(at)}.")
     if re.search(r"\bin\s+half\s+an\s+hour\b", said):
         at = now + timedelta(minutes=30)
         return When("once", run_at=at, says=f"in 30 minutes (at {_nice_time(at)})")
@@ -321,12 +334,12 @@ def parse(text: str, now: Optional[datetime] = None) -> Optional[When]:
         if not clock:
             if day == today:
                 return None                  # "today" with no time: ask
-            clock, assumed = "09:00", "You didn't say a time, so it's set for 09:00."
+            clock, assumed = "09:00", "You didn't say a time, so it's set for 9 AM."
         h, mi = _hm(clock)
         at = datetime.combine(day, datetime.min.time()).replace(hour=h, minute=mi)
         if at <= now:
             return None
-        return When("once", run_at=at, says=f"{_nice_day(day, today)} at {h:02d}:{mi:02d}",
+        return When("once", run_at=at, says=f"{_nice_day(day, today)} at {event_dates.short_clock(h, mi)}",
                     assumed=assumed or _checked(guess, h, mi))
     if clock:
         at = _soonest(now, clock)

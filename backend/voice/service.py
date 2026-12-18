@@ -77,7 +77,8 @@ class VoiceService:
     # ==================================================================
     # text to speech
     # ==================================================================
-    async def synthesise(self, text: str, voice: Optional[str] = None, rate: float = 1.0) -> bytes:
+    async def synthesise(self, text: str, voice: Optional[str] = None, rate: float = 1.0,
+                         pitch: str = "+0Hz", volume: str = "+0%", rate_arg: Optional[str] = None) -> bytes:
         """Return MP3 bytes from edge-tts. Raises with a clear message if the
         package is missing or the service is unreachable."""
         # Emojis are for reading: spoken, "✅" comes out as "check mark button".
@@ -93,10 +94,12 @@ class VoiceService:
             )
 
         voice = voice or await self._voice_name()
-        percent = int(round((rate - 1.0) * 100))
-        rate_arg = f"{percent:+d}%"
+        if rate_arg is None:
+            percent = int(round((rate - 1.0) * 100))
+            rate_arg = f"{percent:+d}%"
 
-        communicate = edge_tts.Communicate(text, voice, rate=rate_arg)
+        # pitch and volume: the time-of-day mood (services/mood.py); plain speech leaves them at +0.
+        communicate = edge_tts.Communicate(text, voice, rate=rate_arg, pitch=pitch, volume=volume)
         buffer = io.BytesIO()
         try:
             async for chunk in communicate.stream():

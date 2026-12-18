@@ -36,6 +36,7 @@ LATEST = f"https://api.github.com/repos/{REPO}/releases/latest"
 DOWNLOADS = f"https://github.com/{REPO}/releases/download/"
 MARKER = "release.json"                       # in the download's folder: what it was installed from
 UPDATE_DIR = ".update"
+LAST_UPDATE = "last-update.json"                       # what the last update did (scripts/apply_update.py writes it)
 SETTING = "jarvis_updates"                    # {"tell_me": bool, "told": "2.0.6"}
 CHECK_EVERY_S = 12 * 3600
 FIRST_CHECK_S = 120
@@ -92,6 +93,14 @@ def summarise(release: Dict[str, Any]) -> Optional[Dict[str, Any]]:
             "sha256": digest.split(":", 1)[1].lower() if digest.lower().startswith("sha256:") else "",
             "notes": notes[:1200], "published": str(release.get("published_at") or ""),
             "page": str(release.get("html_url") or f"https://github.com/{REPO}/releases/tag/{tag}")}
+
+
+def unchecked_why(release: Dict[str, Any]) -> str:
+    """Why a release GitHub gave no checksum for isn't installed (2.1.1): without one there's no telling the download
+    is the real one, so it's refused rather than installed unchecked."""
+    return (f"GitHub gave no checksum for JARVIS {release.get('version') or 'this version'}, so there's no way to be "
+            "sure the download is the real one -- it won't be installed from here, and nothing was changed. If you "
+            f"want it, download it by hand from {release.get('page') or 'its GitHub release page'}.")
 
 
 def megabytes(size: int) -> str:
@@ -278,6 +287,8 @@ class JarvisUpdate:
         folder.mkdir(exist_ok=True)
         for old in folder.glob("stage-*"):
             shutil.rmtree(old, ignore_errors=True)
+        if not release.get("sha256"):
+            raise UpdateError(unchecked_why(release))
         version = release["version"]
         zip_path = folder / f"JARVIS-v{version}.zip"
         limit = min(MAX_DOWNLOAD, release["size"] + 1024 * 1024) if release.get("size") else MAX_DOWNLOAD
@@ -285,12 +296,11 @@ class JarvisUpdate:
         loop = asyncio.get_event_loop()
         if release.get("size") and zip_path.stat().st_size != release["size"]:
             raise UpdateError("The download didn't arrive whole; nothing was changed. Try again later.")
-        if release.get("sha256"):
-            got = await loop.run_in_executor(None, sha256_file, zip_path)
-            if got != release["sha256"]:
-                zip_path.unlink(missing_ok=True)
-                raise UpdateError("The download doesn't match GitHub's checksum for it, so it wasn't used. "
-                                  "Nothing was changed.")
+        got = await loop.run_in_executor(None, sha256_file, zip_path)
+        if got != release["sha256"]:
+            zip_path.unlink(missing_ok=True)
+            raise UpdateError("The download doesn't match GitHub's checksum for it, so it wasn't used. "
+                              "Nothing was changed.")
         stage = folder / f"stage-{version}"
         unpacked = await loop.run_in_executor(None, safe_unpack, zip_path, stage)
         found = version_in(unpacked)
@@ -298,31 +308,63 @@ class JarvisUpdate:
             shutil.rmtree(stage, ignore_errors=True)
             raise UpdateError(f"The download says it's JARVIS {found or 'of no version'}, not {version}; it wasn't used.")
         pending = {"version": version, "from": self.current,
-                   "stage": unpacked.relative_to(folder).as_posix(), "checked": bool(release.get("sha256"))}
+                   "stage": unpacked.relative_to(folder).as_posix(), "checked": True}
         (folder / "pending.json").write_text(json.dumps(pending, indent=2), encoding="utf-8")
         return pending
 
-    async def install(self) -> Dict[str, Any]:
-        """Get the newest release ready and restart JARVIS to put it in place. The caller has the owner's yes."""
-        why = self.can_install()
+    def last_update(self) -> Optional[Dict[str, Any]]:
+        """The update that can be undone (2.1.1): the last one put in, while this is still the version it put in
+        and the files it replaced are still kept. None otherwise."""
+        folder = self.root / UPDATE_DIR
+        try:
+            record = json.loads((folder / LAST_UPDATE).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        if not isinstance(record, dict):
+            return None
+        kept = folder / str(record.get("previous") or "")
+        if (not record.get("previous") or not kept.is_dir()
+                or folder.resolve() not in kept.resolve().parents or str(record.get("version")) != self.current
+                or not (kept / "backend" / "__init__.py").exists()):
+            return None
+        return {"version": str(record["version"]), "from": str(record.get("from") or ""),
+                "previous": kept.name, "at": record.get("at", ""),
+                "files": sum(1 for path in kept.rglob("*") if path.is_file())}
+
+    def can_undo(self) -> str:
+        """Why the last update can't be undone from here, or "" when it can."""
+        if not self.downloaded:
+            return ("This copy of JARVIS wasn't installed from the download, so there's no update of mine to undo -- "
+                    "a git copy goes back with git.")
+        if self._busy:
+            return "An update is already being got ready."
+        if self.last_update() is None:
+            return ("There's no update to undo: the files the last update replaced aren't kept any more, or this "
+                    "version wasn't put in by an update.")
+        return ""
+
+    async def undo(self) -> Dict[str, Any]:
+        """Put the version before the last update back: the kept files go back in while JARVIS is stopped, and it
+        restarts. The caller has the owner's yes."""
+        why = self.can_undo()
         if why:
             raise UpdateError(why)
-        result = await self.check(fresh=True)
-        release = result["release"]
-        if not result["newer"] or release is None:
-            raise UpdateError(f"You already have the newest JARVIS ({self.current}).")
-        self._busy = True
-        try:
-            pending = await self.prepare(release)
-        finally:
-            self._busy = False
+        last = self.last_update()
+        folder = self.root / UPDATE_DIR
+        pending = {"version": last["from"], "from": self.current, "stage": last["previous"], "checked": True,
+                   "undo": True}
+        (folder / "pending.json").write_text(json.dumps(pending, indent=2), encoding="utf-8")
         if self.audit is not None:
             try:
-                await self.audit.record("jarvis.update", f"JARVIS {self.current} -> {release['version']}",
-                                        {"from": self.current, "to": release["version"],
-                                         "checksum_checked": pending["checked"]}, result="ok")
+                await self.audit.record("jarvis.update.undo", f"JARVIS {self.current} -> {last['from']} (undo)",
+                                        {"from": self.current, "to": last["from"]}, result="ok")
             except Exception:
-                logger.debug("couldn't write the update to the audit log", exc_info=True)
+                logger.debug("couldn't write the undo to the audit log", exc_info=True)
+        supervised = self._restart()
+        return {"version": last["from"], "from": self.current, "files": last["files"], "supervised": supervised}
+
+    def _restart(self) -> bool:
+        """Stop JARVIS so what's waiting in .update/ goes in, and start it again. Whether a supervisor does that."""
         supervised = self._supervised() if self._supervised is not None else _supervised()
         if not supervised:                              # no supervisor: a helper puts it in place and restarts
             helper = self.root / "scripts" / "apply_update.py"
@@ -345,6 +387,30 @@ class JarvisUpdate:
             from ..systemmon.restore import shut_down_soon
 
             shut_down_soon(3.0)
+        return supervised
+
+    async def install(self) -> Dict[str, Any]:
+        """Get the newest release ready and restart JARVIS to put it in place. The caller has the owner's yes."""
+        why = self.can_install()
+        if why:
+            raise UpdateError(why)
+        result = await self.check(fresh=True)
+        release = result["release"]
+        if not result["newer"] or release is None:
+            raise UpdateError(f"You already have the newest JARVIS ({self.current}).")
+        self._busy = True
+        try:
+            pending = await self.prepare(release)
+        finally:
+            self._busy = False
+        if self.audit is not None:
+            try:
+                await self.audit.record("jarvis.update", f"JARVIS {self.current} -> {release['version']}",
+                                        {"from": self.current, "to": release["version"],
+                                         "checksum_checked": pending["checked"]}, result="ok")
+            except Exception:
+                logger.debug("couldn't write the update to the audit log", exc_info=True)
+        supervised = self._restart()
         return {"version": release["version"], "from": self.current, "checked": pending["checked"],
                 "size": release.get("size", 0), "supervised": supervised}
 
@@ -358,12 +424,38 @@ class JarvisUpdate:
         except (OSError, ValueError):
             result = {"ok": False, "error": "its record couldn't be read"}
         result_file.unlink(missing_ok=True)
-        if self.notifications is not None:
+        folder = self.root / UPDATE_DIR
+        if (result.get("ok") and not result.get("undo") and result.get("previous") and result.get("version")
+                and not (folder / LAST_UPDATE).exists() and (folder / str(result["previous"])).is_dir()):
+            # put in by a helper from before 2.1.1, which kept no record: one from what it said, so it can be undone
+            try:
+                (folder / LAST_UPDATE).write_text(json.dumps(
+                    {"version": result["version"], "from": result.get("from"), "previous": result["previous"],
+                     "added": [], "at": result.get("at", "")}, indent=1), encoding="utf-8")
+            except OSError:
+                pass
+        if self.notifications is not None and result.get("undo"):
             if result.get("ok"):
                 await self.notifications.create(
+                    f"Back to JARVIS {result.get('version')}",
+                    f"The {result.get('from')} update was undone: the files it changed are back as they were. Your "
+                    "conversations, memories, notes and settings weren't touched -- anything saved since stays.",
+                    source="jarvis_update")
+            else:
+                await self.notifications.create(
+                    "Undoing the update didn't work",
+                    f"{result.get('error') or 'Something went wrong'}. Everything was put back: you're still on "
+                    f"{self.current}, and nothing of yours was touched.", priority="high", source="jarvis_update")
+        elif self.notifications is not None:
+            if result.get("ok"):
+                removed = int(result.get("removed") or 0)
+                tidy = (f" {removed} file{'' if removed == 1 else 's'} the old version had and this one doesn't "
+                        f"{'was' if removed == 1 else 'were'} moved to {UPDATE_DIR}/{result.get('previous')}."
+                        if removed and result.get("previous") else "")
+                await self.notifications.create(
                     f"Updated to JARVIS {result.get('version')}",
-                    f"From {result.get('from')}. Your conversations, memories, notes and settings are as they were. "
-                    "Say “what's new in this version” to hear what changed.", source="jarvis_update")
+                    f"From {result.get('from')}. Your conversations, memories, notes and settings are as they were."
+                    f"{tidy} Say “what's new in this version” to hear what changed.", source="jarvis_update")
             else:
                 await self.notifications.create(
                     "The JARVIS update didn't go in",

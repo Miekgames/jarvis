@@ -77,6 +77,25 @@ def knowledge_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     return None
 
 
+async def _remembered(ctx, name: str) -> List[str]:
+    """What JARVIS was told to remember that names this person or thing."""
+    memory = ctx.get("memory")
+    wanted = [w for w in re.findall(r"[\w'-]+", (name or "").lower()) if len(w) > 2]
+    if memory is None or not wanted:
+        return []
+    try:
+        rows = await memory.search(name, limit=20)
+    except Exception:
+        return []
+    kept = []
+    for row in rows:
+        value = str(row.get("value") or "").strip()
+        words = set(re.findall(r"[\w-]+", value.lower().replace("\u2019", "'").replace("'s", "")))
+        if value and all(w.replace("'s", "") in words for w in wanted) and value not in kept:
+            kept.append(value[:200])
+    return kept[:6]
+
+
 def register(registry: ToolRegistry) -> None:
 
     # -- the knowledge graph ------------------------------------------------
@@ -98,6 +117,13 @@ def register(registry: ToolRegistry) -> None:
             # Not built yet (it fills in a few minutes after start): build it now.
             await graph.rebuild(use_model=False)
             found = await graph.about(name)
+        if found is None or not found["links"]:
+            # "Remember that my sister's name is Ana", then "what do you know about my sister": it was kept, as a
+            # memory, and the graph alone said there was nothing.
+            kept = await _remembered(ctx, name)
+            if kept:
+                return ok({"found": True, "remembered": kept},
+                          f"What I have on {name}:\n" + "\n".join(f"- {line}" for line in kept))
         if found is None:
             return ok({"found": False}, f"I don't have anything on “{name}” yet. Tell me (“{name} works "
                                         f"on …”) or ask me to remember something about them.")

@@ -152,10 +152,19 @@ class ResearchService:
         visited = {s["url"] for s in existing}
         next_n = max([s["n"] for s in existing], default=0) + 1
         added = 0
+        readable = sum(1 for s in existing if s["reachable"] and s["excerpt"])     # pages that gave text
+
+        def tell(step: str) -> None:
+            # The screen's working card: what it's doing and how many pages it has read (live).
+            bus.publish("research.progress", {
+                "id": project_id, "question": truncate(project["question"], 120), "step": step,
+                "progress": round(min(0.8, len(visited) / max(1, depth["sources"]) * 0.8), 3),
+                "counts": {"blocks": readable, "sources": len(visited)}}, source="research")
 
         for query in queries:
             if len(visited) >= depth["sources"]:
                 break
+            tell(f"Searching: {truncate(query, 50)}")
             if on_progress:
                 await on_progress(f"Searching: {truncate(query, 50)}",
                                   len(visited) / max(1, depth["sources"]))
@@ -173,6 +182,7 @@ class ResearchService:
                     continue
                 visited.add(url)
 
+                tell(f"Reading {_domain(url)}")
                 if on_progress:
                     await on_progress(f"Reading {_domain(url)}",
                                       len(visited) / max(1, depth["sources"]))
@@ -193,6 +203,8 @@ class ResearchService:
                 )
                 next_n += 1
                 added += 1
+                if page.get("ok") and page.get("text"):
+                    readable += 1
                 if checkpoint:
                     await checkpoint({"visited": list(visited), "queries": queries})
 
@@ -243,6 +255,10 @@ class ResearchService:
                 "automated access."
             )
 
+        bus.publish("research.progress", {
+            "id": project_id, "question": truncate(project["question"], 120), "step": "Writing the report",
+            "progress": 0.9, "counts": {"blocks": len(sources), "sources": len(project["sources"])}},
+            source="research")
         conflicts = project.get("conflicts") or await self.find_conflicts(project_id)
         corpus = "\n\n".join(
             f"SOURCE {s['n']} — {s['title'] or s['domain']} ({s['url']})"
@@ -287,7 +303,7 @@ class ResearchService:
         bus.publish("research.completed", {"id": project_id, "sources": len(sources),
                                            "conflicts": len(conflicts)}, source="research")
 
-        return {
+        finished = {
             "project_id": project_id,
             "question": project["question"],
             "summary": summary,
@@ -298,6 +314,14 @@ class ResearchService:
             "unreachable": [{"url": s["url"], "error": s["error"]} for s in unreachable],
             "outdated": [{"n": s["n"], "url": s["url"], "why": s["stale_reason"]} for s in stale],
         }
+        # The screen's results board (stage_board.py): the summary, the report, the real counts and sources.
+        try:
+            from ..services import stage_board
+
+            stage_board.show(stage_board.quick_board(finished))
+        except Exception:
+            logger.debug("could not put the results on the screen", exc_info=True)
+        return finished
 
     # ==================================================================
     @staticmethod

@@ -12,7 +12,9 @@ from backend.ai.steps import split_steps
     ("weather tomorrow and my calendar", ["what's the weather tomorrow", "what's on my calendar tomorrow"]),
     ("whats the weather and the news", ["what's the weather", "what's the news"]),
     ("check my email and calendar", ["any new emails", "what's on my calendar"]),
-    ("what's the weather tomorrow and what's on my calendar", ["what's the weather tomorrow", "what's on my calendar"]),
+    # 2.1.1: the second question, naming no day, takes the first one's
+    ("what's the weather tomorrow and what's on my calendar", ["what's the weather tomorrow", "what's on my calendar tomorrow"]),
+    ("what's on my calendar today and the weather tomorrow", ["what's on my calendar today", "what's the weather tomorrow"]),
     ("what is the weather and what time is it", ["what is the weather", "what time is it"]),
 ])
 def test_things_asked_for_by_name_are_separate_steps(said, steps):

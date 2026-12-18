@@ -151,7 +151,7 @@ async def test_still_busy_three_hours_later_it_skips_the_night(settings_store, a
     assert await service.tick(MIDNIGHT + timedelta(minutes=5)) == "waiting"
     assert await service.tick(MIDNIGHT + timedelta(hours=3, minutes=1)) == "too late"
     assert restarts.calls == []
-    assert any("Skipped the nightly restart: the PC is in use until 03:00" in e["message"]
+    assert any("Skipped the nightly restart: the PC is in use until 3 AM" in e["message"]
                for e in await activity.recent(limit=10))
     # And the morning after a night JARVIS wasn't running for, it says nothing about it.
     quiet = night(settings_store, activity)

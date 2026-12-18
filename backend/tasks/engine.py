@@ -87,7 +87,9 @@ class TaskContext:
             raise TaskPaused()
 
     # -- progress -------------------------------------------------------
-    async def progress(self, fraction: float, step: str = "", step_index: Optional[int] = None) -> None:
+    async def progress(self, fraction: float, step: str = "", step_index: Optional[int] = None,
+                       counts: Optional[Dict[str, int]] = None) -> None:
+        """`counts`: live tallies the screen shows on the task's card ({"blocks": 4, "sources": 9})."""
         self.checkpoint_now()
         fraction = max(0.0, min(1.0, float(fraction)))
         eta = None
@@ -105,7 +107,8 @@ class TaskContext:
         )
         bus.publish(
             Events.TASK_PROGRESS,
-            {"id": self.task_id, "progress": fraction, "current_step": step, "eta": eta},
+            {"id": self.task_id, "progress": fraction, "current_step": step, "eta": eta,
+             **({"counts": {str(k): int(v) for k, v in counts.items()}} if counts else {})},
             source="tasks",
         )
 

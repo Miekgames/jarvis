@@ -51,7 +51,7 @@ class _Voice:
     def __init__(self):
         self.said, self.elsewhere, self.done = [], [], 0
 
-    async def synthesise(self, text, voice=None, rate=1.0):
+    async def synthesise(self, text, voice=None, rate=1.0, **mood):
         self.said.append((text, rate))
         return b"mp3"
 

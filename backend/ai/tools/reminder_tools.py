@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 
+from ..plainly import listed
 from .countdown_tools import _said
 from .registry import ToolRegistry, fail, ok
 
@@ -37,6 +38,11 @@ def register(registry: ToolRegistry) -> None:
             said = clause
         timing = said if said and phrases.parse(said) is not None else when
         try:
+            same_one = getattr(service, "same_one", None)
+            already = await same_one(message, timing) if same_one is not None else None
+            if already is not None:
+                return ok(already, f"That reminder is already set: “{already['message']}”, "
+                                   f"{already['says'] if already['repeats'] else already['next_said']}.")
             item = await service.add(message, timing)
         except ReminderError as exc:
             return fail(f"{exc} Nothing was scheduled. Ask the owner when.")
@@ -92,9 +98,11 @@ def register(registry: ToolRegistry) -> None:
         items = await service.list()
         if not items:
             return ok([], "There are no reminders scheduled.")
-        rows = [{"n": n, "says": i["message"], "when": i["says"], "next": i["next_said"]}
+        rows = [{"n": n, "says": i["message"], "when": i["says"] if i["repeats"] else i["next_said"],
+                 "next": i["next_said"]}
                 for n, i in enumerate(items, 1)]
-        return ok(rows, f"{len(rows)} reminder(s). Quote the 'next' times exactly.")
+        return ok(rows, listed("reminder", [
+            f"“{r['says']}”: {r['when']}" + ("" if r["next"] == r["when"] else f" (next: {r['next']})") for r in rows]))
 
     @registry.add(
         "cancel_reminder",

@@ -9,10 +9,17 @@ The running JARVIS (backend/services/jarvis_update.py) downloads a release, chec
     which waits for JARVIS to stop, puts the update in place and starts JARVIS.bat again.
 
 What it never touches -- the owner's own things: data/ (the database: conversations, memories, notes,
-settings), .env and its copies, backups/, the Python environment (.venv), and anything in the folder the
-release doesn't have. Every file it replaces is copied to .update/previous-<old version>/ first, and if
-copying fails part-way everything is put back as it was. The outcome is written to .update/result.json,
-which JARVIS reads (and tells the owner about) when it starts.
+settings), .env and its copies, backups/, the Python environment (.venv), and anything in the folder that
+didn't come with JARVIS. Every file it replaces is copied to .update/previous-<old version>/ first. A file the
+old version came with that the new one no longer has (2.1.1) is moved there too, rather than left behind to be
+loaded by mistake -- only files on the old version's list (release-files.txt in each download, or
+.update/files.json from the last update); with no list, nothing is moved. If anything fails part-way everything
+is put back as it was. The outcome is written to .update/result.json, which JARVIS reads (and tells the owner
+about) when it starts.
+
+Undoing the last update (2.1.1) goes the same way: JARVIS leaves a pending.json marked "undo" whose files are
+.update/previous-<old version>/, and this copies them back (keeping what they replace in .update/undone-<version>/)
+and moves the files that update added out of the way too. .update/last-update.json says what the last update did.
 
 Standard library only: it runs with whatever Python JARVIS runs with, before anything else is loaded.
 """
@@ -32,6 +39,9 @@ from typing import Callable, Dict, Iterable, List, Optional
 UPDATE_DIR = ".update"
 PENDING = "pending.json"
 RESULT = "result.json"
+MANIFEST = "release-files.txt"                          # in each download: the files that release has
+FILES = "files.json"                                    # in .update/: the files the last update put in
+LAST = "last-update.json"                               # in .update/: what the last update did, to undo it
 # The owner's own things, never replaced: top-level folders and files.
 KEEP_TOP = {"data", "backups", ".venv", "venv", ".update", ".git", ".install-stamp.json"}
 KEEP_UNDER = ("frontend/node_modules/",)
@@ -49,19 +59,60 @@ def kept(rel: PurePosixPath) -> bool:
     return any(text.startswith(prefix) for prefix in KEEP_UNDER) or "__pycache__" in parts
 
 
+def release_files(root: Path) -> Optional[List[PurePosixPath]]:
+    """The files the installed version came with, or None when there's no telling (then nothing is removed)."""
+    listed, recorded = root / MANIFEST, root / UPDATE_DIR / FILES
+    try:
+        if listed.is_file():
+            names = listed.read_text(encoding="utf-8").splitlines()
+        elif recorded.is_file():
+            names = [str(name) for name in json.loads(recorded.read_text(encoding="utf-8"))]
+        else:
+            return None
+    except (OSError, ValueError):
+        return None
+    return [PurePosixPath(name.strip().replace("\\", "/")) for name in names if name.strip()]
+
+
+def dropped(root: Path, old: Optional[List[PurePosixPath]], new: List[PurePosixPath]) -> List[PurePosixPath]:
+    """Files the old version came with that the new one doesn't have, and that are still there. Never the
+    owner's own things, never anything outside JARVIS's folder, never a file the new version has under another
+    spelling (Windows doesn't tell "Start.py" from "start.py")."""
+    if not old:
+        return []
+    keep = {rel.as_posix().lower() for rel in new}
+    base = root.resolve()
+    gone: List[PurePosixPath] = []
+    for rel in old:
+        if rel.is_absolute() or ".." in rel.parts or kept(rel) or rel.as_posix().lower() in keep:
+            continue
+        target = root.joinpath(*rel.parts)
+        try:
+            inside = base in target.resolve().parents
+        except OSError:
+            continue
+        if inside and target.is_file() and not target.is_symlink():
+            gone.append(rel)
+    return gone
+
+
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def apply(root: Path, stage: Path, previous: Path) -> Dict[str, object]:
-    """Copy the staged release over JARVIS's folder. All or nothing: on any failure what was copied is undone."""
+def apply(root: Path, stage: Path, previous: Path, full: bool = True) -> Dict[str, object]:
+    """Copy the staged release over JARVIS's folder. All or nothing: on any failure what was copied is undone.
+    `full`: the stage is a whole release (so the old version's files it lacks are moved aside); an undo's isn't."""
     plan: List[PurePosixPath] = []
     for path in sorted(stage.rglob("*")):
         if path.is_file():
             rel = PurePosixPath(path.relative_to(stage).as_posix())
             if not kept(rel):
                 plan.append(rel)
+    gone = dropped(root, release_files(root), plan) if full else []   # before the new list replaces the old
+    added: List[str] = []                               # files that weren't there before
     done: List[tuple] = []                              # (target, backup or None)
+    moved: List[tuple] = []                             # (where it was, where it went)
     try:
         for rel in plan:
             source, target = stage.joinpath(*rel.parts), root.joinpath(*rel.parts)
@@ -70,11 +121,25 @@ def apply(root: Path, stage: Path, previous: Path) -> Dict[str, object]:
                 backup = previous.joinpath(*rel.parts)
                 backup.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(target, backup)
+            else:
+                added.append(rel.as_posix())
             target.parent.mkdir(parents=True, exist_ok=True)
             done.append((target, backup))
             shutil.copy2(source, target)
+        for rel in gone:                                # the old version's files the new one dropped
+            target, kept_at = root.joinpath(*rel.parts), previous.joinpath(*rel.parts)
+            kept_at.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(target), str(kept_at))
+            moved.append((target, kept_at))
     except Exception as exc:                             # put back everything touched so far
         undone = 0
+        for target, kept_at in reversed(moved):
+            try:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.move(str(kept_at), str(target))
+                undone += 1
+            except Exception:
+                pass
         for target, backup in reversed(done):
             try:
                 if backup is not None:
@@ -85,7 +150,59 @@ def apply(root: Path, stage: Path, previous: Path) -> Dict[str, object]:
             except Exception:
                 pass
         return {"ok": False, "error": f"{type(exc).__name__}: {exc}", "files": len(plan), "undone": undone}
-    return {"ok": True, "files": len(plan)}
+    _tidy(root, [target for target, _kept_at in moved])
+    if full:
+        try:
+            record = root / UPDATE_DIR / FILES
+            record.parent.mkdir(parents=True, exist_ok=True)
+            record.write_text(json.dumps([rel.as_posix() for rel in plan], indent=0), encoding="utf-8")
+        except OSError:
+            pass
+    return {"ok": True, "files": len(plan), "removed": len(moved),
+            "removed_files": [rel.as_posix() for rel in gone[:20]], "added": added}
+
+
+def _tidy(root: Path, gone_from: Iterable[Path]) -> None:
+    """Folders left empty by moving files out go too -- never JARVIS's own folder."""
+    for target in gone_from:
+        folder = target.parent
+        while folder != root and root in folder.parents:
+            try:
+                folder.rmdir()                          # only when empty
+            except OSError:
+                break
+            folder = folder.parent
+
+
+def take_back_added(root: Path, added: Iterable[str], keep_in: Path) -> int:
+    """Undoing an update: the files it added (none of the owner's) are moved into `keep_in`. How many."""
+    moved: List[Path] = []
+    base = root.resolve()
+    for name in added:
+        rel = PurePosixPath(str(name).replace("\\", "/"))
+        if not rel.parts or rel.is_absolute() or ".." in rel.parts or kept(rel):
+            continue
+        target = root.joinpath(*rel.parts)
+        try:
+            if not (target.is_file() and base in target.resolve().parents):
+                continue
+            kept_at = keep_in.joinpath(*rel.parts)
+            kept_at.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(target), str(kept_at))
+            moved.append(target)
+        except OSError:
+            continue                                    # a leftover new file is harmless to the old version
+    _tidy(root, moved)
+    return len(moved)
+
+
+def last_update(root: Path) -> Optional[Dict[str, object]]:
+    """What the last update did (.update/last-update.json), or None."""
+    try:
+        record = json.loads((root / UPDATE_DIR / LAST).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return record if isinstance(record, dict) else None
 
 
 def apply_pending(root: Path, log: Callable[[str], None] = print) -> Optional[Dict[str, object]]:
@@ -100,27 +217,45 @@ def apply_pending(root: Path, log: Callable[[str], None] = print) -> Optional[Di
         if folder.resolve() not in stage.parents or not (stage / "backend" / "__init__.py").exists():
             raise ValueError("the unpacked update isn't where it should be")
         version, before = str(pending["version"]), str(pending.get("from") or "the old version")
+        undo = bool(pending.get("undo"))
     except Exception as exc:
         result: Dict[str, object] = {"ok": False, "error": f"the waiting update couldn't be read ({exc})"}
-        version, before, stage = "", "", None
+        version, before, stage, undo = "", "", None, False
     else:
-        previous = folder / f"previous-{before}"
+        record = last_update(root) if undo else None
+        previous = folder / (f"undone-{before}" if undo else f"previous-{before}")
         if previous.exists():
             shutil.rmtree(previous, ignore_errors=True)
-        log(f"putting JARVIS {version} in place (from {before})")
-        result = apply(root, stage, previous)
+        log(f"putting JARVIS {version} back (undoing {before})" if undo else
+            f"putting JARVIS {version} in place (from {before})")
+        result = apply(root, stage, previous, full=not undo)
+        added = result.pop("added", [])
         result["previous"] = previous.name
+        if result.get("ok") and undo:
+            result["removed"] = take_back_added(root, (record or {}).get("added") or [], previous)
+            for name in (FILES, LAST):                  # they describe the version that was undone
+                (folder / name).unlink(missing_ok=True)
+        elif result.get("ok"):
+            try:
+                (folder / LAST).write_text(json.dumps({"version": version, "from": before, "previous": previous.name,
+                                                       "added": added, "at": _now()}, indent=1), encoding="utf-8")
+            except OSError:
+                pass
+        result["undo"] = undo
     result.update({"version": version, "from": before, "at": _now()})
     (folder / RESULT).write_text(json.dumps(result, indent=2), encoding="utf-8")
     pending_file.unlink()
-    if stage is not None:
+    if stage is not None and (not undo or result.get("ok")):   # a failed undo keeps its files, to try again
         shutil.rmtree(stage, ignore_errors=True)
     for download in folder.glob("*.zip"):
         try:
             download.unlink()
         except OSError:
             pass
-    log(("updated to " + version) if result.get("ok") else f"! the update didn't go in: {result.get('error')}")
+    if undo:
+        log(("back to " + version) if result.get("ok") else f"! the undo didn't go in: {result.get('error')}")
+    else:
+        log(("updated to " + version) if result.get("ok") else f"! the update didn't go in: {result.get('error')}")
     return result
 
 

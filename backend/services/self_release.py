@@ -1188,7 +1188,9 @@ class SelfRelease:
             return ""
         env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never", "GIT_ASKPASS": "",
                "SSH_ASKPASS": "", "LC_ALL": "C"}
-        for i, (key, value) in enumerate((extra_config or {}).items()):
+        # After any config the environment already hands git (CI does), not over it (2.1.1).
+        given = str(env.get("GIT_CONFIG_COUNT") or "")
+        for i, (key, value) in enumerate((extra_config or {}).items(), start=int(given) if given.isdigit() else 0):
             env["GIT_CONFIG_COUNT"] = str(i + 1)
             env[f"GIT_CONFIG_KEY_{i}"] = key
             env[f"GIT_CONFIG_VALUE_{i}"] = value

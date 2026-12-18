@@ -80,7 +80,8 @@ def agent_job(message: str) -> Optional[Tuple[str, str]]:
         return "team", (team.group("job") or team.group("job2") or "").strip(" :,")
     return None
 # Refers to what an earlier step found: "email the results", "send it to Sam".
-_REFERS_BACK = re.compile(r"\b(?:it(?!'s|\s+is)|them|that|those|this|these|the\s+(?:results?|findings?|list|answer|summary|"
+_REFERS_BACK = re.compile(r"\b(?:it(?!'s|\s+is|\s+(?:going\s+to\s+|gonna\s+|supposed\s+to\s+)?(?:be\s+)?"
+                          r"(?:rain|snow|storm|hail|drizzl|sunny|cloudy|windy|cold|hot|warm|freezing|wet)\w*)|them|that|those|this|these|the\s+(?:results?|findings?|list|answer|summary|"
                           r"report|links?|info(?:rmation)?|details|best\s+ones?|ones?|picks?))\b", re.I)
 
 
@@ -100,6 +101,10 @@ _QUESTION = (r"(?:what(?:'?s|\s+is|\s+are|\s+about|\s+time|\s+day|\s+date)|how(?
              r"when(?:'?s|\s+is|\s+are)|"
              r"where(?:'s|\s+is|\s+are)|who(?:'s|\s+is)|is\s+there|are\s+there|do\s+i\s+have|have\s+i\s+got)\b")
 _QUESTION_JOIN = re.compile(r",?\s+and\s+(?=" + _QUESTION + ")", re.I)
+# "What's on my calendar today and is it going to rain": a yes/no question is a whole question too (2.1.1).
+_ASKS = (r"(?:what|how|when|where|who|which|why)\b|(?:is|are|was|were|will|would|can|could|should)\s+(?:it|i|we|you|"
+         r"there|they|he|she|my|your|our|the|this|that|any)\b|(?:do|does|did)\s+(?:i|we|you|they|he|she|it|my|your|our)\b")
+_AND_ASKS = re.compile(r",?\s+and\s+(?=" + _ASKS + ")", re.I)
 
 
 def holds_back(text: str) -> bool:
@@ -110,7 +115,7 @@ def holds_back(text: str) -> bool:
 # Commands that send something out of the PC. "...and show me before sending" takes them away for that request.
 SENDING_TOOLS = frozenset({
     "send_email", "send_mail_reply", "discord_notify", "discord_send_project", "send_photo", "send_file_to_device",
-    "send_screenshot", "send_wallpapers_to_phone", "send_built_app_to_device", "send_project_overnight",
+    "send_screenshot", "send_images_to_phone", "send_built_app_to_device", "send_project_overnight",
 })
 DRAFT_ONLY = ("The owner wants to see it before anything goes out. Write it as a draft only (draft_message never "
               "sends) and show it to them in full. Don't send, post or forward anything, and never say it was sent.")
@@ -200,10 +205,14 @@ def _things_asked(text: str) -> Optional[List[str]]:
     times = {when.lower() for _, when, _ in found if when}
     shared = next((when for _, when, _ in found if when), "") if len(times) == 1 else ""
     steps: List[str] = []
+    earlier = ""
     for thing, when, asked in found:
         words, timed = _THINGS[thing]
-        # "...and my calendar" takes the time said once; "...and what's on my calendar" is asked on its own.
-        when = when or (shared if timed and not asked else "")
+        said_here = when
+        # "...and my calendar" takes the time said once; "...and what's on my calendar", asked on its own, takes
+        # the day an earlier question named (2.1.1: it went to today's calendar after "the weather tomorrow").
+        when = when or ((earlier if asked else shared) if timed else "")
+        earlier = earlier or said_here
         step = f"{words} {when}".strip()
         if step not in steps:
             steps.append(step)
@@ -232,7 +241,8 @@ def split_steps(message: str) -> List[str]:
         steps = []
         for piece in _pieces(text, _STRONG):
             for part in _pieces(piece, _WEAK):
-                steps += _pieces(part, _QUESTION_JOIN) if re.match(_QUESTION, part, re.I) else [part]
+                for asked in (_pieces(part, _QUESTION_JOIN) if re.match(_QUESTION, part, re.I) else [part]):
+                    steps += _whole_questions(asked)
         steps = _together(steps)
     # A condition keeps its "then": "if it rains then remind me" is one thing.
     if _CONDITION.search(text) and re.search(r"\bthen\b", text, re.I):
@@ -242,11 +252,24 @@ def split_steps(message: str) -> List[str]:
     merged: List[str] = []
     for step in steps:
         if merged and (len(step.split()) < 2 or not re.match(r"(?:please\s+)?" + ACTION + r"\b", step, re.I)
-                       and not re.match(r"(?:what|who|when|where|how|which|is|are|can|could|do|does)\b", step, re.I)):
+                       and not re.match(r"(?:what|who|when|where|how|which|why|is|are|was|were|will|would|should|"
+                                        r"can|could|do|does|did)\b", step, re.I)):
             merged[-1] = f"{merged[-1]}, {step}"
         else:
             merged.append(step)
     return merged or [text]
+
+
+def _whole_questions(part: str) -> List[str]:
+    """Questions joined by "and", each whole (three words or more) and the later one not about the earlier one's
+    answer: one step each. "...and is it going to rain" is its own; "...and is it worth it" isn't."""
+    if not re.match(_ASKS, part, re.I):
+        return [part]
+    for m in _AND_ASKS.finditer(part):
+        left, right = part[:m.start()].strip(" ,"), part[m.end():].strip(" ,")
+        if len(left.split()) >= 3 and len(right.split()) >= 3 and not refers_back(right):
+            return [left] + _whole_questions(right)
+    return [part]
 
 
 def refers_back(step: str) -> bool:
@@ -347,6 +370,23 @@ def drop_false_claims(text: str, undone_steps: Sequence[str], claims) -> str:
         if kept or not line.strip():
             kept_lines.append(" ".join(kept))
     return re.sub(r"\n{3,}", "\n\n", "\n".join(kept_lines)).strip()
+
+
+_DIDNT = re.compile(r"\b(?:couldn'?t|can'?t|cannot|didn'?t|wasn'?t\s+able|not\s+able|failed|isn'?t\s+(?:connected|set\s+up|"
+                    r"available|running)|no\s+\w+\s+(?:is|was)\s+found|sorry)\b", re.I)
+
+
+def wrap_up(done: Sequence[Tuple[str, str]]) -> str:
+    """2.2: the short summary after a job of several steps ("do A, B and C"): how many got done.
+    Each step's own reply already says what it did; this says whether that was all of it."""
+    if len(done) < 2:
+        return ""
+    failed = sum(1 for _, reply in done if _DIDNT.search(reply or ""))
+    if not failed:
+        return f"\n\nThat's all {len(done)} done." if len(done) > 2 else "\n\nBoth done."
+    worked = len(done) - failed
+    return (f"\n\n{worked} of {len(done)} done; the one that didn't work says why above." if failed == 1
+            else f"\n\n{worked} of {len(done)} done; the others say why above.")
 
 
 def not_done_note(undone: List[Tuple[str, str]]) -> str:

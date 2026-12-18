@@ -4,6 +4,19 @@ JARVIS runs on your PC and you use it in the browser (on the PC, or on your phon
 
 Say **“help”** in the app for this list, or **“help <area>”** (“help email”) for one part of it. **Ctrl+K** opens the command palette (go to any screen, search everything). **Ctrl+Shift+J** opens the Command Center.
 
+## New in 2.3
+
+- **The particles are back**: the particle field swirls round the core again, in blue. Red is only for Ultron mode. Settings > Theme > Look has the particles on their own, too.
+- **The main screen**: the core sits in the middle and moves to the corner while JARVIS works. Each running job has a card, and finished research opens as a board of panels. “Clear the view”, “tidy the board” and “bring the results back” do it by voice.
+- **Time-of-day mood**: the voice, wording and motion are brighter in the morning and calmer late at night. “Set the mood to evening”, “mood off” or “what mood are you in?”. Confirmations never change.
+- **Understands everyday talk better**: “I had a rough day” is talk, not a command. “What time is it”, timers (cancelling one really cancels it), “what's on my to-do list”, “how many ounces in a cup” and “research 3D printers quickly” all do what you'd expect, and JARVIS no longer makes up appointments or says it did something it didn't.
+- **Gets things done**: “plan my evening” (or “plan my day”, “plan tomorrow”) checks your calendar, the weather, reminders and to-dos, sets the reminders that help and says what it set. Jobs of several steps end with a short summary of what was done.
+- **Talks like a friend**: replies sound like a person, not a form; it remembers things you mention (a quiz, an interview) and asks how they went, once, afterwards, and the greeting says what's next. “What are you going to ask me about?” lists them; “stop following up” turns it off.
+- **Camera mode**: “activate camera mode”: the camera fills the screen and JARVIS looks too, asking about what catches its eye; say what something is and it looks it up, with videos. “Highlight it” (or “highlight the keyboard”) outlines things on the feed, and you can tap the feed to point. It uses a local vision model and frames are never saved, and it has its own permission (off until you turn it on).
+- **Ultron mode**: “activate Ultron mode” asks “are you sure?” first; then the screen fades to red and replies get raw, blunt and over the top. Only the tone and effort change: permissions, confirmations and the Security Guardian work the same. “Back to JARVIS” (or the button) ends it.
+- **Sleep mode by voice**: “activate sleep mode”, “sleep mode on” or “go to sleep” now turn the screen off just like the button; any key or mouse move wakes it.
+- **Images and a tidier screen**: the image maker replaces the wallpaper workshop, the sidebar is in six folding groups, finished jobs get a small “done” animation, and Reduce motion calms the whole screen.
+
 ## New in 2.1
 
 - **It listens for your answer**: when JARVIS ends a reply with a question, it listens for your answer without “Jarvis” first, at the PC and on your phone. “Turn off listening for my answer” (or the switch in Voice) stops it.
@@ -170,6 +183,11 @@ What just happened on your screen, and pictures found by what they look like.
 - “send me the photo of my dog on the beach” — one of your pictures, found by what is in it
 - “index my pictures” — the local vision model describes your pictures in the background
 - “find the screenshot with the blue error box” — finds pictures by what they look like
+- “make me a blue aurora for my phone” — the image maker: 1-6 original abstract images, made on this PC
+- “show my images” — what the image maker has made, on screen
+- “activate camera mode” — the camera fills the screen and JARVIS looks too, asking about what catches its eye; say what something is and it looks it up, with videos; "stop camera mode" ends it
+- “highlight it” — in camera mode: outlines what you were just talking about on the feed (or "highlight the keyboard"); tap the feed to point at something yourself
+- “send those images to my phone” — the newest ones, over Tailscale (asks first)
 
 ### What JARVIS knows, joined up
 
@@ -318,7 +336,8 @@ Your calendar, free time, new events, a plan for the day.
 - “cancel football this week” — that time only, or "for good"; "move the dentist to 4pm" (asks first)
 - “am I free Thursday afternoon?” — yes, or what's on then
 - “when am I free tomorrow afternoon?” — free time
-- “plan my day” — a plan from your calendar, tasks and goals
+- “plan my evening” — checks your calendar, the weather, reminders and to-dos, then sets the reminders that help (when to leave, a free slot for a to-do) and says what it set; also "plan my day", "plan tomorrow"
+- “plan my week” — a plan from your calendar, tasks and goals
 - “any calendar clashes this week?” — events that overlap, or leave under 15 minutes to get between places
 - “stop announcing meetings” — no spoken "Dentist starts in 15 minutes" (it still shows)
 - “where did my time go this week?” — time per app and per project, from activity on this PC
@@ -485,6 +504,7 @@ Facts about you, seen and deletable; old ones kept in history; your timeline.
 - “what happened in March?” — your timeline: life events, finished goals and projects, past calendar, journal
 - “add to my timeline that I graduated in June” — puts an event on it
 - “forget that I'm vegetarian” — deletes it
+- “what are you going to ask me about?” — things you mentioned (a quiz, an interview) that it will ask how they went, once, afterwards; "don’t ask about the quiz", "stop following up"
 
 ### You: getting to know you
 
@@ -538,6 +558,8 @@ A workout by voice: a call, your playlist, sets logged, and progress over time.
 - “what's playing?” — the song, artist and album on Spotify, and where
 - “turn the music up” — or “set the Spotify volume to 40”, “shuffle on”
 - “play Yellow next” — or “queue up Mr. Brightside”: after the song that's on
+- “like this song” — or “save this song”: what's playing goes in your Liked Songs (if Spotify was connected before 2.1.1, say “connect Spotify” once more first)
+- “remove this song from my likes” — or “unlike this”: takes what's playing out of your Liked Songs
 
 ### Voice and listening
 
@@ -560,6 +582,10 @@ Wake word, answer length, voice, themes, skill colours, undo.
 - “speak a bit slower” — voice speed and volume
 - “switch to the Ember theme” — themes
 - “stop changing colours” — skill colours on or off
+- “activate Ultron mode” — asks first, then the screen goes red and JARVIS gets raw, blunt and over the top -- same safety; "back to JARVIS" ends it
+- “clear the view” — the results board and job cards off the screen; also “tidy the board” and “bring the results back”
+- “set the mood to evening” — how I sound and move by the time of day: morning, day, evening, night, auto or off; “what mood are you in?”
+- “use 24-hour time” — or “use 12-hour time”: how times are said in replies, reminders and the brief (Windows' setting until you say)
 - “turn off notification learning” — notifications you always dismiss unread stop coming in quieter (it never touches critical ones, reminders, timers, security or calendar)
 - “undo that” — puts the last change back
 

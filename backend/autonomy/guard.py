@@ -70,8 +70,8 @@ NEVER_UNATTENDED = frozenset({
 ALWAYS_SAFE = frozenset({
     "read_file", "list_files", "search_files", "file_preview",
     "web_search", "read_webpage", "live_lookup", "remember", "recall",
-    "system_metrics", "list_processes", "wallpaper_options",
-    "wallpaper_packs", "wallpaper_estimate",
+    "system_metrics", "list_processes", "image_options",
+    "my_images",
 })
 
 # Paths that are never written to unattended, even inside a workspace that

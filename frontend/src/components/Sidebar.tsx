@@ -34,58 +34,65 @@ import { useStore, type Panel } from '../state/store';
 interface Entry { key: Exclude<Panel, null>; label: string; say: string }
 interface Group { title: string; entries: Entry[] }
 
-const GROUPS: Group[] = [
+/* 2.2: six groups that fold up instead of five long lists. Only the group you're
+   in (and any you open) shows its items; a closed group still carries its
+   badges, so nothing that wants attention is hidden. The wallpaper maker is
+   gone; its image maker is "Image maker". Nothing else was removed: every
+   screen is still here and still opens by asking. */
+export const GROUPS: Group[] = [
   {
-    title: 'Now',
+    title: 'Today',
     entries: [
       { key: 'command', label: 'Command Center', say: 'open command center' },
       { key: 'brain', label: 'Second brain', say: 'what’s on my plate?' },
-      { key: 'tasks', label: 'Tasks', say: 'what’s running?' },
+      { key: 'calendar', label: 'Calendar', say: 'what’s on my calendar today?' },
+      { key: 'reminders', label: 'Reminders', say: 'remind me at 7pm to call Dad' },
       { key: 'email', label: 'Email', say: 'any new emails?' },
-      { key: 'discord', label: 'Discord', say: 'pair Discord' },
-      { key: 'remote', label: 'Remote control', say: 'authorize my phone' },
-      { key: 'devices', label: 'Devices', say: 'open Devices' },
-      { key: 'assist', label: 'Assistant', say: 'watch my screen' },
-      { key: 'away', label: 'While away', say: 'while I’m away for an hour, build me a habit tracker' },
-      { key: 'agents', label: 'Agents', say: 'what are the agents doing?' },
       { key: 'notifications', label: 'Notifications', say: 'any notifications?' },
+    ],
+  },
+  {
+    title: 'Work',
+    entries: [
+      { key: 'tasks', label: 'Tasks', say: 'what’s running?' },
+      { key: 'agents', label: 'Agents', say: 'what are the agents doing?' },
+      { key: 'away', label: 'While away', say: 'while I’m away for an hour, build me a habit tracker' },
+      { key: 'research', label: 'Research', say: 'research the best budget headphones' },
+      { key: 'developer', label: 'Developer', say: 'what’s changed in my code?' },
+      { key: 'apps', label: 'Your apps', say: 'make my snake game an exe' },
+      { key: 'selfedit', label: 'Self-edit', say: 'show me how your reminders code works' },
     ],
   },
   {
     title: 'Make',
     entries: [
-      { key: 'research', label: 'Research', say: 'research the best budget headphones' },
-      { key: 'workshop', label: 'Workshop', say: 'make me a wallpaper pack of mountains' },
+      { key: 'images', label: 'Image maker', say: 'make me a blue aurora for my phone' },
       { key: 'models3d', label: '3D models', say: 'show my 3D models' },
-      { key: 'apps', label: 'Your apps', say: 'make my snake game an exe' },
-      { key: 'developer', label: 'Developer', say: 'what’s changed in my code?' },
-      { key: 'selfedit', label: 'Self-edit', say: 'show me how your reminders code works' },
-      { key: 'skills', label: 'Skills', say: 'what skills do you have?' },
+      { key: 'documents', label: 'Documents', say: 'what documents have you made?' },
+      { key: 'mypages', label: 'Your pages', say: 'list my pages' },
+      { key: 'checklists', label: 'Checklists', say: 'show me my checklists' },
+      { key: 'countdowns', label: 'Countdowns', say: 'countdown to the World Cup 2030' },
     ],
   },
   {
-    title: 'Remember',
+    title: 'You',
     entries: [
       { key: 'you', label: 'You', say: 'get to know me' },
       { key: 'memory', label: 'Memory', say: 'what do you remember about me?' },
-      { key: 'documents', label: 'Documents', say: 'what documents have you made?' },
+      { key: 'goals', label: 'Goals', say: 'how are my goals going?' },
       { key: 'history', label: 'History', say: 'open History' },
       { key: 'activity', label: 'Activity', say: 'what have you been doing?' },
-      { key: 'voice', label: 'Voice', say: 'turn on the wake word' },
     ],
   },
   {
-    title: 'Plan',
+    title: 'Around you',
     entries: [
-      { key: 'reminders', label: 'Reminders', say: 'remind me at 7pm to call Dad' },
-      { key: 'checklists', label: 'Checklists', say: 'show me my checklists' },
-      { key: 'mypages', label: 'Your pages', say: 'list my pages' },
-      { key: 'countdowns', label: 'Countdowns', say: 'countdown to the World Cup 2030' },
-      { key: 'calendar', label: 'Calendar', say: 'what’s on my calendar today?' },
-      { key: 'goals', label: 'Goals', say: 'how are my goals going?' },
+      { key: 'assist', label: 'Assistant', say: 'watch my screen' },
       { key: 'everyday', label: 'Everyday', say: 'what time is it in Tokyo?' },
       { key: 'directions', label: 'Directions', say: 'open directions' },
-      { key: 'automations', label: 'Automations', say: 'every morning at 8 tell me the weather' },
+      { key: 'devices', label: 'Devices', say: 'open Devices' },
+      { key: 'remote', label: 'Remote control', say: 'authorize my phone' },
+      { key: 'discord', label: 'Discord', say: 'pair Discord' },
     ],
   },
   {
@@ -94,13 +101,36 @@ const GROUPS: Group[] = [
       { key: 'system', label: 'System', say: 'how’s my PC doing?' },
       { key: 'security', label: 'Security', say: 'open Security' },
       { key: 'models', label: 'AI and models', say: 'which models do you use?' },
-      { key: 'self', label: 'JARVIS itself', say: 'tell me about yourself' },
+      { key: 'voice', label: 'Voice', say: 'turn on the wake word' },
+      { key: 'automations', label: 'Automations', say: 'every morning at 8 tell me the weather' },
+      { key: 'skills', label: 'Skills', say: 'what skills do you have?' },
       { key: 'integrations', label: 'Integrations', say: 'open Integrations' },
       { key: 'plugins', label: 'Plug-ins', say: 'open Plug-ins' },
+      { key: 'self', label: 'JARVIS itself', say: 'tell me about yourself' },
       { key: 'settings', label: 'Settings', say: 'make your answers shorter' },
     ],
   },
 ];
+
+const OPEN_KEY = 'jarvis.sidebar.open';
+
+/** Which groups are open: remembered on this device; "Today" to begin with. */
+function useOpenGroups(): [Set<string>, (title: string) => void] {
+  const [open, setOpen] = useState<Set<string>>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(OPEN_KEY) ?? 'null');
+      if (Array.isArray(saved)) return new Set(saved.map(String));
+    } catch { /* a broken value is just the default */ }
+    return new Set(['Today']);
+  });
+  const toggle = (title: string) => setOpen((current) => {
+    const next = new Set(current);
+    if (next.has(title)) next.delete(title); else next.add(title);
+    try { localStorage.setItem(OPEN_KEY, JSON.stringify([...next])); } catch { /* private mode */ }
+    return next;
+  });
+  return [open, toggle];
+}
 
 /** Say it: exactly as if it had been typed and sent. */
 function say(text: string) {
@@ -144,6 +174,7 @@ export function Sidebar() {
   const unread = notifications.filter((n) => !n.read).length;
 
   const away = useAwayWatch(panel === 'away');
+  const [openGroups, toggleGroup] = useOpenGroups();
   // Loaded when the list is first reached for, not on every page load.
   const [reached, setReached] = useState(false);
   const slashSkills = useSlashSkills(reached || drawer);
@@ -263,10 +294,35 @@ export function Sidebar() {
       {/* ---------------------------------------------- what it can do */}
       <nav className="sidebar__nav" aria-label="What JARVIS can do">
         <div className="sidebar__heading">Just say it</div>
-        {GROUPS.map((group) => (
-          <div className="sidebar__group" key={group.title}>
-            <div className="sidebar__group-title">{group.title}</div>
-            {group.entries.map((entry) => {
+        {GROUPS.map((group) => {
+          const here = group.entries.some((entry) => entry.key === panel);
+          const shown = here || openGroups.has(group.title);
+          // A closed group still shows what wants attention inside it.
+          const marks = group.entries.map((entry) => badge(entry.key)).filter(Boolean) as
+            { count: number | string; warn: boolean; live?: boolean }[];
+          const summary = marks.length === 0 ? null
+            : marks.length === 1 ? marks[0]
+              : { count: marks.length, warn: marks.some((m) => m.warn), live: marks.some((m) => m.live) };
+          return (
+          <div className={`sidebar__group ${shown ? 'sidebar__group--open' : ''}`} key={group.title}>
+            <button
+              className="sidebar__item sidebar__group-toggle"
+              aria-expanded={shown}
+              onClick={() => toggleGroup(group.title)}
+              title={shown ? `Fold up ${group.title}` : `Show ${group.title}: ${group.entries.map((e) => e.label).join(', ')}`}
+            >
+              <span className="sidebar__marker">
+                {!shown && summary
+                  ? (
+                    <span className={`sidebar__badge ${summary.warn ? 'sidebar__badge--warn' : ''} ${summary.live ? 'sidebar__badge--live' : ''}`}>
+                      {summary.count}
+                    </span>
+                  )
+                  : <span className="sidebar__group-chevron" aria-hidden="true">{shown ? '▾' : '▸'}</span>}
+              </span>
+              <span className="sidebar__label sidebar__group-title">{group.title}</span>
+            </button>
+            {shown && group.entries.map((entry) => {
               const marker = badge(entry.key);
               return (
                 <button
@@ -292,7 +348,8 @@ export function Sidebar() {
               );
             })}
           </div>
-        ))}
+          );
+        })}
 
         {slashSkills.length > 0 && (
           <div className="sidebar__group">

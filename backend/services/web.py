@@ -88,6 +88,45 @@ FILTERED = "That site is blocked by JARVIS's content filter."
 SAFESEARCH = "on"
 
 
+# Words that say nothing about what a search is for: "best" alone brought back Best Buy and Wikipedia's "Best".
+_COMMON = frozenset("""a an the and or of to in on at for from with by is are was were be do does did how what when where
+which who whose why can could should would will my your our their his her its it this that these those i you we they me us
+best top good great new latest vs versus between about under over more most than as into near get make use using find list
+guide review reviews beginner beginners year site com www http https 2024 2025 2026 2027""".split())
+
+
+def _stem(word: str) -> str:
+    return word[:-1] if len(word) > 3 and word.endswith("s") and not word.endswith("ss") else word
+
+
+def _asked_about(query: str) -> set:
+    return {_stem(w) for w in re.findall(r"[a-z0-9]+", (query or "").lower()) if len(w) > 1 and w not in _COMMON}
+
+
+def on_topic(query: str, results: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """The results with at least one of the words the question is about ("leaky faucet" fits "fix a leaking tap")."""
+    wanted = _asked_about(re.sub(r"\bsite:\S+", " ", query or ""))
+    if not wanted:
+        return list(results)
+    kept = []
+    for item in results:
+        words = {_stem(w) for w in re.findall(r"[a-z0-9]+", " ".join(
+            str(item.get(k) or "") for k in ("title", "snippet", "url")).lower())}
+        if wanted & words:
+            kept.append(item)
+    return kept
+
+
+def _other_engines() -> str:
+    """Every text engine the search library has but Bing, whose results are sometimes about one word of the question."""
+    try:
+        from ddgs.engines import ENGINES
+
+        return ",".join(sorted(name for name in ENGINES["text"] if name not in ("bing", "wikipedia")))
+    except Exception:
+        return ""
+
+
 class WebService:
     def __init__(self, settings=None):
         self.settings = settings
@@ -119,7 +158,7 @@ class WebService:
         # An empty region means "use the configured one", not "worldwide".
         chosen_region = region or getattr(self.settings, "SEARCH_REGION", "us-en")
 
-        def _run() -> List[Dict[str, Any]]:
+        def _run(engines: str = "") -> List[Dict[str, Any]]:
             try:
                 from ddgs import DDGS
             except ImportError:
@@ -131,7 +170,7 @@ class WebService:
                     )
             with DDGS() as engine:
                 raw = list(engine.text(query, region=chosen_region, safesearch=SAFESEARCH,
-                                       max_results=max_results))
+                                       max_results=max_results, **({"backend": engines} if engines else {})))
             return [
                 {
                     "title": item.get("title", ""),
@@ -147,7 +186,23 @@ class WebService:
             logger.warning("web search failed: %s", exc)
             raise RuntimeError(f"Web search failed: {exc}")
 
-        results = safe_results(results)
+        # The library picks an engine at random, and now and then one answers a different question ("best budget 3D
+        # printers" -> Best Buy, Merriam-Webster). Mostly off the point: the others are asked too, once.
+        good = on_topic(query, results)
+        if len(good) * 2 < len(results):
+            others = _other_engines()
+            if others:
+                logger.info("most results for %r were off the point; asking the other search engines", query[:80])
+                try:
+                    again = await asyncio.get_event_loop().run_in_executor(None, _run, others)
+                except Exception as exc:
+                    logger.info("the other search engines didn't answer: %s", exc)
+                    again = []
+                better = on_topic(query, again)
+                seen = {r["url"] for r in better}
+                good = (better + [r for r in good if r["url"] not in seen])[:max_results]
+        # Nothing that fits anywhere: what came back is still shown, rather than nothing.
+        results = safe_results(good or results)
         self._to_cache(cache_key, results)
         return results
 
@@ -180,6 +235,42 @@ class WebService:
             return safe_results(await asyncio.get_event_loop().run_in_executor(None, _run))
         except Exception as exc:
             raise RuntimeError(f"News search failed: {exc}")
+
+    async def videos(self, query: str, max_results: int = 8) -> List[Dict[str, Any]]:
+        """Videos about something (2.2 camera mode): title, link, who posted it."""
+        from .web_safety import clean_query, safe_results
+
+        query = clean_query(query)
+        cache_key = f"videos:{query}:{max_results}"
+        cached = self._from_cache(cache_key)
+        if cached is not None:
+            return cached
+
+        def _run() -> List[Dict[str, Any]]:
+            try:
+                from ddgs import DDGS
+            except ImportError:
+                from duckduckgo_search import DDGS  # type: ignore
+            with DDGS() as engine:
+                raw = list(engine.videos(
+                    query, region=getattr(self.settings, "SEARCH_REGION", "us-en"),
+                    safesearch=SAFESEARCH, max_results=max_results))
+            return [
+                {
+                    "title": item.get("title", ""),
+                    "url": item.get("content") or item.get("url", ""),
+                    "source": item.get("publisher", ""),
+                    "snippet": item.get("description", ""),
+                }
+                for item in raw
+            ]
+
+        try:
+            results = safe_results(await asyncio.get_event_loop().run_in_executor(None, _run))
+        except Exception as exc:
+            raise RuntimeError(f"Video search failed: {exc}")
+        self._to_cache(cache_key, results)
+        return results
 
     # ==================================================================
     async def fetch(self, url: str, max_chars: int = 8000) -> Dict[str, Any]:

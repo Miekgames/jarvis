@@ -47,6 +47,12 @@ def _said_kind(kind: str) -> str:
     return kind.split(":", 1)[-1]
 
 
+def _without_marks(text: str) -> str:
+    """No **bold** or `code` marks: the bell, the phone and Windows all show a notification as it is."""
+    text = re.sub(r"\*\*(?=\S)(.+?)(?<=\S)\*\*", r"\1", text or "", flags=re.S)
+    return re.sub(r"`([^`\n]+)`", r"\1", text)
+
+
 class NotificationService:
     def __init__(self, db, settings_store):
         self.db = db
@@ -89,6 +95,7 @@ class NotificationService:
         """`say` is how to put it out loud, for JARVIS speaking up by itself (services/announcer.py). It goes out
         with the notification and isn't stored."""
         priority = priority if priority in _RANK else "normal"
+        title, body = _without_marks(title), _without_marks(body)
         notification_id = new_id("ntf")
         kind, asked = kind_of(source, title), ""
         learned = await self._learned_change(kind, source, title, priority)

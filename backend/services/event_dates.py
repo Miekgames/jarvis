@@ -372,17 +372,29 @@ def read_clock(sentence: str) -> Optional[Clock]:
     return found
 
 
-def likely_hour(hour: int, evening: bool = False) -> Tuple[int, bool]:
+def likely_hour(hour: int, evening: bool = False, repeating: bool = False) -> Tuple[int, bool]:
     """A guess at a 1-to-12 hour given with no am or pm: (the hour, 0 to 23; whether it's a coin flip).
-    12 is noon; 1 to 6 is the afternoon (few things are set for 3am); 7 to 11 is the morning, unless the
-    thing is an evening one (dinner, a game) -- a coin flip either way, so it's checked with the owner."""
+    12 is noon; 1 to 5 is the afternoon (few things are set for 3am). 6 to 11 could be either, so it's a
+    coin flip checked with the owner: 6, and anything for an evening thing (dinner, a game), leans evening,
+    7 to 11 leans morning. Something that repeats with no evening word leans morning for 5 and 6 as well:
+    "every weekday at 6:45" is an alarm (2.1.1)."""
     if hour == 0 or hour >= 13:
         return hour % 24, False
     if hour == 12:
         return 12, False
-    if 1 <= hour <= 6:
+    if repeating and not evening and hour in (5, 6):
+        return hour, True
+    if 1 <= hour <= 5:
         return hour + 12, False
-    return (hour + 12, True) if evening else (hour, True)
+    return (hour + 12, True) if evening or hour == 6 else (hour, True)
+
+
+def short_clock(hour: int, minute: int, second: Optional[int] = None) -> str:
+    """A time in replies (2.1.1): 12-hour ("2:30 PM", "10 PM", "noon") or 24-hour ("14:30"), as the clock setting
+    says (core.util.clock_hm)."""
+    from ..core.util import clock_hm
+
+    return clock_hm(hour, minute, second)
 
 
 def say_clock(hour: int, minute: int) -> str:

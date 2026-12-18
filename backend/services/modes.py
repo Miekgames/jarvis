@@ -119,6 +119,8 @@ class ModeService:
         self.settings_store = settings_store
         self.activity = activity
         self.actions = actions
+        # Set at startup: the Sleep mode is the real sleep (the screen goes off), the same as the button.
+        self.presence = None
 
     # ------------------------------------------------------------------
     async def bootstrap(self) -> None:
@@ -145,6 +147,12 @@ class ModeService:
             raise KeyError(f"Unknown mode '{key}'.")
 
         previous = await self.active()
+        if key == "sleep" and self.presence is not None:
+            # Choosing Sleep (a mode panel, an automation) puts JARVIS to sleep, like the button -- it used to
+            # only switch notifications to critical-only and say "Sleep mode active" with the screen still on.
+            slept = await self.presence.sleep(reason="mode")
+            return {**mode, "previous": previous, "action_results": [], "sleeping": True,
+                    "message": slept.get("message", "")}
         await self.settings_store.set("active_mode", key, actor="mode")
 
         # Apply the mode's setting overrides.

@@ -487,7 +487,8 @@ async def selfedit_status(user: Dict[str, Any] = Depends(current_user)):
         "permission_granted": container.get("permissions").allowed("code.self_modify"),
         "pending": service.pending(),
         # A change proposed by saying so ("edit yourself so ...") shows here too.
-        "latest": service.latest_proposal(),
+        # Saying it is in the owner's own copy only, so the service may not keep one.
+        "latest": service.latest_proposal() if hasattr(service, "latest_proposal") else None,
     }
 
 

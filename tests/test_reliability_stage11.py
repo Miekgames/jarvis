@@ -86,6 +86,7 @@ async def test_a_backup_is_a_checked_copy_in_the_backup_folder(rel, db):
     assert len(status["disks"]) == 1, "the data and the backups share a drive here: listed once"
 
 
+@pytest.mark.windows            # drive letters: C: and M: are Windows'
 def test_it_goes_to_another_drive_by_default():
     """JARVIS's data is on M:, so the default folder is in the Windows home folder on C:."""
     assert default_folder() == Path.home() / "JARVIS Backups"

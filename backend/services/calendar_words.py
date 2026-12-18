@@ -128,10 +128,12 @@ def _hour_guess(hour: int, minute: int, text: str) -> Tuple[time, str]:
     shown = f"{hour}:{minute:02d}" if minute else f"{hour}"
     if hour == 0 or hour > 12:
         return time(hour % 24, minute), ""
-    if hour == 12 or 1 <= hour <= 6 or _EVENING.search(text):
-        pm = hour % 12 + 12
-        return time(pm, minute), "" if hour <= 6 or hour == 12 else f"in the evening (say “{shown}am” if you meant the morning)"
-    return time(hour, minute), f"in the morning (say “{shown}pm” if you meant the evening)"
+    guess, either = event_dates.likely_hour(hour, evening=bool(_EVENING.search(text)))
+    if not either:
+        return time(guess, minute), ""
+    if guess >= 12:
+        return time(guess, minute), f"in the evening (say “{shown}am” if you meant the morning)"
+    return time(guess, minute), f"in the morning (say “{shown}pm” if you meant the evening)"
 
 
 def _end_after(start: time, hour: int, minute: int) -> Optional[time]:

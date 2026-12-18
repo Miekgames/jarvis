@@ -120,6 +120,15 @@ SECTIONS: Tuple[Section, ...] = (
         Line('send me the photo of my dog on the beach', 'one of your pictures, found by what is in it', 'send_photo'),
         Line('index my pictures', 'the local vision model describes your pictures in the background', 'index_pictures'),
         Line('find the screenshot with the blue error box', 'finds pictures by what they look like', 'find_picture'),
+        Line('make me a blue aurora for my phone', 'the image maker: 1-6 original abstract images, made on this PC',
+             'make_images'),
+        Line('show my images', 'what the image maker has made, on screen', 'my_images'),
+        Line('activate camera mode', 'the camera fills the screen and JARVIS looks too, asking about what catches '
+             'its eye; say what something is and it looks it up, with videos; "stop camera mode" ends it',
+             'camera_mode'),
+        Line('highlight it', 'in camera mode: outlines what you were just talking about on the feed (or "highlight '
+             'the keyboard"); tap the feed to point at something yourself', 'camera_highlight'),
+        Line('send those images to my phone', 'the newest ones, over Tailscale (asks first)', 'send_images_to_phone'),
     )),
     Section('knowledge', 'What JARVIS knows, joined up', ('knowledge', 'graph', 'people', 'connections', 'who'),
             'people, projects, events, files and memories, and how they connect', (
@@ -273,7 +282,10 @@ SECTIONS: Tuple[Section, ...] = (
              'calendar_modify'),
         Line('am I free Thursday afternoon?', "yes, or what's on then", 'calendar_view'),
         Line('when am I free tomorrow afternoon?', 'free time', 'find_free_time'),
-        Line('plan my day', 'a plan from your calendar, tasks and goals', 'plan_my_day'),
+        Line('plan my evening', 'checks your calendar, the weather, reminders and to-dos, then sets the reminders that '
+             'help (when to leave, a free slot for a to-do) and says what it set; also "plan my day", "plan tomorrow"',
+             'plan_my_time'),
+        Line('plan my week', 'a plan from your calendar, tasks and goals', 'plan_my_day'),
         Line('any calendar clashes this week?', 'events that overlap, or leave under 15 minutes to get between places',
              'calendar_clashes'),
         Line('stop announcing meetings', 'no spoken "Dentist starts in 15 minutes" (it still shows)', 'announcements'),
@@ -455,6 +467,8 @@ SECTIONS: Tuple[Section, ...] = (
         Line('what happened in March?', 'your timeline: life events, finished goals and projects, past calendar, journal', 'timeline'),
         Line('add to my timeline that I graduated in June', 'puts an event on it', 'add_to_timeline'),
         Line("forget that I'm vegetarian", 'deletes it', 'forget'),
+        Line('what are you going to ask me about?', 'things you mentioned (a quiz, an interview) that it will ask how '
+             'they went, once, afterwards; "don\u2019t ask about the quiz", "stop following up"', 'follow_ups'),
     )),
     Section('you', 'You: getting to know you', ('you', 'about me', 'get to know me', 'know me', 'interests', 'birthdays',
                                                 'start my day', 'my teams', 'scores', 'sports', 'learned', 'learning', 'profile',
@@ -508,6 +522,10 @@ SECTIONS: Tuple[Section, ...] = (
         Line("what's playing?", 'the song, artist and album on Spotify, and where', 'spotify_now_playing'),
         Line('turn the music up', 'or “set the Spotify volume to 40”, “shuffle on”', 'spotify_volume'),
         Line('play Yellow next', 'or “queue up Mr. Brightside”: after the song that\'s on', 'spotify_queue'),
+        Line('like this song', 'or “save this song”: what\'s playing goes in your Liked Songs (if Spotify was '
+             'connected before 2.1.1, say “connect Spotify” once more first)', 'spotify_like'),
+        Line('remove this song from my likes', 'or “unlike this”: takes what\'s playing out of your Liked Songs',
+             'spotify_like'),
     )),
     Section('listening', 'Voice and listening', ('listening', 'wake word', 'microphone', 'mic', 'talk mode',
                                                  'speak over', 'barge in', 'pause listening'),
@@ -530,6 +548,14 @@ SECTIONS: Tuple[Section, ...] = (
         Line('speak a bit slower', 'voice speed and volume', 'change_setting'),
         Line('switch to the Ember theme', 'themes', 'change_setting'),
         Line('stop changing colours', 'skill colours on or off', 'change_setting'),
+        Line('activate Ultron mode', 'asks first, then the screen goes red and JARVIS gets raw, blunt and over the '
+             'top -- same safety; "back to JARVIS" ends it', 'ultron_mode'),
+        Line('clear the view', 'the results board and job cards off the screen; also “tidy the board” and “bring the '
+             'results back”', 'screen_view'),
+        Line('set the mood to evening', 'how I sound and move by the time of day: morning, day, evening, night, auto '
+             'or off; “what mood are you in?”', 'jarvis_mood'),
+        Line('use 24-hour time', 'or “use 12-hour time”: how times are said in replies, reminders and the brief '
+             '(Windows\' setting until you say)', 'change_setting'),
         Line('turn off notification learning', 'notifications you always dismiss unread stop coming in quieter '
              '(it never touches critical ones, reminders, timers, security or calendar)', 'change_setting'),
         Line('undo that', 'puts the last change back', 'undo_setting'),

@@ -351,8 +351,12 @@ def run(delay: float = 8.0, open_browser: bool = True, supervise: bool = True) -
         # An update JARVIS got ready before it stopped goes in now, while it isn't running.
         if (ROOT / ".update" / "pending.json").exists():
             try:
-                import apply_update
+                import importlib.util
 
+                spec = importlib.util.spec_from_file_location("jarvis_apply_update",
+                                                              str(ROOT / "scripts" / "apply_update.py"))
+                apply_update = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(apply_update)
                 apply_update.apply_and_install(ROOT, log)
             except Exception as exc:
                 log(f"! the waiting update couldn't be put in place: {exc}")

@@ -11,6 +11,7 @@ __pycache__/
 .install-stamp.json
 /.update/
 /release.json
+/release-files.txt
 venv/
 .pytest_cache/
 *.egg-info/

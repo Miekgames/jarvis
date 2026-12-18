@@ -19,6 +19,7 @@ import time
 from pathlib import Path
 from typing import Any, Dict, List
 
+from . import __version__
 from .ai.memory import MemoryStore
 from .ai.orchestrator import Orchestrator
 from .ai.tools import build_registry
@@ -332,6 +333,7 @@ class Container:
         presence = PresenceService(db, self.settings, settings_store, activity, orchestrator, metrics,
                                    screen=WindowsScreen() if on_this_pc else None)
         self.services["presence"] = presence
+        modes.presence = presence                 # "Sleep" as a mode is the real sleep
 
         # ---- monitoring ----------------------------------------------
         await metrics.start()
@@ -445,14 +447,14 @@ class Container:
                                              audit, settings_store)
         self.services["desktop_notifications"] = desktop
 
-        # The workshop: generating wallpapers and packaging them. Entirely
-        # local -- it writes images into its own directory and reaches no
+        # The image maker (2.2: the wallpaper-pack maker around it was removed).
+        # Entirely local -- it writes images into data/images and reaches no
         # network at all, which a test enforces. Cheap to construct, so
         # there is nothing to defer here.
         self.services["business"] = BusinessService(self.settings, activity, audit)
 
         # Sending files to the owner's other devices over Tailscale. Not part
-        # of the workshop: it is simply how a wallpaper gets onto a phone.
+        # of the image maker: it is simply how a picture gets onto a phone.
         from .integrations.taildrop import Taildrop
         self.services["taildrop"] = Taildrop(self.settings, activity, audit)
 
@@ -980,12 +982,32 @@ class Container:
         from .services.brain import Brain
         s["brain"] = Brain(s["db"], s["notes"], s["settings_store"], s.get("orchestrator"), s.get("reminders"),
                            s.get("graph"), services=s)
+        from .services.camera_mode import CameraMode
+        s["camera"] = CameraMode(s)                       # 2.2: camera mode (looks, asks, learns more)
         from .services.life_goals import LifeGoals
         s["life_goals"] = LifeGoals(s["db"], s.get("orchestrator"))
         from .services.workouts import Workouts
         s["workouts"] = Workouts(s["db"], s.get("checklists"))
         from .integrations.spotify import Spotify
         s["spotify"] = Spotify(s["settings_store"], getattr(self.settings, "PORT", 8000))
+        # Times in replies follow the clock setting (12- or 24-hour, else Windows'), now and when it changes (2.1.1).
+        try:
+            from .core.events import bus as _bus
+            from .core.util import set_clock_format
+
+            set_clock_format(((await s["settings_store"].get("clock", {})) or {}).get("format", ""))
+
+            async def _clock_changed(event) -> None:
+                if (event.data or {}).get("key") == "clock":
+                    set_clock_format(((event.data or {}).get("value") or {}).get("format", ""))
+
+            _bus.subscribe("settings.changed", _clock_changed)
+        except Exception:
+            logger.debug("the clock setting couldn't be read", exc_info=True)
+        try:
+            await s["spotify"].restore_hold()           # Spotify's "not until …" outlives a restart (2.1.1)
+        except Exception:
+            logger.debug("Spotify's wait couldn't be read back", exc_info=True)
         from .services.photos import PhotoShelf
         s["photos"] = PhotoShelf(s["db"], data_dir)
         # JARVIS about itself: its code, tests, log and GitHub, and publishing its own updates.
@@ -1262,7 +1284,7 @@ class Container:
             "tasks": await tasks.stats() if tasks else {},
             "boot": self.boot_log,
             "clients": hub.client_count,
-            "version": "1.0.0",
+            "version": __version__,
             "instance_id": self.instance_id,
         }
 

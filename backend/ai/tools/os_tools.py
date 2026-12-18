@@ -6,6 +6,7 @@ from typing import Dict, List, Optional
 
 from ...core.permissions import Risk
 from ...core.util import truncate
+from ..plainly import listed
 from .registry import ToolRegistry, fail, ok
 
 
@@ -411,6 +412,10 @@ def register(registry: ToolRegistry) -> None:
             await service.gather(project["id"])
             result = await service.synthesise(project["id"])
         except Exception as exc:
+            from ...core.events import bus
+
+            bus.publish("research.failed", {"id": project["id"], "error": truncate(str(exc), 200)},
+                        source="research")      # the screen's working card ends, saying so
             return fail(f"Research failed: {exc}")
 
         notes = []
@@ -449,7 +454,8 @@ def register(registry: ToolRegistry) -> None:
                 {"id": p["id"], "question": p["question"], "status": p["status"],
                  "sources": p.get("source_count", 0), "updated": p["updated_at"]}
                 for p in projects
-            ]}, f"{len(projects)} research project(s).")
+            ]}, listed("research project", [
+                f"{truncate(p['question'], 90)} ({p['status']}, {(p['updated_at'] or '')[:10]})" for p in projects]))
 
         if not project_id:
             return fail("Which project? Use action='list' to see them.")

@@ -20,10 +20,13 @@ from typing import Any, AsyncIterator, Dict, List, Optional
 class ProviderError(Exception):
     """Recoverable provider failure -- the orchestrator may fall back."""
 
-    def __init__(self, message: str, *, retryable: bool = True, status: Optional[int] = None):
+    def __init__(self, message: str, *, retryable: bool = True, status: Optional[int] = None,
+                 not_running: bool = False):
         super().__init__(message)
         self.retryable = retryable
         self.status = status
+        # Nothing answers at its address at all (Ollama closed), as opposed to an answer that failed.
+        self.not_running = not_running
 
 
 class RateLimited(ProviderError):

@@ -26,7 +26,7 @@ import re
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
-from ..core.util import new_id, now_iso, parse_iso, truncate
+from ..core.util import clock as say_clock, new_id, now_iso, parse_iso, truncate
 
 logger = logging.getLogger("jarvis.brain")
 
@@ -604,7 +604,7 @@ class Brain:
             for item in await self.reminders.list():
                 when = parse_iso(item.get("next") or "")
                 if when is not None and item.get("enabled", True) and start <= when.astimezone() <= end:
-                    out.append(f"{truncate(item.get('message') or '', 60)} at {when.astimezone().strftime('%H:%M')}")
+                    out.append(f"{truncate(item.get('message') or '', 60)} at {say_clock(when.astimezone())}")
         except Exception:
             pass
         return out
@@ -709,12 +709,12 @@ def _day(when: str) -> str:
 
 def _when(when: str) -> str:
     moment = parse_iso(when or "")
-    return moment.astimezone().strftime("%a %H:%M") if moment else when
+    return f"{moment.astimezone():%a} {say_clock(moment.astimezone())}" if moment else when
 
 
 def _clock(when: str) -> str:
     moment = parse_iso(when or "")
-    return moment.astimezone().strftime("%H:%M") if moment else when[11:16]
+    return say_clock(moment.astimezone()) if moment else when[11:16]
 
 
 def _cron(at: str, weekly: bool = False) -> str:

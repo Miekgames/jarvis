@@ -59,7 +59,7 @@ def _service(ctx):
 
 
 def register(registry: ToolRegistry) -> None:
-    from ...services.jarvis_update import UpdateError, megabytes
+    from ...services.jarvis_update import UPDATE_DIR, UpdateError, megabytes, unchecked_why
 
     @registry.add(
         "check_jarvis_update",
@@ -90,7 +90,9 @@ def register(registry: ToolRegistry) -> None:
         if release["notes"]:
             first = [line.strip("-* ").strip() for line in release["notes"].splitlines() if line.strip()]
             lines.append("It brings: " + "; ".join(first[1:6] if first and first[0].startswith("#") else first[:5]))
-        if result["downloaded"]:
+        if result["downloaded"] and not release["sha256"]:
+            lines.append(unchecked_why(release))
+        elif result["downloaded"]:
             lines.append(f"Say “update JARVIS” to install it ({megabytes(release['size'])}). Your conversations, "
                          "memories, notes and settings stay as they are.")
         else:
@@ -115,12 +117,14 @@ def register(registry: ToolRegistry) -> None:
         release = result["release"]
         if release is None or not result["newer"]:
             return fail(f"You already have the newest JARVIS ({result['current']}).")
+        if not release["sha256"]:                      # 2.1.1: never installed unchecked
+            return fail(unchecked_why(release))
         return {**arguments, "version": release["version"], "current": result["current"],
                 "size": release["size"], "checked": bool(release["sha256"])}
 
     def _summary(arguments):
         checksum = ("checks it against GitHub's checksum" if arguments.get("checked")
-                    else "checks it (GitHub gave no checksum for this one, so its size and contents are checked)")
+                    else "checks it against GitHub's checksum (and stops if there isn't one)")
         return (f"Update JARVIS from {arguments.get('current')} to {arguments.get('version')}? It downloads the new "
                 f"version from JARVIS's GitHub releases ({megabytes(int(arguments.get('size') or 0))}), {checksum}, "
                 "and restarts JARVIS to put it in place -- about a minute or two. Your conversations, memories, "
@@ -153,6 +157,50 @@ def register(registry: ToolRegistry) -> None:
             return fail(f"The update couldn't be got ready ({type(exc).__name__}: {exc}). Nothing was changed.")
         return ok(result, f"JARVIS {result['version']} is downloaded and checked. I'm restarting to put it in place "
                           "-- back in about a minute or two. Nothing of yours is touched.")
+
+    async def _undo_ready(ctx, arguments):
+        """Settle what would be put back before the owner is asked."""
+        service = _service(ctx)
+        if service is None:
+            return fail("Updating JARVIS isn't running.")
+        why = service.can_undo()
+        if why:
+            return fail(why)
+        last = service.last_update()
+        return {**arguments, "version": last["from"], "current": last["version"], "files": last["files"],
+                "kept": f"{UPDATE_DIR}/{last['previous']}"}
+
+    def _undo_summary(arguments):
+        return (f"Undo the last JARVIS update, going from {arguments.get('current')} back to {arguments.get('version')}? "
+                f"It puts back the {arguments.get('files')} files that update changed (kept in {arguments.get('kept')}), "
+                "moves aside the ones it added, and restarts JARVIS -- about a minute. Your conversations, memories, "
+                "notes, settings, keys and backups aren't touched; anything saved since the update stays.")
+
+    @registry.add(
+        "undo_jarvis_update",
+        "Undo the last update of JARVIS itself ('undo the last update', 'go back to the previous version of "
+        "JARVIS'): put back the files it replaced, kept from the update, and restart. The owner's data is never "
+        "touched. Always asks the owner first. Only for a copy installed from the download.",
+        {"type": "object", "properties": {}},
+        permission="system.control",
+        risk=Risk.HIGH,
+        category="self jarvis update undo roll back revert previous version downgrade",
+        prepare=_undo_ready,
+        confirm_summary=_undo_summary,
+        timeout=120.0,
+    )
+    async def undo_jarvis_update(ctx, version: str = "", current: str = "", files: int = 0, kept: str = ""):
+        service = _service(ctx)
+        if service is None:
+            return fail("Updating JARVIS isn't running.")
+        try:
+            result = await service.undo()
+        except UpdateError as exc:
+            return fail(str(exc))
+        except Exception as exc:
+            return fail(f"The undo couldn't be got ready ({type(exc).__name__}: {exc}). Nothing was changed.")
+        return ok(result, f"I'm restarting to put JARVIS {result['version']} back -- back in about a minute. "
+                          "Nothing of yours is touched.")
 
     @registry.add(
         "jarvis_update_alerts",

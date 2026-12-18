@@ -21,6 +21,12 @@ PAGE = ("<!doctype html><html><head><title>Tip Calculator</title></head><body><h
         "<script src='app.js'></script></body></html>")
 
 
+def _skip_without_chromium(checked):
+    """These two need JARVIS's own browser (Playwright's Chromium); without it the check says so plainly."""
+    if checked["problems"] == [packaging.NO_BROWSER]:
+        pytest.skip("JARVIS's own browser (Playwright's Chromium) isn't installed here")
+
+
 def _web(root: Path) -> Path:
     app = root / "tip-calculator"
     app.mkdir()
@@ -45,6 +51,7 @@ async def test_a_web_app_becomes_installable_and_works_offline(tmp_path):
     assert page.count('rel="manifest"') == 1 and page.count("serviceWorker.register") == 1
 
     checked = await packaging.check_installable(app)
+    _skip_without_chromium(checked)
     assert checked == {"installable": True, "service_worker": True, "manifest": True, "icons": True,
                        "offline": True, "problems": []}
 
@@ -58,6 +65,7 @@ async def test_what_a_project_already_has_is_kept_and_a_broken_one_is_reported(t
     assert "sw.js" not in done["added"] and "manifest.webmanifest" not in done["added"]
     assert (app / "sw.js").read_text() == "// the owner's own service worker\n"
     checked = await packaging.check_installable(app)
+    _skip_without_chromium(checked)
     assert not checked["installable"] and "the manifest didn't load" in checked["problems"], \
         "app.json doesn't exist: said, not hidden"
 

@@ -49,6 +49,85 @@ def parse_iso(value: Any) -> Optional[datetime]:
     return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
 
 
+# ---------------------------------------------------------------------------
+# the clock in replies (2.1.1): 12-hour or 24-hour, as the owner likes it
+# ---------------------------------------------------------------------------
+_CLOCK = {"format": ""}                 # "12", "24", or "" -- follow the system's own setting
+
+
+def system_clock_format() -> str:
+    """The system's own way: Windows' region settings (iTime: 1 = 24-hour), elsewhere the locale's time format.
+    12-hour when it can't be told (the US default)."""
+    global _SYSTEM_CLOCK
+    if _SYSTEM_CLOCK:
+        return _SYSTEM_CLOCK
+    found = "12"
+    try:
+        import sys
+
+        if sys.platform == "win32":
+            import winreg
+
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Control Panel\International") as key:
+                short = str(winreg.QueryValueEx(key, "sShortTime")[0] or "")
+                found = "24" if "H" in short else "12" if short else \
+                    ("24" if str(winreg.QueryValueEx(key, "iTime")[0]) == "1" else "12")
+        else:
+            import locale
+
+            shown = locale.nl_langinfo(locale.T_FMT) if hasattr(locale, "nl_langinfo") else ""
+            found = "12" if (not shown or "%p" in shown or "%I" in shown or "%r" in shown) else "24"
+    except Exception:
+        found = "12"
+    _SYSTEM_CLOCK = found
+    return found
+
+
+_SYSTEM_CLOCK = ""
+
+
+def clock_format() -> str:
+    """"12" or "24": the owner's setting (settings → clock → format), else the system's."""
+    return _CLOCK["format"] or system_clock_format()
+
+
+def set_clock_format(value: Any) -> str:
+    """Follow the owner's setting ("12", "24", or "" for the system's). Returns the format now in use."""
+    text = str(value or "").strip().lower()
+    _CLOCK["format"] = "24" if text.startswith("24") else "12" if text.startswith("12") else ""
+    return clock_format()
+
+
+def clock_hm(hour: int, minute: int, second: Optional[int] = None) -> str:
+    """A time of day as replies say it. 12-hour: 14:30 -> "2:30 PM", 22:00 -> "10 PM", noon, midnight;
+    24-hour: "14:30". With seconds: "2:30:15 PM" / "14:30:15"."""
+    hour, minute = int(hour) % 24, int(minute)
+    if clock_format() == "24":
+        return f"{hour:02d}:{minute:02d}" + (f":{int(second):02d}" if second is not None else "")
+    if second is None and not minute and hour in (0, 12):
+        return "noon" if hour == 12 else "midnight"
+    shown = f"{hour % 12 or 12}"
+    if minute or second is not None:
+        shown += f":{minute:02d}"
+    if second is not None:
+        shown += f":{int(second):02d}"
+    return f"{shown} {'AM' if hour < 12 else 'PM'}"
+
+
+def clock(moment: Any, seconds: bool = False) -> str:
+    """A datetime's (or time's) time of day as replies say it -- see clock_hm."""
+    return clock_hm(moment.hour, moment.minute, moment.second if seconds else None)
+
+
+def clock_span(start: Any, end: Any) -> str:
+    """From one time to another: "3-4 PM", "9:15-9:30 AM", "11 AM-1 PM", "14:00-15:00"."""
+    first, last = clock(start), clock(end)
+    for suffix in (" AM", " PM"):
+        if first.endswith(suffix) and last.endswith(suffix):
+            return f"{first[:-len(suffix)]}-{last}"
+    return f"{first}-{last}"
+
+
 def since(seconds: float) -> str:
     return iso(utcnow() - timedelta(seconds=seconds)) or now_iso()
 

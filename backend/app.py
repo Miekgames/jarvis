@@ -15,12 +15,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from .api import (
-    ai_routes, autonomy_routes, business_routes, config_routes, core_routes, skills_routes, mcp_routes, document_routes,
+    ai_routes, autonomy_routes, business_routes, camera_routes, config_routes, core_routes, skills_routes, mcp_routes, document_routes,
     email_routes, setup_routes, countdown_routes, everyday_routes, reminder_routes, discord_routes, checklist_routes, custom_page_routes, self_routes, leaving_routes, models3d_routes, assist_routes,
     data_routes, security_routes, remote_routes, directions_routes, device_routes,
     dev_routes, intelligence_routes, os_routes, personal_routes, twin_routes, reliability_routes, command_routes,
-    work_routes, assistant_routes, about_routes,
+    work_routes, assistant_routes, about_routes, stage_routes,
 )
+from . import __version__
 from .api.deps import SESSION_COOKIE
 from .config import settings
 from .container import container
@@ -77,7 +78,7 @@ def create_app() -> FastAPI:
     app = FastAPI(
         title="JARVIS",
         description="Local-first personal AI command centre.",
-        version="1.0.0",
+        version=__version__,
         lifespan=lifespan,
         docs_url="/api/docs",
         redoc_url=None,
@@ -150,7 +151,7 @@ def create_app() -> FastAPI:
                    personal_routes, business_routes, autonomy_routes, skills_routes, mcp_routes, document_routes,
                    email_routes, setup_routes, countdown_routes, everyday_routes, reminder_routes, discord_routes, checklist_routes, custom_page_routes, self_routes, leaving_routes, models3d_routes, assist_routes,
                    security_routes, remote_routes, directions_routes, device_routes, twin_routes,
-                   reliability_routes, command_routes, assistant_routes, about_routes):
+                   reliability_routes, command_routes, assistant_routes, about_routes, camera_routes, stage_routes):
         app.include_router(module.router, prefix="/api")
 
     # ------------------------------------------------------------------

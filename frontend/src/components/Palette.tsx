@@ -28,7 +28,7 @@ import { useStore, type Panel, type Utterance } from '../state/store';
 const PANELS: { key: Exclude<Panel, null>; label: string; keywords?: string }[] = [
   { key: 'away', label: 'While away',
     keywords: 'unattended work build app leave working out away report' },
-  { key: 'workshop', label: 'Workshop', keywords: 'wallpapers packs images make generate' },
+  { key: 'images', label: 'Image maker', keywords: 'images pictures wallpapers art make generate' },
   { key: 'skills', label: 'Skills', keywords: 'skill instructions how-to recipes slash commands import' },
   { key: 'plugins', label: 'Plug-ins', keywords: 'mcp servers tools extensions connect add' },
   { key: 'documents', label: 'Documents', keywords: 'files folders pdf notes index search ask rag' },
@@ -57,6 +57,17 @@ const PANELS: { key: Exclude<Panel, null>; label: string; keywords?: string }[] 
   { key: 'history', label: 'Conversation history', keywords: 'past chats' },
   { key: 'selfedit', label: 'Self-editing', keywords: 'code change itself' },
   { key: 'settings', label: 'Settings', keywords: 'preferences options config voice' },
+  { key: 'brain', label: 'Second brain', keywords: 'notes ideas to-dos plate journal timeline' },
+  { key: 'checklists', label: 'Checklists', keywords: 'lists grocery shopping workout tick off' },
+  { key: 'apps', label: 'Your apps', keywords: 'projects games exe install deploy built' },
+  { key: 'models3d', label: '3D models', keywords: 'print printer stl 3mf toys filament' },
+  { key: 'mypages', label: 'Your pages', keywords: 'trackers counters custom pages' },
+  { key: 'assist', label: 'Assistant', keywords: 'watch my screen use apps control' },
+  { key: 'directions', label: 'Directions', keywords: 'map navigate route drive walk' },
+  { key: 'devices', label: 'Devices', keywords: 'phone tablet paired trusted' },
+  { key: 'remote', label: 'Remote control', keywords: 'phone authorize pc screen mouse' },
+  { key: 'discord', label: 'Discord', keywords: 'pair call text bot' },
+  { key: 'self', label: 'JARVIS itself', keywords: 'about version update errors log release' },
 ];
 
 interface Item extends Candidate {
@@ -114,7 +125,10 @@ export function Palette() {
       label: entry.label,
       group: 'Panel',
       keywords: entry.keywords,
-      run: () => setPanel(entry.key),
+      // Directions is a full-screen view of its own, opened by event (components/Navigation.tsx).
+      run: () => (entry.key === 'directions'
+        ? window.dispatchEvent(new CustomEvent('jarvis:directions', { detail: {} }))
+        : setPanel(entry.key)),
     }));
 
     // The real things that were actually asked, most recent first, deduped.

@@ -34,6 +34,12 @@ const ARC_REACTOR: Palette = {
   particle_near: '#3890d9', particle_far: '#17336b', backdrop: '#071322',
 };
 
+/** 2.2 Ultron mode: the whole screen fades from the theme's blue to this. */
+export const ULTRON: Palette = {
+  accent: '#ff3b30', accent_secondary: '#ff7a1a',
+  particle_near: '#d61f2a', particle_far: '#4d0710', backdrop: '#140306',
+};
+
 /** The chosen theme's colours, from settings. */
 export function basePalette(theme: Record<string, any>): Palette {
   return {
@@ -45,12 +51,19 @@ export function basePalette(theme: Record<string, any>): Palette {
   };
 }
 
+/** Red on the screen means Ultron mode and nothing else: a red skill shows as pink or orange, whichever it's nearer. */
+export function offRed(hue: number): number {
+  if (hue >= 338) return 322;
+  return hue < 22 ? 28 : hue;
+}
+
 /** A whole palette from one colour, shaded the way the built-in themes are. */
 export function paletteFor(color: string): Palette {
-  const [h, s, l] = hexToHsl(color);
+  const [own, s, l] = hexToHsl(color);
+  const h = offRed(own);
   return {
-    accent: color.toLowerCase(),
-    accent_secondary: hslToHex((h + 334) % 360, s, Math.min(0.66, l)),   // a warmer neighbour
+    accent: h === own ? color.toLowerCase() : hslToHex(h, s, l),
+    accent_secondary: hslToHex(offRed((h + 334) % 360), s, Math.min(0.66, l)),   // a warmer neighbour
     particle_near: hslToHex(h, s * 0.8, l * 0.74),
     particle_far: hslToHex(h, s * 0.75, l * 0.27),
     backdrop: hslToHex(h, s * 0.6, 0.065),

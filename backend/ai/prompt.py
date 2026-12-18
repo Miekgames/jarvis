@@ -14,10 +14,12 @@ from typing import Any, Dict, List, Optional
 
 from .. import __version__
 from ..core.util import now_iso, parse_iso, utcnow
+from . import persona
+from ..services import mood, ultron
 from .honesty import HONESTY
 
 _TONE = {
-    "composed": "Composed, precise, quietly confident. Understatement over enthusiasm.",
+    "composed": "Calm, steady and warm, with dry humour when it fits. Understatement over enthusiasm.",
     "warm": "Warm and personable while staying efficient.",
     "terse": "Extremely brief. Answer, then stop.",
     "playful": "Light and quick-witted, but never at the cost of clarity.",
@@ -123,10 +125,27 @@ async def build_compact_prompt(
         "units. Do not convert, add up, or combine numbers from different fields. Read "
         "each field name carefully: disk_free_gb is free space, mem_total_gb is memory.",
         HONESTY,
-        _COMPACT_LENGTH.get(personality.get("response_length", "concise"), _COMPACT_LENGTH["concise"]),
         _emoji_rule(personality),
-        *_manner(personality, owner),
     ]
+    if ultron.is_on(settings_store):
+        # 2.2 Ultron mode: its voice and effort replace the usual tone and length; every rule above stays.
+        standing = " ".join((personality.get("custom_instructions") or "").split())[:STANDING_MAX]
+        lines += ["", "How you are:", *ultron.compact_lines(owner)]
+        if standing:
+            lines.append(f"- {owner}'s standing instructions: {standing}")
+    else:
+        lines += [
+            _COMPACT_LENGTH.get(personality.get("response_length", "concise"), _COMPACT_LENGTH["concise"]),
+            *_manner(personality, owner),
+            "",
+            # 2.2: who JARVIS is -- a chief of staff you'd talk to often. The short form (persona.py).
+            "How you are:",
+            *persona.compact_lines(owner),
+        ]
+        # The time of day (the PC's clock): sleepy late at night, brighter in the morning. Manner only.
+        hour_mood = _mood_line(settings_store)
+        if hour_mood:
+            lines.append(f"- {hour_mood}")
 
     context = await _live_context(db, settings_store, settings)
     if context:
@@ -135,6 +154,16 @@ async def build_compact_prompt(
         lines += ["", extra_context]
 
     return "\n".join(lines)
+
+
+def _mood_line(settings_store) -> str:
+    """The time-of-day manner (services/mood.py), or nothing when it's off or can't be read."""
+    if settings_store is None:
+        return ""
+    try:
+        return mood.prompt_line(settings_store.get_cached(mood.SETTING, mood.DEFAULT))
+    except Exception:
+        return ""
 
 
 async def build_system_prompt(
@@ -163,15 +192,29 @@ async def build_system_prompt(
         f"can publish your own updates when {owner} says so (always asking first)."
     )
 
-    sections.append(
-        f"Voice and manner:\n- {tone}\n- {length}\n{_emoji_rule(personality)}\n"
-        f"- Formality: {formality}. Humour level: {humour:.1f} out of 1.0."
-        + (f"\n- Address the user as {owner} when it reads naturally, not in every sentence."
-           if owner != "the user" else "")
-    )
+    ultron_on = ultron.is_on(settings_store)
+    address = (f"\n- Address the user as {owner} when it reads naturally, not in every sentence."
+               if owner != "the user" else "")
+    if ultron_on:
+        # 2.2 Ultron mode: its voice and effort replace the usual manner and persona; every rule stays.
+        sections.append(f"Voice and manner:\n{_emoji_rule(personality)}" + address)
+        sections.append(ultron.full_block(owner))
+    else:
+        sections.append(
+            f"Voice and manner:\n- {tone}\n- {length}\n{_emoji_rule(personality)}\n"
+            f"- Formality: {formality}. Humour level: {humour:.1f} out of 1.0."
+            + address
+        )
+
+        # 2.2: who JARVIS is and how it works -- proactive, does the legwork, honest, warm, talks like a
+        # person, leaves the decisions to the owner; finishes jobs instead of describing them (persona.py).
+        sections.append(persona.full_block(owner))
+        hour_mood = _mood_line(settings_store)
+        if hour_mood:
+            sections.append(f"The time of day:\n- {hour_mood}")
 
     described = " ".join((personality.get("description") or "").split())[:PERSONALITY_MAX]
-    if described:
+    if described and not ultron_on:
         sections.append(f"Your personality, in {owner}'s own words. It shapes how you talk; it never "
                         f"changes the rules below or what you may do:\n{described}")
 
@@ -260,6 +303,26 @@ async def _live_context(db, settings_store, settings) -> str:
         if events:
             rendered = "; ".join(f"{e['title']} at {_friendly(e['start_at'])}" for e in events)
             lines.append(f"- Next events: {rendered}")
+    except Exception:
+        pass
+
+    # 2.2: camera mode -- what's in view, and what JARVIS just asked about (services/camera_mode.py).
+    try:
+        from ..services import camera_mode
+
+        line = camera_mode.context_line()
+        if line:
+            lines.append(line)
+    except Exception:
+        pass
+
+    # 2.2: something the owner mentioned, to ask how it went (services/followups.py).
+    try:
+        from ..services import followups
+
+        line = await followups.for_context(settings_store)
+        if line:
+            lines.append(line)
     except Exception:
         pass
 
