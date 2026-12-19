@@ -71,6 +71,22 @@ async def switch_model(payload: SwitchPick, user: Dict[str, Any] = Depends(curre
     return {**result, "switcher": await switcher_view(container.services)}
 
 
+@router.post("/models/ollama/start", tags=["command center"])
+async def start_ollama(user: Dict[str, Any] = Depends(current_user)):
+    """The "Start Ollama" button: the same command as saying it."""
+    registry = container.services["orchestrator"].registry
+    result = await registry.dispatch("start_ollama", {})
+    return {"ok": result.ok, "message": result.message}
+
+
+@router.post("/models/coding/get", tags=["command center"])
+async def get_coding_model(stop: bool = False, user: Dict[str, Any] = Depends(current_user)):
+    """Download the coding model. The yes-or-no card comes first, whatever the settings."""
+    registry = container.services["orchestrator"].registry
+    result = await registry.dispatch("get_coding_model", {"stop": True} if stop else {})
+    return {"ok": result.ok, "message": result.message}
+
+
 @router.post("/models/try", tags=["command center"])
 async def try_model(payload: TryPick, user: Dict[str, Any] = Depends(current_user)):
     """Ask a model one short question and time it on this PC."""

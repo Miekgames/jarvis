@@ -85,13 +85,11 @@ export function CameraMode() {
     return () => { watch.disconnect(); window.removeEventListener('resize', place); };
   }, [cameraOn]);
 
-  // On a reload while the mode was on, pick it up again (or the backend says it's off).
+  // How often to look. (Whether the mode is still on after a reload is App.tsx's Camera: this file isn't
+  // loaded until the mode is on.)
   useEffect(() => {
     api.get<{ on: boolean; look_every_s?: number }>('/camera/status')
-      .then((status) => {
-        if (status.look_every_s) setEveryMs(status.look_every_s * 1000);
-        if (status.on) useStore.setState({ cameraOn: true });
-      })
+      .then((status) => { if (status.look_every_s) setEveryMs(status.look_every_s * 1000); })
       .catch(() => undefined);
   }, []);
 

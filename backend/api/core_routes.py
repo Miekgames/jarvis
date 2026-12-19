@@ -282,4 +282,6 @@ async def websocket_endpoint(websocket: WebSocket):
         await websocket.close(code=4401)
         return
 
-    await hub.serve(websocket, user_id=user["id"])
+    from .security_routes import at_the_pc
+
+    await hub.serve(websocket, user_id=user["id"], here=at_the_pc(websocket))

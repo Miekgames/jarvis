@@ -63,6 +63,8 @@ def about_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     said = " ".join((message or "").replace("’", "'").split())
     said = re.sub(r"^(?:(?:hey\s+)?jarvis[,:]?\s+)?(?:please\s+|(?:can|could|would)\s+you\s+(?:please\s+)?)?", "", said, flags=re.I)
     said = re.sub(r"(?:,?\s+(?:please|jarvis))?[\s?.!]*$", "", said, flags=re.I)
+    # "My favourite colour is green, remember that": the last two words ask for what telling does anyway.
+    said = re.sub(r"[\s,;.?!]+(?:(?:and\s+)?(?:please\s+)?(?:remember|don't\s+forget|keep|note)\s+(?:that|this|it)(?:\s+for\s+(?:me|later))?)$", "", said, flags=re.I)
     if not said or len(said) > 260:
         return None
     for tool, arguments, pattern in _PHRASES:

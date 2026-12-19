@@ -452,7 +452,9 @@ def test_the_screen_takes_over_and_lets_go():
     assert view.count("getTracks().forEach((track) => track.stop())") >= 3
     # Clear that it's on, and one press to stop.
     assert "Camera on" in view and "Stop camera mode" in view
-    assert "<CameraMode />" in _src("App.tsx")
+    # It comes when the mode is on (or was, before a reload), and stays to let the camera go.
+    app = _src("App.tsx")
+    assert "<Camera />" in app and "<CameraMode needed={on} />" in app and "api.get<{ on: boolean }>('/camera/status')" in app
 
 
 def test_the_screen_hears_about_camera_mode():

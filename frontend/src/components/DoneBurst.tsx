@@ -25,8 +25,14 @@ export function DoneBurst() {
       last.current = now;
       setShown(now);
     };
+    // A message that went out has an animation of its own (Moments.tsx): not both at once.
+    const onMoment = () => { last.current = Date.now(); };
     window.addEventListener('jarvis:done', onDone);
-    return () => window.removeEventListener('jarvis:done', onDone);
+    window.addEventListener('jarvis:moment', onMoment);
+    return () => {
+      window.removeEventListener('jarvis:done', onDone);
+      window.removeEventListener('jarvis:moment', onMoment);
+    };
   }, [reduced]);
 
   useEffect(() => {

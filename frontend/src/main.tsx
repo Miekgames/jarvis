@@ -5,6 +5,7 @@ import App from './App';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { registerServiceWorker } from './lib/push';
 import './styles/global.css';
+import './styles/widgets.css';
 
 const container = document.getElementById('root');
 if (!container) throw new Error('Root element missing from index.html');

@@ -5,12 +5,13 @@ import {
   daysSince, inOrder, left, partsOf, spoken, targetParts, when, type Countdown, type Left,
 } from '../lib/countdown';
 import { useStore } from '../state/store';
+import { useWidgets } from '../state/widgets';
 import { CountdownForm, longDay } from './CountdownForm';
 
 /**
- * The countdowns, under the clock.
+ * The countdowns, at the top of the screen.
  *
- * Type, not boxes, like the clock above them: up to three, soonest first,
+ * Type, not boxes: up to three, soonest first,
  * ticking in months, days, hours, minutes and seconds. Clicking one drops
  * down the latest news about it, with where its date came from and the means
  * to change or remove it.
@@ -91,6 +92,8 @@ export function Arrived({ item, now }: { item: Countdown; now: Date }) {
 export function Countdowns() {
   const sleeping = useStore((s) => s.sleeping);
   const { items } = useCountdowns();
+  // A Countdowns widget on the screen shows the same ones.
+  const inWidget = useWidgets((s) => s.onScreen.includes('countdowns'));
   const now = useNow(!sleeping && items.length > 0);
   const [openId, setOpenId] = useState<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -117,7 +120,7 @@ export function Countdowns() {
     };
   }, [open]);
 
-  if (sleeping || items.length === 0) return null;
+  if (sleeping || items.length === 0 || inWidget) return null;
 
   const here = partsOf(now);
   return (

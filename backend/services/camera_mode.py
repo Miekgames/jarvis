@@ -35,6 +35,7 @@ import base64
 import logging
 import re
 import time
+from contextvars import ContextVar
 from typing import Any, Dict, List, Optional
 from urllib.parse import parse_qs, urlparse
 
@@ -42,6 +43,8 @@ from ..core.events import bus
 from ..core.util import truncate
 
 logger = logging.getLogger("jarvis.camera")
+# Set while JARVIS checks its own phrases (ai/phrasebook.py): what they mean with the camera off, on or not.
+ASIDE: ContextVar[bool] = ContextVar("camera_aside", default=False)
 
 SETTING = "camera"                  # {"cloud": False}
 LOOK_EVERY_S = 5                    # how often the screen sends a still

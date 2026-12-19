@@ -27,7 +27,7 @@ from .steps import (DRAFT_ONLY, NEXT_STEP, SENDING_TOOLS, STEP_CHECK, WISH_CONTE
                     wrap_up,
                     with_context, without_sending)
 from .tools.registry import ToolResult
-from .understand import asked_for, is_talk
+from .understand import asked_for, carries_on, is_talk
 from ..core.background import BACKGROUND
 from ..core.events import Events, bus
 from ..core.util import clock, new_id, now_iso, truncate, utcnow
@@ -39,6 +39,7 @@ from .honesty import from_memory_note
 from . import specialists
 from .prompt import build_compact_prompt, build_system_prompt
 from .telemetry import ReplyTelemetry
+from ..services import held_back
 from ..services.live_lookup import follow_up_question, needs_live_lookup
 from ..systemmon.energy import EnergyMeter
 
@@ -312,6 +313,11 @@ def did_something(registry: Any, tool: str, result: Any) -> bool:
 
 def _keep_extras(owner: Any, conversation_id: Optional[str], result: Any, tool: str = "") -> None:
     """Pictures and link buttons a tool produced on the direct path, kept for the answer."""
+    last = getattr(owner, "_last_tool", None)
+    if last is not None and tool and getattr(result, "ok", False):
+        last[conversation_id or ""] = tool              # "and the other one?" carries on with this
+    if tool and not getattr(result, "ok", True):
+        held_back.note_failed(conversation_id, tool, getattr(result, "message", ""))      # "why didn't that work?"
     acted = getattr(owner, "_plain_acted", None)
     if acted is not None and tool and did_something(getattr(owner, "registry", None), tool, result):
         acted.add(conversation_id or "")
@@ -406,6 +412,7 @@ class Orchestrator:
         self._plain_links: Dict[str, List[Dict[str, Any]]] = {}
         # Conversations where a plainly worded request just got something done (the "done" animation).
         self._plain_acted: set = set()
+        self._last_tool: Dict[str, str] = {}         # conversation -> the command that last worked in it
         # When the owner last talked to JARVIS: background work that needs the
         # graphics card (describing pictures) waits while a conversation is on.
         self.last_chat_at = 0.0
@@ -1265,6 +1272,8 @@ class Orchestrator:
         elif purpose == "conversation" and not later_steps:
             # Whoever answers, someone in crisis is told where to get help first.
             lead_note = specialists.crisis_line(message)
+            if not lead_note and source not in _NO_SPECIALIST_SOURCES and specialists.subject_of(message) == "coding":
+                lead_note = await self._no_coding_model()
             if lead_note:
                 yield {"type": "delta", "text": lead_note + "\n\n"}
         if lookup_question:
@@ -1280,6 +1289,7 @@ class Orchestrator:
         # What JARVIS last said here, before this turn: "yes, do it" after "Want me
         # to research that?" asks for research even though it doesn't say so.
         previous_reply = await self._last_reply(conversation_id)
+        last_tool = self._last_tool.get(conversation_id or "", "")
         messages = await self.history(conversation_id)
         local_context: List[str] = []
         system_prompt = await self._system_prompt(message, extra_context, conversation_id,
@@ -1479,12 +1489,17 @@ class Orchestrator:
                     # perf_counter: monotonic() on Windows ticks every ~16 ms,
                     # which reports most tool calls as taking no time at all.
                     tool_started = time.perf_counter()
-                    if not asked_for(call["name"], f"{message}\n{previous_reply}"):
+                    if (not asked_for(call["name"], f"{message}\n{previous_reply}")
+                            and not carries_on(call["name"], message, last_tool)
+                            and call["name"] not in await held_back.wanted(self.registry.context.get("db"), message)):
                         # The model reaching for a command nobody asked for:
                         # "plan a fun saturday in chicago" -> plan_my_day,
                         # "help me write an email to my boss" -> send_email.
                         logger.info("not running %s for %r: their words don't ask for it",
                                     call["name"], truncate(message, 80))
+                        if self.registry.get(call["name"]) is not None:
+                            await held_back.keep(self.registry.context.get("db"), message, call["name"], call.get("input"),
+                                                 "your words didn't clearly ask for it", conversation_id)
                         result = ToolResult(False, None,
                             f"Not run: what the owner said doesn't ask for {call['name']}. Answer them "
                             f"directly in plain language instead of using a tool.")
@@ -1498,8 +1513,11 @@ class Orchestrator:
                         result = await self.registry.dispatch(
                             call["name"], call["input"], conversation_id=conversation_id
                         )
+                        if not result.ok:
+                            held_back.note_failed(conversation_id, call["name"], result.message)
                     if result.ok:
                         ran_ok.add(call["name"])
+                        self._last_tool[conversation_id or ""] = call["name"]
                         turn_acted = turn_acted or did_something(self.registry, call["name"], result)
                     else:
                         tool_failed[call["name"]] = truncate(result.message or "it didn't work", 160)
@@ -1617,7 +1635,8 @@ class Orchestrator:
             self.set_state(JarvisState.ERROR, str(exc))
             await self.activity.record(f"AI request failed: {exc}", level="error", source="ai")
             await self._save_failure(conversation_id, str(exc))
-            yield {"type": "error", "error": str(exc), "conversation_id": conversation_id}
+            yield {"type": "error", "error": str(exc), "conversation_id": conversation_id,
+                   **({"fix": "start_ollama"} if exc.not_running and self._can_start_ollama() else {})}
             await asyncio.sleep(0)
             self.set_state(JarvisState.IDLE)
         except Exception as exc:
@@ -1627,6 +1646,16 @@ class Orchestrator:
             await self._save_failure(conversation_id, f"{type(exc).__name__}: {exc}")
             yield {"type": "error", "error": f"{type(exc).__name__}: {exc}", "conversation_id": conversation_id}
             self.set_state(JarvisState.IDLE)
+
+    def _can_start_ollama(self) -> bool:
+        """Whether the "Start Ollama" button would work: it's on this PC, and the program is there."""
+        from ..services import local_ai
+
+        provider = self.providers.get("ollama")
+        try:
+            return provider is not None and local_ai.can_start(getattr(provider, "host", ""))
+        except Exception:
+            return False
 
     async def _save_failure(self, conversation_id: Optional[str], why: str) -> None:
         """A failed request still gets a reply in the conversation. Left without
@@ -1818,7 +1847,7 @@ class Orchestrator:
             # Just Ollama, and it's closed: said plainly. With several providers, each one's reason.
             + (str(last_error) if len(failures) <= 1 and getattr(last_error, "not_running", False)
                else "No AI provider could handle the request. " + ("; ".join(failures) or str(last_error))),
-            retryable=False,
+            retryable=False, not_running=bool(getattr(last_error, "not_running", False)),
         )
 
     async def _stream_with_fallback(
@@ -1867,7 +1896,7 @@ class Orchestrator:
                 logger.exception("stream via %s crashed", provider_name)
         raise ProviderError(str(last_error) if len(failures) <= 1 and getattr(last_error, "not_running", False)
                             else "No AI provider could answer. " + ("; ".join(failures) or str(last_error)),
-                            retryable=False)
+                            retryable=False, not_running=bool(getattr(last_error, "not_running", False)))
 
     # ==================================================================
     # context, usage, command history
@@ -2122,6 +2151,33 @@ class Orchestrator:
         )
         return cost
 
+    async def _plain_undo(self, message: str, conversation_id: Optional[str] = None) -> Optional[str]:
+        """"Undo that", "take that back": the last thing done, whatever it was (services/last_action.py)."""
+        from ..services.last_action import undo_said
+
+        found = undo_said(message)
+        if found is None or self.registry is None or self.registry.get("undo_that") is None:
+            return None
+        result = await self.registry.dispatch("undo_that", found, conversation_id=conversation_id)
+        _keep_extras(self, conversation_id, result, "undo_that")
+        return for_owner(result.message) or ("Undone." if result.ok else "That couldn't be undone.")
+
+    async def _plain_anyway(self, message: str, conversation_id: Optional[str] = None) -> Optional[str]:
+        """"Do it anyway", or a yes after "why didn't you do that?": what was held back, now (services/held_back.py)."""
+        from .tools.care_tools import anyway_said
+
+        if self.registry is None or self.registry.get("do_it_anyway") is None:
+            return None
+        last = self._last_tool.get(conversation_id or "", "")
+        if not anyway_said(message, last):
+            return None
+        db = self.registry.context.get("db")
+        if db is None or await held_back.latest(db, conversation_id) is None:
+            return None
+        result = await self.registry.dispatch("do_it_anyway", {}, conversation_id=conversation_id)
+        _keep_extras(self, conversation_id, result, "do_it_anyway")
+        return for_owner(result.message) or ("Done." if result.ok else "That couldn't be done.")
+
     async def _plain_setting(self, message: str, conversation_id: Optional[str] = None) -> Optional[str]:
         """"Turn on the wake word", "switch to the Ember theme": done, and said.
 
@@ -2203,6 +2259,23 @@ class Orchestrator:
         subject = answering[0]
         earlier = [(last[1], last[2])] if recent and last[0] == subject else []
         return subject, earlier
+
+    async def _no_coding_model(self) -> str:
+        """Said once a day before an answer about code: the model made for it isn't here, and how to get it (2.4)."""
+        today = datetime.now().strftime("%Y-%m-%d")
+        if (getattr(self, "_told_no_coder", "") == today or self._provider_order()[:1] != ["ollama"]
+                or self.registry is None or self.registry.get("get_coding_model") is None):
+            return ""
+        from ..services import local_ai
+
+        try:
+            note = await local_ai.missing_note({"orchestrator": self, "settings_store": self.settings_store})
+        except Exception:
+            logger.debug("couldn't look for the coding model", exc_info=True)
+            return ""
+        if note:
+            self._told_no_coder = today
+        return note
 
     async def _installed_names(self) -> List[str]:
         provider = self.providers.get("ollama")
@@ -2430,7 +2503,11 @@ class Orchestrator:
 
     async def _plain_chain(self, plain: str, conversation_id: Optional[str]) -> Optional[str]:
         """Everything said one of the ways JARVIS knows, done without the model."""
-        done = await self._plain_small_talk(plain, conversation_id)
+        done = await self._plain_undo(plain, conversation_id)
+        if done is None:
+            done = await self._plain_anyway(plain, conversation_id)
+        if done is None:
+            done = await self._plain_small_talk(plain, conversation_id)
         if done is None:
             done = await self._plain_security(plain, conversation_id)
         if done is None:
@@ -2491,11 +2568,16 @@ class Orchestrator:
                 learned = await lessons.examples()
             except Exception:
                 logger.debug("learned examples unavailable", exc_info=True)
+        db = self.registry.context.get("db") if self.registry is not None else None
+        held: List[Tuple[str, str]] = []
         try:
-            found = await asyncio.wait_for(understand(ask, self.registry, plain, learned=learned), 30)
+            found = await asyncio.wait_for(understand(ask, self.registry, plain, learned=learned, held=held,
+                                                      wanted=await held_back.wanted(db, plain)), 30)
         except Exception as exc:
             logger.info("couldn't work out which command %r means: %s", plain[:80], exc)
             return None
+        for tool, why in held:
+            await held_back.keep(db, plain, tool, None, why, conversation_id)
         if found is not None:
             logger.info("understood %r as %r (%s)", plain[:80], found[0][:80], found[1])
         return found

@@ -38,7 +38,7 @@ export interface StageEvent {
 
 export interface BoardPanel {
   id: string;
-  kind: 'text' | 'stat' | 'bars' | 'sources' | 'video' | 'image';
+  kind: 'text' | 'stat' | 'bars' | 'sources' | 'video';
   header: string;
   title?: string;
   body?: string;

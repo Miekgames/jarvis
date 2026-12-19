@@ -187,6 +187,48 @@ bar that never moves names the problem.
 
 ---
 
+## "Wake up, Jarvis" (2.4)
+
+"Wake up, Jarvis" and "Jarvis, wake up" wake JARVIS and put it on this PC's
+screen. The wake-word model only knows "Hey Jarvis". On a bare "Jarvis" its
+score runs from 0.04 to 1.0 depending on the voice, while ordinary talk scores
+0.000. So there are two steps, both on this PC:
+
+1. A score of 0.04 or more is only a reason to look closer, at most once every
+   4 seconds.
+2. The last 3.7 seconds are turned into words by the offline speech model, and
+   only the phrase itself counts
+   ([`wake_phrase.py`](../backend/voice/wake_phrase.py)). "I had to wake up
+   Jarvis at six" doesn't.
+
+Measured on 54 recordings made with two of Windows' own voices at three speeds: 53 were
+judged right. None opened JARVIS by mistake, and one "wake up, Jarvis" was
+missed because the name scored 0.035. These are synthetic voices in a quiet
+recording, so a real room will do somewhat worse.
+
+**While JARVIS runs**, its own wake word does this, so the wake word has to be on.
+
+**While JARVIS is closed**, a separate small program listens
+([`wake_listener.py`](../backend/voice/wake_listener.py)), and only when you
+switch it on: Settings > Voice > **Open with "Wake up, Jarvis"**.
+
+- It starts when you sign in to Windows (the shortcut is in your Startup
+  folder, and Task Manager > Startup apps can switch it off).
+- It keeps the microphone closed while JARVIS is running, while listening is
+  paused, and during calls.
+- It writes no sound and no words anywhere. Its log, `data/logs/wake_listener.log`,
+  only says what it's doing.
+- It never downloads anything. Without the speech model on this PC, it says in
+  Settings that it can't listen.
+- It uses about 155 MB of memory and 3.4% of one processor core, and up to about
+  430 MB once it has had to look closer.
+- The PC has to be on and signed in. It can't hear you while the PC sleeps.
+
+"Close JARVIS" leaves a note for the program that restarts JARVIS after a crash,
+so it stays closed.
+
+---
+
 ## Privacy and control
 
 Continuous microphone capture is the most invasive thing in this application,

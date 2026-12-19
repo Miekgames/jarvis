@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { Markdown } from './Markdown';
 import { speakable, voice } from '../lib/voice';
-import type { Telemetry } from '../lib/api';
+import { api, type Telemetry } from '../lib/api';
 import { useStore, type Utterance } from '../state/store';
 
 /**
@@ -322,6 +322,10 @@ export function Conversation() {
               </button>
             )}
 
+            {utterance.fix === 'start_ollama' && !utterance.streaming && askedBefore(utterance.id) && (
+              <StartOllama question={askedBefore(utterance.id)!} />
+            )}
+
             {!utterance.streaming && utterance.text && (
               <div className="utterance__actions">
                 <button onClick={() => void copy(utterance)}
@@ -518,6 +522,34 @@ function Photos({ photos }: { photos: NonNullable<Utterance['photos']> }) {
  * document JARVIS wrote, downloaded from JARVIS itself.
  */
 const OWN_FILE = /^\/api\/documents\/made\/[\w-]+\/file$/;
+
+/** Ollama isn't running: this starts it on the PC, waits until it answers, and asks the question again. */
+function StartOllama({ question }: { question: string }) {
+  const send = useStore((s) => s.send);
+  const [doing, setDoing] = useState<'' | 'starting' | 'started'>('');
+  const [problem, setProblem] = useState('');
+  const start = async () => {
+    setDoing('starting');
+    setProblem('');
+    try {
+      const result = await api.post<{ ok: boolean; message: string }>('/models/ollama/start');
+      if (!result.ok) throw new Error(result.message);
+      setDoing('started');
+      void send(question, 'text');
+    } catch (error) {
+      setProblem((error as Error).message);
+      setDoing('');
+    }
+  };
+  return (
+    <div className="utterance__links">
+      <button className="utterance__link" disabled={!!doing} onClick={() => void start()}>
+        {doing === 'starting' ? 'Starting Ollama…' : doing === 'started' ? 'Ollama is running' : 'Start Ollama'}
+      </button>
+      {problem && <span className="control__help control__help--bad" role="alert">{problem}</span>}
+    </div>
+  );
+}
 
 function LinkButtons({ links }: { links: NonNullable<Utterance['links']> }) {
   const safe = links.filter((link) => /^https:\/\/[^\s"'<>]+$/i.test(link.url) || OWN_FILE.test(link.url)).slice(0, 3);

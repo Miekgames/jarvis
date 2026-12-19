@@ -355,6 +355,9 @@ class PlanningService:
             " VALUES (?,?,?,?,?,?,'running')",
             (timer_id, intent or "Focus session", "timer", minutes * 60, now_iso(), ends),
         )
+        from ..services import timers
+
+        timers.changed()
         return {
             "timer_id": timer_id,
             "minutes": minutes,

@@ -8,6 +8,7 @@
 import { create } from 'zustand';
 
 import { api, ApiError, BusEvent, eventStream, streamChat } from '../lib/api';
+import { moment } from '../lib/moments';
 import type { FieldContext, FieldState } from '../gl/ParticleField';
 import type { ActiveSkill } from './skillColours';
 import { isMood, type Mood } from '../lib/mood';
@@ -79,6 +80,8 @@ export interface Utterance {
             input?: Record<string, unknown>; durationMs?: number;
             sources?: { title: string; url: string; source: string }[] }[];
   error?: boolean;
+  /** What would put the error right, when JARVIS can do it itself: a button under the message. */
+  fix?: string;
   /** Measured cost of producing this reply (JARVIS turns only). */
   telemetry?: import('../lib/api').Telemetry;
   /** Pictures with this message: sent by the owner, or shown by JARVIS. */
@@ -276,6 +279,8 @@ interface Store {
   checklistFocus: { id: string | null; at: number } | null;
   /** Bumped whenever one of Your pages changes anywhere, so the panel reloads. */
   customPagesVersion: number;
+  /** Bumped when JARVIS changes what Spotify is doing, so a Now playing widget asks again. */
+  musicVersion: number;
   /** Bumped whenever an update of JARVIS itself moves on; the JARVIS itself panel reloads. */
   selfReleaseVersion: number;
   /** What JARVIS said about publishing (e.g. that it wasn't, and why). */
@@ -485,6 +490,7 @@ export const useStore = create<Store>((set, get) => ({
   checklistsVersion: 0,
   checklistFocus: null,
   customPagesVersion: 0,
+  musicVersion: 0,
   selfReleaseVersion: 0,
   selfReleaseSaid: '',
   leavingVersion: 0,
@@ -747,7 +753,8 @@ export const useStore = create<Store>((set, get) => ({
             break;
           case 'error':
             finished = true;
-            patch((u) => ({ ...u, text: event.error ?? 'Something went wrong.', streaming: false, error: true }));
+            patch((u) => ({ ...u, text: event.error ?? 'Something went wrong.', streaming: false, error: true,
+                            ...(event.fix ? { fix: event.fix } : {}) }));
             set({ state: 'error' });
             window.setTimeout(() => set({ state: 'idle' }), 2600);
             break;
@@ -1039,6 +1046,22 @@ function handleEvent(event: BusEvent, set: any, get: () => Store) {
       set({ customPagesVersion: get().customPagesVersion + 1 });
       break;
 
+    case 'music.changed':
+      set({ musicVersion: get().musicVersion + 1 });
+      break;
+
+    // Widgets and the running timers have a store of their own (state/widgets.ts).
+    case 'widgets.changed':
+    case 'widgets.edit':
+    case 'timers.changed':
+      window.dispatchEvent(new CustomEvent('jarvis:widgets', { detail: { type: event.type, data: event.data } }));
+      break;
+
+    // A download JARVIS is doing (the coding model): how far it is.
+    case 'models.pull':
+      window.dispatchEvent(new CustomEvent('jarvis:models-pull', { detail: event.data }));
+      break;
+
     case 'self_release.changed':
     case 'self_release.progress':
       set({ selfReleaseVersion: get().selfReleaseVersion + 1 });
@@ -1096,6 +1119,7 @@ function handleEvent(event: BusEvent, set: any, get: () => Store) {
         window.dispatchEvent(new CustomEvent('jarvis:done'));
       } else if (event.type === 'task.failed') {
         set({ toast: `Task failed: ${event.data.name}` });
+        moment('failed');
       }
       break;
 
@@ -1178,6 +1202,24 @@ function handleEvent(event: BusEvent, set: any, get: () => Store) {
 
     case 'goal.completed':
       window.dispatchEvent(new CustomEvent('jarvis:done'));
+      break;
+
+    case 'goal.failed':
+      moment('failed');
+      break;
+
+    // JARVIS.exe, or "wake up, Jarvis", while it's open already: the screen opens up again, on the PC itself.
+    case 'screen.open':
+      if (['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)) window.dispatchEvent(new CustomEvent('jarvis:show'));
+      break;
+
+    case 'screen.closing':
+      set({ toast: 'JARVIS is closing.' });
+      break;
+
+    // A message went out, or something was remembered: the PC says so only once it has (ai/tools/registry.py).
+    case 'screen.moment':
+      if (event.data.kind === 'sent' || event.data.kind === 'remembered') moment(event.data.kind);
       break;
 
     case 'notification.new':

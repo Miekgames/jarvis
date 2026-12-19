@@ -2,14 +2,12 @@ import { useEffect } from 'react';
 
 import { BootSequence } from './components/BootSequence';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { Clock } from './components/Clock';
 import { Countdowns } from './components/Countdowns';
 import { CommandBar } from './components/CommandBar';
 import { Confirmation } from './components/Confirmation';
 import { Conversation } from './components/Conversation';
 import { AtmosphereFX } from './components/AtmosphereFX';
 import { DoneBurst } from './components/DoneBurst';
-import { CameraMode } from './components/CameraMode';
 import { UltronBadge } from './components/UltronBadge';
 import { HudFrame } from './components/HudFrame';
 import { HudCore } from './components/HudCore';
@@ -17,8 +15,8 @@ import { TopBar } from './components/TopBar';
 import { WorkCard } from './components/WorkCard';
 import { Dashboard } from './components/Dashboard';
 import { Login } from './components/Login';
+import { Moments } from './components/Moments';
 import { Navigation } from './components/Navigation';
-import { Panels } from './components/Panels';
 import { SetupScreen } from './components/SetupScreen';
 import { ParticleStage } from './components/ParticleStage';
 import { ThemeFader } from './components/ThemeFader';
@@ -27,9 +25,28 @@ import { Palette } from './components/Palette';
 import { Shortcuts } from './components/Shortcuts';
 import { Sidebar } from './components/Sidebar';
 import { StatusRail } from './components/StatusRail';
+import { WidgetArea } from './components/Widgets/WidgetArea';
 import { Suggestions } from './components/Suggestions';
 import { useStore } from './state/store';
+import { api } from './lib/api';
+import { later } from './lib/later';
 import { lookFor } from './lib/mood';
+
+// Not in the first download: the panels (settings, 3D models and the rest) and the camera.
+const Panels = later('The panels', () => import('./components/Panels').then((m) => m.Panels),
+                     <aside className="panel" aria-busy="true"><div className="panel__body"><div className="empty">Opening…</div></div></aside>);
+const CameraMode = later('Camera mode', () => import('./components/CameraMode').then((m) => m.CameraMode));
+
+/** Camera mode, once it's on. On a reload while it was on, the PC says so and it's picked up again. */
+function Camera() {
+  const on = useStore((s) => s.cameraOn);
+  useEffect(() => {
+    api.get<{ on: boolean }>('/camera/status')
+      .then((status) => { if (status.on) useStore.setState({ cameraOn: true }); })
+      .catch(() => undefined);
+  }, []);
+  return <CameraMode needed={on} />;
+}
 
 export default function App() {
   const init = useStore((s) => s.init);
@@ -45,6 +62,7 @@ export default function App() {
   const stopAll = useStore((s) => s.stopAll);
   const sleep = useStore((s) => s.sleep);
   const mood = useStore((s) => s.mood);
+  const panelOpen = useStore((s) => s.panel !== null);
   // The look: the particle field with the core's rings round it (the default), or the particles on their own
   // (Settings > Theme).
   const look: 'core' | 'classic' = settings.theme?.look === 'classic' ? 'classic' : 'core';
@@ -119,14 +137,15 @@ export default function App() {
       {!sleeping && !authRequired && (
         <>
           <AtmosphereFX />
-          <CameraMode />
+          <Camera />
           <Dashboard />
           <UltronBadge />
           <DoneBurst />
+          <Moments />
           <HudFrame />
           <StatusRail />
-          <Clock />
           <Countdowns />
+          <WidgetArea />
           {wakeMessage && <div className="greeting">{wakeMessage}</div>}
           <Conversation />
           <WorkCard />
@@ -134,7 +153,7 @@ export default function App() {
           <Suggestions />
           <CommandBar />
           <Sidebar />
-          <Panels />
+          <Panels needed={panelOpen} />
           <ErrorBoundary where="Directions">
             <Navigation />
           </ErrorBoundary>

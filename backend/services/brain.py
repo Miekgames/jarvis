@@ -362,6 +362,14 @@ class Brain:
         if yesterday:
             parts.append(f"🧠 Yesterday you noted {len(yesterday)} thing{'s' if len(yesterday) != 1 else ''}"
                          + (f", including the idea “{truncate(ideas[0]['title'], 70)}”" if ideas else "") + ".")
+        try:
+            from .self_check import brief_line as broken_line
+
+            broken = await broken_line(self.db, now)           # only when something stopped working
+            if broken:
+                parts.append(broken)
+        except Exception:
+            logger.debug("the self-check is unavailable for the brief", exc_info=True)
         old = await self._resurface(now)
         if old:
             parts.append(f"💭 From {_day(old['created_at'])}: “{truncate(old['title'], 90)}”")

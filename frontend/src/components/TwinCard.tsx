@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { api, ApiError } from '../lib/api';
+import { useNotice } from '../lib/opening';
 import { useStore } from '../state/store';
 
 interface Card {
@@ -39,6 +40,7 @@ export function TwinCard() {
   const [said, setSaid] = useState('');
 
   const send = useStore((s) => s.send);
+  const notice = useNotice<HTMLDivElement>();
 
   const load = useCallback(async () => {
     try {
@@ -100,7 +102,7 @@ export function TwinCard() {
   const card = cards[0];
   if (card) {
     return (
-      <div className="suggestion twin-card" role="status">
+      <div className="suggestion twin-card" role="status" key={card.id} ref={notice}>
         <div className="suggestion__kind">Usually around now</div>
         <div className="suggestion__title">{card.title}</div>
         <div className="suggestion__body">{card.body}</div>
@@ -117,7 +119,7 @@ export function TwinCard() {
 
   if (question) {
     return (
-      <div className="suggestion twin-card" role="status">
+      <div className="suggestion twin-card" role="status" key={question.id} ref={notice}>
         <div className="suggestion__kind">I noticed</div>
         <div className="suggestion__title">{question.noticed}</div>
         <div className="suggestion__body">{question.ask}</div>

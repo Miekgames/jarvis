@@ -1,9 +1,10 @@
 /*
  * JARVIS interface.
  *
- * Deliberately not a dashboard: no cards, no grid, no tiles. The particle field
- * is the page; text and controls float over it and fade when they stop being
- * relevant. Panels slide in only when explicitly opened.
+ * The particle field and the core are the page; text and controls float over it
+ * and fade when they stop being relevant. Panels slide in only when explicitly
+ * opened. It starts with no cards on it: widgets are there only when the owner
+ * puts them there (2.4, the owner's choice; styles/widgets.css).
  */
 
 :root {
@@ -160,7 +161,7 @@ a { color: var(--accent); }
   left: 50%;
   bottom: 8.5rem;
   transform: translateX(-50%);
-  width: min(760px, calc(100vw - 4rem));
+  width: min(760px, calc(100vw - 4rem), var(--talk-w, 100vw));   /* --talk-w: the room between widgets beside it */
   max-height: 46vh;
   display: flex;
   flex-direction: column;
@@ -182,8 +183,10 @@ a { color: var(--accent); }
    conversation and their buttons. On a wide screen the conversation moves over to clear it. */
 @media (min-width: 861px) {
   body:has(.suggestion) .conversation {
-    left: calc(2rem + min(310px, calc(100vw - 4rem)) + 1.5rem);
-    width: min(760px, calc(100vw - 2rem - min(310px, calc(100vw - 4rem)) - 1.5rem - var(--dock-lane)));
+    /* Clear of widgets on the left too, when there are any that low (--talk-left and -right, from WidgetArea). */
+    --from: max(calc(2rem + min(310px, calc(100vw - 4rem)) + 1.5rem), calc(var(--talk-left, 0px) + 0.8rem));
+    left: var(--from);
+    width: min(760px, calc(100vw - var(--from) - var(--dock-lane)), max(300px, calc(var(--talk-right, 100vw) - var(--from) - 0.8rem)));
     transform: none;
   }
 }
@@ -563,7 +566,7 @@ a { color: var(--accent); }
 .suggestion {
   position: fixed;
   left: 2rem;
-  bottom: 7.5rem;
+  bottom: 9rem;                                 /* clear of the message box on a laptop-wide screen */
   width: min(310px, calc(100vw - 4rem));
   padding: 0.95rem 1.1rem;
   border-radius: 14px;
@@ -573,8 +576,28 @@ a { color: var(--accent); }
   -webkit-backdrop-filter: blur(18px);
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
   z-index: 22;
-  animation: rise 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  /* Like a notification: in from the left with its first line showing, then it opens. (--again: lib/opening.ts) */
+  animation: notice-in 1050ms var(--again, 0ms) both;
 }
+.suggestion::before {
+  content: ""; position: absolute; left: 0; top: 0.9rem; bottom: 0.9rem; width: 3px; border-radius: 3px;
+  background: var(--accent); box-shadow: 0 0 14px var(--accent);
+  transform-origin: top; animation: notice-edge 700ms cubic-bezier(0.16, 1, 0.3, 1) calc(var(--again, 0ms) + 520ms) backwards;
+}
+.suggestion > * { animation: notice-line 420ms ease-out calc(var(--again, 0ms) + 620ms) backwards; }
+.suggestion > :first-child { animation-delay: calc(var(--again, 0ms) + 60ms); }
+.suggestion > :nth-child(3) { animation-delay: calc(var(--again, 0ms) + 690ms); }
+.suggestion > :nth-child(4) { animation-delay: calc(var(--again, 0ms) + 760ms); }
+html.ultron .suggestion { background: linear-gradient(180deg, rgba(40, 12, 12, 0.82), rgba(22, 6, 6, 0.9)); }
+.suggestion--leaving, .suggestion--leaving > *, .suggestion--leaving::before { animation: none; pointer-events: none; }
+@keyframes notice-in {
+  0% { transform: translateX(calc(-100% - 3rem)); clip-path: inset(0 -1px calc(100% - 2.7rem) -1px round 14px); animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1); }
+  48% { transform: translateX(10px); clip-path: inset(0 -1px calc(100% - 2.7rem) -1px round 14px); animation-timing-function: cubic-bezier(0.3, 0.9, 0.3, 1); }
+  99% { transform: none; clip-path: inset(0 -1px 0 -1px round 14px); }
+  100% { transform: none; clip-path: none; }
+}
+@keyframes notice-edge { from { transform: scaleY(0); } }
+@keyframes notice-line { from { opacity: 0; transform: translateX(-14px); } }
 
 .suggestion__kind {
   display: flex;
@@ -699,7 +722,13 @@ a { color: var(--accent); }
   background: linear-gradient(180deg, rgba(12, 22, 36, 0.96), rgba(6, 12, 21, 0.98));
   border: 1px solid rgba(var(--glow-rgb, 90, 210, 255), 0.2);
   box-shadow: 0 40px 120px rgba(0, 0, 0, 0.7);
-  animation: rise 340ms cubic-bezier(0.16, 1, 0.3, 1);
+  /* A question too: in from the left, then it opens. Quicker, because JARVIS is waiting for the answer. */
+  animation: confirm-in 560ms backwards;
+}
+@keyframes confirm-in {
+  0% { transform: translateX(calc(-50vw - 60%)); clip-path: inset(0 0 calc(100% - 4rem) 0 round 18px); animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1); }
+  55% { transform: translateX(8px); clip-path: inset(0 0 calc(100% - 4rem) 0 round 18px); animation-timing-function: ease-out; }
+  100% { transform: none; clip-path: inset(0 0 0 0 round 18px); }
 }
 .confirm--critical { border-color: rgba(255, 107, 107, 0.35); }
 
@@ -2548,46 +2577,6 @@ a { color: var(--accent); }
 
 .draft .control__buttons a.btn { text-align: center; text-decoration: none; }
 
-/* ========================================================================
-   the clock
-   ------------------------------------------------------------------------
-   Typographic and unboxed, so it reads as part of the field rather than a
-   widget sitting on top of it. Above the core, where nothing else lives.
-   ======================================================================== */
-.clock {
-  position: fixed;
-  top: 1.1rem; left: 50%;
-  transform: translateX(-50%);
-  z-index: 12;
-  text-align: center;
-  pointer-events: none;
-  user-select: none;
-}
-.clock__time {
-  font-family: var(--mono);
-  font-size: 1.85rem;
-  font-weight: 200;
-  letter-spacing: 0.14em;
-  color: var(--ink-soft);
-  line-height: 1;
-  text-shadow: 0 0 26px rgba(var(--glow-rgb, 90, 210, 255), 0.16);
-}
-.clock__seconds {
-  font-size: 0.78rem;
-  letter-spacing: 0.1em;
-  color: var(--ink-ghost);
-  margin-left: 0.35rem;
-  vertical-align: super;
-}
-.clock__date {
-  margin-top: 0.3rem;
-  font-family: var(--mono);
-  font-size: 0.58rem;
-  letter-spacing: 0.26em;
-  text-transform: uppercase;
-  color: var(--ink-ghost);
-}
-
 /* ------------------------------------------------------ grouped menu */
 .sidebar__group { display: flex; flex-direction: column; }
 .sidebar__group + .sidebar__group { margin-top: 0.15rem; }
@@ -2614,8 +2603,6 @@ a { color: var(--accent); }
 .sidebar:focus-within .sidebar__group-title { opacity: 1; }
 
 @media (max-width: 760px) {
-  .clock { top: 0.8rem; }
-  .clock__time { font-size: 1.4rem; }
   .sidebar__group-title { opacity: 1; }
 }
 
@@ -2921,11 +2908,11 @@ a { color: var(--accent); }
 }
 
 /* ------------------------------------------------------------------------
-   Countdowns: type under the clock, not boxes. The box is the news.
+   Countdowns: type at the top of the screen, not boxes. The box is the news.
    ------------------------------------------------------------------------ */
 .countdowns {
   position: fixed;
-  top: 4.5rem; left: 50%;
+  top: 1rem; left: 50%;
   transform: translateX(-50%);
   z-index: 17;
   display: flex; flex-direction: column; align-items: center;
@@ -3105,23 +3092,14 @@ a { color: var(--accent); }
 }
 
 /* ------------------------------------------------------------------------
-   Phones. The centred clock's long date ran into "STANDING BY" on a
-   390-pixel-wide iPhone, and replies crossing the core's rings were hard to
-   read. On a phone the clock sits to the right, beside the menu, with a
-   short date; the safe-area insets keep both clear of the notch when JARVIS
-   is opened from the home screen.
+   Phones. Replies crossing the core's rings were hard to read; the safe-area
+   insets keep the top line clear of the notch when JARVIS is opened from the
+   home screen.
    ------------------------------------------------------------------------ */
-.clock__date-short { display: none; }
 @media (max-width: 760px) {
-  .clock {
-    left: auto; right: 4.6rem; transform: none; text-align: right;
-    top: calc(env(safe-area-inset-top, 0px) + 0.85rem);
-  }
-  .clock__date-long { display: none; }
-  .clock__date-short { display: inline; }
   .rail--top-left {
     top: calc(env(safe-area-inset-top, 0px) + 1rem);
-    max-width: calc(100vw - 12.5rem);
+    max-width: calc(100vw - 5.5rem);
   }
   .rail--top-left .rail__line { white-space: nowrap; overflow: hidden; }
   /* Opened from the home screen, the page runs under the home bar. */
@@ -3631,8 +3609,8 @@ html.reduce-motion .btn:active, html.reduce-motion .sidebar__item:hover, html.re
    and keep their listening / thinking / speaking states. */
 .camera-view { position: fixed; inset: 0; z-index: 2; background: #000; }
 .camera-view__feed { width: 100%; height: 100%; object-fit: cover; display: block; }
-/* The rings, the screen effects and the clock stand aside so nothing is drawn over the feed. */
-html.camera-mode .hud, html.camera-mode .fx, html.camera-mode .clock { visibility: hidden; }
+/* The rings and the screen effects stand aside so nothing is drawn over the feed. */
+html.camera-mode .hud, html.camera-mode .fx { visibility: hidden; }
 html.camera-mode .stage {
   inset: auto 1.4rem 9.2rem auto; width: 180px; height: 180px; z-index: 4;   /* clear of the chat bar */
   border-radius: 50%; overflow: hidden; background: rgba(2, 4, 10, 0.55);
@@ -3720,7 +3698,7 @@ html.reduce-motion .camera-view__mark { animation: none; transition: opacity 700
 html.ultron { --glow-rgb: 255, 59, 48; --line-rgb: 220, 120, 110; }
 html.ultron .fx__vignette { box-shadow: inset 0 0 180px rgba(255, 30, 40, 0.22); }
 .ultron-badge {
-  position: fixed; top: 4.6rem; left: 50%; transform: translateX(-50%); z-index: 40;
+  position: fixed; top: 1.1rem; left: 50%; transform: translateX(-50%); z-index: 40;
   display: flex; align-items: center; gap: 0.55rem; padding: 0.3rem 0.4rem 0.3rem 0.8rem; border-radius: 999px;
   background: rgba(30, 4, 6, 0.82); border: 1px solid rgba(255, 59, 48, 0.55); color: #ffd9d6;
   font-size: 0.78rem; letter-spacing: 0.18em; box-shadow: 0 0 24px rgba(255, 40, 40, 0.25);
@@ -3861,8 +3839,10 @@ html.look-core.camera-mode .stage { display: none; }
 .topbar {
   position: fixed; top: 1.2rem; right: 4.2rem; z-index: 26;
   display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0.4rem;
-  max-width: calc(50vw - 7.4rem);
+  max-width: calc(100vw - 20rem);
 }
+/* Clear of what's in the middle, when there's something there. */
+html:has(.countdown) .topbar, html.ultron .topbar { max-width: calc(50vw - 10.2rem); }
 .pill {
   font-family: var(--mono); font-size: 0.58rem; font-weight: 600; line-height: 1; letter-spacing: 0.15em;
   text-transform: uppercase; color: rgba(var(--ice-rgb), 0.55);
@@ -3889,19 +3869,21 @@ html.look-core.camera-mode .stage { display: none; }
   font-family: var(--mono); font-size: 0.52rem; letter-spacing: 0.15em; text-transform: uppercase;
   color: rgba(var(--ice-rgb), 0.38); margin-left: 0.3rem;
 }
-/* Where the space under the top of the screen begins: below the clock and the model's name, and below the
-   countdowns when there are any. The board and the suggestion card start there, so none of them overlap. */
-:root { --safe-top: env(safe-area-inset-top, 0px); --badge: 0rem; --stage-top: calc(6.4rem + var(--badge)); }
-html.ultron { --badge: 3.2rem; }                 /* Ultron mode's badge has a line of its own under the clock */
-html:has(.countdown) { --stage-top: calc(8.8rem + var(--badge)); }
+@media (max-width: 1760px) { .topbar__label { display: none; } }
+/* Where the space under the top of the screen begins: below the model's name, and below the countdowns
+   when there are any. The board and the suggestion card start there, so none of them overlap. */
+:root { --safe-top: env(safe-area-inset-top, 0px); --badge: 0rem; --stage-top: 6.4rem; }
+html.ultron { --badge: 3rem; }                   /* Ultron mode's badge has a line of its own, above the countdowns */
+@media (min-width: 1025px) { html.ultron:has(.countdown) { --stage-top: 8.2rem; } }
 .countdowns { margin-top: var(--badge); }
 @media (max-width: 1024px) {
-  /* No room beside the clock: one row of buttons under the model's name, swiped sideways if it doesn't all fit,
+  /* No room beside the model's name: one row of buttons under it, swiped sideways if it doesn't all fit,
      then the countdowns. */
   .topbar {
     top: calc(var(--safe-top) + 6.2rem); left: 0.8rem; right: 0.8rem; max-width: none; flex-wrap: nowrap;
     justify-content: flex-start; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px;
   }
+  html:has(.countdown) .topbar, html.ultron .topbar { max-width: none; }
   .topbar__label { display: none; }
   .countdowns { top: calc(var(--safe-top) + 8.1rem); }
   .ultron-badge { top: calc(var(--safe-top) + 8.2rem); }
@@ -4111,4 +4093,105 @@ html.reduce-motion .work-chip, html.reduce-motion .board, html.reduce-motion .bo
   .core *, .work-card, .work-card *, .work-chip, .board, .board-panel, .board-panel * {
     animation: none !important; transition: none !important;
   }
+}
+
+/* -- 2.4: how the screen opens, and small animations for things that happened ------------------------------
+   html.opening is there for the first four seconds (lib/opening.ts); the rings and the rest are drawn by
+   components/Moments.tsx. Transforms and opacity only. Red only in Ultron mode: they use the core's colours. */
+.opening .topbar > *, .opening .rail--top-left .rail__line { animation: open-drop 620ms cubic-bezier(0.16, 1, 0.3, 1) 1250ms backwards; }
+.opening .topbar > :nth-last-child(2) { animation-delay: 1310ms; }
+.opening .topbar > :nth-last-child(3) { animation-delay: 1370ms; }
+.opening .topbar > :nth-last-child(4) { animation-delay: 1430ms; }
+.opening .topbar > :nth-last-child(5) { animation-delay: 1490ms; }
+.opening .topbar > :nth-last-child(6) { animation-delay: 1550ms; }
+.opening .topbar > :nth-last-child(7) { animation-delay: 1610ms; }
+.opening .topbar > :nth-last-child(n + 8) { animation-delay: 1670ms; }
+.opening .rail--top-left .rail__line:nth-child(2) { animation-delay: 1340ms; }
+.opening .countdown, .opening .timer-pill { animation: open-drop 620ms cubic-bezier(0.16, 1, 0.3, 1) 1500ms backwards; }
+.opening .command__shell { animation: open-wide 900ms cubic-bezier(0.2, 0.85, 0.2, 1) 500ms backwards; }
+.opening .sidebar { animation: open-side 700ms cubic-bezier(0.16, 1, 0.3, 1) 1500ms backwards; }
+@keyframes open-drop { from { opacity: 0; translate: 0 -22px; } }
+@keyframes open-side { from { opacity: 0; translate: 60px 0; } }
+@keyframes open-wide {
+  0% { opacity: 0; clip-path: inset(0 49% 0 49% round 999px); }
+  20% { opacity: 1; }
+  100% { opacity: 1; clip-path: inset(0 0 0 0 round 999px); }
+}
+
+.moment {
+  --size: var(--core-size, 420px);
+  position: fixed; left: 50%; top: 47%; width: 0; height: 0; z-index: 7; pointer-events: none;
+  color: rgb(var(--ice-rgb));
+}
+.moment--corner { --size: calc(var(--core-size, 420px) * var(--core-small, 0.3)); left: calc(100vw - var(--core-cx, 110px)); top: calc(100vh - var(--core-cy, 97px)); }
+.moment__ring {
+  position: absolute; width: var(--size); height: var(--size); left: calc(var(--size) / -2); top: calc(var(--size) / -2);
+  border-radius: 50%; border: 2px solid rgba(var(--core-rgb), 0.95); opacity: 0;
+  box-shadow: 0 0 26px rgba(var(--core-rgb), 0.55), inset 0 0 26px rgba(var(--core-rgb), 0.35);
+}
+/* Opening: a wave from the core, over the whole screen. */
+.moment--opening .moment__ring { animation: moment-wave 1300ms cubic-bezier(0.15, 0.6, 0.35, 1) both; }
+.moment--opening .moment__ring:nth-child(2) { animation-delay: 110ms; border-width: 1px; }
+.moment--opening .moment__ring:nth-child(3) { animation-delay: 230ms; border-width: 1px; border-color: rgba(var(--ice-rgb), 0.5); box-shadow: none; }
+@keyframes moment-wave { 0% { opacity: 0; transform: scale(0.15); } 12% { opacity: 1; } 100% { opacity: 0; transform: scale(4.6); } }
+/* "Jarvis": the rings close in on the core. */
+.moment--heard .moment__ring { animation: moment-close 620ms cubic-bezier(0.5, 0, 0.3, 1) both; }
+.moment--heard .moment__ring:nth-child(2) { animation-delay: 80ms; border-width: 1px; }
+.moment--heard .moment__ring:nth-child(3) { animation-delay: 160ms; border-width: 1px; }
+@keyframes moment-close { 0% { opacity: 0; transform: scale(1.75); } 45% { opacity: 0.9; } 100% { opacity: 0; transform: scale(0.35); } }
+.moment-heard .core__layer--mark { animation: core-beat 620ms ease-out 180ms; }
+@keyframes core-beat { 40% { transform: scale(1.35); } }
+/* A message went out: a paper plane leaves the core for the top of the screen. */
+.moment--sent .moment__ring { animation: done-ring 700ms ease-out both; }
+.moment--sent .moment__ring:nth-child(n + 2) { display: none; }
+.moment__flight { position: absolute; left: -15px; top: -15px; animation: moment-fly 1150ms cubic-bezier(0.55, 0, 0.75, 0.5) 60ms both; }
+.moment__flight svg { display: block; overflow: visible; filter: drop-shadow(0 0 10px rgb(var(--core-rgb))); }
+.moment__flight path { fill: rgba(var(--core-rgb), 0.35); stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; }
+.moment__trail {
+  position: absolute; right: 70%; top: 72%; width: 130px; height: 2px; transform-origin: right center; rotate: -40deg;
+  background: linear-gradient(90deg, transparent, rgba(var(--core-rgb), 0.9));
+}
+@keyframes moment-fly {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.5); }
+  18% { opacity: 1; transform: translate(-10px, 12px) scale(1.1); }
+  80% { opacity: 1; }
+  100% { opacity: 0; transform: translate(38vw, -46vh) scale(0.8); }
+}
+/* Something to remember: points of light are drawn into the core. */
+.moment__mote {
+  position: absolute; left: -3px; top: -3px; width: 6px; height: 6px; border-radius: 50%; background: rgb(var(--ice-rgb));
+  box-shadow: 0 0 12px 2px rgba(var(--core-rgb), 0.9); animation: moment-draw-in 900ms cubic-bezier(0.5, 0, 0.8, 0.45) var(--late, 0ms) both;
+}
+@keyframes moment-draw-in {
+  0% { opacity: 0; transform: rotate(var(--turn)) translateX(calc(var(--size) * 0.95)); }
+  25% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(calc(var(--turn) + 150deg)) translateX(0) scale(0.4); }
+}
+.moment-remembered .core__layer--mark { animation: core-beat 460ms ease-out 860ms; }
+/* A timer ended: the core rings like a bell. */
+.moment--timer .moment__ring { animation: done-ring 900ms ease-out both; }
+.moment--timer .moment__ring:nth-child(2) { animation-delay: 420ms; }
+.moment--timer .moment__ring:nth-child(3) { animation-delay: 840ms; }
+.moment-timer .core__layer { animation: core-bell 420ms ease-in-out 4; }
+.moment-timer .widget--timers { animation: widget-shake 420ms ease-in-out 4; }
+@keyframes core-bell { 25% { transform: rotate(7deg); } 75% { transform: rotate(-7deg); } }
+@keyframes widget-shake { 25% { rotate: 1.2deg; } 75% { rotate: -1.2deg; } }
+/* A job failed: the picture slips for a moment. */
+.moment-failed .core__layer--dial { animation: core-slip 600ms steps(1) both; }
+.moment-failed .core__layer--thick { animation: core-slip 600ms steps(1) reverse both; }
+.moment-failed .core__layer--mark { animation: core-slip 600ms steps(1) 60ms both; }
+@keyframes core-slip {
+  0%, 100% { transform: none; opacity: 1; }
+  12% { transform: translateX(-9%) skewX(9deg); opacity: 0.5; }
+  26% { transform: translateX(6%); opacity: 0.9; }
+  40% { transform: none; opacity: 0.25; }
+  54% { transform: translateX(-4%) skewX(-6deg); opacity: 0.8; }
+  70% { transform: none; opacity: 0.55; }
+  84% { transform: translateX(2%); opacity: 1; }
+}
+html.reduce-motion .moment { display: none; }
+html.reduce-motion .suggestion, html.reduce-motion .suggestion > *, html.reduce-motion .suggestion::before, html.reduce-motion .confirm { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .moment { display: none; }
+  .suggestion, .suggestion > *, .suggestion::before, .confirm { animation: none; }
 }

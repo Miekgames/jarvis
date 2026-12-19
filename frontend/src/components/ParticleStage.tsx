@@ -145,8 +145,15 @@ export function ParticleStage() {
     });
     // 2.2: a job finished (a task, a goal, or something done from the chat): the "done" moment.
     const onDone = () => fieldRef.current?.celebrate();
+    // 2.4: the screen opening: the field gathers and lets go as the core's wave passes.
+    const onWave = () => fieldRef.current?.pulseCompletion();
     window.addEventListener('jarvis:done', onDone);
-    return () => { unsubscribe(); window.removeEventListener('jarvis:done', onDone); };
+    window.addEventListener('jarvis:wave', onWave);
+    return () => {
+      unsubscribe();
+      window.removeEventListener('jarvis:done', onDone);
+      window.removeEventListener('jarvis:wave', onWave);
+    };
   }, []);
 
   useEffect(() => {

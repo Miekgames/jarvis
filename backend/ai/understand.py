@@ -48,7 +48,11 @@ EXTRA: Tuple[Tuple[str, str], ...] = (
     ("what reminders do I have?", "list_reminders"),
     ("what research have I done?", "research_projects"),
     ("what day is it on Christmas?", "how_long_until"),
-    ("undo that", "undo_setting"),
+    ("undo that", "undo_that"),
+    ("add a weather widget to my screen", "add_widget"),
+    ("make the clock widget bigger", "change_widget"),
+    ("why didn't you do that?", "why_not"),
+    ("undo the last setting", "undo_setting"),
 )
 
 # Commands that stop, remove or undo something run only when the owner's own
@@ -59,9 +63,9 @@ UNDOING_TOOLS = frozenset({
     "cancel_reminder", "forget", "discord_unpair", "discord_switch", "discord_hang_up", "stop_all_tasks",
     "power_control", "sleep_mode", "stop_loop", "pause_loop", "stop_task", "stop_research_watch", "stop_away_work",
     "stop_building", "stop_agent", "close_app", "memory_cleanup", "rollback_code_change", "discard_edit",
-    "discard_mail_reply", "life_goal_status", "reset_checklist", "undo_edit", "undo_setting",
+    "discard_mail_reply", "life_goal_status", "reset_checklist", "undo_edit", "undo_setting", "undo_that", "remove_widget",
     "delete_page", "delete_3d_model", "forget_about_me", "forget_place", "forget_lesson", "leaving_remove",
-    "remove_bookmark", "unblock_site",
+    "remove_bookmark", "unblock_site", "close_jarvis",
 })
 # These lose something kept (a page, a model, what JARVIS knows) or lift a block, so a passing "don't" or "done"
 # isn't enough: "I'm done with my lego page for now" isn't "delete it", "I don't go to that gym anymore" isn't
@@ -69,6 +73,8 @@ UNDOING_TOOLS = frozenset({
 _DELETING = r"delete|remove|get\s+rid\s+of|erase|trash|bin|wipe|scrap"
 _UNDO_WORDS_FOR = {
     "delete_page": re.compile(rf"\b(?:{_DELETING})\b", re.I),
+    # JARVIS itself, by name: "close that" and "quit it" are never about closing JARVIS.
+    "close_jarvis": re.compile(r"\b(?:close|quit|exit|shut|stop|turn|switch)\b.*\b(?:jarvis|yourself)\b", re.I),
     "delete_3d_model": re.compile(rf"\b(?:{_DELETING})\b", re.I),
     "remove_bookmark": re.compile(rf"\b(?:{_DELETING}|un-?bookmark)\b", re.I),
     "forget_about_me": re.compile(rf"\b(?:forget|{_DELETING}|clear)\b", re.I),
@@ -96,7 +102,8 @@ _ASKS_FOR = {
                      r"web\s*page|game|bot|program|script|tool|tracker|extension|project|dashboard|calculator|"
                      r"clone|api|server|plugin)\b",
     "start_away_work": r"\b(?:away|while\s+i'?m|gone|out)\b",
-    "build_automation": r"\b(?:when|whenever|every\s+time|each\s+time|automat\w*|if\s+i)\b",
+    "build_automation": r"\b(?:when|whenever|every\s+time|each\s+time|automat\w*|if\s+i)\b"
+                        r"|\b(?:every|each)\b.*\b(?:then|ask\s+me\s+first)\b",             # "every Sunday at 6pm, ask me first, then ..."
     "create_schedule": r"\b(?:every|each|daily|weekly|hourly|monthly|weekday|weekend|morning|evening|night)\b",
     "start_loop": r"\b(?:every|each|hourly|keep|repeat\w*|until|loop)\b",
     "watch_topic": r"\b(?:every|each|daily|weekly|watch|keep\s+an\s+eye|track|follow)\b",
@@ -170,7 +177,7 @@ _ASKS_FOR = {
     "package_desktop_app": r"\b(?:exe|executable|package\w*|windows\s+app|desktop\s+app|installer|"
                            r"pyinstaller|run\s+on\s+(?:my\s+)?(?:pc|windows))\b",
     "calendar_view": r"\b(?:calendar|schedule|meetings?|appointments?|events?|busy|free|on\s+(?:today|tomorrow|"
-                     r"monday|tuesday|wednesday|thursday|friday|saturday|sunday))\b",
+                     r"monday|tuesday|wednesday|thursday|friday|saturday|sunday|(?:this|next|the)\s+(?:week(?:end)?|month)))\b",
     # A workout starts, music plays and Spotify connects only when asked.
     # Starting one, not asking for one: "give me a 20 minute upper body workout" is advice.
     "start_workout": r"\b(?:time\s+to\s+(?:work\s*out|lift|train|exercise|hit\s+the\s+gym)|start\s+(?:my\s+|a\s+|the\s+)?"
@@ -205,7 +212,8 @@ _ASKS_FOR = {
     "spotify_queue": r"\b(?:queue|cue|next|up\s+next)\b",
     "spotify_like": r"\b(?:like|likes|liked|unlike|save|saved|unsave|heart|love|favou?rites?|library)\b",
     "connect_spotify": r"\bspotify\b",
-    "make_images": r"\b(?:make|create|generate|design|render|paint)\b.*\b(?:images?|pictures?|wallpapers?|backgrounds?|art)\b",
+    "make_images": r"\b(?:make|create|generate|design|render|paint)\b.*\b(?:images?|pictures?|wallpapers?|backgrounds?|art"
+                   r"|for\s+my\s+(?:phone|desktop|pc|computer|lock\s*screen|home\s*screen))\b",
     "auto_reset_checklist": r"\b(?:reset|untick|uncheck|clear)\w*\b",
     "log_set": r"\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty)\b",
     # "Translate good morning into spanish" isn't the morning brief.
@@ -220,28 +228,67 @@ _ASKS_FOR = {
     "add_countdown": r"^(?!.*\b(?:what|which|list|show|any|how\s+many)\b[^.?!]*\bcount\s*downs\b).*"
                      r"\b(?:count\s*(?:ing\s+)?downs?|days\s+(?:until|till|til|to))\b",
     "tell_about_me": r"^(?!\s*(?:what|what's|who|who's|where|why|how|which|are\s+you|do\s+you|did\s+you|is|does"
-                     r"|when\s+(?:do|does|did|is|are|was|were|will|can|should))\b).+",
+                     r"|when\s+(?:do|does|did|is|are|was|were|will|can|should))\b).+"
+                     # "Is my birthday March 3? Remember that": asked to keep it, whatever it starts with.
+                     r"|\b(?:remember|don'?t\s+forget|keep)\s+(?:that|this|it)\b[\s.!]*(?:\n|$)",
     "ask_specialist": r"\b(?:specialist|expert|(?:maths?|mathematics|physics|engineering|science|coding|programming|medical|"
                       r"health)\s+(?:model|ai|one|brain))\b",
-    "make_page": r"\b(?:pages?|track(?:er|ers|ing|s)?|counters?|dashboards?|screens?|logs?|journal|planner|scoreboard)\b",
+    # "Make me a habit app" is a page to tick things off on; "make me a snake app" is a project to build.
+    "make_page": r"\b(?:pages?|track(?:er|ers|ing|s)?|counters?|dashboards?|screens?|logs?|journal|planner|scoreboard)\b"
+                 r"|\b(?:habits?|water|moods?|sleep|chores?|study|homework|medicine|meds?|pills?|spending|budget|savings?|"
+                 r"reading|workouts?|gym|goals?|streaks?|steps?|weight)\s+apps?\b",
     "create_document": r"\b(?:documents?|docs?|docx|word|pdfs?|spreadsheets?|excel|xlsx|csv|files?|letters?|essays?|reports?|"
                        r"resumes?|cvs?|memos?|invoices?|contracts?|agendas?|save|sheet|one[- ]pager|handout|flyer|"
-                       r"cover\s+letter|markdown)\b",
+                       r"cover\s+letter|markdown)\b"
+                       r"|\b(?:put|place|leave|stick|drop)\s+(?:it|that|them|this|one)\s+(?:on|in)\s+(?:my\s+|the\s+)?"
+                       r"(?:desktop|documents|folder)\b",                     # "write me a story and put it on my desktop"
     "downloads": r"\bdownload",
-    "navigation_view": r"\b(?:directions?|navigat\w*|maps?|routes?|drive|driving|walk|get\s+to|way\s+to)\b",
-    "my_images": r"\b(?:images?|pictures?|pics?|photos?|wallpapers?|art|artwork|drawings?|gallery)\b",
+    "navigation_view": r"\b(?:directions?|navigat\w*|maps?|routes?|drive|driving|walk|get\s+to|way\s+to|distance\s+(?:to|from|between))\b"
+                       # Not "how far along is it", nor the Moon.
+                       r"|\bhow\s+far\b(?!\s+(?:along|in|into|through|did|have|has|can|could|should|would|back|ahead)\b)"
+                       r"(?!.*\b(?:moon|sun|stars?|mars|venus|jupiter|saturn|planets?|galaxy|space)\b)",
+    "my_images": r"\b(?:images?|pictures?|pics?|photos?|wallpapers?|art|artwork|drawings?|gallery)\b"
+                 r"|\b(?:drew|drawn|painted|sketched)\b",               # "show me what you drew"
     "undo_document_change": r"\b(?:documents?|docs?|letters?|essays?|files?|spreadsheets?|pages?|paragraphs?|reports?|"
                             r"changes?|edits?|version|wrote|writing|memo|list)\b",
     "clear_chat_secrets": r"\b(?:keys?|tokens?|secrets?|passwords?|credentials?)\b",
     # "My favourite colour is green" is telling, not asking: it got a read-out of everything noticed so far.
-    "jarvis_mood": r"\bmood\b",                                     # "tell me a joke" got the mood
-    "screen_view": r"\b(?:view|screen|boards?|results?|panels?)\b",
+    # "Tell me a joke" got the mood. "Stop being so sleepy" asks for it; "I'm so sleepy" is about them.
+    "jarvis_mood": r"\bmood\b|\b(?:morning|day\s*time|evening|night)\s+(?:mode|manner|voice)\b"
+                   r"|\b(?:you|be|being|act|acting|sound|sounding|talk|talking|speak|get)\b[^.?!\n]{0,24}\b(?:sleepy|tired|drowsy|"
+                   r"groggy|awake|livel(?:y|ier)|perk(?:y|ier)|energetic|chipper|calm(?:er)?|(?:it'?s\s+)?(?:morning|evening|night\s*time|night|day\s*time))\b"
+                   r"|\bperk\s+up\b|\b(?:cheer|brighten|liven)\s+up\b",
+    "screen_view": r"\b(?:view|screen|boards?|results?|panels?)\b"
+                   # "Put that away", "get rid of that", "bring that back".
+                   r"|\b(?:put|take|get|clear|move|tidy|bring|send)\s+(?:all\s+(?:of\s+)?)?(?:that|this|it|them|those|these|everything)\s+"
+                   r"(?:away|down|off|back|up)\b|\bget\s+rid\s+of\s+(?:all\s+(?:of\s+)?)?(?:that|this|it|them|those|these|everything)\b"
+                   r"|\b(?:hide|close|dismiss)\s+(?:that|this|it|them|those|these|everything)\b|\btidy\s+up\b(?!\s+my)",
     "next_exercise": r"\b(?:exercises?|sets?|lifts?|workout|work\s+out|gym)\b",      # "what's next" with no workout going
-    "jarvis_update_alerts": r"\b(?:versions?|updates?|releases?)\b",                # "I had a rough day" turned them off
+    "jarvis_update_alerts": r"\b(?:versions?|updates?|releases?|upgrades?)\b"         # "I had a rough day" turned them off
+                            r"|\bnew\s+jarvis\b|\bjarvis\s+(?:news|stuff|things)\b|\bnew(?:s|er)?\b[^.?!\n]{0,30}\bjarvis\b",
     # "What time is it" listed the timers.
     "timer": r"\b(?:timers?|stop\s*-?watch|count\s*down|minutes?|mins?|seconds?|secs?|hours?|hrs?|left|remaining|alarm)\b",
-    "about_me": r"^(?!\s*my\s+fav).*\b(?:about\s+me|know|learn\w*|habits?|routines?|profile|told\s+you|notic\w+|remember\w*|who\s+am\s+i)\b",
-    "summarise_inbox": r"\b(?:inbox|e-?mails?|mail|messages?|gmail|outlook)\b",       # "summarise what I did today"
+    # Asking, not telling: "what's my favourite colour", but "my favourite colour is green, remember that" is kept.
+    "about_me": r"^(?!\s*(?:(?:hey\s+)?jarvis[,\s]+)?my\s+fav[^?\n]*\b(?:is|are)\b).*\b(?:about\s+me|know|learn\w*|habits?|routines?|profile|"
+                r"told\s+you|notic\w+|remember\w*|who\s+am\s+i)\b"
+                r"|\b(?:what|who|which|when|where)(?:'s|\s+is|\s+are|\s+was|\s+were)?\s+(?:\w+\s+){0,2}?(?:my\s+fav\w*|i\s+(?:like|love|hate))\b",
+    # "Summarise what I did today" isn't mail; "anything new from Sam?" is.
+    "summarise_inbox": r"\b(?:inbox|e-?mails?|mail|messages?|gmail|outlook)\b"
+                       r"|\b(?:anything|something|what'?s|is\s+there\s+anything)\s+(?:new|else|back)?\s*from\s+(?!(?:the|this|that|last|today|yesterday)\b)\w+"
+                       r"|\b(?:did|has|have|anyone|anybody|someone|somebody)\b[^.?!\n]{0,24}\b(?:writ(?:e|ten)|wrote|repl(?:y|ied)|respond(?:ed)?|"
+                       r"g(?:et|ot|otten)\s+back)\b(?:\s+(?:to\s+)?(?:me|us))?"
+                       r"|\bhea?rd?\s+(?:anything\s+)?(?:back\s+)?from\b",
+    "start_ollama": r"\bo+llama\b",
+    "get_coding_model": r"\b(?:get|download|install|pull|fetch|stop|cancel)\w*\b.*\b(?:model|coder)\b",
+    "check_phrases": r"\bphrases?\b",
+    "do_it_anyway": r"\b(?:anyway|anyways|regardless|yes|go\s+ahead)\b",
+    "why_not": r"\b(?:why|stopped\s+you|h[eo]ld\w*\s+back)\b",
+    # The cards on the main screen (2.4): "put my timers on my screen", "make the clock card bigger".
+    "add_widget": r"\b(?:widgets?|cards?)\b|\b(?:on|to|onto)\s+(?:the|my)\s+(?:main\s+)?(?:screen|display)\b",
+    "my_widgets": r"\b(?:widgets?|cards?|on\s+(?:the|my)\s+(?:main\s+)?screen)\b",
+    "change_widget": r"\b(?:widgets?|cards?|on\s+(?:the|my)\s+(?:main\s+)?screen)\b",
+    "remove_widget": r"\b(?:widgets?|cards?)\b|\b(?:off|from)\s+(?:the|my)\s+(?:main\s+)?screen\b",
+    "widget_preset": r"\b(?:widgets?|cards?|presets?|layouts?)\b",
     "about_yourself": r"^(?!.*\b(?:mood|feeling|feel)\b)(?=.*\b(?:you|your|yourself|jarvis|version|release|updates?|"
                       r"errors?|new|code)\b).+",
 }
@@ -250,11 +297,37 @@ _ASKS_FOR = {
 _ABOUT_3D = r"\b(?:3d|3-d|three[\s-]?d|print\w*|printer\w*|filament\w*|stl|3mf|model\w*|bed|pla|petg|nozzle|slicer)\b"
 _ASKS_FOR.update({tool: _ABOUT_3D for tool in (
     "make_3d_model", "set_printer", "check_3d_print", "split_3d_model", "make_3d_gift", "log_3d_print", "list_3d_prints", "set_filaments", "filament_low", "filament_colours", "only_my_colours", "set_printer_gap", "make_3d_word", "my_3d_models", "change_3d_model", "resize_3d_model", "copy_3d_model", "rename_3d_model", "undo_3d_model", "save_3d_model", "delete_3d_model")})
+# Making one: "could you make me a little toy robot" names the thing, not the printer.
+_MAKES_3D = (r"|\b(?:make|create|design|build|print|model|want|need|like)\b[^.?!\n]{0,60}\b(?:toys?|key\s*(?:chains?|rings?)|fidgets?|"
+             r"flexi|articulated|figurines?|figures?|statues?|low[\s-]?poly|stands?|holders?|hooks?|clips?|gyros?|name\s*plates?|"
+             r"fit\s+test|puzzles?|miniatures?)\b")
+_ASKS_FOR["make_3d_model"] += _MAKES_3D
+_ASKS_FOR["make_3d_gift"] += _MAKES_3D + r"|\b(?:gifts?|presents?)\b"
+_ASKS_FOR["make_3d_word"] += _MAKES_3D + r"|\b(?:make|create|design|print|build)\b.*\b(?:words?|letters?|names?|says?|spells?)\b"
+_ASKS_FOR["only_my_colours"] += r"|\bmy\s+colou?rs?\b"
 _ASKS_FOR = {tool: re.compile(pattern, re.I) for tool, pattern in _ASKS_FOR.items()}
+
+
+# Looking at something, or changing how JARVIS looks and sounds: "bigger", "and the other one?" or "not that one"
+# straight after one of these carries on with it. Never anything that sends, spends, deletes or starts work.
+_CARRIES_ON = frozenset({
+    "screen_view", "jarvis_mood", "summarise_inbox", "my_images", "navigation_view", "about_me", "timer",
+    "calendar_view", "weather", "define_word", "how_long_until", "life_goals", "goal_progress", "system_status",
+    "add_widget", "my_widgets", "change_widget", "widget_preset",
+})
+_POINTS_BACK = re.compile(r"\b(?:that|this|it|them|those|these|one|ones|same|again|instead|more|bigger|smaller|else)\b", re.I)
+
+
+def carries_on(tool: str, said: str, last_tool: str) -> bool:
+    """A short follow-up ("put that back", "and the other one?") to what the same command just did."""
+    words = (said or "").split()
+    return (bool(last_tool) and tool == last_tool and tool in _CARRIES_ON and 0 < len(words) <= 7
+            and bool(_POINTS_BACK.search(said)) and not is_talk(said))
 
 
 def asked_for(tool: str, said: str) -> bool:
     """A command that starts, sends or makes something only when their words ask for it."""
+    said = (said or "").replace("’", "'")
     # "Kill spotify" opened it: opening never comes from words about closing.
     if tool in ("launch_app", "chrome_open", "browser_open") and _UNDOING_WORDS.search(said or ""):
         return False
@@ -274,6 +347,16 @@ def asked_for(tool: str, said: str) -> bool:
 _TELLING = re.compile(r"^\s*(?:(?:hey\s+)?jarvis[,\s]+)?(?:i|i'?m|i'?ve|i'?d|i'?ll|my|we|we'?re|it|it'?s|that|that'?s|this|he|he'?s|she|she'?s|"
                       r"they|they'?re|today|work|school|everything|nothing)\s+(?!want\s+you|need\s+you|would\s+like\s+you|said\b|told\s+you)[^?]*$",
                       re.I)
+# What people say about a thing without naming it: "it's too loud" is about the volume, "it's freezing in
+# here" about the heating. (Whether to do anything about it is still the model's call.)
+_SAYS_IT = {
+    "volume_control": re.compile(r"\b(?:loud\w*|quiet\w*|deafening|blasting|blaring|too\s+soft|can(?:'?t|not)\s+(?:even\s+|really\s+)?hear)\b", re.I),
+    "smart_home_control": re.compile(r"\b(?:(?:dark|dim|bright|cold|freezing|chilly|hot|warm|boiling|roasting|stuffy)\b.*\b(?:in\s+here|in\s+my\s+room|"
+                                     r"in\s+this\s+room|in\s+the\s+\w+)|i'?m\s+(?:so\s+|too\s+|really\s+|a\s+(?:bit|little)\s+)?"
+                                     r"(?:cold|freezing|chilly|hot|boiling|roasting))\b", re.I),
+}
+_SAYS_IT["spotify_volume"] = _SAYS_IT["volume_control"]
+
 _FILLER = frozenset("the and for that this with was were have has had are not but you your its just really very today day "
                     "been being got get went going one some any all too much more good bad can't don't didn't i'm it's "
                     "jarvis owner owner's what when how out now then there here from about they them she her him his who "
@@ -292,6 +375,9 @@ def is_about(tool: Any, said: str, examples: Sequence[str] = ()) -> bool:
     command, its description or a way to ask for it."""
     plain = (said or "").replace("’", "'")
     if not _TELLING.match(plain):
+        return True
+    says = _SAYS_IT.get(str(getattr(tool, "name", "")))
+    if says is not None and says.search(plain):
         return True
     about = " ".join([str(getattr(tool, "name", "")).replace("_", " "), str(getattr(tool, "description", "")),
                       str(getattr(tool, "category", "")), *examples])
@@ -389,13 +475,17 @@ _QUICKLY = re.compile(r"\b(?:quick(?:ly)?|briefly|fast|in\s+a\s+(?:minute|hurry|
                       r"|^\W*(?:(?:hey\s+)?jarvis\W+)?(?:please\s+|can\s+you\s+)?(?:do\s+(?:a|some)\s+)?quick", re.I)
 
 
-async def understand(ask, registry: Any, said: str,
-                     learned: Sequence[Tuple[str, str]] = ()) -> Optional[Tuple[str, str]]:
+async def understand(ask, registry: Any, said: str, learned: Sequence[Tuple[str, str]] = (),
+                     held: Optional[List[Tuple[str, str]]] = None,
+                     wanted: Sequence[str] = ()) -> Optional[Tuple[str, str]]:
     """(the request reworded as a JARVIS command, its tool), or None if it isn't one.
 
     `ask(prompt, system)` is one short, deterministic model call. `learned`: the
     owner's own wordings, learned when they corrected JARVIS (ai/lessons.py) --
     more ways to say each command, so wordings close to them are understood too.
+    `held`: told (tool, why) when a command was picked but not taken, for "why didn't
+    you do that?". `wanted`: commands these same words were held back from and the
+    owner then ran anyway (services/held_back.py): not held back twice.
     """
     menu = commands(registry)
     known = set(menu)
@@ -414,12 +504,18 @@ async def understand(ask, registry: Any, said: str,
         tool = "quick_research"                       # "research 3D printers quickly" started the 17-minute one
     if not allowed(tool, said):
         logger.info("not taking %r as %s: nothing in it says to stop or remove anything", said[:80], tool)
+        if held is not None:
+            held.append((tool, "nothing you said clearly asked me to stop, remove or undo something"))
         return None
-    if not asked_for(tool, said):
+    if tool not in wanted and not asked_for(tool, said):
         logger.info("not taking %r as %s: their words don't ask for that", said[:80], tool)
+        if held is not None:
+            held.append((tool, "your words didn't clearly ask for it"))
         return None
-    if not is_about(registry.get(tool), said, [say for say, t in menu if t == tool]):
+    if tool not in wanted and not is_about(registry.get(tool), said, [say for say, t in menu if t == tool]):
         logger.info("not taking %r as %s: it has nothing to do with that", said[:80], tool)
+        if held is not None:
+            held.append((tool, "your words didn't seem to be about it"))
         return None
     reworded = " ".join(str(data.get("say") or "").split())
     if borrowed(reworded, said, [say for say, t in menu if t == tool], [say for say, t in menu if t != tool]):

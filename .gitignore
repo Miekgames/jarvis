@@ -42,3 +42,6 @@ provider_keys.json
 *.env
 *.sealed
 *.sealed.tmp
+# made on each PC by scripts/build_exe.py
+/JARVIS.exe
+/JARVIS.old.exe

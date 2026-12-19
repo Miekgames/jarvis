@@ -284,6 +284,41 @@ def already_running(port: int) -> bool:
         return False
 
 
+def close_note() -> Path:
+    """Where JARVIS leaves word that the owner closed it (services/launcher.py), so it isn't started again."""
+    return LOG_DIR / "closed-by-owner"
+
+
+def only_one():
+    """A lock held for as long as this looks after JARVIS. None when another launcher already does: logging on and
+    JARVIS.exe, or "wake up, Jarvis" a second after a crash, must never start two."""
+    LOG_DIR.mkdir(parents=True, exist_ok=True)
+    handle = (LOG_DIR / "autostart.lock").open("a+")
+    if IS_WINDOWS:
+        import msvcrt
+
+        try:
+            handle.seek(0)
+            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+        except OSError:
+            handle.close()
+            return None
+    return handle
+
+
+def wait_for_the_other(port: int, url: str, open_browser: bool, seconds: float = 180.0) -> int:
+    log("another launcher is already looking after JARVIS -- leaving it to that one")
+    deadline = time.time() + seconds
+    while time.time() < deadline:
+        if already_running(port):
+            if open_browser:
+                webbrowser.open(url)
+            return 0
+        time.sleep(1.0)
+    log("! JARVIS didn't answer within three minutes")
+    return 1
+
+
 # How long a backend has to stay up before the next crash counts as a fresh
 # problem rather than a continuing one. Below this, restarts back off.
 HEALTHY_RUN_S = 120.0
@@ -303,7 +338,7 @@ def spawn_backend(backend_log: Path):
     handle = backend_log.open("a", encoding="utf-8")
     # JARVIS_SUPERVISED: the backend may stop itself (to finish a restore) knowing it'll be started again.
     process = subprocess.Popen(
-        [sys.executable, "-m", "backend"], cwd=ROOT, env={**os.environ, "JARVIS_SUPERVISED": "1"},
+        [sys.executable, "-m", "backend"], cwd=ROOT, env={**os.environ, "JARVIS_SUPERVISED": "1", "JARVIS_CLOSE_NOTE": str(close_note())},
         stdout=handle, stderr=subprocess.STDOUT, creationflags=creation_flags)
     return process, handle
 
@@ -336,6 +371,10 @@ def run(delay: float = 8.0, open_browser: bool = True, supervise: bool = True) -
             webbrowser.open(url)
         return 0
 
+    lock = only_one() if supervise else None
+    if supervise and lock is None:
+        return wait_for_the_other(port, url, open_browser)
+
     if not DIST.exists():
         log("frontend/dist is missing -- the backend will serve the API only. "
             "Run: python scripts/autostart.py install --build")
@@ -346,6 +385,8 @@ def run(delay: float = 8.0, open_browser: bool = True, supervise: bool = True) -
 
     crashes = 0
     opened = False
+    if close_note().exists():
+        close_note().unlink()                  # from the last time it was closed
 
     while True:
         # An update JARVIS got ready before it stopped goes in now, while it isn't running.
@@ -404,6 +445,11 @@ def run(delay: float = 8.0, open_browser: bool = True, supervise: bool = True) -
             return 0
         finally:
             handle.close()
+
+        if close_note().exists():
+            close_note().unlink()
+            log("JARVIS was closed by the owner -- not starting it again")
+            return 0
 
         lifetime = time.time() - started_at
         if lifetime >= HEALTHY_RUN_S:

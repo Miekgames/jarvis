@@ -345,7 +345,8 @@ class OllamaProvider(Provider):
 
     def _not_running(self) -> ProviderError:
         return ProviderError(f"Ollama isn't running (nothing answers at {self.host}), so I can't think right now. "
-                             "Start Ollama from the Start menu and ask me again.", not_running=True)
+                             "Say “start Ollama” and I'll start it, or open it from the Start menu, then ask me again.",
+                             not_running=True)
 
     async def models(self) -> List[str]:
         if self._just_refused():

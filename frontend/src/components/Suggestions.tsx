@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { api, eventStream } from '../lib/api';
+import { AT, useAfterOpening, useNotice } from '../lib/opening';
 import { useStore } from '../state/store';
 import { AboutCard } from './AboutCard';
 
@@ -28,6 +29,9 @@ export function Suggestions() {
   const sleeping = useStore((s) => s.sleeping);
   const send = useStore((s) => s.send);
   const notify = useStore((s) => s.notify);
+  // Questions come in once the screen has opened, so they're seen sliding in.
+  const ready = useAfterOpening(AT.question());
+  const notice = useNotice<HTMLDivElement>();
 
   // Initial load plus live updates.
   useEffect(() => {
@@ -73,13 +77,13 @@ export function Suggestions() {
     }
   };
 
-  if (sleeping) return null;
+  if (sleeping || !ready) return null;
   // Nothing to suggest: getting to know you, or the digital twin's quiet card, may use the spot (one at a time).
   if (items.length === 0) return <AboutCard />;
   const suggestion = items[0];
 
   return (
-    <div className="suggestion" role="status">
+    <div className="suggestion" role="status" key={suggestion.id} ref={notice}>
       <div className="suggestion__kind">
         {suggestion.kind}
         <span className="suggestion__confidence" title="How confident JARVIS is">

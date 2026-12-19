@@ -5,6 +5,7 @@ import { api } from '../lib/api';
 import { requestFocus } from '../lib/focus';
 import { search, type Candidate, type Match } from '../lib/palette';
 import { useStore, type Panel, type Utterance } from '../state/store';
+import { useWidgets } from '../state/widgets';
 
 /**
  * Ctrl+K.
@@ -172,6 +173,9 @@ export function Palette() {
       ...panels,
       ...recent,
       ...conversation,
+      { id: 'action:widgets', label: 'Edit widgets', group: 'Action',
+        keywords: 'add a widget card remove resize move arrange clock weather counter note screen sets',
+        run: () => useWidgets.getState().setEditing(true) },
       { id: 'action:sleep', label: 'Sleep', group: 'Action',
         keywords: 'rest black screen off', run: () => void sleep() },
     ];

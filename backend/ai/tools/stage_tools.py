@@ -15,6 +15,14 @@ _WHAT = r"(?:the\s+|my\s+|your\s+)?(?:(?:main\s+)?(?:view|screen|board|stage)|re
 _NOW = r"(?:\s+(?:now|please|again|for\s+me))*"
 _CLEAR = re.compile(rf"(?:please\s+)?(?:clear|empty|clean)(?:\s+(?:up|off|out))?\s+{_WHAT}(?:\s+(?:off|away))?{_NOW}|"
                     rf"(?:please\s+)?(?:take|get)\s+{_WHAT}\s+(?:off|down|away)(?:\s+(?:the|my)\s+screen)?{_NOW}", re.I)
+_HIDE = re.compile(rf"(?:please\s+)?(?:hide|close|dismiss|put\s+away)\s+(?:the\s+|my\s+)?(?:results?(?:\s+board)?|board|panels?|cards?){_NOW}|"
+                   rf"(?:please\s+)?put\s+(?:the\s+|my\s+)?(?:results?(?:\s+board)?|board|panels?|cards?)\s+away{_NOW}", re.I)
+# With nothing named, only when there's a results board up for it to mean: "tidy up" is otherwise the Downloads folder.
+_THAT = r"(?:all\s+(?:of\s+)?)?(?:that|this|it|those|these|them)"
+_PUT_AWAY = re.compile(rf"(?:please\s+)?(?:(?:put|take|clear|move)\s+{_THAT}\s+(?:away|off|down)(?:\s+(?:the|my)\s+screen)?|get\s+rid\s+of\s+{_THAT}|"
+                       rf"(?:hide|close|dismiss)\s+{_THAT}|get\s+{_THAT}\s+(?:off|out\s+of)\s+(?:the|my)\s+(?:screen|way)){_NOW}", re.I)
+_TIDY_UP = re.compile(rf"(?:please\s+)?(?:tidy|straighten|neaten)(?:\s+{_THAT})?\s+up{_NOW}", re.I)
+_BRING_THAT_BACK = re.compile(rf"(?:please\s+)?(?:bring|put|get)\s+{_THAT}\s+back(?:\s+(?:up|on\s+(?:the|my)\s+screen))?{_NOW}", re.I)
 _TIDY = re.compile(rf"(?:please\s+)?(?:tidy|straighten|neaten|line)(?:\s+up|\s+out)?\s+{_WHAT}(?:\s+up)?{_NOW}", re.I)
 _BACK = re.compile(rf"(?:please\s+)?(?:bring|put|get)\s+(?:back\s+{_WHAT}|{_WHAT}\s+back(?:\s+up)?){_NOW}|"
                    rf"(?:please\s+)?(?:show(?:\s+me)?|open)\s+the\s+(?:last\s+)?(?:results?(?:\s+board)?|board){_NOW}", re.I)
@@ -28,6 +36,16 @@ _SET_MOOD = re.compile(rf"(?:please\s+)?(?:(?:set|change|switch|turn|keep|hold|m
                        rf"(?:(?:to|at|in|on|as)\s+)?(?P<a>{_PICK})(?:\s+mood)?|"
                        rf"(?:use|keep|hold|set|switch\s+to|go\s+(?:in)?to|be\s+in)\s+(?:the\s+|a\s+|your\s+)?(?P<b>{_PICK})\s+"
                        rf"mood|(?:turn|switch)\s+(?P<c>on|off)\s+{_THE_MOOD}|{_THE_MOOD}\s+(?P<d>on|off)){_NOW}", re.I)
+# "Stop being so sleepy", "act like it's morning", "be calmer": how it should come across, without the word mood.
+_LIKE = {"sleepy": "night", "sleepier": "night", "tired": "night", "drowsy": "night", "night": "night", "nighttime": "night",
+         "calm": "evening", "calmer": "evening", "evening": "evening", "morning": "morning", "energetic": "morning",
+         "more energetic": "morning", "livelier": "morning", "lively": "morning", "perky": "morning", "perkier": "morning",
+         "awake": "day", "more awake": "day", "daytime": "day", "day": "day"}
+_LIKE_WORDS = "|".join(sorted((w.replace(" ", r"\s+") for w in _LIKE), key=len, reverse=True))
+_HOW = r"(?:a\s+(?:bit|little)\s+|so\s+|really\s+|all\s+)?"
+_ACT_LIKE = re.compile(rf"(?:please\s+)?(?:be|act|sound|talk|speak)\s+(?:like\s+)?(?:(?:it's|it\s+is)\s+)?(?:the\s+)?{_HOW}(?P<like>{_LIKE_WORDS}){_NOW}", re.I)
+_STOP_BEING = re.compile(rf"(?:please\s+)?(?:stop|quit)\s+(?:being|acting|sounding)\s+{_HOW}(?:sleepy|tired|drowsy|calm|groggy){_NOW}|"
+                         rf"(?:please\s+)?(?:wake\s+up\s+a\s+(?:bit|little)|perk\s+up|liven\s+up){_NOW}", re.I)
 _ASK_MOOD = re.compile(rf"what(?:'s|\s+is)?\s+(?:your\s+|the\s+)?(?:current\s+)?mood(?:\s+are\s+you\s+in|\s+is\s+(?:on|set|it))?"
                        rf"(?:\s+(?:right\s+)?now|\s+at\s+the\s+moment)?", re.I)
 
@@ -40,9 +58,23 @@ def _plain(message: str) -> str:
 
 def stage_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     """"Clear the view", "tidy the board", "bring the results back", "set the mood to evening"."""
+    from ...services import stage_board
+
     said = _plain(message)
-    if _CLEAR.fullmatch(said):
+    if _CLEAR.fullmatch(said) or _HIDE.fullmatch(said):
         return "screen_view", {"action": "clear"}
+    if stage_board.in_mind():                      # "that" is the board only while it's the latest thing
+        if _PUT_AWAY.fullmatch(said):
+            return "screen_view", {"action": "clear"}
+        if _TIDY_UP.fullmatch(said):
+            return "screen_view", {"action": "tidy"}
+    if stage_board.just_cleared() and _BRING_THAT_BACK.fullmatch(said):
+        return "screen_view", {"action": "back"}
+    if _STOP_BEING.fullmatch(said):
+        return "jarvis_mood", {"mode": "day"}
+    like = _ACT_LIKE.fullmatch(said)
+    if like is not None:
+        return "jarvis_mood", {"mode": _LIKE[" ".join(like.group("like").lower().split())]}
     if _TIDY.fullmatch(said):
         return "screen_view", {"action": "tidy"}
     if _BACK.fullmatch(said):

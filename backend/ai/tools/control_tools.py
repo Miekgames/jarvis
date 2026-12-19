@@ -373,9 +373,25 @@ def register(registry: ToolRegistry) -> None:
         return ok({"setting": setting}, said) if done else fail(said)
 
     @registry.add(
+        "undo_that",
+        "Undo the last thing JARVIS did, whatever it was: a reminder, something put on or ticked off a list, a page, a "
+        "countdown, an event, a light, the volume, a setting, a widget, the results cleared off the screen. For 'undo that', "
+        "'take that back', 'put it back'. Says plainly when it can't be undone (a sent email). before=true skips the last "
+        "thing when that one can't be undone: 'undo the one before'.",
+        {"type": "object", "properties": {"before": {"type": "boolean"}}},
+        category="undo that take back put back revert reverse last thing mistake oops",
+        timeout=60.0,
+    )
+    async def undo_that(ctx, before: bool = False):
+        from ...services import last_action
+
+        done, said = await last_action.undo(skip_stuck=bool(before))
+        return ok({"undone": done}, said) if done else fail(said)
+
+    @registry.add(
         "undo_setting",
-        "Undo the last setting or theme change the owner asked for: 'undo that', 'change it "
-        "back', 'put it back'. Only changes made by asking in the last hour.",
+        "Undo the last setting or theme change the owner asked for: 'undo the last setting', 'put the theme "
+        "back'. Only changes made by asking in the last hour. For anything else JARVIS did, use undo_that.",
         {"type": "object", "properties": {}},
         category="setting settings undo revert back theme",
     )

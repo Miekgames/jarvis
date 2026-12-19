@@ -53,7 +53,7 @@ function Panel({ panel }: { panel: BoardPanel }) {
         {panel.title && <div className="board-panel__title">{panel.title}</div>}
         <div className="board-bars">
           {bars.map((bar, i) => (
-            <div className="board-bars__row" key={bar.label}>
+            <div className="board-bars__row" key={`${i}-${bar.label}`}>
               <span className="board-bars__label" title={bar.label}>{bar.label}</span>
               <span className="board-bars__track"><span style={{ width: `${Math.max(4, scale[i] * 100)}%` }} /></span>
               <span className="board-bars__value">{bar.value}</span>
@@ -71,8 +71,8 @@ function Panel({ panel }: { panel: BoardPanel }) {
       <>
         {panel.title && <div className="board-panel__title">{panel.title}</div>}
         <ol className="board-sources" start={page * per + 1}>
-          {shown.map((item) => (
-            <li key={item.url}>
+          {shown.map((item, i) => (
+            <li key={`${page * per + i}-${item.url}`}>
               <a href={item.url} target="_blank" rel="noopener noreferrer">{item.title}</a>
               <span>{item.site}</span>
             </li>

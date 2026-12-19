@@ -434,6 +434,13 @@ class Container:
         hotword = HotwordService(self.settings, settings_store, voice, activity, audit)
         hotword.run_command = self._run_spoken_command
         hotword.why_quiet = self._why_wake_quiet       # 2.0: waits during calls and games
+        # JARVIS.exe, "wake up, Jarvis", and closing JARVIS (2.4).
+        from .services.launcher import Launcher
+
+        launcher = Launcher(self.settings, settings_store, self.get("presence"), activity, audit,
+                            speaker=lambda: self.get("pc_speaker"))
+        self.services["launcher"] = launcher
+        hotword.on_wake_phrase = lambda: launcher.show("voice")
         self.services["hotword"] = hotword
         try:
             self._wire_pc_speaker(hotword)
@@ -487,10 +494,18 @@ class Container:
         # Your pages: small screens designed from a description (section 17).
         from .services.custom_pages import CustomPages
         self.services["custom_pages"] = CustomPages(db)
+        # Widgets: the optional cards round the core (2.4).
+        from .services.widgets import Widgets
+        self.services["widgets"] = Widgets(db)
 
         # Reminders: scheduled notifications, also shown by Windows itself.
         from .services.reminders import Reminders
         self.services["reminders"] = Reminders(self.services["scheduler"])
+
+        # The results board that was up is up again after a restart (2.4).
+        from .services import stage_board
+
+        await stage_board.load(db)
 
         # Countdowns on the main screen, and the news behind each.
         from .services.countdowns import Countdowns
@@ -519,6 +534,10 @@ class Container:
         # launcher for "failing to start".
         wake_ready = await asyncio.get_running_loop().run_in_executor(
             None, hotword.availability)
+        try:
+            await launcher.start()
+        except Exception:
+            logger.warning("couldn't look after the “wake up, Jarvis” listener", exc_info=True)
         voice_prefs = await settings_store.get("voice", {}) or {}
         if wake_ready["available"] and voice_prefs.get("wake_word_enabled"):
             # Warm speech-to-text in the background. The first command after
@@ -1144,6 +1163,17 @@ class Container:
 
         self._assist_tasks.append(asyncio.create_task(build_graph(), name="graph-build"))
 
+        # Sets of widgets that come up by themselves at a time of day.
+        from .services.widgets import mood_loop
+        if "PYTEST_CURRENT_TEST" not in _os.environ:
+            self._assist_tasks.append(asyncio.create_task(mood_loop(s["widgets"], s["settings_store"]), name="widget-moods"))
+
+        # Each night: do the everyday phrases still reach their commands (services/self_check.py)?
+        from .services import self_check
+        if s.get("orchestrator") is not None and "PYTEST_CURRENT_TEST" not in _os.environ:
+            self._assist_tasks.append(asyncio.create_task(
+                self_check.loop(s["orchestrator"].registry, s["db"]), name="self-check"))
+
         # Publishing its own updates from this copy: the starting point for carrying changes over
         # to the public copy is how the code is now, taken once (a copy of the code, kept in data/).
         async def release_baseline() -> None:
@@ -1183,6 +1213,9 @@ class Container:
             return
         logger.info("shutting down...")
         bus.publish(Events.SHUTDOWN, {"at": now_iso()}, source="system")
+        from .services import stage_board
+
+        await stage_board.saved()
 
         for task in getattr(self, "_assist_tasks", []):
             task.cancel()
@@ -1235,7 +1268,7 @@ class Container:
         if confirmations:
             confirmations.cancel_all()
 
-        for name in ("leaving", "about_you", "sports", "overnight", "shutdown_watch", "vocabulary", "reach_out", "mail_watch", "clash_watch", "download_watch", "permission_expiry",
+        for name in ("launcher", "leaving", "about_you", "sports", "overnight", "shutdown_watch", "vocabulary", "reach_out", "mail_watch", "clash_watch", "download_watch", "permission_expiry",
                      "reliability", "twin", "proactive", "gaming", "watchers", "awareness",
                      "health", "calendar", "metrics", "automations", "scheduler"):
             service = self.get(name)

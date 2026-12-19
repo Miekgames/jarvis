@@ -25,6 +25,10 @@ from ...core.util import truncate
 
 logger = logging.getLogger("jarvis.tools")
 
+# 2.4: tools whose success has a small animation of its own on screen (frontend lib/moments.ts).
+MOMENTS = {"send_email": "sent", "send_mail_reply": "sent", "remember": "remembered", "remember_scoped": "remembered",
+           "tell_about_me": "remembered"}
+
 Handler = Callable[..., Awaitable[Any]]
 
 
@@ -52,6 +56,7 @@ ALWAYS_ASK = {"send_email", "send_mail_reply", "restore_backup", "publish_update
 # Tools that always ask for some arguments only: turning Ultron mode on ("Are you sure?"), never turning it off.
 ASK_WHEN: Dict[str, Callable[[Dict[str, Any]], bool]] = {
     "ultron_mode": lambda arguments: bool(arguments.get("on", True)),
+    "get_coding_model": lambda arguments: not arguments.get("stop"),          # gigabytes: never without a yes
 }
 # How long a request texted to the owner on Discord waits for their answer.
 DISCORD_APPROVAL_S = 600.0
@@ -301,7 +306,7 @@ class ToolRegistry:
         if _SETTING.search(query or ""):
             wanted.append("change_setting")
         if re.search(r"\b(?:undo|(?:change|put|switch)\s+(?:it|that)\s+back|revert)\b", query or "", re.I):
-            wanted.append("undo_setting")
+            wanted += ["undo_that", "undo_setting"]
         if _AWAY.search(query or ""):
             wanted += ["start_away_work", "stop_away_work", "im_leaving"]
         if _OPEN.search(query or ""):
@@ -620,14 +625,22 @@ class ToolRegistry:
 
             # 4. run -----------------------------------------------------
             scoped = self.context.with_scope(conversation_id=conversation_id, task_id=task_id)
+            # "Undo that": what this may change, before and after. Only for what was asked for, not background work.
+            from ...services import last_action
+
+            held = await last_action.before(name, arguments, self.context) if task_id is None else {}
             result = await asyncio.wait_for(_invoke(tool.handler, scoped, arguments), timeout=tool.timeout)
             if not isinstance(result, ToolResult):
                 result = ok(result)
+            if task_id is None:
+                await last_action.done(name, arguments, result, held, self.context, self)
 
             # What this request really did, for learning from a correction (ai/lessons.py).
             from ...security.context import note_ran
 
             note_ran(name, result.ok)
+            if result.ok and name in MOMENTS:
+                bus.publish("screen.moment", {"kind": MOMENTS[name]}, source="tools")
 
             # 5. screen what is going back to the model -----------------
             await self._screen(name, result, conversation_id, audit)

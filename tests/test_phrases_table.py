@@ -339,3 +339,11 @@ def test_the_weathers_it_isnt_about_an_earlier_answer():
 
     assert not refers_back("is it going to rain") and not refers_back("will it be cold tomorrow")
     assert refers_back("is it worth it") and refers_back("send it to me")
+
+
+# -- 2.4: everyday words and the command each one means (ai/phrasebook.py, checked each night too) -------------
+async def test_every_phrase_still_reaches_its_command():
+    from backend.ai.phrasebook import check
+    from backend.ai.tools import build_registry
+
+    assert (await check(build_registry({})))["broken"] == []

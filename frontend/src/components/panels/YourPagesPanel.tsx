@@ -15,7 +15,7 @@ import { useStore } from '../../state/store';
 interface Summary { id: string; title: string; description: string; parts: number; updated_at: string }
 interface Field { name: string; type: 'number' | 'text' }
 type Row = Record<string, string | number>;
-interface Part {
+export interface Part {
   id: string;
   kind: 'counter' | 'number' | 'checklist' | 'log' | 'note';
   label: string;
@@ -30,7 +30,7 @@ interface Part {
   totals?: Record<string, { total: number; average: number }>;
   text?: string;
 }
-interface Page { id: string; title: string; description: string; parts: Part[]; said?: string }
+export interface Page { id: string; title: string; description: string; parts: Part[]; said?: string }
 
 const SHOWN_ROWS = 20;
 
@@ -187,7 +187,8 @@ export function YourPagesPanel() {
   );
 }
 
-function PartView({ part, act }: { part: Part; act: (part: Part, op: string, value?: unknown) => Promise<void> }) {
+/** One part of a page, with its buttons: here and in a page's widget on the main screen. */
+export function PartView({ part, act }: { part: Part; act: (part: Part, op: string, value?: unknown) => Promise<void> }) {
   const [entry, setEntry] = useState<Record<string, string>>({});
   const [text, setText] = useState(part.text ?? '');
   const [item, setItem] = useState('');

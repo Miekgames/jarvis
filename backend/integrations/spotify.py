@@ -35,6 +35,8 @@ import time
 from typing import Any, Dict, List, Optional
 from urllib.parse import urlencode
 
+from ..core.events import bus
+
 logger = logging.getLogger("jarvis.spotify")
 
 AUTH_URL = "https://accounts.spotify.com/authorize"
@@ -326,6 +328,8 @@ class Spotify:
             if response.status_code == 429:
                 self._note_limit(response)
                 await self._keep_hold()
+            if method != "GET" and response.status_code < 300 and re.match(r"/me/player/(?:play|pause|next|previous)\b", path):
+                bus.publish("music.changed", {}, source="spotify")      # a Now playing widget asks again
             return response
 
     # -- music ------------------------------------------------------------------------

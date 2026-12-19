@@ -38,6 +38,22 @@ export interface SwitcherView {
   coding_how: string;
   card_gb: number;
   models: SwitchModel[];
+  /** The model code questions are meant for, whether it's here, and how its download is going (2.4). */
+  coder?: CodingModel;
+}
+
+export interface Pull { running?: boolean; model?: string; percent?: number; error?: string }
+
+export interface CodingModel {
+  wanted: string;
+  installed: boolean;
+  /** "about 9 GB" */
+  size: string;
+  using: string;
+  /** Another model made for code that is already installed. */
+  other: string;
+  running: boolean;
+  pull: Pull;
 }
 
 export type Role = 'talking' | 'coding';

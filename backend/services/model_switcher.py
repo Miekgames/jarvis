@@ -221,7 +221,18 @@ async def switcher_view(services: Dict[str, Any]) -> Dict[str, Any]:
 
     return {"ollama": True, "running": True, "answering": answering, "talking": talking, "coding": coding,
             "talking_how": how("conversation"), "coding_how": how("coding"),
-            "card_gb": card, "models": models}
+            "card_gb": card, "models": models, "coder": await _coder(services)}
+
+
+async def _coder(services: Dict[str, Any]) -> Dict[str, Any]:
+    """The model set for code, whether it's here, and how its download is going (services/local_ai.py)."""
+    from .local_ai import coding_status
+
+    try:
+        return await coding_status(services)
+    except Exception:
+        logger.debug("couldn't look for the coding model", exc_info=True)
+        return {}
 
 
 def _publish(services: Dict[str, Any], data: Dict[str, Any]) -> None:

@@ -4,6 +4,25 @@ JARVIS runs on your PC and you use it in the browser (on the PC, or on your phon
 
 Say **“help”** in the app for this list, or **“help <area>”** (“help email”) for one part of it. **Ctrl+K** opens the command palette (go to any screen, search everything). **Ctrl+Shift+J** opens the Command Center.
 
+## New in 2.4
+
+- **JARVIS.exe**: JARVIS is a program you can double-click, pin or put on the desktop. It starts JARVIS when it isn't running and brings it to the screen when it is. It's made on your own PC the first time you start 2.4.
+- **“Wake up, Jarvis”**: or “Jarvis, wake up”: JARVIS wakes, the screen comes on and JARVIS opens up in front of you. Switch on **Settings > Voice > Open with “Wake up, Jarvis”** (or say “turn on wake up Jarvis”) and it works while JARVIS is closed too. The PC has to be on and signed in. Nothing is recorded, and nothing leaves the PC.
+- **Close JARVIS**: “close JARVIS” closes it for real, after asking, and it stays closed until you open it again.
+- **You see it open**: the core sends out a wave, your widgets fly out of it one after another, and a question slides in from the left and unfolds, like a notification. There are new small ones for a message sent, something remembered, a timer that's done and a job that failed. Reduce motion turns them all off.
+- **The clock is a widget**: it's no longer always at the top. Say “add a clock widget” to have one, wherever you like.
+- **Widgets**: optional, round the core, without boxes or titles (those show only while you arrange them): clock, timers, countdowns, weather, next event, now playing, a note, a checklist, a counter, this PC, or one of your own pages. None are there until you add one. Press **Widgets** at the top (or say “edit my widgets”) to add, drag, resize or take them off; or just ask: “add a weather widget”, “make the clock widget bigger”, “remove the weather widget”. Taking one off keeps what's in it, and “undo that” brings it back.
+- **Make your own widget**: “make me a widget that counts my pushups today” or “add a days until Christmas widget”.
+- **Sets of widgets**: “save my widgets as school day”, then “use my school day widgets”. A set can come up by itself in the morning, during the day, in the evening or at night.
+- **Timers on the main screen**: running timers show by the core with the time left. Tap one to pause it, × to cancel it.
+- **Undo that**: one “undo that” for the last thing JARVIS did that can be undone. When something can't be, it says so.
+- **Why didn't you do that?**: JARVIS says what held it back, and “do it anyway” does it (it still asks before anything that needs a yes).
+- **A model for code**: code questions go to a coding model when you have one. When you don't, JARVIS says so and offers to get it, and asks before downloading anything.
+- **Start Ollama**: when the local AI isn't running, there's a button that starts it and asks your question again. “Start Ollama” works too.
+- **Results stay**: a results board is still there after a restart.
+- **It checks itself at night**: every everyday phrase is tried against JARVIS's own rules once a night. The morning brief mentions it only when something broke; “check your phrases” runs it now.
+- **Understands more**: “put that away”, “anything new from Sam?”, “how far is Chicago”, “it's too loud” and “I'm cold” do what you'd expect.
+
 ## New in 2.3
 
 - **The particles are back**: the particle field swirls round the core again, in blue. Red is only for Ultron mode. Settings > Theme > Look has the particles on their own, too.
@@ -243,7 +262,8 @@ One-off and repeating reminders, timers.
 
 - “remind me at 7 to call Dad” — a reminder, also as a Windows notification
 - “every weekday at 7:30 tell me to stretch” — a repeating reminder
-- “set a timer for 10 minutes” — a timer
+- “set a timer for 10 minutes” — a timer, shown by the core while it runs: tap it to pause or cancel
+- “pause the timer” — or “resume the timer”
 - “remind me to drink water every hour” — a loop: again and again, 8am to 10pm unless you say otherwise
 - “every 30 minutes, check my email and tell me if anything is urgent” — a loop that does any job; it only speaks up when there’s something to say
 - “every morning at 8, summarise my unread emails” — loops on any schedule
@@ -276,6 +296,23 @@ Small pages JARVIS designs for you: counters, numbers, checklists, logs and note
 - “what's on my water page?” — reads one out and opens it
 - “add 2 to water” — adds to a counter or number on one of your pages
 - “delete my water page” — deletes a page and what was entered on it (asks first)
+
+### Widgets on the main screen
+
+Optional cards round the core: clock, timers, weather, lists, counters, your own.
+
+- “add a weather widget” — also clock, timers, countdowns, next event, now playing, note, checklist, counter and this PC
+- “put my timers on the screen” — the same, in other words
+- “make me a widget that counts my pushups today” — a new one, made for you; what you enter is kept in Your pages too
+- “add a days until Christmas widget” — or any day, or one of your countdowns
+- “make the clock widget bigger” — also smaller, wider, taller, or a new name
+- “move the weather widget to the top left” — left, right, up, down or a corner
+- “remove the weather widget” — hides it; “bring back my weather widget” has everything it had
+- “edit my widgets” — drag them, pull a corner to resize, × to remove; “done editing widgets” when finished
+- “what widgets can I add?” — lists them
+- “save my widgets as school day” — a whole set under a name; “use my school day widgets” switches to it
+- “use my night widgets at night” — a saved set that comes up by itself at that time of day
+- “reset my widgets” — takes them all off; “bring my widgets back” undoes it
 
 ### 3D models
 
@@ -409,6 +446,8 @@ Apps, sound and devices, updates, terminal commands, fixing problems, system hea
 - “which models do you use?” — the local models for chat, coding, pictures… and what is loaded
 - “what model are you using?” — which model talks to you and which writes code, and how fast each is here
 - “switch to qwen 3.8” — another installed model talks to you; "switch back to the default model" undoes it
+- “get the coding model” — downloads the model made for code (asks first: it’s big); code goes to the everyday one until then
+- “start Ollama” — starts the program the local models run in, when it’s closed
 - “use devstral for coding” — coding questions, the coding specialist and changes to JARVIS itself, all at once
 - “how fast is gemma4:26b?” — asks it one short question and times it on this PC
 - “use gemma3 for pictures” — picks the local model for one kind of work
@@ -430,6 +469,10 @@ Every part of JARVIS on one page, a live tile each; Ctrl+Shift+J opens it.
 The screen off while the PC stays on, and a restart once a night that puts sleep mode back on.
 
 - “go to sleep” — the screen goes off and the PC stays on; any key or mouse move brings it back
+- “wake up, Jarvis” — or “Jarvis, wake up”: wakes it, turns the screen back on and shows JARVIS on the PC
+- “turn on wake up Jarvis” — then saying it opens JARVIS even when it's closed; the PC listens for that by itself, nothing is recorded (also in Settings, under Voice)
+- “open in your own window” — or “open in my browser”: where JARVIS.exe opens JARVIS
+- “close JARVIS” — stops it completely, after asking; JARVIS.exe opens it again
 - “restart my pc every night at 12 am” — once nobody's used it for 10 minutes, with 2 minutes' warning; if JARVIS was asleep, it goes back to sleep afterwards
 - “when does my pc restart?” — the time set, and why tonight's is waiting, if it is
 - “turn off the nightly restart” — or change it on the System screen, under Night restart
@@ -587,7 +630,7 @@ Wake word, answer length, voice, themes, skill colours, undo.
 - “set the mood to evening” — how I sound and move by the time of day: morning, day, evening, night, auto or off; “what mood are you in?”
 - “use 24-hour time” — or “use 12-hour time”: how times are said in replies, reminders and the brief (Windows' setting until you say)
 - “turn off notification learning” — notifications you always dismiss unread stop coming in quieter (it never touches critical ones, reminders, timers, security or calendar)
-- “undo that” — puts the last change back
+- “undo that” — takes back the last thing I did, whatever it was (or says why it can't)
 
 ### Screens
 
@@ -634,6 +677,8 @@ What JARVIS knows about itself, checking itself, and publishing its own updates.
 - “what version are you?” — its version and where its code lives
 - “what's new in this version?” — what this version added
 - “what's new since your last release?” — what's waiting to be published
+- “why didn't you do that?” — the rule that held a command back, or what went wrong; “do it anyway” runs it
+- “check your phrases” — do the everyday phrases still reach the right command (JARVIS checks each night too)
 - “check yourself for bugs” — runs its whole test suite and reads its own log; the result comes back here
 - “how many people have downloaded you?” — stars, downloads and open issues on its GitHub
 - “is there a new version of JARVIS?” — checks its GitHub releases; a copy installed from the download is also told once, by itself, when one is out

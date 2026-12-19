@@ -4,19 +4,26 @@ Every panel comes from the finished result itself -- the report's paragraphs, th
 searches, pages read), the sources and the sites they came from, and a video only when a search really
 found one. Nothing is made up to fill the grid: a kind of panel with nothing behind it is simply left out.
 
-The last board is kept in memory, so a page opened (or reloaded) afterwards shows it too, until the owner
-clears it from the screen.
+The last board is kept, so a page opened (or reloaded) afterwards shows it too, until the owner clears it from
+the screen. It's in the database as well (encrypted), so it's still there after a restart -- and one that was
+cleared can still be brought back.
 """
 from __future__ import annotations
 
+import asyncio
 import hashlib
+import json
+import logging
 import re
+import time
 from collections import Counter
 from typing import Any, Dict, List, Optional
 from urllib.parse import urlparse
 
 from ..core.events import bus
 from ..core.util import now_iso, truncate
+
+logger = logging.getLogger("jarvis.stage")
 
 MAX_SOURCES = 12
 MAX_BARS = 6
@@ -26,6 +33,11 @@ _PARTS = ("The answer", "The details", "Caveats", "What's next")
 
 _last: Optional[Dict[str, Any]] = None
 _cleared: Optional[Dict[str, Any]] = None          # the one last taken off the screen ("bring the results back")
+_shown_at = 0.0                                    # when each of those happened, by time.monotonic()
+_cleared_at = 0.0
+_db: Any = None
+_saving: Optional["asyncio.Task"] = None
+KEPT = "stage_board"
 
 
 def _site(url: str) -> str:
@@ -205,12 +217,78 @@ async def find_video(web: Any, question: str) -> Optional[Dict[str, Any]]:
     return None
 
 
+async def load(db: Any) -> None:
+    """At the start: the board that was up, and the last one cleared, as they were left."""
+    global _db, _last, _cleared
+    _db = db
+    try:
+        kept = await db.fetch_value("SELECT value FROM saved_state WHERE key = ?", (KEPT,), default="")
+        found = json.loads(kept) if kept else {}
+    except Exception:
+        logger.warning("the saved results board couldn't be read", exc_info=True)
+        return
+    up, cleared = found.get("up"), found.get("cleared")
+    _last = up if isinstance(up, dict) and up.get("panels") else None
+    _cleared = cleared if isinstance(cleared, dict) and cleared.get("panels") else None
+
+
+async def _save() -> None:
+    try:
+        await _db.execute("INSERT OR REPLACE INTO saved_state (key, value, updated_at) VALUES (?,?,?)",
+                          (KEPT, json.dumps({"up": _last, "cleared": _cleared}), now_iso()))
+    except Exception:
+        logger.warning("the results board couldn't be saved", exc_info=True)
+
+
+async def _save_in_turn(before: Optional["asyncio.Task"]) -> None:
+    if before is not None:
+        await asyncio.wait({before})
+    await _save()
+
+
+def _keep() -> None:
+    """Save the board in the background, one save after another, so the last change is the one kept."""
+    global _saving
+    if _db is None:
+        return
+    try:
+        loop = asyncio.get_running_loop()
+        before = _saving if _saving is not None and not _saving.done() and _saving.get_loop() is loop else None
+        _saving = loop.create_task(_save_in_turn(before))
+    except RuntimeError:
+        pass                                       # no event loop (a plain function call in a test)
+
+
+async def saved() -> None:
+    """Wait for the last save (shutting down, and tests)."""
+    if _saving is not None and not _saving.done():
+        await asyncio.wait({_saving})
+
+
+def in_mind() -> bool:
+    """A board is up and nothing has been done since: "put that away" means the board."""
+    from .last_action import latest_at
+
+    return _last is not None and latest_at() <= _shown_at
+
+
+def just_cleared() -> bool:
+    """The last thing done was taking the board off: "bring that back" means the board."""
+    from .last_action import latest, latest_at
+
+    if _last is not None or _cleared is None:
+        return False
+    action = latest()
+    return latest_at() <= _cleared_at or (action is not None and action.tool == "screen_view")
+
+
 def show(board: Dict[str, Any]) -> Dict[str, Any]:
     """Put a board on every screen (and keep it for pages opened later)."""
-    global _last
+    global _last, _shown_at
     if not board.get("panels"):
         return board
-    _last = board
+    _last, _shown_at = board, time.monotonic()
+    _keep()
     bus.publish("stage.board", board, source="stage")
     return board
 
@@ -221,10 +299,11 @@ def last() -> Optional[Dict[str, Any]]:
 
 def clear(board_id_: str = "") -> bool:
     """Take the board off the screen ("clear view"); only the one named, when one is named."""
-    global _last, _cleared
+    global _last, _cleared, _cleared_at
     if _last is None or (board_id_ and _last.get("id") != board_id_):
         return False
-    _cleared, _last = _last, None
+    _cleared, _last, _cleared_at = _last, None, time.monotonic()
+    _keep()
     bus.publish("stage.board.cleared", {"id": board_id_}, source="stage")
     return True
 

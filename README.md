@@ -14,9 +14,11 @@ The interface is a field of GPU particles round a glowing core that reacts to wh
 doing: converging when it listens, accelerating when it thinks, pulsing when it
 speaks, and a brief glow and check mark when a job is done.
 
-**New in 2.3:** JARVIS finishes jobs instead of describing them ("plan my
-evening" sets the reminders that help), talks more like a person and follows up
-on what you mention, and has a new main screen, a **camera mode** and an **Ultron mode** — see below.
+**New in 2.4:** **JARVIS.exe**, and **"wake up, Jarvis"** to open it; optional
+**widgets** round the core (clock, weather, timers, notes, counters and more,
+dragged and resized as you like, or made by asking); new animations as it opens;
+running timers on the main screen, one **"undo that"**, and "why didn't you do
+that?" — see below.
 
 ---
 
@@ -70,6 +72,13 @@ You need **Windows 10 or 11**. `start.bat` installs everything else:
 Node.js isn't needed: the interface comes already built. The first run takes
 a few minutes. After that it starts straight away and opens in your browser.
 After an update it installs only what's new.
+
+**JARVIS.exe** appears in the folder after the first start. From then on,
+double-click that: it starts JARVIS, or brings it to the screen when it's already
+running. You can pin it or make a shortcut to it. It's made on your own PC from
+[scripts/launcher/JARVIS.cs](scripts/launcher/JARVIS.cs) with the compiler that
+comes with Windows, so it isn't in the download. JARVIS opens in your browser, or
+in a window of its own (Settings > Voice, or say "open in your own window").
 
 `start.bat --check` lists what's installed. `start.bat --setup` runs every
 install step again.
@@ -219,6 +228,17 @@ off in Permissions says which switch turns it on.
 
 - **Conversation** with streaming replies, tool use, voice in and out, and a
   wake word ("Jarvis, …").
+- **"Wake up, Jarvis" (2.4)**, or "Jarvis, wake up": JARVIS wakes, the screen
+  comes on and JARVIS opens in front of you. To have it work while JARVIS is
+  closed, switch on **Settings > Voice > Open with "Wake up, Jarvis"**. A small
+  listener then waits for it on your PC. It's off until you switch it on, it
+  records nothing and sends nothing anywhere, and it only opens the microphone
+  while JARVIS is closed. "Close JARVIS" closes it for real (it asks first).
+- **Widgets (2.4):** optional, on the main screen round the core. There are none until you
+  add one, with the **Widgets** button or by voice: "add a weather widget",
+  "make me a widget that counts my pushups today", "move the clock to the top
+  left". Drag to move, pull a corner to resize, × to take off (what's in it is
+  kept). "Save my widgets as school day" keeps a whole set.
 - **Gets things done, and good to talk to (2.3):** "plan my evening" (or "my
   day", "tomorrow") checks your calendar, the weather, your reminders and
   to-dos, then sets the reminders that help — when to leave for something with

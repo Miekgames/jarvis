@@ -78,6 +78,20 @@ async def assist_said(message: str, context) -> Optional[Tuple[str, Dict[str, An
     # The screen's own buttons and mood, said: "clear the view", "tidy the board", "set the mood to evening".
     from .stage_tools import stage_said
 
+    # "Why didn't you do that?", "start Ollama", "get the coding model" -- none of them need the model.
+    from .care_tools import care_said
+
+    care = care_said(message)
+    if care is not None:
+        return care
+
+    # "Turn on wake up Jarvis", "open in your own window", "close JARVIS" (which asks first).
+    from .launcher_tools import launcher_said
+
+    opening = launcher_said(message)
+    if opening is not None:
+        return opening
+
     for pattern, command in _ASKED:
         if pattern.fullmatch(message or ""):
             return command
@@ -85,6 +99,19 @@ async def assist_said(message: str, context) -> Optional[Tuple[str, Dict[str, An
     stage = stage_said(message)
     if stage is not None:
         return stage
+
+    # The cards on the main screen: "add a weather widget", "move the clock to the left", "edit my widgets".
+    from .widget_tools import widget_match
+
+    widget = await widget_match(message, context)
+    if widget is not None:
+        return widget
+
+    from .personal_tools import timer_said
+
+    timer = timer_said(message)
+    if timer is not None:
+        return timer
 
     # Sleep mode by voice or chat: the same presence.sleep() as the button ("activate sleep mode", "wake up").
     from .work_tools import sleep_said

@@ -65,6 +65,8 @@ export interface ChatEvent {
   ok?: boolean;
   summary?: string;
   error?: string;
+  /** With `error`: something JARVIS can do about it ("start_ollama"). */
+  fix?: string;
   conversation_id?: string;
   /** Pictures a tool produced (screenshots, found photos), by id. */
   photos?: { id: string; caption?: string }[];

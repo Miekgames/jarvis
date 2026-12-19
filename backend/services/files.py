@@ -443,11 +443,17 @@ class FileService:
             "message": f"Moved to JARVIS trash. Recover it from {destination} if that was wrong.",
         }
 
-    async def restore(self, trash_path: str) -> Dict[str, Any]:
+    async def restore(self, trash_path: str, to: str = "") -> Dict[str, Any]:
+        """Out of the trash again: to where it was when that's known, else to the first allowed folder.
+
+        Never over a file that's there now: shutil.move would have replaced it without a word."""
         source = Path(trash_path).resolve()
         source.relative_to(self.trash.resolve())  # raises ValueError if outside trash
         original_name = source.name.split("_", 2)[-1]
-        destination = self.roots[0] / original_name
+        destination = self.resolve(to) if to else self.roots[0] / original_name
+        if destination.exists():
+            raise FileExistsError(f"There's a “{destination.name}” there again already, so it stayed in the trash.")
+        destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.move(str(source), str(destination))
         return {"restored_to": str(destination)}
 

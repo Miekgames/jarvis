@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { api } from '../lib/api';
+import { useNotice } from '../lib/opening';
 import { useStore } from '../state/store';
 import { TwinCard } from './TwinCard';
 
@@ -25,6 +26,8 @@ export function AboutCard() {
   const version = useStore((s) => s.aboutVersion);
   const panel = useStore((s) => s.panel);
   const setPanel = useStore((s) => s.setPanel);
+  const notice = useNotice<HTMLDivElement>();
+  const asked = useNotice<HTMLFormElement>();
 
   const load = useCallback(async () => {
     try { setCard(await api.get<Card>('/about-you/card')); } catch { setCard(null); }
@@ -70,7 +73,7 @@ export function AboutCard() {
 
   if (card.kind === 'question') {
     return (
-      <form className="suggestion twin-card" onSubmit={(event) => {
+      <form className="suggestion twin-card" key={card.title} ref={asked} onSubmit={(event) => {
         event.preventDefault();
         if (text.trim()) void run(() => api.post('/about-you/more/answer', { question: card.title, text: text.trim() }), 'Good to know.');
       }}>
@@ -91,7 +94,7 @@ export function AboutCard() {
   }
 
   return (
-    <div className="suggestion twin-card" role="status">
+    <div className="suggestion twin-card" role="status" key={card.title} ref={notice}>
       <div className="suggestion__kind">Getting to know you</div>
       <div className="suggestion__title">{card.title}</div>
       <div className="suggestion__body">{card.body}</div>

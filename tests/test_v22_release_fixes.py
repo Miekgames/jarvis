@@ -25,8 +25,8 @@ def test_the_backend_and_the_screen_say_the_same_version():
 
 def test_whats_new_has_a_list_for_this_version():
     new = whats_new(ROOT, __version__)
-    assert new.startswith("New in JARVIS ") and "Camera mode" in new and "Ultron mode" in new
-    assert "particle" in new.lower(), "2.3's own news comes first"
+    assert new.startswith("New in JARVIS " + ".".join(__version__.split(".")[:2]) + ":")
+    assert "JARVIS.exe" in new and "Widgets" in new and "Wake up, Jarvis" in new
 
 
 class _Chromium:

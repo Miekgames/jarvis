@@ -68,6 +68,11 @@ PROTECTED: Dict[str, Tuple[str, ...]] = {
     "research_watches": ("topic", "last_report"),
     # Your pages (section 17): their names, designs and what's entered.
     "custom_pages": ("title", "spec", "data"),
+    # 2.4: widgets, the results board that's up, and what JARVIS held back.
+    "widgets": ("title", "settings"),
+    "widget_presets": ("layout",),
+    "saved_state": ("value",),
+    "held_back": ("said", "arguments"),
 }
 # Columns looked up by exact value (and kept unique) can't take a random nonce: they hold a
 # keyed fingerprint instead -- the same words always give the same one, and it can't be read back.

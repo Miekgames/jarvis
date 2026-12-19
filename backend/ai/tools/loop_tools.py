@@ -67,6 +67,8 @@ def loop_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
         what = g["what"].strip(" ,")
         if not what or _NOT_ASKING.match(what) or _RESEARCH.match(what):
             return None
+        if re.match(r"ask\s+me\s+first\b", what, re.I):
+            return None                      # a loop can't wait for a yes; an automation can (builder_tools)
         nudge = re.match(_REMIND, what, re.I)
         kind = "notify" if (nudge or action == "middle") else "command"
         if nudge:

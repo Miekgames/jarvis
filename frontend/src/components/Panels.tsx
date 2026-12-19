@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 
 import { api } from '../lib/api';
 import { ErrorBoundary } from './ErrorBoundary';
+import { LauncherSettings } from './LauncherSettings';
 import { takeFocus } from '../lib/focus';
 import { speakerLease } from '../lib/leader';
 import { voice } from '../lib/voice';
@@ -27,7 +28,6 @@ import { AssistPanel } from './panels/AssistPanel';
 import { BrainPanel } from './panels/BrainPanel';
 import { ChecklistsPanel } from './panels/ChecklistsPanel';
 import { YourPagesPanel } from './panels/YourPagesPanel';
-import { Models3DPanel } from './panels/Models3DPanel';
 import { SelfPanel } from './panels/SelfPanel';
 import { ImagesPanel } from './panels/ImagesPanel';
 import { GitHubToken } from './panels/GitHubToken';
@@ -40,6 +40,9 @@ import { SecurityCenter } from './panels/SecurityCenter';
 import { ModelsPanel } from './panels/ModelsPanel';
 import { AgentsPanel, GoalsPanel, ResearchPanel, SelfEditPanel } from './panels/WorkPanels';
 import { useStore } from '../state/store';
+
+// The 3D viewer comes when it's opened.
+const Models3DPanel = lazy(() => import('./panels/Models3DPanel').then((m) => ({ default: m.Models3DPanel })));
 
 /**
  * Slide-over panels. Nothing here is permanently on screen — panels appear
@@ -131,7 +134,7 @@ export function Panels() {
     discord: <DiscordPanel />,
     checklists: <ChecklistsPanel />,
     mypages: <YourPagesPanel />,
-    models3d: <Models3DPanel />,
+    models3d: <Suspense fallback={<div className="empty">Opening…</div>}><Models3DPanel /></Suspense>,
     self: <SelfPanel />,
     assist: <AssistPanel />,
     brain: <BrainPanel />,
@@ -1336,6 +1339,7 @@ function SettingsPanel() {
                 value={!!voiceSettings.wake_word_enabled}
                 onChange={(v) => patch('voice', { wake_word_enabled: v })} />
         <WakeWordStatus />
+        <LauncherSettings />
         <MicrophonePicker onChoose={(index) => patch('voice', { wake_device: index })} />
         <WakeWordTest />
         <VoiceInUse engine={voiceSettings.tts_engine ?? 'edge'}

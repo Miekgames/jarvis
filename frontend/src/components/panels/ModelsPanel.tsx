@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { api, ApiError } from '../../lib/api';
-import { facts, problem, Role, shortName, SwitcherView, useSwitcher } from '../ModelSwitch';
+import { facts, problem, Pull, Role, shortName, SwitcherView, useSwitcher } from '../ModelSwitch';
 
 /**
  * AI status and models (2.0 Command Center): what's loaded on the graphics
  * card, which model does which kind of work, and a picker for each.
  *
  * The owner's answer (2026-12-05): see and pick. A pick here is the owner's
- * decision; nothing switches on its own. Only installed models are offered;
- * downloading and removing stay out of this screen.
+ * decision; nothing switches on its own. Only installed models are offered.
+ * The one download here is the coding model (2.4): it asks first, says how big
+ * it is, and shows how far it has got. Removing stays out of this screen.
  */
 interface Route {
   purpose: string;
@@ -88,6 +89,8 @@ function SwitchModels() {
   const [note, setNote] = useState('');
   const [tried, setTried] = useState<Record<string, Tried>>({});
 
+  const load = useCallback(() => window.dispatchEvent(new Event('jarvis:models')), []);
+
   if (error && !view) return <div className="panel__section"><div className="control__help control__help--bad">{error}</div></div>;
   if (!view || !view.ollama || !view.running) return null;
 
@@ -131,6 +134,7 @@ function SwitchModels() {
       </div>
       {note && <div className="control__help" role="status">{note}</div>}
       {error && <div className="control__help control__help--bad" role="alert">{error}</div>}
+      <CodingDownload view={view} busy={!!busy} onUse={(model) => void pick('coding', model)} onDone={load} />
       {view.models.map((model) => {
         const result = tried[model.name];
         return (
@@ -184,6 +188,101 @@ function SwitchModels() {
   );
 }
 
+/** Code questions have a model of their own. When it isn't installed this says so, and gets it (it asks first). */
+function CodingDownload({ view, busy, onUse, onDone }: {
+  view: SwitcherView; busy: boolean; onUse: (model: string) => void; onDone: () => void;
+}) {
+  const coder = view.coder;
+  const [pull, setPull] = useState<Pull>(coder?.pull ?? {});
+  const [asking, setAsking] = useState(false);
+  const [said, setSaid] = useState<{ ok: boolean; message: string } | null>(null);
+  useEffect(() => { setPull(coder?.pull ?? {}); }, [coder]);
+  useEffect(() => {
+    const step = (event: Event) => {
+      const now = (event as CustomEvent<Pull>).detail;
+      setPull(now);
+      if (!now.running) { setSaid(null); onDone(); }
+    };
+    window.addEventListener('jarvis:models-pull', step);
+    return () => window.removeEventListener('jarvis:models-pull', step);
+  }, [onDone]);
+  if (!coder || !coder.wanted || coder.installed) return null;
+
+  const ask = async (stop = false) => {
+    setAsking(!stop);
+    setSaid(null);
+    try {
+      setSaid(await api.post<{ ok: boolean; message: string }>(`/models/coding/get${stop ? '?stop=true' : ''}`));
+    } catch (exc) {
+      setSaid({ ok: false, message: message(exc) });
+    } finally {
+      setAsking(false);
+    }
+  };
+  return (
+    <div className="switch-card">
+      <div className="switch-card__top">
+        <span className="switch-card__name">{shortName(coder.wanted)}</span>
+        <span className="model-switch__tag">{pull.running ? `downloading, ${pull.percent ?? 0}%` : 'not installed'}</span>
+      </div>
+      <div className="model-switch__facts">
+        Your coding model isn’t on this PC, so {coder.using ? shortName(coder.using) : 'the everyday model'} answers code questions until it is.
+        {coder.other ? ` ${shortName(coder.other)} is made for code too, and is already here.` : ''}
+      </div>
+      {pull.running && (
+        <div className="w-stat__track" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pull.percent ?? 0}
+             aria-label={`Downloading ${coder.wanted}`}><span style={{ width: `${pull.percent ?? 0}%` }} /></div>
+      )}
+      {!pull.running && pull.error && pull.error !== 'stopped' && (
+        <div className="control__help control__help--bad" role="alert">The download stopped: {pull.error}. What’s here is kept, so it carries on from there.</div>
+      )}
+      {said && <div className={`control__help ${said.ok ? '' : 'control__help--bad'}`} role="status">{said.message}</div>}
+      <div className="switch-card__actions">
+        {pull.running
+          ? <button type="button" className="btn" onClick={() => void ask(true)}>Stop the download</button>
+          : (
+            <button type="button" className="btn" disabled={busy || asking} onClick={() => void ask()}>
+              {asking ? 'Waiting for your yes…' : `Get it (${coder.size})`}
+            </button>
+          )}
+        {coder.other && view.coding !== coder.other && (
+          <button type="button" className="btn" disabled={busy || asking} onClick={() => onUse(coder.other)}>
+            Code with {shortName(coder.other)} instead
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Ollama isn't running: start it from here (the same as "start Ollama"). */
+function StartIt({ onStarted }: { onStarted: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState('');
+  const start = async () => {
+    setBusy(true);
+    setSaid('');
+    try {
+      const result = await api.post<{ ok: boolean; message: string }>('/models/ollama/start');
+      setSaid(result.message);
+      if (result.ok) onStarted();
+    } catch (exc) {
+      setSaid(message(exc));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <div className="control__help control__help--bad">Ollama isn’t running, so local models can’t answer.</div>
+      <div className="switch-card__actions">
+        <button type="button" className="btn" disabled={busy} onClick={() => void start()}>{busy ? 'Starting Ollama…' : 'Start Ollama'}</button>
+      </div>
+      {said && <div className="control__help" role="status">{said}</div>}
+    </>
+  );
+}
+
 export function ModelsPanel() {
   const [view, setView] = useState<View | null>(null);
   const [error, setError] = useState('');
@@ -231,9 +330,7 @@ export function ModelsPanel() {
         {!view && !error && <div className="control__help">Reading…</div>}
         {view && !view.ollama && <div className="control__help">Local models (Ollama) aren't set up here.</div>}
         {view && view.ollama && !view.running && (
-          <div className="control__help control__help--bad">
-            Ollama isn't running, so local models can't answer. Start it from the Start menu.
-          </div>
+          <StartIt onStarted={() => window.dispatchEvent(new Event('jarvis:models'))} />
         )}
         {view && view.running && (
           <>
@@ -279,8 +376,8 @@ export function ModelsPanel() {
                       onPick={(purpose, model) => void pick(purpose, model)} />
             ))}
             <div className="control__help">
-              {view.installed.length} model{view.installed.length === 1 ? '' : 's'} installed. Downloading or
-              removing one isn't done from here.
+              {view.installed.length} model{view.installed.length === 1 ? '' : 's'} installed. Removing one,
+              or downloading any but the coding model, isn't done from here.
             </div>
           </div>
         </>

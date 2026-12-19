@@ -10,6 +10,7 @@ from ...automations.actions import describe_action
 from ...core.permissions import Risk
 from ...core.util import iso, parse_iso, utcnow
 from ...tasks.handlers import catalogue
+from ...voice.wake_phrase import is_wake_phrase
 from ..plainly import listed
 from .registry import ToolRegistry, fail, ok
 
@@ -38,6 +39,8 @@ def _next_time(schedule: Dict[str, Any]) -> str:
 def sleep_said(message: str):
     """("sleep_mode", {"action": "sleep" | "wake"}) for "activate sleep mode", "go to sleep", "wake up"..."""
     said = " ".join((message or "").strip().rstrip("?!.").replace("\u2019", "'").split())
+    if is_wake_phrase(said):                              # "wake up, Jarvis"
+        return "sleep_mode", {"action": "wake"}
     said = re.sub(r"^(?:(?:hey|ok|okay)\s+)?jarvis[,:]?\s+", "", said, flags=re.I)
     if _WAKE.fullmatch(said):
         return "sleep_mode", {"action": "wake"}

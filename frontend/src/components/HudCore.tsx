@@ -22,6 +22,8 @@ import { useStore } from '../state/store';
 const WAKE_MS = 1700;
 const DISMISS_MS = 900;
 const PARTICLES = 22;
+/** Louder than this is its voice, not silence. */
+const SPEAKING = 0.02;
 
 /** Degrees a second at normal speed, per ring (negative turns the other way). */
 const SPIN = { dial: 4, thick: -11, thin: 17, mark: -2.5 };
@@ -87,6 +89,19 @@ export function HudCore() {
     return () => window.clearTimeout(timer);
   }, [sleeping, reduced, bootOver]);
 
+  // "Wake up, Jarvis" or JARVIS.exe while it's already on screen: it assembles again (lib/opening.ts).
+  useEffect(() => {
+    let timer = 0;
+    const again = () => {
+      setPhase('gone');
+      window.requestAnimationFrame(() => setPhase('wake'));
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => setPhase('live'), WAKE_MS);
+    };
+    window.addEventListener('jarvis:open-again', again);
+    return () => { window.clearTimeout(timer); window.removeEventListener('jarvis:open-again', again); };
+  }, []);
+
   const rootRef = useRef<HTMLDivElement>(null);
   const backRef = useRef<HTMLDivElement>(null);
   const bloomRef = useRef<HTMLDivElement>(null);
@@ -99,6 +114,8 @@ export function HudCore() {
   const dotsRef = useRef<HTMLCanvasElement>(null);
   const fader = useRef(new MoodFader());
   const live = useRef({ amplitude: 0, state: 'idle', idle: true });
+  // With reduced motion the loop draws once and stops: this draws it once more when something has changed.
+  const redraw = useRef<() => void>(() => undefined);
   // Kept across restarts of the loop, so a change of mood or state never makes the rings jump.
   const angles = useRef<Record<Ring, number>>({ dial: 0, thick: 0, thin: 0, mark: 0 });
   const orbit = useRef(PARTICLE_SPECS.map((p) => p.angle));
@@ -107,10 +124,16 @@ export function HudCore() {
   useEffect(() => { if (moodKnown) fader.current.set(mood); }, [mood, moodKnown]);
   // The voice and the state, read by the loop without re-rendering it.
   useEffect(() => useStore.subscribe((s) => {
+    const was = live.current.amplitude > SPEAKING;
+    const changed = live.current.state !== s.state;
     live.current.amplitude = s.amplitude;
     live.current.state = s.state;
+    if (changed || was !== s.amplitude > SPEAKING) redraw.current();
   }), []);
-  useEffect(() => { live.current.idle = place === 'center'; }, [place]);
+  useEffect(() => {
+    live.current.idle = place === 'center';
+    redraw.current();
+  }, [place]);
 
   // Size, and the corner's scale, follow the window.
   useEffect(() => {
@@ -136,6 +159,7 @@ export function HudCore() {
         canvas.width = Math.round(size * dpr);
         canvas.height = Math.round(size * dpr);
       }
+      redraw.current();
     };
     fit();
     window.addEventListener('resize', fit);
@@ -152,8 +176,9 @@ export function HudCore() {
     const paint = (now: number) => {
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
-      const speaking = live.current.amplitude > 0.02;
-      const look = withVoice(fader.current.look(), live.current.amplitude);
+      const speaking = live.current.amplitude > SPEAKING;
+      // Reduced motion: a steady glow while it speaks, not one that jumps with each word.
+      const look = withVoice(fader.current.look(), reduced ? (speaking ? 0.5 : 0) : live.current.amplitude);
       const stateSpin = STATE_SPIN[live.current.state] ?? 1;
       const breath = reduced ? 0.5 : 0.5 + 0.5 * Math.sin((now / 1000) * ((2 * Math.PI) / Math.max(1, look.breathS)));
       if (!reduced) {
@@ -163,7 +188,8 @@ export function HudCore() {
           if (el) el.style.transform = `rotate(${angles.current[key].toFixed(2)}deg)`;
         }
         const canvas = dotsRef.current;
-        const ctx = canvas?.getContext('2d');
+        // In the corner the dots are faded out: nothing to draw until it's back in the middle.
+        const ctx = live.current.idle ? canvas?.getContext('2d') : null;
         if (canvas && ctx) {
           const k = canvas.width / 400;
           ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -189,10 +215,15 @@ export function HudCore() {
       if (hotRef.current) hotRef.current.style.opacity = Math.min(1, 0.25 + glow * 0.55).toFixed(3);
       if (lidRef.current) lidRef.current.style.opacity = (live.current.idle && !speaking ? look.droop : 0).toFixed(3);
       if (backRef.current) backRef.current.style.opacity = (0.45 + 0.4 * breath * Math.min(1.2, look.glow)).toFixed(3);
+      frame = 0;
       if (!reduced || fader.current.fading()) frame = requestAnimationFrame(paint);
     };
     frame = requestAnimationFrame(paint);
-    return () => cancelAnimationFrame(frame);
+    redraw.current = () => { if (!frame) frame = requestAnimationFrame(paint); };
+    return () => {
+      cancelAnimationFrame(frame);
+      redraw.current = () => undefined;
+    };
   }, [phase, reduced, mood]);  // eslint-disable-line react-hooks/exhaustive-deps
 
   if (phase === 'gone') return null;

@@ -249,6 +249,23 @@ def check_local_ai(stamp: Dict) -> None:
         say(f"   Later: ollama pull {LOCAL_MODEL}")
 
 
+def make_exe() -> None:
+    """JARVIS.exe, made here on this PC (scripts/build_exe.py). JARVIS works without it."""
+    if sys.platform != "win32":
+        return
+    import importlib.util
+
+    try:
+        spec = importlib.util.spec_from_file_location("jarvis_build_exe", str(ROOT / "scripts" / "build_exe.py"))
+        builder = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(builder)
+        done = builder.build()
+        if done.startswith("Made"):
+            say(f"OK  {done}: double-click it to open JARVIS")
+    except Exception as exc:
+        say(f"!  JARVIS.exe couldn't be made ({exc}). Start JARVIS with start.bat instead; nothing else needs it.")
+
+
 def report() -> None:
     import importlib.util
 
@@ -264,6 +281,8 @@ def report() -> None:
     say(f"Discord calls     {has('nacl')}")
     say(f"Speech            {has('faster_whisper')} (recognition), {has('edge_tts')} (voices)")
     say(f"Interface built   {'yes' if DIST.exists() else 'no'}, npm {'yes' if shutil.which('npm') else 'no'}")
+    if sys.platform == "win32":
+        say(f"JARVIS.exe        {'yes' if (ROOT / 'JARVIS.exe').exists() else 'no - the next start makes it'}")
     say(f"Ollama            {'not installed' if not exe else ('not running' if models is None else f'{len(models)} model(s)')}")
     stamp = load_stamp()
     current = stamp.get("installed", {}).get(sys.executable) == fingerprint()
@@ -282,6 +301,7 @@ def main(argv: List[str]) -> int:
         # Nothing changed; only put back a browser that was deleted.
         if playwright_importable() and not chromium_present(exact=False):
             install_browser(force=False)
+        make_exe()
         return 0
     say()
     if not install_packages():
@@ -289,6 +309,7 @@ def main(argv: List[str]) -> int:
     install_browser(force)
     check_node()
     check_local_ai(stamp)
+    make_exe()
     installed[sys.executable] = wanted
     save_stamp(stamp)
     say("OK  Everything JARVIS needs is installed")

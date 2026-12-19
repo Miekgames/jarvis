@@ -320,6 +320,21 @@ def power(action: str, delay_seconds: int = 30) -> Dict[str, Any]:
 # the display, and restarting overnight
 # ---------------------------------------------------------------------------
 
+def display_on() -> Dict[str, Any]:
+    """Turn the monitors back on, the way a person would: the mouse moves one step and back."""
+    if not IS_WINDOWS:
+        return _NO_WINDOWS
+    try:
+        import ctypes
+
+        MOUSEEVENTF_MOVE = 0x0001
+        for step in (1, -1):
+            ctypes.windll.user32.mouse_event(MOUSEEVENTF_MOVE, step, 0, 0, 0)
+        return {"ok": True, "message": "Display on."}
+    except Exception as exc:
+        return {"ok": False, "message": f"Turning the display on failed: {exc}"}
+
+
 def display_off() -> Dict[str, Any]:
     """Turn the monitors off; the PC keeps running. Windows turns them back on
     by itself at the next key press or mouse move."""

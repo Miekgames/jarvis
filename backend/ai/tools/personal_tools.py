@@ -3,11 +3,12 @@ from __future__ import annotations
 
 import re
 from datetime import datetime, timedelta
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional, Tuple
 
 from ...core.permissions import Risk
-from ...core.util import ahead, humanize_duration, iso, new_id, now_iso, parse_iso, truncate, utcnow
+from ...core.util import humanize_duration, iso, new_id, now_iso, truncate
 from ...db.database import dumps
+from ...services import timers
 from ..plainly import listed
 from .countdown_tools import _said
 from .registry import ToolRegistry, fail, ok
@@ -18,31 +19,17 @@ _STOPPING = re.compile(r"\b(?:stop|cancel|end|clear|delete|remove|kill|off|reset
                        r"no\s+longer|get\s+rid)|^\s*(?:yes|yeah|yep|sure|ok(?:ay)?|do\s+it|go\s+ahead)\b", re.I)
 
 
-def _timer_name(label: str) -> str:
-    """"pasta" -> "Pasta timer"; "Timer", "Stopwatch" and "Focus session" as they are."""
-    name = (label or "Timer").strip()
-    if not re.search(r"timer|stopwatch|session", name, re.I):
-        name = f"{name} timer"
-    return name[:1].upper() + name[1:]
+_TIMER_HOLD = re.compile(r"(?:please\s+)?(?:(?P<pause>pause|hold|freeze)|(?P<go>resume|unpause|un-pause|continue|carry\s+on\s+with|restart))\s+"
+                         r"(?:the|my|that)\s+(?:(?P<label>[\w' -]{1,40}?)\s+)?(?:timer|stop\s*watch)", re.I)
 
 
-async def _running_timers(db) -> List[Dict[str, Any]]:
-    """The timers still going. One whose time is up has finished: it used to stay "running" at 0 seconds for good."""
-    await db.execute("UPDATE timers SET status = 'finished' WHERE status = 'running' AND kind = 'timer'"
-                     " AND ends_at IS NOT NULL AND ends_at <= ?", (iso(utcnow()),))
-    return await db.fetch_all("SELECT * FROM timers WHERE status = 'running' ORDER BY started_at")
-
-
-async def _cancel_alarm(scheduler, timer: Dict[str, Any]) -> None:
-    """A stopped timer's "time's up" goes too: it went off, out loud, for a timer that had been cancelled."""
-    if scheduler is None or timer.get("kind") != "timer":
-        return
-    for schedule in await scheduler.list(enabled_only=True, limit=500):
-        action = schedule.get("action") or {}
-        if action.get("timer_id") == timer["id"] or (
-                str(schedule.get("name", "")).startswith("Timer: ") and not action.get("timer_id")
-                and schedule.get("run_at") == timer.get("ends_at")):
-            await scheduler.delete(schedule["id"])
+def timer_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
+    """"Pause the pasta timer", "resume the timer"."""
+    said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
+    found = _TIMER_HOLD.fullmatch(re.sub(r"^(?:(?:hey\s+)?jarvis[,:]?\s+)?(?:(?:can|could)\s+you\s+)?", "", said, flags=re.I))
+    if found is None:
+        return None
+    return "timer", {"action": "pause" if found.group("pause") else "resume", "label": (found.group("label") or "").strip()}
 
 
 def register(registry: ToolRegistry) -> None:
@@ -194,9 +181,9 @@ def register(registry: ToolRegistry) -> None:
     # ==================================================================
     @registry.add(
         "timer",
-        "Start, check, stop or list timers and stopwatches.",
+        "Start, check, pause, resume, stop or list timers and stopwatches.",
         {"type": "object", "properties": {
-            "action": {"type": "string", "enum": ["start", "list", "stop", "stopwatch"]},
+            "action": {"type": "string", "enum": ["start", "list", "stop", "pause", "resume", "stopwatch"]},
             "minutes": {"type": "number"},
             "label": {"type": "string"},
             "timer_id": {"type": "string"},
@@ -216,68 +203,44 @@ def register(registry: ToolRegistry) -> None:
             if minutes <= 0:
                 return fail("How long should the timer run?")
             seconds = int(minutes * 60)
-            record_id = new_id("tmr")
-            ends = ahead(seconds)
-            await db.execute(
-                "INSERT INTO timers (id, label, kind, duration, started_at, ends_at, status)"
-                " VALUES (?,?,?,?,?,?,'running')",
-                (record_id, label, "timer", seconds, now_iso(), ends),
-            )
-            await scheduler.create_once(
-                name=f"Timer: {label}",
-                run_at=ends,
-                action={"kind": "notify", "timer_id": record_id, "title": f"Timer finished: {label}",
-                        "body": f"{humanize_duration(seconds)} is up.", "priority": "high", "speak": True},
-            )
-            return ok({"timer_id": record_id, "ends_at": ends},
-                      f"{_timer_name(label)} set for {humanize_duration(seconds)}.")
+            started = await timers.start(db, scheduler, seconds, label)
+            return ok(started, f"{timers.timer_name(label)} set for {humanize_duration(seconds)}.")
 
         if action == "stopwatch":
-            record_id = new_id("tmr")
-            await db.execute(
-                "INSERT INTO timers (id, label, kind, duration, started_at, status)"
-                " VALUES (?,?,?,0,?,'running')",
-                (record_id, label or "Stopwatch", "stopwatch", now_iso()),
-            )
-            return ok({"timer_id": record_id}, "Stopwatch started.")
+            return ok(await timers.stopwatch(db, label if label != "Timer" else "Stopwatch"), "Stopwatch started.")
 
+        going = await timers.rows(db)
         if action == "list":
-            rows = await _running_timers(db)
-            now = utcnow()
             items = []
-            for row in rows:
-                if row["kind"] == "stopwatch":
-                    started = parse_iso(row["started_at"])
-                    elapsed = (now - started).total_seconds() if started else 0
-                    items.append({"id": row["id"], "label": row["label"], "kind": "stopwatch",
-                                  "elapsed": humanize_duration(elapsed)})
-                else:
-                    ends = parse_iso(row["ends_at"])
-                    remaining = (ends - now).total_seconds() if ends else 0
-                    items.append({"id": row["id"], "label": row["label"], "kind": "timer",
-                                  "remaining": humanize_duration(max(0, remaining))})
+            for found in map(timers.shown, going):
+                took = humanize_duration(found["seconds"])
+                items.append({"id": found["id"], "label": found["label"], "kind": found["kind"], "paused": found["paused"],
+                              ("elapsed" if found["kind"] == "stopwatch" else "remaining"): took})
             if not items:
                 return ok({"timers": []}, "No timers running.")
             return ok({"timers": items}, listed("timer", [
-                f"{_timer_name(i['label'])}: " + (f"{i['elapsed']} so far" if i["kind"] == "stopwatch" else f"{i['remaining']} left")
-                for i in items]))
+                f"{i['label']}: " + (f"{i['elapsed']} so far" if i["kind"] == "stopwatch" else f"{i['remaining']} left")
+                + (" (paused)" if i["paused"] else "") for i in items]))
 
-        if action == "stop":
-            running = await _running_timers(db)
-            if not running:
+        if action in ("stop", "pause", "resume"):
+            if not going:
                 return ok(None, "No timer is running.")
-            # By its id, else by its name. An id that isn't one of them (the model makes them up) means the timer
-            # that's running: this said "Timer stopped." with nothing stopped.
-            named = [w for w in re.findall(r"\w+", f"{timer_id} {label}".lower()) if w not in ("timer", "the", "my", "stopwatch")]
-            stopped = ([r for r in running if r["id"] == timer_id]
-                       or [r for r in running if set(named) & set(re.findall(r"\w+", (r["label"] or "").lower()))]
-                       or running)
-            for row in stopped:
-                await db.execute("UPDATE timers SET status = 'stopped' WHERE id = ?", (row["id"],))
-                await _cancel_alarm(scheduler, row)
-            names = [_timer_name(r["label"]) for r in stopped]
-            return ok({"stopped": [r["id"] for r in stopped]},
-                      f"{names[0]} stopped." if len(names) == 1 else f"Stopped {len(names)} timers: {', '.join(names)}.")
+            if action != "stop":
+                # "Pause the timer": the ones that can be; "resume" the paused ones.
+                able = [r for r in going if (r["status"] == "paused") == (action == "resume")]
+                if not able:
+                    return ok(None, "Nothing is paused." if action == "resume" else "It's paused already.")
+                going = able
+            chosen = timers.named(going, timer_id, label)
+            do = {"stop": timers.stop, "pause": timers.pause, "resume": timers.carry_on}[action]
+            for row in chosen:
+                await do(db, scheduler, row["id"])
+            names = [timers.timer_name(r["label"]) for r in chosen]
+            word = {"stop": "stopped", "pause": "paused", "resume": "going again"}[action]
+            return ok({"stopped" if action == "stop" else "changed": [r["id"] for r in chosen]},
+                      f"{names[0]} {word}." if len(names) == 1 else
+                      f"{len(names)} timers {word}: {', '.join(names)}." if action != "stop" else
+                      f"Stopped {len(names)} timers: {', '.join(names)}.")
 
         return fail(f"Unknown action '{action}'.")
 

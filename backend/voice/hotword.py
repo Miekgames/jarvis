@@ -52,6 +52,7 @@ from typing import Any, Callable, Dict, List, Optional
 
 from ..core.events import Events, bus
 from ..core.util import now_iso
+from . import wake_phrase
 
 # -- listening controls (2.0) ------------------------------------------------
 # Apps whose use of the microphone means the owner is on a call: the wake word
@@ -241,6 +242,15 @@ class HotwordUnavailable(RuntimeError):
 
 
 # ---------------------------------------------------------------------------
+def _said_before(recent) -> bool:
+    """Was anything said in the second before the name? ("Wake up, Jarvis", not "Hey Jarvis".)"""
+    levels = [_rms(frame) for frame in recent]
+    if len(levels) < 16:
+        return False
+    quiet = max(60.0, min(levels) * 2.5)
+    return sum(1 for level in levels[-22:-9] if level > quiet) >= 3
+
+
 def strip_wake_word(text: str) -> str:
     """Return whatever the speaker said *after* the wake word.
 
@@ -587,6 +597,10 @@ class HotwordService:
         self.on_heard: Optional[Callable[[], float]] = None
         self.on_missed: Optional[Callable[[str], None]] = None
         self.pc_speaks: Callable[[], bool] = lambda: False
+        # "Wake up, Jarvis" was said while JARVIS runs (2.4): wake, and show it on this PC (services/launcher.py).
+        self.on_wake_phrase: Optional[Callable[[], Any]] = None
+        self._looking = self._nothing_followed = self._woken_by_phrase = False
+        self._phrase_at = -60.0
         self._skip_until = 0.0
         # The best score heard that didn't reach the threshold, for telling
         # "it didn't hear me" apart from "it heard, but not enough".
@@ -1083,6 +1097,9 @@ class HotwordService:
         run = 0
         last_fire = 0.0
         preroll = deque(maxlen=PREROLL_FRAMES)
+        # "Wake up, Jarvis" (2.4): the last few seconds, and how long until they're looked at (voice/wake_phrase.py).
+        recent = deque(maxlen=int((wake_phrase.BEFORE_S + wake_phrase.AFTER_S) * SAMPLE_RATE / FRAME))
+        look_in, looked_at, best = 0, 0.0, 0.0
         self._last_audio_at = time.time()
         self._started_at = now_iso()
         self._phase = "listening"
@@ -1105,6 +1122,7 @@ class HotwordService:
                     # Everything heard recently, so a capture can begin
                     # before the moment the wake word was recognised.
                     preroll.append(frame)
+                    recent.append(frame)
                     audio = frame.astype(np.float32)
                     rms = float(np.sqrt((audio ** 2).mean()))
                     # Logarithmic, because hearing is. A linear scale put a
@@ -1172,7 +1190,7 @@ class HotwordService:
                         continue
 
                     if now < self._suspended_until or self._auto_reason:
-                        run = 0
+                        run, look_in = 0, 0
                         model.reset()
                         continue
 
@@ -1195,8 +1213,19 @@ class HotwordService:
 
                     bar = max(self._threshold, BARGE_IN_THRESHOLD) if speaking                         else self._threshold
                     run = run + 1 if score >= bar else 0
+                    # Too quiet a score for the wake word, but perhaps "wake up, Jarvis": a moment more, then
+                    # the words themselves are looked at, off this thread.
+                    if self.on_wake_phrase is not None and not speaking and run < MIN_RUN:
+                        best = max(best, score) if look_in else score
+                        if look_in:
+                            look_in -= 1
+                            if not look_in:
+                                looked_at = now
+                                self._look_for_wake_phrase(np.concatenate(list(recent)), best)
+                        elif score >= wake_phrase.CANDIDATE and now - looked_at >= wake_phrase.EVERY_S:
+                            look_in = int(wake_phrase.AFTER_S * SAMPLE_RATE / FRAME)
                     if run >= MIN_RUN:
-                        run = 0
+                        run, look_in = 0, 0
                         if speaking and not may_barge_in(
                                 getattr(self.voice, "speaking_text", ""), score):
                             # JARVIS hearing itself say its own name.
@@ -1206,6 +1235,11 @@ class HotwordService:
                         last_fire = now
                         model.reset()
                         fired = self._fire(score, interrupted=speaking)
+                        # "Wake up, Jarvis": something was said just before the name. Looked at while the
+                        # recording carries on, so an ordinary command never waits for it.
+                        self._woken_by_phrase = False
+                        if fired and not speaking and self.on_wake_phrase is not None and _said_before(recent):
+                            self._look_for_wake_phrase(np.concatenate(list(recent)), score, recording=True)
                         # Having heard the word on a device that demonstrably
                         # works, capture the sentence after it on the same
                         # device rather than handing it to whichever input
@@ -1281,6 +1315,8 @@ class HotwordService:
                     return
 
                 frame = data.reshape(-1)
+                if self._woken_by_phrase:
+                    return                        # "wake up, Jarvis": that was all of it
                 # The PC's own "I'm listening" chime isn't the owner speaking.
                 # Words said over it ("Hey Jarvis, what's...") are kept for the
                 # transcript; the chime just isn't judged as speech.
@@ -1306,6 +1342,9 @@ class HotwordService:
                         self.reset_follow_ups()
                         self._publish_command("", "", missed="nothing was said after the question")
                         return
+                    if self._looking:
+                        self._nothing_followed = True       # whoever is looking says what it was
+                        return
                     logger.info("hotword: woken, but no command followed")
                     self._publish_command("", "nothing was said after the wake word")
                     return
@@ -1325,6 +1364,52 @@ class HotwordService:
             # Whatever happened, the detector should not immediately re-fire
             # on the tail of what was just said.
             self.suspend(1.0)
+
+    # -- "wake up, Jarvis" (2.4) ---------------------------------------------------------
+    def _look_for_wake_phrase(self, samples, score: float, recording: bool = False) -> None:
+        """Turn the last few seconds into words, off the capture thread; only the phrase itself does anything."""
+        if self._looking or self.voice is None:
+            return
+        self._looking, self._nothing_followed = True, False
+
+        async def look() -> None:
+            said = False
+            try:
+                import numpy as np
+
+                text = await asyncio.wait_for(
+                    self.voice.transcribe_samples(samples.astype(np.float32) / 32768.0), timeout=20.0)
+                said = wake_phrase.is_wake_phrase(text, score)
+            except Exception:
+                logger.debug("hotword: couldn't look for the wake phrase", exc_info=True)
+            finally:
+                self._looking = False
+            if said:
+                self._woken_by_phrase = recording
+                self._wake_phrase_said()
+            elif self._nothing_followed:
+                logger.info("hotword: woken, but no command followed")
+                self._publish_command("", "nothing was said after the wake word")
+
+        self._spawn_async(look)
+
+    def _wake_phrase_said(self) -> None:
+        if time.monotonic() - self._phrase_at < 6.0:
+            return                                # the same words, heard by both ways in
+        self._phrase_at = time.monotonic()
+        logger.info("hotword: the wake phrase was said")
+        self._phase = "listening"
+        # The pages stop waiting for a command; no "sorry", no closing tone.
+        self._on_loop(bus.publish, Events.WAKE_COMMAND, {"text": "", "problem": "", "source": "wake_phrase",
+                                                         "pc_speaks": self._pc_speaks()}, source="hotword")
+
+        async def wake() -> None:
+            try:
+                await self.on_wake_phrase()
+            except Exception:
+                logger.exception("hotword: waking up failed")
+
+        self._spawn_async(wake)
 
     async def _transcribe_and_publish(self, audio, seconds: float) -> None:
         """Turn captured audio into text, off the capture thread."""
@@ -1357,6 +1442,9 @@ class HotwordService:
         # barge-in it can also catch the tail of the reply. Neither is part
         # of the command.
         raw = (text or "").strip()
+        if self.on_wake_phrase is not None and wake_phrase.is_wake_phrase(raw, wake_phrase.NAME_HEARD):
+            self._wake_phrase_said()
+            return
         text = strip_wake_word(raw)
         if raw != text:
             logger.debug("hotword: trimmed %r -> %r", raw, text)

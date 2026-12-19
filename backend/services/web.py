@@ -96,7 +96,19 @@ guide review reviews beginner beginners year site com www http https 2024 2025 2
 
 
 def _stem(word: str) -> str:
-    return word[:-1] if len(word) > 3 and word.endswith("s") and not word.endswith("ss") else word
+    """"leaky", "leaking", "leaked" and "leaks" are all "leak": enough of the word to tell what it's about."""
+    if len(word) <= 3 or not word.isalpha():
+        return word
+    root = word[:-3] + "y" if word.endswith("ies") and len(word) > 4 else \
+        word[:-1] if word.endswith("s") and not word.endswith("ss") else word
+    for ending in ("ing", "ed", "er", "y"):
+        cut = root[:-len(ending)]
+        if root.endswith(ending) and len(cut) >= 3 and re.search(r"[aeiou]", cut):
+            root = cut
+            break
+    if len(root) > 3 and root[-1] == root[-2] and root[-1] not in "aeiouls":
+        root = root[:-1]                                # "running" -> "runn" -> "run"
+    return root[:-1] if len(root) > 3 and root.endswith("e") else root
 
 
 def _asked_about(query: str) -> set:

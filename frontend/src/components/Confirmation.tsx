@@ -34,7 +34,7 @@ export function Confirmation() {
 
   return (
     <div className="confirm-layer" role="dialog" aria-modal="true" aria-labelledby="confirm-text">
-      <div className={`confirm ${critical ? 'confirm--critical' : ''}`}>
+      <div className={`confirm ${critical ? 'confirm--critical' : ''}`} key={pending.id}>
         <div className="confirm__kicker">
           <WarnIcon />
           {critical ? 'Critical action' : 'Confirmation required'}

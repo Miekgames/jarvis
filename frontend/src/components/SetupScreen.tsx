@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { api, ApiError } from '../lib/api';
 import { useStore } from '../state/store';
@@ -104,6 +104,13 @@ export function SetupScreen() {
   const [saveError, setSaveError] = useState('');
   // After the first save (2.1): the way back to the encrypted data after a Windows reset, offered once.
   const [offerRecovery, setOfferRecovery] = useState(false);
+
+  // The screen opened behind this one: it opens again when setup goes away, so it's seen (lib/opening.ts).
+  const covered = useRef(false);
+  useEffect(() => {
+    if (covered.current && !open) window.dispatchEvent(new CustomEvent('jarvis:show'));
+    covered.current = open;
+  }, [open]);
 
   // Load once signed in; open by itself on a first run.
   useEffect(() => {

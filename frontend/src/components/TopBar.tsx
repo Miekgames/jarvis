@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError } from '../lib/api';
 import { stageMode } from '../lib/stage';
 import { useStore } from '../state/store';
+import { useWidgets } from '../state/widgets';
 
 /**
  * The small outlined buttons along the top right. Each one does what it says, through the same code as
@@ -11,6 +12,7 @@ import { useStore } from '../state/store';
  *   HISTORY      opens the History panel (Ctrl+H does the same)
  *   TIDY         puts the results board's panels square in a grid (there has to be a board)
  *   CLEAR VIEW   fades the board out, shrinks job cards to chips and brings the core back to the middle
+ *   WIDGETS      the handles to add, move, resize and take off widgets (components/Widgets)
  *   CAMERA       camera mode on or off (it has its own permission; the reason is shown when it can't start)
  *   CAMERA SOURCE  which camera camera mode uses, from this device's own list
  *   SCREEN       screen watching on or off (also behind its own permission)
@@ -43,6 +45,8 @@ export function TopBar() {
   const notify = useStore((s) => s.notify);
   const tidyBoard = useStore((s) => s.tidyBoard);
   const clearView = useStore((s) => s.clearView);
+  const editing = useWidgets((s) => s.editing);
+  const setEditing = useWidgets((s) => s.setEditing);
 
   const [cameras, setCameras] = useState<{ id: string; label: string }[]>([]);
   const [source, setSource] = useState(chosenCamera());
@@ -115,10 +119,13 @@ export function TopBar() {
               title={canClear ? 'Clear the board and cards off the screen' : 'Nothing on the screen to clear'}>
         Clear view
       </button>
+      <button className={`pill ${editing ? 'pill--on' : ''}`} onClick={() => setEditing(!editing)} aria-pressed={editing}
+              disabled={cameraOn}
+              title={cameraOn ? 'Widgets come back when the camera stops' : 'Add, move, resize or take off widgets'}>Widgets</button>
       <button className={`pill ${cameraOn ? 'pill--on' : ''}`} onClick={() => void toggleCamera()}
               disabled={busy === 'camera'} aria-pressed={cameraOn}>Camera</button>
       <label className="topbar__label" htmlFor="topbar-camera">Camera source</label>
-      <select id="topbar-camera" className="pill pill--select" value={source}
+      <select id="topbar-camera" className="pill pill--select" value={source} aria-label="Camera source"
               onChange={(e) => pickCamera(e.target.value)}
               onFocus={() => void list()}>
         <option value="">Default camera</option>

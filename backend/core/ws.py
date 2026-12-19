@@ -25,10 +25,11 @@ _QUEUE_LIMIT = 256
 
 
 class Connection:
-    def __init__(self, ws: WebSocket, user_id: Optional[int]):
+    def __init__(self, ws: WebSocket, user_id: Optional[int], here: bool = False):
         self.id = new_id("ws")
         self.ws = ws
         self.user_id = user_id
+        self.here = here                  # a page on the PC JARVIS runs on (2.4: JARVIS.exe shows that one)
         self.topics: List[str] = list(DEFAULT_TOPICS)
         self.queue: asyncio.Queue = asyncio.Queue(maxsize=_QUEUE_LIMIT)
         self.connected_at = now_iso()
@@ -62,6 +63,10 @@ class WebSocketHub:
     def client_count(self) -> int:
         return len(self._connections)
 
+    def open_here(self) -> bool:
+        """Is JARVIS on screen in a browser on this PC?"""
+        return any(c.here and c.alive for c in self._connections)
+
     def stats(self) -> Dict[str, Any]:
         return {
             "clients": len(self._connections),
@@ -86,11 +91,11 @@ class WebSocketHub:
                 conn.alive = False
 
     # ------------------------------------------------------------------
-    async def serve(self, ws: WebSocket, user_id: Optional[int] = None) -> None:
+    async def serve(self, ws: WebSocket, user_id: Optional[int] = None, here: bool = False) -> None:
         """Own the socket for its whole lifetime: a writer task drains the
         queue while this coroutine reads client control messages."""
         await ws.accept()
-        conn = Connection(ws, user_id)
+        conn = Connection(ws, user_id, here)
         self._connections.add(conn)
         logger.info("ws client connected (%s total)", len(self._connections))
 

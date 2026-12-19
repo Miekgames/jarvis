@@ -447,6 +447,7 @@ from .schema_v23 import V23  # noqa: E402
 from .schema_v24 import V24  # noqa: E402
 from .schema_v25 import V25  # noqa: E402
 from .schema_v26 import V26  # noqa: E402
+from .schema_v27 import V27  # noqa: E402
 
 MIGRATIONS: List[Tuple[int, str, List[str]]] = [
     (1, "initial schema", V1),
@@ -475,4 +476,5 @@ MIGRATIONS: List[Tuple[int, str, List[str]]] = [
     (24, "permissions for a while", V24),
     (25, "your pages", V25),
     (26, "a full calendar", V26),
+    (27, "widgets and a screen kept over a restart", V27),
 ]

@@ -42,7 +42,7 @@ def camera_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
         return "camera_mode", {"on": False}
     if _START.fullmatch(said):
         return "camera_mode", {"on": True}
-    camera = camera_mode.CURRENT
+    camera = None if camera_mode.ASIDE.get() else camera_mode.CURRENT
     if camera is not None and camera.on:
         found = _HIGHLIGHT.fullmatch(said)
         if found:

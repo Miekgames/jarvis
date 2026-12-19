@@ -19,7 +19,8 @@ def automation_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     said = re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+", "", said, flags=re.I)
     asked = re.match(r"(?:please\s+|can\s+you\s+|could\s+you\s+)?(?:make|create|set\s+up|add)\s+(?:me\s+)?(?:an?\s+)?"
                      r"(?:new\s+)?(?:automation|rule|routine)\b", said, re.I)
-    if not asked and not re.match(r"(?:when(?:ever)?|each\s+time|every\s+time)\s+.+,", said, re.I):
+    # "Every Sunday at 6pm, ask me first, then ...": a loop can't wait for a yes, an automation can.
+    if not asked and not re.match(r"(?:when(?:ever)?|each\s+time|every\s+time)\s+.+,|(?:every|each)\s+.+?,\s*ask\s+me\s+first\b", said, re.I):
         return None
     if builder.parse(said) is None:
         return None
