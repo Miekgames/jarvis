@@ -1172,6 +1172,11 @@ class Container:
 
         self._assist_tasks.append(asyncio.create_task(build_graph(), name="graph-build"))
 
+        # Study mode (2.5): on as JARVIS closed, it goes on from where its timer is.
+        from .services.study import Study
+        s["study"] = Study(s)
+        s["study"].watch()
+
         # Sets of widgets that come up by themselves at a time of day; and what 2.4.0's JARVIS.exe left on the PC.
         from .services.wake_up import tidy_240
         from .services.widgets import mood_loop
@@ -1231,7 +1236,7 @@ class Container:
         for task in getattr(self, "_assist_tasks", []):
             task.cancel()
         for name, how in (("screen_watch", "stop"), ("pictures", "halt"), ("doctor", "stop"),
-                          ("own_browser", "close"), ("assistant_mail", "stop")):
+                          ("own_browser", "close"), ("assistant_mail", "stop"), ("study", "close")):
             service = self.get(name)
             if service is not None:
                 try:

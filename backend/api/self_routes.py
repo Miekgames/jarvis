@@ -39,6 +39,63 @@ async def _tool(name: str, arguments: Dict[str, Any]) -> Dict[str, Any]:
     return {"data": result.data if isinstance(result.data, dict) else {}, "said": result.message}
 
 
+@router.get("/how-it-works", tags=["self"])
+async def how_it_works(user: Dict[str, Any] = Depends(current_user)):
+    """The diagram's words, from how this copy is set up now. Nothing about the owner is in it."""
+    from ..services.how_it_works import now
+
+    return await now(container.services)
+
+
+@router.get("/whats-new", tags=["self"])
+async def whats_new(user: Dict[str, Any] = Depends(current_user)):
+    """This version's new things, one short sentence each, for the tour."""
+    from .. import __version__
+    from ..services.whats_new import tour
+
+    return await tour(_service().root, __version__, container.services)
+
+
+class ModeRequest(BaseModel):
+    on: bool
+
+
+@router.post("/show-mode", tags=["self"])
+async def show_mode(payload: ModeRequest, user: Dict[str, Any] = Depends(current_user)):
+    """The button that says "I'm done showing"."""
+    return await _tool("show_mode", {"on": payload.on})
+
+
+@router.post("/study-mode", tags=["self"])
+async def study_mode(payload: ModeRequest, user: Dict[str, Any] = Depends(current_user)):
+    return await _tool("study_mode", {"on": payload.on})
+
+
+class FixRequest(BaseModel):
+    word: str = ""
+
+
+@router.get("/setup-check", tags=["self"])
+async def setup_check(user: Dict[str, Any] = Depends(current_user)):
+    """What works, what's off and what needs a look, checked now."""
+    from ..services import setup_check as check
+
+    return check.shown(await check.look(container.services))
+
+
+@router.post("/setup-check/{item}/fix", tags=["self"])
+async def setup_fix(item: str, payload: FixRequest, user: Dict[str, Any] = Depends(current_user)):
+    from ..services import setup_check as check
+
+    try:
+        done = await check.fix(container.services, item, payload.word)
+    except KeyError as exc:
+        raise HTTPException(404, str(exc).strip("'\""))
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    return {**done, "check": check.shown(await check.look(container.services))}
+
+
 class UpdateRequest(BaseModel):
     version: str = ""
     notes: str = ""

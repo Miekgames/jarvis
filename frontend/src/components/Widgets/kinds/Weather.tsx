@@ -22,7 +22,7 @@ export function WeatherWidget({ widget }: KindProps) {
       setWeather({ ok: false, message: said(error) });
     }
   }, [place]);
-  useFresh(load, [], 15 * 60_000);
+  useFresh(load, ['jarvis:weather-place'], 15 * 60_000);
 
   if (!weather) return <p className="w-empty">Looking…</p>;
   if (!weather.ok) {

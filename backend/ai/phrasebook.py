@@ -43,6 +43,10 @@ SAID: Tuple[Tuple[str, str], ...] = (
     ("make me a blue aurora for my phone", "make_images"), ("start Ollama", "start_ollama"),
     ("why didn't you do that?", "why_not"), ("download the coding model", "get_coding_model"),
     ("wake up, jarvis", "sleep_mode"), ("jarvis, wake up", "sleep_mode"), ("turn on wake up jarvis", "wake_launch"),
+    ("show my mum how you work", "show_how_it_works"), ("how does jarvis work?", "show_how_it_works"),
+    ("my friends are here, I'm showing them jarvis", "show_mode"), ("I need to study for an hour", "study_mode"),
+    ("what homework is due", "due_soon"), ("what's new in jarvis?", "whats_new"), ("is everything set up right?", "check_setup"),
+    ("my city is Chicago", "weather_place"), ("turn on the local ai", "start_ollama"),
     ("turn the volume up", "volume_control"), ("it's too dark in here", "smart_home_control"),
 )
 
@@ -54,6 +58,11 @@ AT_ONCE: Tuple[Tuple[str, str], ...] = (
     ("remove the weather widget", "remove_widget"), ("make the clock widget bigger", "change_widget"),
     ("save my widgets as school day", "widget_preset"), ("pause the pasta timer", "timer"),
     ("wake up, jarvis", "sleep_mode"), ("open when I say wake up jarvis", "wake_launch"),
+    ("show people a diagram of how you work", "show_how_it_works"),
+    ("show mode", "show_mode"), ("I'm done showing", "show_mode"), ("study mode for 45 minutes", "study_mode"),
+    ("done studying", "study_mode"), ("my study playlist is lo-fi beats", "study_playlist"), ("what's due this week?", "due_soon"),
+    ("what's new?", "whats_new"), ("is everything set up?", "check_setup"), ("my city is Chicago", "weather_place"),
+    ("start the timer again", "timer"), ("add a due soon widget", "add_widget"),
     ("which model are you using", "current_model"), ("run a check-up", "run_diagnostics"), ("start Ollama", "start_ollama"),
 )
 
@@ -64,6 +73,7 @@ NOT: Tuple[Tuple[str, str], ...] = (
     ("what time is it", "timer"), ("my favourite colour is green", "about_me"), ("tell me a joke", "jarvis_mood"),
     ("make me laugh", "make_3d_model"), ("what's a good name for a dog", "make_3d_word"), ("make a plan for my day", "make_images"),
     ("plan a fun saturday in chicago", "timer"), ("what's the weather", "add_widget"), ("I'm done with my homework", "remove_widget"),
+    ("show me a picture of a cat", "show_mode"), ("what does this study say", "study_mode"), ("the rent is due friday", "due_soon"),
 )
 
 

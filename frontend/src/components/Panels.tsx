@@ -2,8 +2,10 @@ import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 
 import { api } from '../lib/api';
 import { ErrorBoundary } from './ErrorBoundary';
+import { HiddenWhileShowing } from './ModeBadges';
 import { WakeUpSettings } from './WakeUpSettings';
 import { takeFocus } from '../lib/focus';
+import { HIDDEN_PANELS, showing } from '../lib/showing';
 import { speakerLease } from '../lib/leader';
 import { voice } from '../lib/voice';
 import { matchWakeWord } from '../lib/wakeword';
@@ -42,6 +44,7 @@ import { AgentsPanel, GoalsPanel, ResearchPanel, SelfEditPanel } from './panels/
 import { useStore } from '../state/store';
 
 // The 3D viewer comes when it's opened.
+const SetupCheckPanel = lazy(() => import('./panels/SetupCheckPanel').then((m) => ({ default: m.SetupCheckPanel })));
 const Models3DPanel = lazy(() => import('./panels/Models3DPanel').then((m) => ({ default: m.Models3DPanel })));
 
 /**
@@ -51,6 +54,7 @@ const Models3DPanel = lazy(() => import('./panels/Models3DPanel').then((m) => ({
 export function Panels() {
   const panel = useStore((s) => s.panel);
   const setPanel = useStore((s) => s.setPanel);
+  const hidden = useStore((s) => showing(s.settings)) && !!panel && HIDDEN_PANELS.includes(panel);
 
   useEffect(() => {
     if (!panel) return;
@@ -94,6 +98,7 @@ export function Panels() {
     mypages: 'Your pages',
     models3d: '3D models',
     self: 'JARVIS itself',
+    setupcheck: 'Is everything set up?',
     assist: 'Assistant',
     brain: 'Second brain',
     remote: 'Remote control',
@@ -121,6 +126,7 @@ export function Panels() {
     research: <ResearchPanel />,
     developer: <DeveloperPanel />,
     voice: <VoicePanel />,
+    setupcheck: <SetupCheckPanel />,
     selfedit: <SelfEditPanel />,
     images: <ImagesPanel />,
     away: <AwayPanel />,
@@ -155,7 +161,7 @@ export function Panels() {
         <button className="panel__close" onClick={() => setPanel(null)} aria-label="Close panel">×</button>
       </header>
       <div className="panel__body">
-        <ErrorBoundary where={titles[panel] ?? 'This screen'} onClose={() => setPanel(null)}>{bodies[panel]}</ErrorBoundary>
+        <ErrorBoundary where={titles[panel] ?? 'This screen'} onClose={() => setPanel(null)}>{hidden ? <HiddenWhileShowing /> : bodies[panel]}</ErrorBoundary>
       </div>
     </aside>
   );
@@ -1311,6 +1317,16 @@ function SettingsPanel() {
 
   return (
     <>
+      <div className="panel__section">
+        <div className="panel__section-title">New to JARVIS?</div>
+        <div className="control__help">A simple drawing of what happens when you ask it something. Good for showing other people too.</div>
+        <div className="checklist__actions">
+          <button className="btn btn--small" onClick={() => useStore.getState().setPanel('howitworks')}>How JARVIS works</button>
+          <button className="btn btn--small" onClick={() => useStore.getState().setPanel('setupcheck')}>Is everything set up?</button>
+          <button className="btn btn--small" onClick={() => useStore.getState().setPanel('whatsnew')}>What’s new</button>
+        </div>
+      </div>
+
       <div className="panel__section">
         <div className="panel__section-title">Mode</div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>

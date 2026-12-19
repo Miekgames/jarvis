@@ -29,6 +29,12 @@ WMO_CODES = {
 }
 
 
+def place_name(place: Dict[str, Any]) -> str:
+    """"Chicago, Illinois": enough to tell two places with one name apart."""
+    more = place.get("admin") or place.get("country") or ""
+    return place.get("name", "") + (f", {more}" if more and more != place.get("name") else "")
+
+
 class WeatherService:
     def __init__(self, settings, settings_store=None):
         self.settings = settings
@@ -71,6 +77,22 @@ class WeatherService:
         self._location_cache[key] = location
         return location
 
+    # -- where the owner is, for "what's the weather" with no place in it (2.5) --------------------------
+    async def place(self) -> str:
+        """The city the weather is for, or "" when JARVIS doesn't know one."""
+        stored = await self.settings_store.get("weather_location", None) if self.settings_store else None
+        if isinstance(stored, dict):
+            return place_name(stored)
+        return stored or self.settings.WEATHER_LOCATION or ""
+
+    async def set_place(self, words: str) -> Optional[Dict[str, Any]]:
+        """"My city is Chicago". None when there's no such place (or the place service can't be reached)."""
+        found = await self.geocode(words)
+        if found is None:
+            return None
+        await self.settings_store.set("weather_location", found, actor="owner")
+        return found
+
     async def _resolve_location(self, place: Optional[str]) -> Optional[Dict[str, Any]]:
         if place:
             return await self.geocode(place)
@@ -88,8 +110,7 @@ class WeatherService:
         if location is None:
             return {
                 "ok": False,
-                "message": "No weather location is set. Tell me your city, or set "
-                           "JARVIS_WEATHER_LOCATION in .env.",
+                "message": "I don't know your city yet. Say “my city is Chicago”, with yours in it.",
             }
 
         try:

@@ -48,11 +48,6 @@ _SAID = [
         r"what'?s\s+(?:new|changed)\s+since\s+(?:your|the)\s+last\s+(?:release|update)|"
         r"what\s+(?:changes\s+)?(?:is|are)\s+waiting\s+to\s+(?:be\s+published|go\s+out)|"
         r"(?:is|are)\s+there\s+(?:any\s+)?(?:changes|updates?)\s+waiting\s+to\s+(?:be\s+published|go\s+out)", re.I)),
-    ("about_yourself", {"topic": "new"}, re.compile(
-        r"what'?s\s+new\s+in\s+(?:(?:this|the\s+latest|the\s+new|your(?:\s+latest)?|the\s+current)\s+"
-        r"(?:version|update|release)|" + _VERSION.replace(r"\d+\.\d+\.\d+", r"\d+\.\d+(?:\.\d+)?") + r"|jarvis(?:\s+"
-        + _VERSION.replace(r"\d+\.\d+\.\d+", r"\d+\.\d+(?:\.\d+)?") + r")?)|what\s+did\s+(?:the\s+)?(?:last\s+|latest\s+)?"
-        r"update\s+(?:add|change|bring)|what\s+can\s+you\s+do\s+now\s+that\s+you\s+couldn'?t\s+before", re.I)),
     ("about_yourself", {"topic": "errors"}, re.compile(
         r"(?:any|have\s+you\s+had\s+any)\s+errors\s+(?:in\s+your\s+log|today|lately)|"
         r"what\s+errors\s+have\s+you\s+had(?:\s+(?:today|lately))?|check\s+your\s+(?:own\s+)?log", re.I)),
@@ -116,28 +111,14 @@ def _ago(seconds: int) -> str:
 
 
 def whats_new(root, version: str) -> str:
-    """The "New in X.Y.Z" (or "New in X.Y") list of the guide that ships with this copy (docs/WHAT-JARVIS-CAN-DO.md), each
-    item's name and first sentence -- written for people, and the same in every copy."""
-    from pathlib import Path
+    """The "New in X.Y.Z" (or "New in X.Y") list of the guide, each item's name and first sentence, to read."""
+    from ...services import whats_new as news
 
-    try:
-        text = (Path(root) / "docs" / "WHAT-JARVIS-CAN-DO.md").read_text(encoding="utf-8")
-    except OSError:
+    found = news.read(root, version)
+    if not found["items"]:
         return ""
-    found = None
-    for short in (str(version), ".".join(str(version).split(".")[:2])):   # "New in 2.0.2", else "New in 2.0"
-        found = re.search(r"^## New in " + re.escape(short) + r"\s*$(?P<body>.*?)(?=^## |\Z)", text, re.M | re.S)
-        if found:
-            break
-    if not found:
-        return ""
-    items = []
-    for name, what in re.findall(r"^- \*\*(.+?)\*\*: (.+)$", found.group("body"), re.M):
-        first = re.split(r"(?<=[.!?])\s+(?=[A-Z“\"])", what.strip(), maxsplit=1)[0]
-        items.append(f"- **{name}**: {first}")
-    if not items:
-        return ""
-    return f"New in JARVIS {short}:\n" + "\n".join(items) + "\n\nSay “help” and a name (“help 3d”) for how to use each."
+    return (f"New in JARVIS {found['version']}:\n" + "\n".join(f"- **{i['name']}**: {i['what']}" for i in found["items"])
+            + "\n\nSay “help” and a name (“help 3d”) for how to use each.")
 
 
 def describe_facts(facts: Dict[str, Any], topic: str = "") -> str:

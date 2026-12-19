@@ -25,7 +25,7 @@ from datetime import date, datetime
 from typing import Any, Dict, List, Optional, Set
 
 from ..core.util import truncate
-from . import mail_sense
+from . import mail_sense, school_due
 
 logger = logging.getLogger("jarvis.mail_watch")
 
@@ -35,6 +35,7 @@ QUICK_SECONDS = 90             # "anything new?" in between: an important email 
 FIRST_SECONDS = 120
 REPLIED_SECONDS = 12 * 3600
 PACKAGES_SECONDS = 30 * 60
+DUE_SECONDS = 30 * 60
 LOOK_AT = 25
 KEEP_IDS = 400
 OFFER_TIMEOUT = 6 * 3600
@@ -60,6 +61,8 @@ class MailWatch:
         self._replied_at = 0.0
         self._packages: List[Dict[str, Any]] = []
         self._packages_at = 0.0
+        self._due_mail: List[Dict[str, Any]] = []       # only while it's fresh, and only in memory
+        self._due_at = 0.0
         self._task: Optional[asyncio.Task] = None
         self._offers: Set[asyncio.Task] = set()
         self._lock: Optional[asyncio.Lock] = None
@@ -101,6 +104,8 @@ class MailWatch:
         except Exception:
             return False
         changed, self._newest = bool(self._newest) and newest != self._newest, newest
+        if changed:
+            self._due_at = 0.0                  # the due-soon widget reads the new one the next time it looks
         return changed
 
     # -- settings ---------------------------------------------------------------------
@@ -298,6 +303,24 @@ class MailWatch:
         self._packages = mail_sense.merge_packages(rows, today)
         self._packages_at = time.time()
         return {"connected": True, "packages": list(self._packages)}
+
+    async def due_soon(self, days: int = school_due.DAYS, refresh: bool = False) -> Dict[str, Any]:
+        """School work due in the next days, from the mail (services/school_due.py)."""
+        if not self.connected():
+            return {"connected": False, "due": [], "why": "Email isn't connected."}
+        account = self.email
+        if refresh or not self._due_at or time.time() - self._due_at >= DUE_SECONDS:
+            try:
+                if (account.describe() or {}).get("provider", "") == "gmail":
+                    found = await account.search(school_due.QUERY, limit=50, full=True)
+                else:
+                    found = await account.inbox(limit=50, full=True)
+            except Exception as exc:
+                return {"connected": True, "due": [], "why": f"Couldn't read the mail: {truncate(str(exc), 160)}"}
+            own = [account.address] if getattr(account, "address", "") else []
+            self._due_mail = [m for m in found.get("messages") or [] if school_due.read(m, own)]
+            self._due_at = time.time()
+        return {"connected": True, "due": school_due.soon(self._due_mail, days=max(0, min(int(days), 60)))}
 
     async def summary(self, limit: int = 20) -> Dict[str, Any]:
         """'Summarise my inbox': by the local model, or a plain digest when no local one answers."""

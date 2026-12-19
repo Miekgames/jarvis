@@ -1,0 +1,162 @@
+/* How JARVIS works (components/HowItWorks.tsx): a drawing over the whole screen. Above the panels and the menu,
+   below a question that needs an answer. */
+
+.how {
+  --how-soft: rgba(196, 218, 236, 0.86);
+  --how-faint: rgba(150, 178, 200, 0.6);
+  --how-card: #0b1726;
+  --how-card-on: #11314a;
+  --how-zone: rgba(var(--glow-rgb, 90, 210, 255), 0.045);
+  --how-net: #b9a7ff;
+  --how-net-card: #14162c;
+  --how-back: #0a1728;
+  --how-words: rgba(10, 20, 34, 0.94);
+  --how-bar: rgba(6, 14, 24, 0.97);
+  --how-sheet: #0a1422;
+  position: fixed;
+  inset: 0;
+  z-index: 58;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  background: radial-gradient(120% 90% at 50% 0%, var(--how-back) 0%, var(--void, #04070d) 70%);
+  color: var(--ink);
+  font-family: var(--font);
+  outline: none;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  animation: how-in 380ms ease;
+}
+/* Ultron mode is red all the way: no blue left behind it. */
+html.ultron .how {
+  --how-soft: rgba(240, 210, 206, 0.86);
+  --how-faint: rgba(210, 160, 154, 0.66);
+  --how-card: #1c0c0e;
+  --how-card-on: #481517;
+  --how-back: #240b0e;
+  --how-words: rgba(30, 11, 13, 0.94);
+  --how-bar: rgba(22, 8, 10, 0.97);
+  --how-sheet: #1e0b0d;
+}
+@keyframes how-in { from { opacity: 0; transform: scale(0.985); } to { opacity: 1; transform: none; } }
+
+.how__head { display: flex; align-items: center; gap: 0.6rem; padding: 0.9rem 1.3rem 0.4rem; }
+.how__title { flex: 1; margin: 0; font-size: 1.5rem; font-weight: 650; letter-spacing: 0.01em; }
+.how__saved { font-size: 0.82rem; color: var(--how-soft); }
+.how__wait { flex: 1; display: grid; place-content: center; justify-items: center; gap: 0.8rem; color: var(--how-soft); }
+
+.how__drawing { flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 0.4rem 1.2rem; }
+.how__svg { width: 100%; height: 100%; max-width: 1500px; min-height: 250px; }
+.how__svg--tall { height: auto; max-width: 480px; }
+.how__part { cursor: pointer; outline: none; transition: opacity 260ms ease; }
+.how__part rect, .how__part circle { transition: fill 260ms ease, stroke-opacity 260ms ease, stroke-width 260ms ease; }
+/* Not on a phone, where the last thing touched would stay lit. */
+@media (hover: hover) {
+  .how__part:hover > rect, .how__part:hover > circle { stroke-opacity: 1; stroke-width: 2.6; }
+}
+.how__part:focus-visible > rect, .how__part:focus-visible > circle { stroke-opacity: 1; stroke-width: 2.6; }
+.how__dot { fill: #fff; stroke: var(--accent); stroke-width: 4; pointer-events: none; filter: drop-shadow(0 0 7px var(--accent)); }
+
+.how__words {
+  display: flex;
+  align-items: center;
+  gap: 1.2rem;
+  width: min(1180px, calc(100% - 2.4rem));
+  margin: 0 auto;
+  padding: 0.9rem 1.2rem;
+  border: 1px solid var(--surface-line);
+  border-radius: 16px;
+  background: var(--how-words);
+}
+/* The same height whatever is said, so the drawing above doesn't jump from step to step. */
+.how__said { flex: 1; display: flex; gap: 0.9rem; min-height: 6.3rem; align-items: flex-start; }
+.how__number {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 50%;
+  border: 1.5px solid var(--accent);
+  color: var(--accent);
+  font-weight: 650;
+}
+.how__step { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin: 0.1rem 0 0.3rem; font-size: 1.2rem; font-weight: 650; }
+.how__where { padding: 0.14rem 0.6rem; border-radius: 99px; border: 1px solid var(--accent-soft); color: var(--accent); font-size: 0.74rem; font-weight: 600; }
+.how__where--net { border-style: dashed; border-color: var(--how-net); color: var(--how-net); }
+.how__text { margin: 0; text-wrap: pretty; font-size: 1.05rem; line-height: 1.5; color: var(--ink); max-width: 80ch; }
+.how__text--small { margin-top: 0.35rem; font-size: 0.9rem; color: var(--how-soft); }
+.how__more { margin: 0.5rem 0 0; padding-left: 1.1rem; font-size: 0.92rem; line-height: 1.45; color: var(--how-soft); max-width: 84ch; }
+.how__more li + li { margin-top: 0.2rem; }
+.how__more li::marker { color: var(--accent); }
+.how__numbers { display: flex; flex-wrap: wrap; gap: 0.3rem 1.6rem; margin: 0.55rem 0 0; font-size: 0.92rem; color: var(--how-soft); }
+.how__numbers strong { color: var(--accent); font-size: 1.25rem; font-weight: 650; }
+.how__controls { max-width: 21rem; flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
+
+.how__examples { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; padding: 0.8rem 1.2rem 1.1rem; }
+.how__ask { font-size: 0.9rem; color: var(--ink); font-weight: 600; }
+.how__ask em { font-style: normal; font-weight: 400; color: var(--how-soft); }
+.how__chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; }
+.how__chip {
+  padding: 0.55rem 1rem;
+  border-radius: 99px;
+  border: 1px solid rgba(var(--glow-rgb, 90, 210, 255), 0.35);
+  background: rgba(var(--glow-rgb, 90, 210, 255), 0.07);
+  color: var(--ink);
+  font-size: 0.92rem;
+  transition: background 200ms ease, border-color 200ms ease;
+}
+.how__chip:hover { background: rgba(var(--glow-rgb, 90, 210, 255), 0.16); }
+.how__chip--on { background: rgba(var(--glow-rgb, 90, 210, 255), 0.22); border-color: var(--accent); }
+.how__chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+@media (max-width: 759px) {
+  .how__head { position: sticky; top: 0; z-index: 2; flex-wrap: wrap; padding: 0.7rem 0.9rem 0.5rem; background: var(--how-bar); }
+  .how { scroll-padding: 4rem 0 15.5rem; }
+  .how__title { flex: 1 0 60%; font-size: 1.05rem; white-space: nowrap; }
+  .how__save { order: 2; }                  /* Close stays beside the title, the saving goes under it */
+  .how__head .btn { padding: 0.45rem 0.75rem; font-size: 0.8rem; }
+  .how__saved { order: 9; flex-basis: 100%; }
+  .how__drawing { flex: none; padding: 0.4rem 0.5rem; }
+  .how__svg { min-height: 0; }
+  .how__examples { order: 2; align-items: stretch; padding: 0.4rem 0 0.6rem; }
+  .how__ask { padding: 0 0.9rem; font-size: 0.84rem; }
+  /* One row to swipe, so the drawing is in sight straight away. */
+  .how__chips { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; padding: 0.2rem 0.9rem; scrollbar-width: none; }
+  .how__chips::-webkit-scrollbar { display: none; }
+  .how__chip { flex: none; }
+  .how__drawing { order: 3; }
+  /* What is said stays at the bottom of the screen while the drawing moves under it. */
+  .how__words {
+    order: 4;
+    position: sticky;
+    bottom: 0;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.6rem;
+    width: 100%;
+    padding: 0.8rem 0.9rem calc(0.8rem + env(safe-area-inset-bottom));
+    border-width: 1px 0 0;
+    border-radius: 16px 16px 0 0;
+    background: var(--how-sheet);
+  }
+  .how__said { min-height: 0; }
+  .how__step { font-size: 1.08rem; }
+  .how__text { font-size: 0.98rem; }
+  .how__controls { max-width: none; justify-content: flex-start; flex-wrap: wrap; }
+  .how__controls .btn { padding: 0.5rem 0.8rem; font-size: 0.82rem; white-space: nowrap; }
+}
+
+/* Opened from the first-run screen, it goes over it. */
+body:has(.setup) .how { z-index: 131; }
+
+/* The phone's menu button sits in the same corner as Close. */
+body:has(.how) .sidebar-toggle { display: none; }
+
+/* Short and wide (a laptop, a phone on its side): the drawing keeps its size, the rest scrolls. */
+@media (max-height: 620px) and (min-width: 760px) {
+  .how__drawing { flex: none; }
+  .how__svg { height: auto; }
+}
+
+.reduce-motion .how, .reduce-motion .how__part, .reduce-motion .how__part rect, .reduce-motion .how__part circle { animation: none; transition: none; }
+@media (prefers-reduced-motion: reduce) { .how { animation: none; } }

@@ -29,7 +29,7 @@ export function WidgetArea() {
   const fresh = useWidgets((s) => s.fresh);
   const load = useWidgets((s) => s.load);
   const setEditing = useWidgets((s) => s.setEditing);
-  const timers = useWidgets((s) => s.timers.length);
+  const timers = useWidgets((s) => s.timers.length + s.done.length);
   const connected = useStore((s) => s.connected);
   const cameraOn = useStore((s) => s.cameraOn);
   const board = useStore((s) => s.board);
@@ -184,7 +184,7 @@ export function WidgetArea() {
       )}
       {grid && space && left.length > 0 && !aside && !cameraOn && (
         <button className={`pill widgets-more ${grid.small ? 'widgets-more--small' : ''}`} onClick={() => setListed(true)}
-                style={grid.small && !space.others.length ? { top: space.area.top + grid.rows * grid.rowPx } : undefined}>
+                style={grid.small && !space.others.length ? { top: space.area.top + grid.rows * grid.rowPx - (timers && !widgets.some((w) => w.kind === 'timers') ? 12 : 0) } : undefined}>
           {left.length === widgets.length ? `Your widgets (${left.length})` : `${left.length} more widget${left.length === 1 ? '' : 's'}`}
         </button>
       )}
@@ -236,7 +236,7 @@ const Card = memo(function Card({ widget, box, grid, editing, fresh, core, turn,
     const [x, y] = core.split(' ').map(Number);
     const dx = Math.round(x - at.left - at.width / 2);
     const dy = Math.round(y - at.top - at.height / 2);
-    const wait = untilOpening(AT.widgets + Math.min(1100, turn * 110));
+    const wait = untilOpening(AT.widget(turn));
     return { '--from-x': `${dx}px`, '--from-y': `${dy}px`, '--wait': `${Math.round(wait)}ms` };
   });
 

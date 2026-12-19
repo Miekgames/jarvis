@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 
 import type { Moment } from '../lib/moments';
-import { AT, calm, untilOpening } from '../lib/opening';
+import { AT, calm, PACE, untilOpening } from '../lib/opening';
 import { corePlace, stageMode } from '../lib/stage';
 import { useStore } from '../state/store';
 
 const LASTS: Record<Moment | 'opening', number> = {
-  opening: 1500, heard: 800, sent: 1250, remembered: 1300, timer: 2000, failed: 700,
+  opening: 1500 * PACE, heard: 800, sent: 1250, remembered: 1300, timer: 2000, failed: 700,
 };
 const MOTES = 14;
 

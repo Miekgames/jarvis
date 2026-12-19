@@ -293,6 +293,12 @@ async def _live_context(db, settings_store, settings) -> str:
     except Exception:
         pass
 
+    # Show mode: plans, follow-ups and what came in are the owner's, not for whoever is looking (2.5).
+    from ..services import show_mode
+
+    if show_mode.hushed(settings_store):
+        return "\n".join(lines)
+
     # next events
     try:
         events = await db.fetch_all(

@@ -60,6 +60,15 @@ def fullscreen_app() -> Optional[str]:
 async def attention(services: Dict[str, Any]) -> Dict[str, Any]:
     """{'busy': why or '', 'away': bool, ...} -- what would make an interruption unwelcome."""
     state: Dict[str, Any] = {"busy": "", "away": False}
+    # Asked for (2.5), so it counts however still the mouse is: "all" waits but a critical one, "most" lets through
+    # what was set for a time as well.
+    from ..services import show_mode
+    from ..services.study import WHY as STUDYING
+
+    if show_mode.is_on(services.get("settings_store")):
+        return {**state, "busy": show_mode.WHY, "holds": "all"}
+    if getattr(services.get("study"), "on", False) is True:
+        return {**state, "busy": STUDYING, "holds": "most"}
     try:
         from ..intelligence.awareness import idle_seconds
 

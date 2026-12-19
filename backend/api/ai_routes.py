@@ -211,6 +211,11 @@ async def timeline(before: Optional[str] = None, limit: int = Query(30, ge=1, le
     phone that just opened carries on the same thread as the computer.
     """
     orchestrator = container.get("orchestrator")
+    from ..services import show_mode
+
+    now = show_mode.state(container.get("settings_store"))
+    if now.get("on"):                       # nothing said before comes back on the screen until they're done showing
+        return {"messages": [], "more": False, "current": now.get("conversation")}
     discord = container.get("discord")
     # One conversation everywhere: Discord's messages are part of it, shown as from Discord.
     # (Its older threads, from before, are labelled by the chats it kept.)

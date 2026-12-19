@@ -1,3 +1,4 @@
+import { showing, studying } from '../lib/showing';
 import { useStore } from '../state/store';
 import { ModelSwitch } from './ModelSwitch';
 
@@ -35,6 +36,8 @@ export function StatusRail() {
   const wakeWord = useStore((s) => s.settings?.wake_word);
   const hotword = useStore((s) => s.hotword);
   const screenWatch = useStore((s) => s.screenWatch);
+  const shown = useStore((s) => showing(s.settings));          // show mode: not what the owner has open, or did
+  const study = useStore((s) => studying(s.settings));
 
   const active = tasks.filter((t) => ['running', 'queued', 'paused', 'waiting'].includes(t.status));
   const running = active.find((t) => t.status === 'running');
@@ -56,7 +59,7 @@ export function StatusRail() {
             <span className="rail__value rail__value--accent">{mode.toUpperCase()}</span>
           </div>
         )}
-        {focus?.active_app && (
+        {focus?.active_app && !shown && (
           <div className="rail__line" title={focus.window_title}>
             <span className="rail__label">SEEING</span>
             <span className="rail__value">{truncate(focus.active_app, 26)}</span>
@@ -102,7 +105,7 @@ export function StatusRail() {
       )}
 
       <div className="rail rail--bottom-left">
-        {running ? (
+        {shown || study ? null : running ? (
           <>
             <div className="rail__line">
               <span className="pulse-dot pulse-dot--live" />

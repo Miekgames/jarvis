@@ -37,6 +37,15 @@ _ALL_OFF = re.compile(rf"(?:reset|clear|remove|hide|delete|take\s+(?:off|down|aw
 _REMOVE = re.compile(rf"(?:remove|hide|delete|close|dismiss|take\s+(?:off|down|away)|get\s+rid\s+of|lose)\s+(?:the|my|that)\s+"
                      rf"(?P<what>[\w' -]{{2,50}}?)\s+{_W}(?:\s+(?:from|off)\s+{_SCREEN})?"
                      rf"|take\s+(?:the|my|that)\s+(?P<what2>[\w' -]{{2,50}}?)(?:\s+{_W})?\s+off(?:\s+{_SCREEN})?", re.I)
+# Without the word "widget": only for one that's on the screen (or was), by its name.
+_HIDE = re.compile(rf"(?P<verb>hide|lose|remove|get\s+rid\s+of|take\s+(?:off|down|away))\s+(?:the|my|that)\s+(?P<what>[\w' -]{{2,50}}?)"
+                   rf"(?:\s+(?:from|off)\s+{_SCREEN})?", re.I)
+# What these show is also a thing of its own: "remove the timer" stops it and "get rid of my list" deletes it.
+_ALSO_A_THING = frozenset({"timers", "countdowns", "note", "checklist", "event", "page", "music"})
+# Names a widget goes by that mean something else in "remove the ...".
+_OTHER_THINGS = re.compile(r"(?:time|date|memory|ram|status|usage|temperature|forecast)", re.I)
+_BRING = re.compile(rf"(?:bring|put|get)\s+(?:back\s+(?:the|my)\s+(?P<a>[\w' -]{{2,50}}?)|(?:the|my)\s+(?P<b>[\w' -]{{2,50}}?)\s+back)"
+                    rf"(?:\s+(?:(?:up\s+)?on|to|onto)\s+{_SCREEN})?", re.I)
 _BACK_ALL = re.compile(r"(?:bring|put|get)\s+(?:back\s+(?:all\s+)?(?:my|the)\s+widgets|(?:all\s+)?(?:my|the)\s+widgets\s+back)", re.I)
 _BACK = re.compile(rf"(?:bring|put|get)\s+(?:back\s+(?:the|my)\s+(?P<a>[\w' -]{{2,50}}?)\s+{_W}|"
                    rf"(?:the|my)\s+(?P<b>[\w' -]{{2,50}}?)\s+{_W}\s+back)(?:\s+{_SCREEN})?", re.I)
@@ -45,7 +54,7 @@ _SIZES = {"bigger": (1, 1), "larger": (1, 1), "smaller": (-1, -1), "wider": (1, 
 _SIZE = re.compile(rf"make\s+(?:the|my|that)\s+(?P<what>[\w' -]{{2,50}}?)(?:\s+{_W})?\s+"
                    rf"(?P<lot>(?:a\s+(?:lot|bit|little|tad)|much|way|even|slightly)\s+)?"
                    rf"(?P<size>{'|'.join(_SIZES)}|as\s+(?:big|large|small)\s+as\s+(?:possible|it\s+(?:can|gets|goes)(?:\s+(?:be|go))?))"
-                   rf"|(?P<verb>enlarge|grow|shrink)\s+(?:the|my)\s+(?P<what2>[\w' -]{{2,50}}?)\s+{_W}", re.I)
+                   rf"|(?P<verb>enlarge|grow|expand|shrink)\s+(?:the|my)\s+(?P<what2>[\w' -]{{2,50}}?)(?:\s+{_W})?", re.I)
 _MOVE = re.compile(rf"(?:move|put|drag|shift|place|slide)\s+(?:the|my|that)\s+(?P<what>[\w' -]{{2,50}}?)(?:\s+{_W})?\s+(?:over\s+)?"
                    rf"(?:(?:to|on|in|at)\s+the\s+{_SPOT}|(?P<way>up|down|left|right))", re.I)
 _RENAME = re.compile(rf"(?:rename|call)\s+(?:the|my)\s+(?P<what>[\w' -]{{2,50}}?)\s+{_W}\s+(?:to\s+|as\s+)?(?P<name>.{{1,60}})", re.I)
@@ -57,10 +66,34 @@ _ADD_FOR = re.compile(rf"{_MAKE}\s+{_A}widget{_ON_SCREEN}\s+"
                       rf"(?:(?:that|which)\s+(?:can\s+)?(?:shows?|tells?\s+me|has|gives?\s+me|displays?)|with|for|of|to\s+(?:show|see))\s+"
                       rf"(?P<what>.{{2,200}}?)", re.I)
 _ADD_THAT = re.compile(rf"{_MAKE}\s+{_A}widget{_ON_SCREEN}\s+(?P<what>(?:that|which|to|where|so)\s+.{{3,300}}?)", re.I)
+_COUNTDOWN_FOR = re.compile(rf"{_MAKE}\s+{_A}count\s*down\s+widget{_ON_SCREEN}\s+(?:for|to|till|until)\s+(?P<event>.{{2,60}})", re.I)
 _PUT_UP = re.compile(rf"(?:add|put|show|stick|pin|keep|display|place)\s+(?:me\s+)?{_A}(?P<what>[\w'&, -]{{2,60}}?)\s+(?:up\s+)?"
                      rf"(?:on|to|onto)\s+{_SCREEN}{_AT}", re.I)
 _DAYS = re.compile(r"(?:a\s+)?(?:(?:the\s+)?(?:number\s+of\s+)?days|count\s*down)\s+(?:left\s+)?(?:till|until|to|before|for)\s+(?P<event>.{2,60})", re.I)
 _BARE_DAYS = re.compile(r"days\s+(?:till|until|to)\s+(?P<event>[\w' ]{2,40}?)\s+widget", re.I)
+# The same in other words: "christmas countdown", "that counts (down) the days till my birthday", "how many days to the trip".
+_COUNTDOWN = re.compile(r"(?:(?:that|which|to|where|so)\s+)?(?:it\s+|i\s+can\s+|you\s+)?(?:(?:shows?|tells?\s+me|sees?|says?)\s+)?(?:me\s+)?(?:"
+                        r"(?:(?:keeps?\s+)?counts?|counting)(?:\s*down)?(?:\s+(?:the|how\s+many|number\s+of))*\s+(?:days|weeks)(?:\s+(?:left|there\s+are|it\s+is))*"
+                        r"|(?:counts?|counting)\s*down|a\s+count\s*down|how\s+(?:many\s+days|long)(?:\s+(?:left|there\s+(?:is|are)|it\s+is|is\s+left|are\s+left))*"
+                        r"|(?:the\s+)?days\s+(?:left|to\s+go)"
+                        r")\s+(?:till?|until|'til|to|before|for)\s+(?P<a>.{2,60})"
+                        r"|(?P<b>.{2,50}?)\s+count\s*down(?:\s+(?:days|clock))?", re.I)
+# "A ten minute countdown" is a timer, and "my countdown" is all of them.
+_NOT_A_DAY = re.compile(r"(?:my|the|a|an|new|next|all|other|days?|timer|stop\s*watch|rocket|launch)"
+                        r"|.*\b(?:\d+|\w+)[\s-]*(?:seconds?|secs?|minutes?|mins?|hours?|hrs?)\b.*", re.I)
+
+
+def countdown_to(words: str) -> str:
+    """The event a countdown widget asked for in any of these words is about, or ""."""
+    plain = " ".join((words or "").replace("’", "'").split())
+    found = _DAYS.fullmatch(plain)
+    if found:
+        return found.group("event").strip()
+    found = _COUNTDOWN.fullmatch(plain)
+    event = re.sub(r"^(?:a|an)\s+", "", (found.group("a") or found.group("b")).strip(), flags=re.I) if found else ""
+    return "" if _NOT_A_DAY.fullmatch(event) else event
+
+
 _COUNTS = re.compile(r"(?:(?:that|which|to|where|so)\s+)?(?:i\s+can\s+|can\s+|it\s+|you\s+)?(?:counts?(?:\s+up)?|tall(?:y|ies)|tracks?|"
                      r"keeps?\s+(?:track|count)\s+of)\s+(?:(?:how\s+many|the\s+number\s+of)\s+)?(?:my\s+)?(?P<thing>[\w' -]{2,40}?)"
                      r"(?:\s+i(?:'ve)?\s+(?:do|did|done|drink|drank|drunk|have|had|eat|ate|read|take|took))?"
@@ -128,6 +161,18 @@ async def widget_match(message: str, context: Any) -> Optional[Tuple[str, Dict[s
         what = (gone.group("what") or gone.group("what2")).strip()
         if await there(what):
             return "remove_widget", {"widget": what}
+    hide = _HIDE.fullmatch(said)
+    if hide:
+        what = hide.group("what").strip()
+        shown = await shelf.find(what)
+        clearly = re.match(r"hide|take", hide.group("verb"), re.I) is not None
+        if shown is not None and (clearly or (shown["kind"] not in _ALSO_A_THING and not _OTHER_THINGS.fullmatch(what))):
+            return "remove_widget", {"widget": what}
+    bring = _BRING.fullmatch(said)
+    if bring:
+        what = (bring.group("a") or bring.group("b")).strip()
+        if await shelf.find(what, hidden=True) is not None or await shelf.find(what) is not None:
+            return "add_widget", {"what": what, "back": True}
     renamed = _RENAME.fullmatch(said)
     if renamed and says_widget:
         return "change_widget", {"widget": renamed.group("what").strip(), "title": _cap(renamed.group("name").strip("“”\"' "))}
@@ -146,19 +191,52 @@ async def widget_match(message: str, context: Any) -> Optional[Tuple[str, Dict[s
     days = _BARE_DAYS.fullmatch(said)
     if days:
         return "add_widget", {"what": f"days until {days.group('event').strip()}"}
+    about = _COUNTDOWN_FOR.fullmatch(said)
+    if about and not _NOT_A_DAY.fullmatch(about.group("event")):
+        return "add_widget", {"what": f"days until {about.group('event').strip()}"}
     for pattern in (_ADD, _ADD_FOR, _ADD_THAT):
         found = pattern.fullmatch(said)
         if found:
             where = found.groupdict().get("where")
             return "add_widget", {"what": found.group("what").strip(), **({"where": where.lower()} if where else {})}
+    # "A Christmas countdown on my screen" never says widget.
     up = _PUT_UP.fullmatch(said)
     if up:
         # "Put my timers on the screen": a kind there is, or one of their own lists or pages -- not "put the game on my screen".
         what = up.group("what").strip()
-        if w.kind_of(what) is not None or _DAYS.fullmatch(what) or await _own(context, what) is not None:
+        if w.kind_of(what) is not None or countdown_to(what) or await _own(context, what) is not None:
             where = up.group("where")
             return "add_widget", {"what": what, **({"where": where.lower()} if where else {})}
     return None
+
+
+# What changing a widget sounds like, for one that's named without saying "widget": "the clock is way too big".
+_DOES = {
+    "remove_widget": re.compile(r"\b(?:hide|hidden|lose|remove|rid|gone|off|away|down|without|don't\s+(?:want|need))\b", re.I),
+    "change_widget": re.compile(r"\b(?:big|bigger|large|larger|small|smaller|wide|wider|narrow|narrower|tall|taller|short|shorter|huge|tiny|size|"
+                                r"resize|shrink|grow|expand|enlarge|move|moved|left|right|top|bottom|up|down|corner|side|rename|call)\b", re.I),
+    "add_widget": re.compile(r"\b(?:back|again|return|missing)\b", re.I),
+}
+
+
+async def names_a_widget(said: str, context: Any) -> List[str]:
+    """Widget commands these words are about although they never say "widget": they name one that's there (or, to bring
+    back, one that was), and what to do with it. The gate lets those through (ai/understand.py)."""
+    shelf = context.get("widgets") if context is not None else None
+    plain = (said or "").replace("’", "'")
+    tools = [tool for tool, does in _DOES.items() if does.search(plain)]
+    if shelf is None or not tools or len(plain.split()) > 16:
+        return []
+    try:
+        shown, hidden = await shelf.all(), await shelf.all(hidden=True) if "add_widget" in tools else []
+    except Exception:                                   # only ever lets more through: never in the way of a reply
+        return []
+    return [tool for tool in tools if any(_named(widget, plain) for widget in (hidden if tool == "add_widget" else shown))]
+
+
+def _named(widget: Dict[str, Any], said: str) -> bool:
+    names = [re.escape(widget["title"])] + ([w.KINDS[widget["kind"]].words] if widget["kind"] not in _ALSO_A_THING else [])
+    return any(re.search(rf"\b(?:the|my|that)\s+(?:{name})\b", said, re.I) for name in names)
 
 
 async def _preset_match(said: str, shelf: Any) -> Optional[Tuple[str, Dict[str, Any]]]:
@@ -229,10 +307,10 @@ _NAMED_COUNTER = re.compile(r"(?P<thing>[\w' -]{2,30}?)\s+(?:counter|tally)(?P<d
 async def what_kind(ctx: Any, what: str) -> Dict[str, Any]:
     """What to add for these words: {"kind", "settings", "title"}, making a page for it when it's nothing built in."""
     words = " ".join(what.split())
-    days = _DAYS.fullmatch(words)
-    if days:
-        dated = _DATED.fullmatch(days.group("event"))
-        found = await _until(ctx, dated.group("day") if dated else days.group("event"))
+    event = countdown_to(words)
+    if event:
+        dated = _DATED.fullmatch(event)
+        found = await _until(ctx, dated.group("day") if dated else event)
         title = _cap(re.sub(r"^(?:the|my)\s+", "", dated.group("event"), flags=re.I)) if dated else found["title"]
         return {"kind": "countdowns", "settings": {"until": found["until"]}, "title": title}
     kind = w.kind_of(words)
@@ -348,6 +426,10 @@ def register(registry: ToolRegistry) -> None:
         if made:
             parts = ", ".join(f"{p['label']} ({p['kind']})" for p in made["parts"])
             said = f"Made a “{widget['title']}” widget ({parts}) and put it on your screen, {spot}. It's in Your pages too."
+        from ...services import show_mode
+
+        if widget.get("kind") not in show_mode.SAFE_WIDGETS and show_mode.is_on(ctx.get("settings_store")):
+            return ok({"widget": widget}, said + " It shows once you say “I'm done showing”.")
         return ok({"widget": widget}, said + " Say “edit my widgets” to drag or resize it.")
 
     @registry.add(

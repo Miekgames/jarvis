@@ -30,6 +30,19 @@ def test_the_grid(tmp_path):
     assert "widget grid checks passed" in ran.stdout
 
 
+@needs_node
+def test_the_music_asks_once_when_the_song_is_over(tmp_path):
+    out = tmp_path / "nowPlaying.cjs"
+    built = subprocess.run(["node", str(ESBUILD), str(FRONTEND / "src" / "lib" / "nowPlaying.ts"), "--bundle", "--format=cjs",
+                            "--platform=node", f"--outfile={out}"], capture_output=True, text=True, timeout=120)
+    assert built.returncode == 0, built.stderr
+    ran = subprocess.run(["node", str(FRONTEND / "src" / "lib" / "nowPlaying.test.cjs"), str(out)], capture_output=True, text=True,
+                         timeout=60)
+    assert ran.returncode == 0 and "ok" in ran.stdout, ran.stderr
+    music = (FRONTEND / "src" / "components" / "Widgets" / "kinds" / "Music.tsx").read_text(encoding="utf-8")
+    assert "setInterval" not in music, "never on a timer: Spotify allows only so many requests"
+
+
 def test_the_colours_are_the_themes():
     """Nothing in the widgets' own styles has a colour of its own but black, white and the cards' dark glass."""
     rest = re.sub(r"--card-rgb: [\d, ]+;", "", CSS)

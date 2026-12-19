@@ -4,6 +4,7 @@ import { api } from '../lib/api';
 import { useStore } from '../state/store';
 import { claimUtterance, speakerLease } from '../lib/leader';
 import { loadDraft, recallList, rememberSent, saveDraft } from '../lib/recall';
+import { showing } from '../lib/showing';
 import { endsWithQuestion, FOLLOW_UPS_IN_A_ROW, speakable, voice } from '../lib/voice';
 import { canRecord, endsTalk, isHandheld, listenOnce, releaseMicrophone, secureOrWhy, transcribe, wakeAudio, waitForBargeIn } from '../lib/talk';
 import { matchWakeWord } from '../lib/wakeword';
@@ -309,7 +310,8 @@ export function CommandBar() {
   const recall = useCallback((step: -1 | 1, current: string): boolean => {
     const asked = useStore.getState().utterances
       .filter((u) => u.role === 'user').map((u) => u.text);
-    const list = recallList(asked);
+    // Show mode: only what was asked since it came on, not the owner's earlier messages.
+    const list = showing(useStore.getState().settings) ? [...new Set(asked)] : recallList(asked);
     if (!list.length) return false;
 
     let index = recallRef.current;

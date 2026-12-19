@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { Sparkline } from './Sparkline';
 import { api } from '../lib/api';
+import { HIDDEN_PANELS, showing } from '../lib/showing';
 import { useStore, type Panel } from '../state/store';
 
 /**
@@ -106,6 +107,7 @@ export const GROUPS: Group[] = [
       { key: 'skills', label: 'Skills', say: 'what skills do you have?' },
       { key: 'integrations', label: 'Integrations', say: 'open Integrations' },
       { key: 'plugins', label: 'Plug-ins', say: 'open Plug-ins' },
+      { key: 'howitworks', label: 'How JARVIS works', say: 'show me how you work' },
       { key: 'self', label: 'JARVIS itself', say: 'tell me about yourself' },
       { key: 'settings', label: 'Settings', say: 'make your answers shorter' },
     ],
@@ -180,7 +182,10 @@ export function Sidebar() {
   const slashSkills = useSlashSkills(reached || drawer);
   const unreadMail = useUnreadMail();
 
+  const shown = useStore((s) => showing(s.settings));
+
   const badge = (key: string): { count: number | string; warn: boolean; live?: boolean } | null => {
+    if (shown && HIDDEN_PANELS.includes(key)) return null;           // how much mail there is, is private too
     if (key === 'tasks' && (activeTasks || failedTasks)) {
       return { count: activeTasks || failedTasks, warn: activeTasks === 0 && failedTasks > 0 };
     }

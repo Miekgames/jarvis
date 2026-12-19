@@ -9,13 +9,16 @@ import { useStore } from '../state/store';
  * It starts when the start-up screen goes away, and again when JARVIS wakes from sleep. Everything that takes
  * part asks here how long to wait, so it all runs on one clock; with reduced motion nothing waits at all.
  */
-export const OPENING_MS = 4200;
+/** How drawn out it is. One number for all of it: the delays below, and every duration in the styles (--pace). */
+export const PACE = 1.25;
+export const OPENING_MS = 4200 * PACE;
 /** When, after the start, each part comes in. */
 export const AT = {
-  wave: 1150,
-  widgets: 1200,
+  wave: 1150 * PACE,
+  /** One after another, the nearest to the core first. */
+  widget: (turn: number) => (1200 + Math.min(1100, turn * 110)) * PACE,
   // After the widgets have landed. On a phone the question takes their place, so there it comes before them.
-  question: () => (window.innerWidth <= 860 ? 800 : 2300),
+  question: () => (window.innerWidth <= 860 ? 800 : 2300) * PACE,
 };
 
 let startedAt = -Infinity;
@@ -38,10 +41,16 @@ function begin(): void {
   window.dispatchEvent(new CustomEvent('jarvis:opening'));
 }
 
+// Until the opening plays, what comes in with it isn't there yet (global.css, `before-opening`). The start-up
+// screen fades away before that, and the chat bar and the buttons showed through it, went away, and came in again.
+document.documentElement.style.setProperty('--pace', String(PACE));
+document.documentElement.classList.toggle('before-opening', !useStore.getState().bootOver);
+
 // Registered before any component, so the clock is already going when the first of them is drawn.
 useStore.subscribe((now, was) => {
   const open = now.bootOver && !now.sleeping;
   if (open && (!was.bootOver || was.sleeping)) begin();
+  if (now.bootOver && !was.bootOver) document.documentElement.classList.remove('before-opening');
 });
 
 function replay(element: HTMLElement, name: string): void {
@@ -58,7 +67,7 @@ export function openAgain(): void {
   window.dispatchEvent(new CustomEvent('jarvis:open-again'));
   begin();
   document.querySelectorAll<HTMLElement>('.widget:not(.widget--listed)').forEach((card, turn) => {
-    card.style.setProperty('--wait', `${AT.widgets + Math.min(1100, turn * 110)}ms`);
+    card.style.setProperty('--wait', `${AT.widget(turn)}ms`);
     replay(card, 'widget-');
   });
   document.querySelectorAll<HTMLElement>('.suggestion:not(.suggestion--leaving)').forEach((notice) => {

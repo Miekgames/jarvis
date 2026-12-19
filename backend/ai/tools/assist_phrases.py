@@ -92,6 +92,27 @@ async def assist_said(message: str, context) -> Optional[Tuple[str, Dict[str, An
     if opening is not None:
         return opening
 
+    # "Show my friends how you work": the diagram.
+    from .how_it_works_tools import how_said
+
+    how = how_said(message)
+    if how is not None:
+        return how
+
+    # "Show mode", "I'm done showing", "study mode for 45 minutes".
+    from .screen_mode_tools import screen_mode_said
+
+    screen = screen_mode_said(message)
+    if screen is not None:
+        return screen
+
+    # "What's new?", "is everything set up?", "my city is Chicago".
+    from .getting_started_tools import started_said
+
+    started = started_said(message)
+    if started is not None:
+        return started
+
     for pattern, command in _ASKED:
         if pattern.fullmatch(message or ""):
             return command

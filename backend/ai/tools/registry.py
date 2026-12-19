@@ -550,6 +550,14 @@ class ToolRegistry:
             if tool.permission and permissions:
                 permissions.require(tool.permission)
 
+            # 1a. show mode: what would put private things in front of other people (2.5).
+            if task_id is None:
+                from ...services import show_mode
+
+                hidden = show_mode.refuses(name, self.context.get("settings_store"))
+                if hidden:
+                    return fail(hidden)
+
             # 1b. what this device may do (2.0 stage 8): away from the PC the riskiest things
             # are off until the owner allows them for that device.
             blocked = await self._device_says_no(name, tool, arguments)

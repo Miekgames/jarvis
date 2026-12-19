@@ -12,6 +12,7 @@ import { moment } from '../lib/moments';
 import type { FieldContext, FieldState } from '../gl/ParticleField';
 import type { ActiveSkill } from './skillColours';
 import { isMood, type Mood } from '../lib/mood';
+import { lastExchange, rememberShowing, showing, type ShowMode } from '../lib/showing';
 import { prune, reduceWork, seedFromTasks, type Board, type WorkItem } from '../lib/stage';
 import { voice } from '../lib/voice';
 
@@ -214,7 +215,12 @@ export type Panel =
   | 'command' | 'security' | 'models' | 'mypages' | 'self' | 'models3d'
   // Not a side panel: the full-screen Directions view (components/Navigation.tsx),
   // named here only so the menu can list it. It opens by event, never by setPanel.
-  | 'directions';
+  | 'directions'
+  // The diagram of how JARVIS works (components/HowItWorks.tsx): over the whole screen, so setPanel opens that instead.
+  | 'howitworks'
+  // What's new, one thing at a time (components/WhatsNew.tsx): a card over the screen, not a panel.
+  | 'whatsnew'
+  | 'setupcheck';
 
 interface Store {
   // -- presence ------------------------------------------------------------
@@ -324,6 +330,10 @@ interface Store {
 
   // -- ui ------------------------------------------------------------------
   panel: Panel;
+  /** The diagram of how JARVIS works is on the screen (2.5). */
+  howItWorks: boolean;
+  /** The what's-new tour is on the screen (2.5). */
+  tour: boolean;
   toast: string | null;
   /** A panel a toast leads to, opened by tapping it. Tied to its own
    *  message, so a later toast set directly cannot inherit the link. */
@@ -562,6 +572,8 @@ export const useStore = create<Store>((set, get) => ({
   },
 
   panel: null,
+  howItWorks: false,
+  tour: false,
   toast: null,
   toastLink: null,
   setupOpen: false,
@@ -795,7 +807,7 @@ export const useStore = create<Store>((set, get) => ({
 
   setState: (state) => set({ state }),
   setAmplitude: (amplitude) => set({ amplitude }),
-  setPanel: (panel) => set((s) => ({ panel: s.panel === panel ? null : panel })),
+  setPanel: (panel) => set((s) => (panel === 'howitworks' ? { howItWorks: true } : panel === 'whatsnew' ? { tour: true, panel: null } : { panel: s.panel === panel ? null : panel })),
   notify: (toast, panel = null) => set({
     toast, toastLink: toast && panel ? { message: toast, panel } : null }),
 
@@ -956,8 +968,9 @@ export const useStore = create<Store>((set, get) => ({
   async refreshTasks() {
     try {
       const result = await api.get<{ tasks: TaskRecord[] }>('/tasks?limit=60');
-      // Jobs already running when this page opened get their card too.
-      set((s) => ({ tasks: result.tasks, works: seedFromTasks(s.works, result.tasks, Date.now()) }));
+      // Jobs already running when this page opened get their card too. Not in show mode: those were the owner's own.
+      if (showing(get().settings) && !get().tasks.length) for (const task of result.tasks) keptOff.add(task.id);
+      set((s) => ({ tasks: result.tasks, works: visibleWorks(seedFromTasks(s.works, result.tasks, Date.now())) }));
     } catch { /* transient */ }
   },
 
@@ -981,7 +994,12 @@ export const useStore = create<Store>((set, get) => ({
   async loadSettings() {
     try {
       const result = await api.get<{ settings: Record<string, any> }>('/settings');
+      const known = Object.keys(get().settings).length > 0;
+      const before = showing(get().settings);
+      const now = showing(result.settings);
       set({ settings: result.settings });
+      rememberShowing(now);
+      if (before !== now && (known || before)) showingChanged(result.settings.show_mode, set, get);
     } catch { /* transient */ }
   },
 
@@ -997,6 +1015,30 @@ export const useStore = create<Store>((set, get) => ({
 }));
 
 // ===========================================================================
+/** Jobs that were going before show mode began: their cards stay off the screen until it ends (lib/showing.ts). */
+const keptOff = new Set<string>();
+const visibleWorks = (works: WorkItem[]) => (keptOff.size ? works.filter((w) => !keptOff.has(w.id)) : works);
+
+/** Show mode came on or went: what was on the screen goes, or comes back. The PC has already switched conversation. */
+function showingChanged(mode: ShowMode | undefined, set: any, get: () => Store) {
+  const on = mode?.on === true;
+  if (on) for (const job of [...get().works, ...get().tasks]) keptOff.add(job.id);
+  else keptOff.clear();
+  set((s: Store) => ({
+    utterances: lastExchange(s.utterances, Date.now()), pastHidden: [], serverMore: false, historyMore: false,
+    conversationId: (on ? mode?.conversation : mode?.before) ?? null, wakeMessage: '', ...(on ? { toast: null, toastLink: null } : {}),
+    works: visibleWorks(s.works), board: null, boardTidy: false, activity: on ? [] : s.activity,
+  }));
+  void get().loadStage();
+  if (on) return;
+  void get().refreshTasks();
+  void get().refreshNotifications();
+  void api.get<{ messages: PastMessage[]; more: boolean }>('/ai/timeline?limit=30').then((page) => {
+    const past = (page.messages ?? []).map(fromPast);
+    set({ pastHidden: past, serverMore: !!page.more, historyMore: past.length > 0 });
+  }).catch(() => undefined);
+}
+
 const STAGE_EVENTS = new Set(['task.created', 'task.started', 'task.resumed', 'task.progress', 'task.paused',
   'task.completed', 'task.failed', 'task.cancelled', 'research.progress', 'research.completed', 'research.failed']);
 
@@ -1004,7 +1046,7 @@ function handleEvent(event: BusEvent, set: any, get: () => Store) {
   // The stage's cards follow the same events (lib/stage.ts); the cases below still do their own work.
   if (STAGE_EVENTS.has(event.type)) {
     const now = Date.now();
-    set((s: Store) => ({ works: prune(reduceWork(s.works, event as any, now), now) }));
+    set((s: Store) => ({ works: visibleWorks(prune(reduceWork(s.works, event as any, now), now)) }));
     if (['task.completed', 'task.failed', 'task.cancelled', 'research.completed', 'research.failed']
       .includes(event.type)) {
       window.setTimeout(() => get().pruneWorks(), 3000);     // the DONE card goes after its moment
@@ -1062,6 +1104,11 @@ function handleEvent(event: BusEvent, set: any, get: () => Store) {
 
     case 'music.changed':
       set({ musicVersion: get().musicVersion + 1 });
+      break;
+
+    // "My city is Chicago": a weather widget for home looks again.
+    case 'weather.place':
+      window.dispatchEvent(new Event('jarvis:weather-place'));
       break;
 
     // Widgets and the running timers have a store of their own (state/widgets.ts).
@@ -1181,7 +1228,16 @@ function handleEvent(event: BusEvent, set: any, get: () => Store) {
         window.dispatchEvent(new CustomEvent('jarvis:directions', { detail: {} }));
         break;
       }
-      set({ panel: (event.data.panel ?? null) as Panel });
+      if (event.data.panel === 'howitworks') {
+        set({ howItWorks: true });
+        break;
+      }
+      if (event.data.panel === 'whatsnew') {
+        set({ tour: true });
+        break;
+      }
+      // "Close that" closes the diagram too, and another screen takes its place. The tour stays beside a screen.
+      set((s: Store) => ({ panel: (event.data.panel ?? null) as Panel, howItWorks: false, tour: s.tour && !!event.data.panel }));
       break;
 
     // "Directions to X": the route, or "from here" for this device's GPS. The
@@ -1428,6 +1484,8 @@ function handleEvent(event: BusEvent, set: any, get: () => Store) {
     // exchange it did not start.
     case 'conversation.message': {
       const conversationId = event.data.conversation_id as string;
+      // Show mode: something said in another conversation (Discord, say) isn't for whoever is looking.
+      if (showing(get().settings) && conversationId !== get().settings.show_mode?.conversation) break;
       // Our own streamed conversation already renders locally; rendering the
       // broadcast too would double every message.
       // A report that finished long after the reply (research) is not a

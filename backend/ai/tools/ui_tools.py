@@ -56,6 +56,10 @@ PANELS: Dict[str, Tuple[str, List[str]]] = {
     "integrations": ("Integrations", ["connections"]),
     "plugins": ("Plug-ins", ["plugins", "plug ins", "mcp"]),
     "settings": ("Settings", ["preferences", "options"]),
+    # Not a panel either: the full-screen diagram (store.ts hands it over).
+    "howitworks": ("How JARVIS works", ["how it works", "how you work", "how you work diagram", "how jarvis works diagram"]),
+    "whatsnew": ("What's new", ["what's new", "whats new", "the what's new tour", "the tour"]),
+    "setupcheck": ("Setup check", ["setup check", "set up check", "my setup", "the setup checklist", "setup checklist"]),
     "self": ("JARVIS itself", ["jarvis itself", "itself", "about jarvis", "about you", "about yourself",
                                "your updates", "jarvis updates", "releases", "your github", "updates panel"]),
     # Last, so "you" in another panel's name never wins a loose match.
@@ -110,5 +114,10 @@ def register(registry: ToolRegistry) -> None:
         if key is None:
             return fail(f"There's no part of JARVIS called “{panel}”. The parts are: "
                         + ", ".join(label for label, _ in PANELS.values()) + ".")
+        from ...services import show_mode
+
+        hidden = show_mode.refuses_panel(key, ctx.get("settings_store"))
+        if hidden:
+            return fail(hidden)
         bus.publish("ui.open_panel", {"panel": key}, source="ui")
         return ok({"panel": key}, f"Opened {PANELS[key][0]} on screen.")

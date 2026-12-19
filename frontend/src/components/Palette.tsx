@@ -4,6 +4,7 @@ import { copyText } from './Conversation';
 import { api } from '../lib/api';
 import { requestFocus } from '../lib/focus';
 import { search, type Candidate, type Match } from '../lib/palette';
+import { showing } from '../lib/showing';
 import { useStore, type Panel, type Utterance } from '../state/store';
 import { useWidgets } from '../state/widgets';
 
@@ -65,6 +66,9 @@ const PANELS: { key: Exclude<Panel, null>; label: string; keywords?: string }[] 
   { key: 'mypages', label: 'Your pages', keywords: 'trackers counters custom pages' },
   { key: 'assist', label: 'Assistant', keywords: 'watch my screen use apps control' },
   { key: 'directions', label: 'Directions', keywords: 'map navigate route drive walk' },
+  { key: 'howitworks', label: 'How JARVIS works', keywords: 'diagram picture explain show people' },
+  { key: 'whatsnew', label: 'What’s new', keywords: 'whats new tour update version features added' },
+  { key: 'setupcheck', label: 'Is everything set up?', keywords: 'setup check connected switched off microphone email spotify new' },
   { key: 'devices', label: 'Devices', keywords: 'phone tablet paired trusted' },
   { key: 'remote', label: 'Remote control', keywords: 'phone authorize pc screen mouse' },
   { key: 'discord', label: 'Discord', keywords: 'pair call text bot' },
@@ -187,7 +191,7 @@ export function Palette() {
   const [searching, setSearching] = useState(false);
   useEffect(() => {
     const wanted = query.trim();
-    if (!open || wanted.length < 3) {
+    if (!open || wanted.length < 3 || showing(useStore.getState().settings)) {
       setFound(null);
       setSearching(false);
       return;

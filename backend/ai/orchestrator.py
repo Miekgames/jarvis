@@ -39,7 +39,7 @@ from .honesty import from_memory_note
 from . import specialists
 from .prompt import build_compact_prompt, build_system_prompt
 from .telemetry import ReplyTelemetry
-from ..services import held_back
+from ..services import held_back, show_mode
 from ..services.live_lookup import follow_up_question, needs_live_lookup
 from ..systemmon.energy import EnergyMeter
 
@@ -922,8 +922,8 @@ class Orchestrator:
 
         Before anything else reads the message: "Discord and then Spotify" is one answer here, not two jobs."""
         service = self.registry.context.get("about_you") if self.registry else None
-        if service is None or not service.might_be(message, conversation_id):
-            return None
+        if service is None or show_mode.hushed(self.settings_store) or not service.might_be(message, conversation_id):
+            return None                          # in show mode a guest's words aren't the owner's answer
         from .tools.security_tools import security_said
 
         permissions = self.registry.context.get("permissions")
@@ -1085,7 +1085,7 @@ class Orchestrator:
         shown = as_said or message
         if source not in ("automation", "loop"):
             self.last_chat_at = time.monotonic()
-        conversation_id = await self.ensure_conversation(conversation_id)
+        conversation_id = await self.ensure_conversation(show_mode.conversation(self.settings_store, conversation_id))
         # What the Security Guardian judges every action of this turn against.
         from ..security.context import begin as begin_request
 
@@ -1120,7 +1120,8 @@ class Orchestrator:
         try:
             from ..services import followups
 
-            await followups.notice(self.settings_store, shown)
+            if not show_mode.hushed(self.settings_store):
+                await followups.notice(self.settings_store, shown)
         except Exception:
             logger.debug("noticing a follow-up failed", exc_info=True)
 
@@ -1491,7 +1492,7 @@ class Orchestrator:
                     tool_started = time.perf_counter()
                     if (not asked_for(call["name"], f"{message}\n{previous_reply}")
                             and not carries_on(call["name"], message, last_tool)
-                            and call["name"] not in await held_back.wanted(self.registry.context.get("db"), message)):
+                            and call["name"] not in await self._let_through(message)):
                         # The model reaching for a command nobody asked for:
                         # "plan a fun saturday in chicago" -> plan_my_day,
                         # "help me write an email to my boss" -> send_email.
@@ -1921,6 +1922,14 @@ class Orchestrator:
         is gathered once here and handed to both.
         """
         personality = await self.settings_store.get("personality", {})
+        if show_mode.hushed(self.settings_store):
+            # Somebody else is reading the answers: nothing private goes in, so nothing private can come out.
+            if local_out is not None:
+                local_out.extend(([extra_context] if extra_context else []) + [show_mode.RULE])
+            return await build_system_prompt(
+                settings=self.settings, personality=personality, memory_block="", registry=self.registry, db=self.db,
+                settings_store=self.settings_store,
+                extra_context="\n\n".join(b for b in (extra_context, show_mode.RULE) if b))
         memory_block = await self.memory.context_block(user_message)
         local: List[str] = [memory_block] if memory_block else []
 
@@ -2172,10 +2181,19 @@ class Orchestrator:
 
     async def _plain_anyway(self, message: str, conversation_id: Optional[str] = None) -> Optional[str]:
         """"Do it anyway", or a yes after "why didn't you do that?": what was held back, now (services/held_back.py)."""
-        from .tools.care_tools import anyway_said
+        from .tools.care_tools import anyway_said, didnt_said
 
         if self.registry is None or self.registry.get("do_it_anyway") is None:
             return None
+        if didnt_said(message):
+            # "Huh, it didn't work": the reason, when there's something it can be about. Otherwise it's the model's.
+            db = self.registry.context.get("db")
+            if held_back.last_failed(conversation_id, within=600) is None and (
+                    db is None or await held_back.latest(db, conversation_id, within=600) is None):
+                return None
+            result = await self.registry.dispatch("why_not", {}, conversation_id=conversation_id)
+            _keep_extras(self, conversation_id, result, "why_not")
+            return for_owner(result.message) or None
         last = self._last_tool.get(conversation_id or "", "")
         if not anyway_said(message, last):
             return None
@@ -2575,7 +2593,7 @@ class Orchestrator:
                 logger.debug("learned examples unavailable", exc_info=True)
         db = self.registry.context.get("db") if self.registry is not None else None
         held: List[Tuple[str, str]] = []
-        wanted = await held_back.wanted(db, plain)
+        wanted = await self._let_through(plain)
         nothing_to_it = settled(self.registry, plain, learned, wanted)
 
         async def ask(prompt: str, system: str) -> str:
@@ -2598,6 +2616,14 @@ class Orchestrator:
         if found is not None:
             logger.info("understood %r as %r (%s)", plain[:80], found[0][:80], found[1])
         return found
+
+    async def _let_through(self, said: str) -> List[str]:
+        """Commands these words may run although they don't clearly ask: the owner had it done anyway the last time
+        (services/held_back.py), or they name a widget that's on the screen."""
+        from .tools.widget_tools import names_a_widget
+
+        context = self.registry.context if self.registry is not None else {}
+        return [*await held_back.wanted(context.get("db"), said), *await names_a_widget(said, context)]
 
     async def get_ready(self) -> None:
         """The local chat model reads JARVIS's commands now, not during the first message (2.4.1)."""
@@ -2898,11 +2924,16 @@ class Orchestrator:
         if not m:
             return None
         key = which_panel(m.group(1), exact=True)
-        if key is None:
+        # These have tools of their own (how_it_works_tools.py, getting_started_tools.py), which say it in words where
+        # there's no screen.
+        if key is None or key in ("howitworks", "whatsnew", "setupcheck"):
             return None
         if nowhere:
             return (f"There's no JARVIS screen open to show {PANELS[key][0]} on. Open JARVIS in "
                     "a browser and ask again.")
+        hidden = show_mode.refuses_panel(key, self.settings_store)
+        if hidden:
+            return hidden
         bus.publish("ui.open_panel", {"panel": key}, source="ui")
         return f"Opening {PANELS[key][0]}."
 
@@ -2963,8 +2994,8 @@ class Orchestrator:
                                      "text": text, "late": True}, source=source)
 
     def _learn_later(self, user_text: str, reply_text: str, conversation_id: Optional[str] = None) -> None:
-        if self.memory is None:
-            return
+        if self.memory is None or show_mode.hushed(self.settings_store):
+            return                               # show mode: "my name is ..." may be a guest's
         try:
             from .learning import FactLearner
 

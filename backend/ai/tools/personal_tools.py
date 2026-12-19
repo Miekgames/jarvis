@@ -23,10 +23,18 @@ _TIMER_HOLD = re.compile(r"(?:please\s+)?(?:(?P<pause>pause|hold|freeze)|(?P<go>
                          r"(?:the|my|that)\s+(?:(?P<label>[\w' -]{1,40}?)\s+)?(?:timer|stop\s*watch)", re.I)
 
 
+_TIMER_AGAIN = re.compile(r"(?:please\s+)?(?:(?:start|set|run|do)\s+(?:the|my|that)\s+(?:(?:same|last)\s+)?(?:(?P<label>[\w' -]{1,40}?)\s+)?timer\s+(?:again|over|once\s+more)"
+                          r"|(?:the\s+)?same\s+timer(?:\s+again)?|(?:repeat|redo)\s+(?:the|my|that)\s+(?:(?P<label2>[\w' -]{1,40}?)\s+)?timer)", re.I)
+
+
 def timer_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
-    """"Pause the pasta timer", "resume the timer"."""
+    """"Pause the pasta timer", "resume the timer", "start that timer again"."""
     said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
-    found = _TIMER_HOLD.fullmatch(re.sub(r"^(?:(?:hey\s+)?jarvis[,:]?\s+)?(?:(?:can|could)\s+you\s+)?", "", said, flags=re.I))
+    said = re.sub(r"^(?:(?:hey\s+)?jarvis[,:]?\s+)?(?:(?:can|could)\s+you\s+)?", "", said, flags=re.I)
+    again = _TIMER_AGAIN.fullmatch(said)
+    if again:
+        return "timer", {"action": "again", "label": (again.group("label") or again.group("label2") or "").strip()}
+    found = _TIMER_HOLD.fullmatch(said)
     if found is None:
         return None
     return "timer", {"action": "pause" if found.group("pause") else "resume", "label": (found.group("label") or "").strip()}
@@ -181,9 +189,9 @@ def register(registry: ToolRegistry) -> None:
     # ==================================================================
     @registry.add(
         "timer",
-        "Start, check, pause, resume, stop or list timers and stopwatches.",
+        "Start, check, pause, resume, stop or list timers and stopwatches. again: the one that just finished, for the same time.",
         {"type": "object", "properties": {
-            "action": {"type": "string", "enum": ["start", "list", "stop", "pause", "resume", "stopwatch"]},
+            "action": {"type": "string", "enum": ["start", "list", "stop", "pause", "resume", "stopwatch", "again"]},
             "minutes": {"type": "number"},
             "label": {"type": "string"},
             "timer_id": {"type": "string"},
@@ -210,6 +218,19 @@ def register(registry: ToolRegistry) -> None:
             return ok(await timers.stopwatch(db, label if label != "Timer" else "Stopwatch"), "Stopwatch started.")
 
         going = await timers.rows(db)
+        if action == "again" or (action in ("resume", "stop") and not going):
+            # One that has just finished: "start it again", and "stop" for the one still flashing.
+            done = await timers.finished(db, timers.DONE_S if action == "stop" else timers.AGAIN_S)
+            if done and action == "stop":
+                for one in done:
+                    await timers.put_away(db, scheduler, one["id"])
+                return ok({"put_away": [d["id"] for d in done]}, f"{done[0]['label']} was finished. I've put it away.")
+            if done:
+                chosen = timers.named(done, timer_id, label if label != "Timer" else "")[0]
+                new = await timers.again(db, scheduler, chosen["id"])
+                return ok(new, f"{new['label']} set again for {humanize_duration(new['duration'])}.")
+            if action == "again":
+                return fail("No timer has finished in the last hour. How long should the new one run?")
         if action == "list":
             items = []
             for found in map(timers.shown, going):

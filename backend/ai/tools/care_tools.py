@@ -14,7 +14,7 @@ from ...core.util import truncate
 from ...services import held_back, local_ai, self_check
 from .registry import ToolRegistry, fail, ok
 
-_START = re.compile(r"(?:start|restart|run|launch|open|wake\s+up|turn\s+on|boot)\s+(?:up\s+)?(?:the\s+)?o+llama(?:\s+(?:up|again|app|server))?", re.I)
+_START = re.compile(r"(?:start|restart|run|launch|open|wake\s+up|turn\s+on|boot)\s+(?:up\s+)?(?:the\s+|your\s+|my\s+)?(?:o+llama|(?:local|offline)\s+(?:ai|models?))(?:\s+(?:up|again|app|server))?", re.I)
 _GET_CODER = re.compile(r"(?:get|download|install|pull|fetch|add)\s+(?:me\s+)?(?:the|your|a|that)\s+(?:cod(?:e|ing)|programming)\s+model"
                         r"|(?:get|download|install|pull)\s+(?P<named>qwen[\s-]?2\.5[\s-]?coder\S*)", re.I)
 _STOP_PULL = re.compile(r"(?:stop|cancel|abort)\s+(?:the\s+|that\s+)?(?:(?:cod(?:e|ing)\s+)?model\s+(?:download|pull)|downloading\s+the\s+(?:coding\s+)?model)", re.I)
@@ -24,6 +24,9 @@ _WHY_NOT = re.compile(r"(?:(?:so|but|hey|and|um)[\s,]+)?(?:why\s+(?:didn't|did\s
                       r"(?:\s+(?:that|it|this|anything|what\s+i\s+(?:said|asked)|to\s+me))?|why\s+did\s+you\s+not\s+do\s+(?:that|it|this|anything)"
                       r"|why\s+(?:didn't|did)\s+(?:that|it)\s+(?:not\s+)?(?:work|happen|run|fail)|what\s+(?:stopped|held)\s+you(?:\s+back)?"
                       r"|what\s+(?:did|have)\s+you\s+(?:held?|hold)\s+back(?:\s+(?:lately|this\s+week|today))?)", re.I)
+# Not a question, but the same thing is meant -- when there is something that didn't happen.
+_DIDNT = re.compile(r"(?:(?:so|but|hey|and|um|uh|huh|hmm|oh|well|no|wait)[\s,.]+){0,2}(?:(?:you|it|that|this)\s+did(?:n't|\s+not)\s+(?:do|work|happen)"
+                    r"(?:\s+(?:it|that|this|anything))?|nothing\s+happened|what\s+(?:just\s+)?happened)", re.I)
 _ANYWAY = re.compile(r"(?:(?:yes|yeah|ok|okay|well|please|then|just)[\s,]+){0,3}(?:do|run)\s+(?:it|that|this)\s+(?:anyway|anyways|regardless|then)", re.I)
 _YES = re.compile(r"(?:yes|yeah|yep|yup|sure|ok|okay|please|do\s+it|yes\s+do\s+it|go\s+ahead|run\s+it|do\s+that)(?:[\s,]+(?:please|jarvis|do\s+it|go\s+ahead))?", re.I)
 
@@ -48,6 +51,11 @@ def care_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     if _WHY_NOT.fullmatch(said):
         return "why_not", {"lately": bool(re.search(r"hold|held", said, re.I) and re.search(r"lately|week|today|have\s+you", said, re.I))}
     return None
+
+
+def didnt_said(message: str) -> bool:
+    """"It didn't work", "huh, what happened?": why-not, if something was just held back or failed."""
+    return _DIDNT.fullmatch(_plain(message)) is not None
 
 
 def anyway_said(message: str, last_tool: str) -> bool:

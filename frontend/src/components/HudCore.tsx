@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { onFrame } from '../lib/frames';
 import { MoodFader, withVoice } from '../lib/mood';
+import { PACE } from '../lib/opening';
 import { corePlace, stageMode } from '../lib/stage';
 import { useStore } from '../state/store';
 
@@ -20,7 +21,7 @@ import { useStore } from '../state/store';
  * time-of-day mood (lib/mood.ts) and, while it speaks, the voice. With reduced motion it stands still.
  */
 
-const WAKE_MS = 1700;
+const WAKE_MS = 1700 * PACE;
 const DISMISS_MS = 900;
 const PARTICLES = 22;
 /** Louder than this is its voice, not silence. */

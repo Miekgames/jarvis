@@ -56,6 +56,8 @@ KINDS: Dict[str, Kind] = {
     "weather": Kind("Weather", 3, 2, 2, 1, "the weather now", "weather|temperature|forecast", many=True),
     "event": Kind("Next event", 3, 2, 2, 1, "what's next on your calendar",
                   "(?:next )?(?:event|appointment|meeting)s?|calendar|agenda|schedule|what's next"),
+    "due": Kind("Due soon", 3, 3, 2, 2, "school work that's due, from your email",
+                "due(?: soon| this week| dates?)?|(?:school ?|home ?|class ?)work(?: due)?|assignments?(?: due)?|deadlines?"),
     "music": Kind("Now playing", 3, 2, 3, 1, "what's on Spotify", "now playing|music|spotify|song|player"),
     "note": Kind("Note", 3, 3, 2, 2, "a note you can type in", "(?:sticky )?notes?|scratch\\s*pad|memo", many=True),
     "checklist": Kind("Checklist", 3, 4, 2, 2, "one of your checklists, to tick off", "check\\s*lists?|to\\s*-?\\s*do(?: list)?s?|list", many=True),

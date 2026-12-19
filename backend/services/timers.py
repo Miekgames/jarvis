@@ -22,6 +22,10 @@ def timer_name(label: str) -> str:
     return name[:1].upper() + name[1:]
 
 
+DONE_S = 60                       # how long one that has finished stays on the screen, with "again"
+AGAIN_S = 60 * 60                 # "start the timer again" means one from the last hour
+
+
 def changed() -> None:
     bus.publish("timers.changed", {}, source="timers")
 
@@ -54,13 +58,50 @@ async def running(db: Any) -> List[Dict[str, Any]]:
     return sorted((shown(row) for row in await rows(db)), key=lambda t: (t["kind"] != "timer", t["seconds"] if t["kind"] == "timer" else 0))
 
 
+async def finished(db: Any, within: int = DONE_S) -> List[Dict[str, Any]]:
+    """Timers whose time was up a moment ago (2.5), the latest first: they stay for a minute, to set again or put away."""
+    await rows(db)                                   # marks the ones whose time is up
+    found = await db.fetch_all("SELECT * FROM timers WHERE status = 'finished' AND kind = 'timer' AND ends_at > ?"
+                               " ORDER BY ends_at DESC", (ahead(-within),))
+    out = []
+    for row in found:
+        ends = parse_iso(row["ends_at"])
+        ago = (utcnow() - ends).total_seconds() if ends else within
+        out.append({"id": row["id"], "label": timer_name(row["label"]), "duration": row["duration"],
+                    "stays": max(0, round(DONE_S - ago))})
+    return out
+
+
+async def _done_one(db: Any, timer_id: str, within: int) -> Dict[str, Any]:
+    await rows(db)
+    row = await db.fetch_one("SELECT * FROM timers WHERE id = ? AND status = 'finished' AND ends_at > ?", (timer_id, ahead(-within)))
+    if row is None:
+        raise KeyError("That timer isn't there any more.")
+    return row
+
+
+async def again(db: Any, scheduler: Any, timer_id: str) -> Dict[str, Any]:
+    """The same timer once more: the same name, the same length."""
+    row = await _done_one(db, timer_id, AGAIN_S)
+    await db.execute("UPDATE timers SET status = 'put away' WHERE id = ?", (timer_id,))
+    return {**await start(db, scheduler, int(row["duration"]), row["label"]), "label": timer_name(row["label"]), "duration": row["duration"]}
+
+
+async def put_away(db: Any, scheduler: Any, timer_id: str) -> Dict[str, Any]:
+    """The finished one off the screen, before its minute is over."""
+    row = await _done_one(db, timer_id, AGAIN_S)
+    await db.execute("UPDATE timers SET status = 'put away' WHERE id = ?", (timer_id,))
+    changed()
+    return row
+
+
 async def _alarm(scheduler: Any, timer_id: str, label: str, seconds: float, ends: str) -> None:
     if scheduler is None:
         return
     await scheduler.create_once(
         name=f"Timer: {label}", run_at=ends,
         action={"kind": "notify", "timer_id": timer_id, "title": f"Timer finished: {label}",
-                "body": f"{humanize_duration(seconds)} is up.", "priority": "high", "speak": True})
+                "body": f"{humanize_duration(seconds)} is up.", "priority": "high", "speak": True, "source": "timer"})
 
 
 async def cancel_alarm(scheduler: Any, timer: Dict[str, Any]) -> None:

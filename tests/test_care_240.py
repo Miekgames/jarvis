@@ -2,16 +2,17 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime
+from datetime import datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
 
 from backend.ai.phrasebook import check
 from backend.ai.tools import build_registry
-from backend.ai.tools.care_tools import anyway_said, care_said
-from backend.ai.understand import understand
+from backend.ai.tools.care_tools import anyway_said, care_said, didnt_said
+from backend.ai.understand import asked_for, understand
 from backend.core.permissions import Risk
+from backend.core.util import iso, utcnow
 from backend.services import held_back, local_ai, self_check
 
 
@@ -41,6 +42,23 @@ def test_the_words(words, tool):
                                    "get the model number", "what is ollama", "why is the sky blue", "download the photos"])
 def test_words_that_mean_something_else(words):
     assert care_said(words) is None
+
+
+@pytest.mark.parametrize("words", ["turn on the local ai", "start the local AI", "start your local model", "turn on the offline ai"])
+def test_the_local_ai_by_what_it_is(words):
+    assert care_said(words) == ("start_ollama", {}) and asked_for("start_ollama", words)
+
+
+@pytest.mark.parametrize("words", ["you didn't do it", "it didn't work", "huh it didn't work", "what happened", "what happened?", "nothing happened",
+                                   "that didn’t work", "Jarvis, you didn't do that"])
+def test_it_didnt_work(words):
+    assert didnt_said(words) and asked_for("why_not", words)
+
+
+@pytest.mark.parametrize("words", ["what happened in the news", "it didn't work out between us", "what happened to the bears last night",
+                                   "my car didn't start", "you didn't have to"])
+def test_not_about_jarvis(words):
+    assert not didnt_said(words) and not asked_for("why_not", words)
 
 
 def test_a_plain_yes_only_right_after_the_reason():
@@ -76,6 +94,23 @@ async def test_why_and_do_it_anyway(jarvis):
     assert (await registry.dispatch("do_it_anyway", {}, conversation_id="c")).ok is False          # once
     assert await held_back.wanted(db, "The beach one was nice!") == ["my_images"]                  # and not held back again
     assert await held_back.wanted(db, "the beach") == []
+
+
+async def test_it_didnt_work_is_answered_only_right_after(jarvis, monkeypatch):
+    """"It didn't work" gets the reason when something was just held back or failed; otherwise it's just talk."""
+    from backend.ai.orchestrator import Orchestrator
+
+    registry, db, _ran = jarvis
+    brain = Orchestrator.__new__(Orchestrator)
+    brain.registry, brain._last_tool = registry, {}
+    assert await brain._plain_anyway("huh, it didn't work", "c") is None
+    await held_back.keep(db, "the beach one was nice", "my_images", None, "your words didn't clearly ask for it", "c")
+    assert "do it anyway" in await brain._plain_anyway("you didn't do it", "c")
+    assert await brain._plain_anyway("you didn't do it", "another") is None
+    await db.execute("UPDATE held_back SET at = ?", (iso(utcnow() - timedelta(minutes=30)),))
+    assert await brain._plain_anyway("what happened?", "c") is None                    # half an hour later it's about something else
+    held_back.note_failed("c", "weather", "The weather service didn't answer.")
+    assert "didn't answer" in await brain._plain_anyway("what happened?", "c")
 
 
 async def test_do_it_anyway_still_asks_first(db, settings_store):

@@ -14,12 +14,21 @@ The interface is a field of GPU particles round a glowing core that reacts to wh
 doing: converging when it listens, accelerating when it thinks, pulsing when it
 speaks, and a brief glow and check mark when a job is done.
 
-**New in 2.4:** a quicker start, quicker answers and a lighter screen (2.4.1); say
-**"wake up, Jarvis"** and it opens in your browser; optional
-**widgets** round the core (clock, weather, timers, notes, counters and more,
-dragged and resized as you like, or made by asking); new animations as it opens;
-running timers on the main screen, one **"undo that"**, and "why didn't you do
-that?" — see below.
+![How JARVIS works: you ask, it listens, understands, checks that it's allowed, does it and answers](docs/how-jarvis-works.svg)
+
+Say **"show me how you work"** to open this on the screen, with a request to
+follow all the way through and what your own setup sends over the internet.
+
+**New in 2.5:** a diagram that shows anybody how JARVIS works; **show mode**,
+which takes what's private off the screen before you hand it over; **study
+mode**; school work that's due soon, from your email; a check of what's set up;
+"what's new?", one thing at a time; and a smoother opening.
+
+**New in 2.4:** a quicker start, quicker answers and a lighter screen; say
+**"wake up, Jarvis"** and it opens in your browser; optional **widgets** round
+the core (clock, weather, timers, notes, counters and more, dragged and resized
+as you like, or made by asking); new animations as it opens; running timers on
+the main screen, one **"undo that"**, and "why didn't you do that?" — see below.
 
 ---
 

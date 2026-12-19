@@ -34,6 +34,8 @@ def _mail(ctx):
 
 # -- plain phrases ---------------------------------------------------------------------------
 _MAILWORD = r"(?:e-?mails?|mail|inbox)"
+_SCHOOL = r"(?:(?:school|home|class)\s?work|assignments?)"
+_WHEN = r"(?:\s+(?:(?:soon|today|tonight|tomorrow|this\s+week|next\s+week|this\s+month|in\s+the\s+next\s+(?:few\s+)?(?:days|week))|for\s+school))?"
 _SAID = [
     ("important", re.compile(
         rf"(?:(?:are\s+there|do\s+i\s+have|have\s+i\s+got|did\s+i\s+get)\s+)?(?:any\s+)?(?:important|urgent|big)\s+{_MAILWORD}"
@@ -51,6 +53,13 @@ _SAID = [
         r"|(?:is\s+)?anything\s+(?:arriving|being\s+delivered)(?:\s+(?:today|tomorrow|this\s+week))?"
         r"|(?:track|show|list|check)\s+my\s+(?:packages?|parcels?|orders?|deliveries)"
         r"|when\s+(?:is|will)\s+my\s+(?:package|parcel|order)\s+(?:arriving|arrive|coming|come|get\s+here)", re.I)),
+    ("due", re.compile(
+        rf"what(?:'s|\s+is)\s+due{_WHEN}"
+        rf"|(?:is|do\s+i\s+have)\s+anything\s+(?:that'?s\s+)?due{_WHEN}|anything\s+due{_WHEN}"
+        rf"|(?:do\s+i\s+have|have\s+i\s+got|is\s+there|are\s+there)\s+(?:any\s+)?(?:more\s+)?{_SCHOOL}(?:\s+(?:that'?s\s+)?due)?{_WHEN}"
+        rf"|what\s+{_SCHOOL}\s+(?:do\s+i\s+have|have\s+i\s+got|is|are)(?:\s+(?:left|to\s+do|due))?{_WHEN}"
+        rf"|(?:any|my)\s+{_SCHOOL}\s+due{_WHEN}|when(?:'s|\s+is|\s+are)\s+my\s+(?:next\s+)?{_SCHOOL}\s+due"
+        rf"|(?:show|list|check)\s+(?:me\s+)?my\s+{_SCHOOL}(?:\s+(?:that'?s\s+)?due)?{_WHEN}", re.I)),
     ("clashes", re.compile(
         r"(?:(?:do\s+i\s+have|are\s+there|is\s+there)\s+)?(?:any\s+)?(?:calendar\s+)?(?:clash(?:es)?|conflicts?|double[- ]bookings?)"
         r"(?:\s+(?:today|tomorrow|this\s+week|next\s+week|in\s+my\s+calendar|coming\s+up))?"
@@ -122,6 +131,11 @@ _SAID = [
 ]
 
 
+def _clock(time: str) -> str:
+    hour, minute = (int(x) for x in time.split(":"))
+    return f"{hour % 12 or 12}:{minute:02d} {'AM' if hour < 12 else 'PM'}"
+
+
 def _hours(span: str) -> int:
     span = (span or "").lower()
     if "today" in span:
@@ -172,6 +186,9 @@ def personal_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
             return "summarise_inbox", {}
         if action == "packages":
             return "packages", {}
+        if action == "due":
+            days = next((n for word, n in (("today", 0), ("tonight", 0), ("tomorrow", 1), ("next week", 14), ("month", 31)) if word in said.lower()), 7)
+            return "due_soon", {"days": days}
         if action == "clashes":
             days = 2 if re.search(r"\b(?:today|tomorrow)\b", said, re.I) else 14 if "next week" in said.lower() else 7
             return "calendar_clashes", {"days": days}
@@ -284,6 +301,34 @@ def register(registry: ToolRegistry) -> None:
             return ok(found, why or "No packages in your shipping emails from the last three weeks.")
         return ok(found, f"{len(rows)} package{'s' if len(rows) != 1 else ''} (from your shipping emails; "
                          "carriers' sites aren't checked):\n" + "\n".join(package_line(p) for p in rows[:12]))
+
+    @registry.add(
+        "due_soon",
+        "School work due in the next days (assignments, homework, quizzes), from the emails Google Classroom, Canvas and "
+        "teachers send, the soonest first. Read-only. Use for 'what's due this week?', 'what homework do I have?'.",
+        {"type": "object", "properties": {"days": {"type": "integer", "description": "How many days ahead, default 7"}}},
+        permission="email.read",
+        category="school homework assignments due deadline class canvas classroom",
+        timeout=60.0,
+    )
+    async def due_soon(ctx, days: int = 7):
+        from ...services.school_due import day_word
+
+        try:
+            found = await _mail(ctx).due_soon(days=int(days), refresh=True)
+        except RuntimeError as exc:
+            return fail(str(exc))
+        if not found.get("connected"):
+            return fail(NOT_CONNECTED)
+        if found.get("why"):
+            return fail(found["why"])
+        when = {0: "today", 1: "by tomorrow"}.get(int(days), f"in the next {int(days)} days")
+        rows = found["due"]
+        if not rows:
+            return ok(found, f"I found no school work due {when}. I only know what your email says, so check your school's site too.")
+        lines = [f"- **{r['title']}**" + (f" ({r['course']})" if r["course"] else "") + f": {day_word(r['due'])}"
+                 + (f" at {_clock(r['time'])}" if r["time"] else "") for r in rows[:15]]
+        return ok(found, f"{len(rows)} thing{'' if len(rows) == 1 else 's'} due {when}, from your email:\n" + "\n".join(lines))
 
     # -- calendar clashes ------------------------------------------------------------------
     @registry.add(

@@ -129,6 +129,14 @@ _ASKS_FOR = {
     "make_checklist": r"\b(?:list|checklist|check\s*list)\b",
     "add_to_checklist": r"\b(?:list|checklist|check\s*list|groceries|grocery)\b",
     "set_mode": r"\bmode\b",
+    "show_mode": r"\b(?:showing|show\s+(?:mode|(?:you|jarvis)\s+(?:off|to))|demo|guests?|hide\s+my)\b",
+    "study_mode": r"\b(?:to|let'?s|lemme|me|start|stop|done|finish\w*|end|am|i'?m)\s+(?:with\s+)?study(?:ing)?\b"
+                  r"|\bstudy(?:ing)?\s+(?:mode|session|time|for)\b",
+    "study_playlist": r"\bstudy(?:ing)?\b.*\b(?:playlist|music|songs?)\b|\b(?:playlist|music|songs?)\b.*\bstudy(?:ing)?\b",
+    "due_soon": r"\b(?:home\s?work|school\s?work|class\s?work|assignments?|quiz(?:zes)?|exams?)\b|\bwhat(?:'s|\s+is)\s+due\b",
+    "whats_new": r"\bnew\b|\btour\b|\bupdate",
+    "check_setup": r"\bset\s?-?up\b|\bswitched\s+off\b",
+    "weather_place": r"\b(?:city|town|weather|live)\b",
     "power_control": r"\b(?:shut\s*down|restart|reboot|sleep|hibernate|log\s*off|lock)\b",
     "mail_replies_waiting": r"\b(?:repl(?:y|ies)|email|mail|drafts?)\b",
     "weather": r"\b(?:weather|rain\w*|snow\w*|sunny|forecast|temperature|umbrella|jacket|coat|hot|warm|degrees|"
@@ -276,17 +284,21 @@ _ASKS_FOR = {
                        r"|\b(?:did|has|have|anyone|anybody|someone|somebody)\b[^.?!\n]{0,24}\b(?:writ(?:e|ten)|wrote|repl(?:y|ied)|respond(?:ed)?|"
                        r"g(?:et|ot|otten)\s+back)\b(?:\s+(?:to\s+)?(?:me|us))?"
                        r"|\bhea?rd?\s+(?:anything\s+)?(?:back\s+)?from\b",
-    "start_ollama": r"\bo+llama\b",
+    "start_ollama": r"\bo+llama\b|\b(?:local|offline)\s+(?:ai|models?)\b",
     "get_coding_model": r"\b(?:get|download|install|pull|fetch|stop|cancel)\w*\b.*\b(?:model|coder)\b",
     "check_phrases": r"\bphrases?\b",
     "do_it_anyway": r"\b(?:anyway|anyways|regardless|yes|go\s+ahead)\b",
-    "why_not": r"\b(?:why|stopped\s+you|h[eo]ld\w*\s+back)\b",
+    "why_not": r"\b(?:why|stopped\s+you|h[eo]ld\w*\s+back)\b|\bnothing\s+happened\b"
+               r"|\b(?:you|it|that|this)\s+did(?:n'?t|\s+not)\s+(?:do|work(?!\s+out)|happen)\b"
+               r"|\bwhat\s+happened\s*[?!.]*\s*(?:\n|$)",              # on its own: "what happened in the news" is something else
     # The cards on the main screen (2.4): "put my timers on my screen", "make the clock card bigger".
     "add_widget": r"\b(?:widgets?|cards?)\b|\b(?:on|to|onto)\s+(?:the|my)\s+(?:main\s+)?(?:screen|display)\b",
     "my_widgets": r"\b(?:widgets?|cards?|on\s+(?:the|my)\s+(?:main\s+)?screen)\b",
     "change_widget": r"\b(?:widgets?|cards?|on\s+(?:the|my)\s+(?:main\s+)?screen)\b",
     "remove_widget": r"\b(?:widgets?|cards?)\b|\b(?:off|from)\s+(?:the|my)\s+(?:main\s+)?screen\b",
     "widget_preset": r"\b(?:widgets?|cards?|presets?|layouts?)\b",
+    # How JARVIS itself works, not a car or a washing machine.
+    "show_how_it_works": r"^(?=.*\b(?:you|your|yourself|jarvis)\b)(?=.*\b(?:works?|working|diagram|happens)\b).+",
     "about_yourself": r"^(?!.*\b(?:mood|feeling|feel)\b)(?=.*\b(?:you|your|yourself|jarvis|version|release|updates?|"
                       r"errors?|new|code)\b).+",
 }

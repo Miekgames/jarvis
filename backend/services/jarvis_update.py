@@ -455,7 +455,7 @@ class JarvisUpdate:
                 await self.notifications.create(
                     f"Updated to JARVIS {result.get('version')}",
                     f"From {result.get('from')}. Your conversations, memories, notes and settings are as they were."
-                    f"{tidy} Say “what's new in this version” to hear what changed.", source="jarvis_update")
+                    f"{tidy} Say “what's new?” to see what changed.", source="jarvis_update")
             else:
                 await self.notifications.create(
                     "The JARVIS update didn't go in",

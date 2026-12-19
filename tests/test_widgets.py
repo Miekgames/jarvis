@@ -4,7 +4,7 @@ from __future__ import annotations
 import pytest
 
 from backend.ai.tools import build_registry
-from backend.ai.tools.widget_tools import widget_match
+from backend.ai.tools.widget_tools import countdown_to, names_a_widget, widget_match
 from backend.ai.understand import asked_for
 from backend.services import last_action, timers
 from backend.services import widgets as w
@@ -309,6 +309,96 @@ async def test_bigger_and_moved(jarvis):
     assert (await _say(jarvis, "make the clock widget tiny")).ok
     clock = (await services["widgets"].all())[0]
     assert (clock["w"], clock["h"]) == (2, 1)
+
+
+# -- by name alone, when there is one by that name (2.5) --------------------------------------------------------------
+@pytest.mark.parametrize("words, tool, arguments", [
+    ("remove the clock", "remove_widget", {"widget": "clock"}), ("hide the weather", "remove_widget", {"widget": "weather"}),
+    ("get rid of the clock", "remove_widget", {"widget": "clock"}), ("lose the clock", "remove_widget", {"widget": "clock"}),
+    ("Jarvis, hide the clock please", "remove_widget", {"widget": "clock"}),
+    ("take the clock off my screen", "remove_widget", {"widget": "clock"}),
+    ("shrink the clock", "change_widget", {"widget": "clock", "size": "smaller"}),
+    ("make the weather one bigger", "change_widget", {"widget": "weather one", "size": "bigger"}),
+    ("make the clock bigger", "change_widget", {"widget": "clock", "size": "bigger"}),
+    ("move the clock to the top left", "change_widget", {"widget": "clock", "move": "top left"}),
+    ("hide the timers", "remove_widget", {"widget": "timers"}),
+    ("bring back the pc stats", "add_widget", {"what": "pc stats", "back": True}),
+    ("bring the pc stats back", "add_widget", {"what": "pc stats", "back": True}),
+])
+async def test_by_name_alone(jarvis, words, tool, arguments):
+    registry, services = jarvis
+    assert await widget_match(words, registry.context) is None or "off" in words, "nothing by that name is there yet"
+    for kind in ("clock", "weather", "timers"):
+        await services["widgets"].add(kind)
+    await services["widgets"].remove((await services["widgets"].add("stats"))["id"])
+    assert await widget_match(words, registry.context) == (tool, arguments)
+    done = await registry.dispatch(tool, arguments)
+    assert done.ok, done.message
+
+
+async def test_out_and_back_by_name(jarvis):
+    _registry, services = jarvis
+    clock = await services["widgets"].add("clock")
+    for out, back in (("remove the clock", "bring back the clock"), ("hide the clock", "bring the clock back"),
+                      ("get rid of the clock", "put the clock back on my screen")):
+        assert (await _say(jarvis, out)).ok and await services["widgets"].all() == []
+        assert (await _say(jarvis, back)).ok and [s["id"] for s in await services["widgets"].all()] == [clock["id"]]
+
+
+@pytest.mark.parametrize("words", [
+    "remove the timer", "get rid of my list", "remove the note", "lose the music", "remove the memory", "hide that", "bring that back",
+    "bring back the tabs", "remove the dragon", "hide the file", "shrink the picture", "get rid of the date",
+])
+async def test_the_thing_itself_isnt_the_widget(jarvis, words):
+    """"Remove the timer" stops the timer, and nothing else on the PC is mistaken for a widget."""
+    registry, services = jarvis
+    for kind in ("clock", "weather", "timers", "note", "checklist", "music", "stats"):
+        await services["widgets"].add(kind)
+    assert await widget_match(words, registry.context) is None
+
+
+async def test_the_gate_knows_whats_on_the_screen(jarvis):
+    registry, services = jarvis
+    assert await names_a_widget("the clock is way too big", registry.context) == []
+    await services["widgets"].add("clock")
+    assert await names_a_widget("the clock is way too big", registry.context) == ["change_widget"]
+    assert await names_a_widget("I don't want the clock there", registry.context) == ["remove_widget"]
+    assert await names_a_widget("what time is it on the clock", registry.context) == []
+    assert await names_a_widget("move the couch to the left", registry.context) == []
+    await services["widgets"].remove((await services["widgets"].all())[0]["id"])
+    assert await names_a_widget("can I have my clock back", registry.context) == ["add_widget"]
+    assert await names_a_widget("the clock is way too big", registry.context) == []
+    assert await names_a_widget("anything", None) == []
+
+
+# -- a countdown in any words is a countdown (2.5) -------------------------------------------------------------------------
+@pytest.mark.parametrize("words, day", [
+    ("add a christmas countdown widget", "-12-25"), ("add a countdown to christmas widget", "-12-25"),
+    ("add a widget that counts days till christmas", "-12-25"), ("make me a widget that counts the days until christmas", "-12-25"),
+    ("make me a widget that counts down to christmas", "-12-25"), ("add a widget that shows how many days till christmas", "-12-25"),
+    ("make a widget for how many days until christmas", "-12-25"), ("add a countdown widget for christmas", "-12-25"),
+    ("put a christmas countdown on my screen", "-12-25"), ("add a widget that counts days till june 12", "-06-12"),
+    ("add a countdown to the trip on June 12 widget", "-06-12"), ("add a widget that tells me how long until christmas", "-12-25"),
+])
+async def test_a_countdown_in_any_words(jarvis, words, day):
+    _registry, services = jarvis
+    done = await _say(jarvis, words)
+    assert done.ok, done.message
+    assert [s["kind"] for s in await services["widgets"].all()] == ["countdowns"]
+    assert (await services["widgets"].all())[0]["settings"]["until"].endswith(day)
+    assert services["orchestrator"].asked == [] and await services["custom_pages"].all() == []
+
+
+async def test_a_day_it_doesnt_know_is_asked_for(jarvis):
+    _registry, services = jarvis
+    done = await _say(jarvis, "add a widget that counts days till my birthday")
+    assert not done.ok and "what day" in done.message and await services["widgets"].all() == []
+
+
+@pytest.mark.parametrize("words", ["countdown", "my countdown", "10 minute countdown", "ten minute countdown", "that counts my pushups",
+                                   "that counts the days I exercise", "the days I ran", "timer countdown", "that counts my laps"])
+def test_not_a_day_to_count_to(words):
+    assert countdown_to(words) == ""
 
 
 async def test_undo_that_for_widgets(jarvis):

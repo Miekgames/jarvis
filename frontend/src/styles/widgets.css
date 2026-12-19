@@ -23,6 +23,8 @@ html.ultron { --card-rgb: 16, 6, 6; }
      it lands. "backwards", not "both": that would hold the opacity. */
   animation: widget-in 820ms cubic-bezier(0.18, 0.85, 0.25, 1) var(--wait, 0ms) backwards;
 }
+.opening .widget { animation-duration: calc(820ms * var(--pace, 1)); }
+.opening .widget:not(.widget--listed) .widget__body { animation-duration: calc(1300ms * var(--pace, 1)); }
 @keyframes widget-in {
   0% { opacity: 0; translate: var(--from-x, 0px) var(--from-y, 0px); scale: 0.06; }
   22% { opacity: 1; }
@@ -230,8 +232,16 @@ body:has(.widget-sheet) .sidebar-toggle { visibility: hidden; }   /* the list's 
 .w-event__where { display: block; font-size: 0.7rem; color: rgba(var(--ice-rgb), 0.5); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .w-event + .w-event .w-event__title { font-size: 0.78rem; color: rgba(var(--ice-rgb), 0.8); }
 .w-events:is(:hover, :focus-visible) .w-event__title { color: #fff; }
-@container (max-height: 170px) { .w-event:nth-child(n + 2) { display: none; } }
-@container (max-height: 230px) { .w-event:nth-child(n + 3) { display: none; } }
+@container (max-height: 170px) { .w-events:not(.w-due) .w-event:nth-child(n + 2) { display: none; } }
+@container (max-height: 230px) { .w-events:not(.w-due) .w-event:nth-child(n + 3) { display: none; } }
+/* Due soon: a line each, the day first, so more of them fit. */
+.w-due { gap: 0.32rem; }
+.w-due .w-event { display: grid; grid-template-columns: minmax(5.4rem, auto) 1fr; column-gap: 0.6rem; align-items: baseline; }
+.w-due .w-event__when { color: rgba(var(--ice-rgb), 0.7); }
+.w-due .w-event--near .w-event__when { color: rgb(var(--core-rgb)); font-weight: 650; }
+.w-due .w-event .w-event__title { font-size: 0.84rem; color: rgb(var(--ice-rgb)); }
+.w-due .w-event__where { grid-column: 2; }
+@container (max-width: 210px) { .w-due .w-event { display: block; } }
 @container (max-height: 70px) { .w-event { display: flex; align-items: baseline; gap: 0.6rem; } .w-event__where { display: none; } .w-event__when { flex: none; } }
 
 .w-music { display: flex; flex-direction: column; gap: 0.2rem; min-height: 0; }
@@ -316,6 +326,18 @@ body:has(.widget-sheet) .sidebar-toggle { visibility: hidden; }   /* the list's 
 .timer-pill :is(.timer-pill__main, .timer-pill__x):is(:hover, :focus-visible) { color: #fff; background: rgba(var(--core-rgb), 0.16); outline: none; }
 .timer-pill--paused { border-color: rgba(var(--ice-rgb), 0.25); }
 .timer-pill--paused .timer-pill__time { opacity: 0.55; }
+/* Finished: a slow flash for a minute (twice in three seconds at most), steady with Reduce motion. */
+.timer-pill--done { border-color: rgb(var(--core-rgb)); animation: timer-done 1.5s ease-in-out infinite; }
+.timer-pill--done .timer-pill__main { padding-right: 0.7rem; }
+.timer-pill--done .timer-pill__name { color: rgb(var(--ice-rgb)); }
+.timer-pill__done { color: rgb(var(--core-rgb)); font-weight: 650; letter-spacing: 0.04em; }
+.timer-pill__again { padding: 0 0.7rem; border-left: 1px solid rgba(var(--core-rgb), 0.35); color: rgb(var(--core-rgb)); font-size: 0.78rem; }
+.timer-pill__again:is(:hover, :focus-visible) { color: #fff; background: rgba(var(--core-rgb), 0.2); outline: none; }
+@keyframes timer-done {
+  0%, 100% { background: rgba(var(--card-rgb), 0.78); box-shadow: none; }
+  50% { background: rgba(var(--core-rgb), 0.24); box-shadow: 0 0 14px rgba(var(--core-rgb), 0.35); }
+}
+html.reduce-motion .timer-pill--done { animation: none; background: rgba(var(--core-rgb), 0.2); }
 .w-list .timer-pill { display: flex; border-color: rgba(var(--ice-rgb), 0.14); background: none; }
 .w-list .timer-pill__main { flex: 1; padding-left: 0.4rem; }
 .w-list .timer-pill__name { flex: 1; max-width: none; text-align: left; }
@@ -324,7 +346,7 @@ html.widgets-editing .timer-strip { opacity: 0.3; pointer-events: none; }
 @media (max-width: 860px) {
   .widgets { left: 0.7rem; right: 0.7rem; }
   .widget-bar { bottom: 8.6rem; border-radius: 16px; }
-  .timer-pill__main, .timer-pill__x, .timer-strip__more { min-height: 40px; }
+  .timer-pill__main, .timer-pill__x, .timer-pill__again, .timer-strip__more { min-height: 40px; }
   .timer-strip--all { flex-direction: column; align-items: center; }
   /* A card ("Getting to know you", a suggestion) has the space above the core: the timers go under it. */
   body:has(.suggestion) .timer-strip:not(.timer-strip--corner) { top: calc(47vh + min(26vh, 26vw) + 0.7rem); }

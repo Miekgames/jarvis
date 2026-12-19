@@ -57,6 +57,7 @@ SECTIONS: Tuple[Section, ...] = (
         Line('turn on the gambling filter', 'block another kind of site; turning one off asks first', 'content_filter'),
         Line('make the filter strict', 'light, standard or strict; going down a level asks first', 'content_filter'),
         Line('weather in Chicago', 'conditions and the forecast', 'weather'),
+        Line('my city is Chicago', 'the city “what’s the weather” and the weather widget use', 'weather_place'),
         Line('70 F in C', 'unit conversions', 'convert_units'),
         Line('50 dollars in euros', 'currency, at the published rate', 'convert_currency'),
         Line('time in Tokyo', 'the time anywhere', 'world_clock'),
@@ -193,6 +194,7 @@ SECTIONS: Tuple[Section, ...] = (
         Line('every weekday at 7:30 tell me to stretch', 'a repeating reminder', 'schedule_notification'),
         Line('set a timer for 10 minutes', 'a timer, shown by the core while it runs: tap it to pause or cancel', 'timer'),
         Line('pause the timer', 'or “resume the timer”', 'timer'),
+        Line('start the timer again', 'the one that just finished, the same length; or press “again” on it', 'timer'),
         Line('remind me to drink water every hour', 'a loop: again and again, 8am to 10pm unless you say otherwise', 'start_loop'),
         Line('every 30 minutes, check my email and tell me if anything is urgent', 'a loop that does any job; it only speaks up when there’s something to say', 'start_loop'),
         Line('every morning at 8, summarise my unread emails', 'loops on any schedule', 'start_loop'),
@@ -224,7 +226,7 @@ SECTIONS: Tuple[Section, ...] = (
     )),
     Section('widgets', 'Widgets on the main screen', ('widgets', 'widget', 'cards', 'home screen', 'main screen'),
             'optional cards round the core: clock, timers, weather, lists, counters, your own', (
-        Line('add a weather widget', 'also clock, timers, countdowns, next event, now playing, note, checklist, counter and this PC', 'add_widget'),
+        Line('add a weather widget', 'also clock, timers, countdowns, next event, due soon, now playing, note, checklist, counter and this PC', 'add_widget'),
         Line('put my timers on the screen', 'the same, in other words', 'add_widget'),
         Line('make me a widget that counts my pushups today', 'a new one, made for you; what you enter is kept in Your pages too', 'add_widget'),
         Line('add a days until Christmas widget', 'or any day, or one of your countdowns', 'add_widget'),
@@ -318,6 +320,7 @@ SECTIONS: Tuple[Section, ...] = (
              '"don\u2019t say who emails are from" keeps it to "you\u2019ve got an important email"', 'announcements'),
         Line('summarise my inbox', 'by the local model on this PC; mail never leaves it', 'summarise_inbox'),
         Line('where are my packages?', 'from your shipping emails: status and expected day', 'packages'),
+        Line("what's due this week?", 'school work, from the emails Google Classroom, Canvas and teachers send', 'due_soon'),
         Line('find the email from my landlord', 'searches your mailbox', 'search_email'),
         Line('read me the latest one', 'reads a message', 'read_email'),
         Line("reply and say I'll be there", 'sends only after you approve it', 'send_email'),
@@ -475,6 +478,11 @@ SECTIONS: Tuple[Section, ...] = (
         Line('test my welcome back automation', 'a dry run: which way each If goes, nothing is done', 'control_automation'),
         Line('stop that automation', 'stops one that is running', 'control_automation'),
         Line('open Automations', 'the step builder, templates, import and export, live runs', 'open_panel'),
+        Line('study mode for 45 minutes', 'a timer, a quiet screen, and notifications wait until it ends; “done studying” ends it early',
+             'study_mode'),
+        Line('my study playlist is Lo-fi Beats', 'study mode starts it on Spotify', 'study_playlist'),
+        Line("I'm showing someone", 'show mode: your email, notes, memory, chats and private widgets are off the screen until “I’m done '
+             'showing”', 'show_mode'),
         Line('switch to focus mode', 'modes that quiet notifications', 'set_mode'),
     )),
     Section('memory', 'Memory', ('memory', 'remember', 'forget', 'timeline', 'history'),
@@ -628,8 +636,12 @@ SECTIONS: Tuple[Section, ...] = (
                                       'bug report', 'report'),
             'what JARVIS knows about itself, checking itself, and publishing its own updates', (
         Line('tell me about yourself', 'its version, its code, how long it has been up, errors in its log', 'about_yourself'),
+        Line('show me how you work', 'a simple diagram to show other people: what happens when you ask for something, what stays on '
+             'this PC, and a request to follow all the way through; it can be saved as a picture', 'show_how_it_works'),
         Line('what version are you?', 'its version and where its code lives', 'about_yourself'),
-        Line("what's new in this version?", "what this version added", 'about_yourself'),
+        Line("what's new?", 'a short tour of what this version added, one thing at a time', 'whats_new'),
+        Line('is everything set up?', 'a checklist: what works, what is switched off or not connected, with a button to fix it where '
+             'JARVIS can', 'check_setup'),
         Line("what's new since your last release?", "what's waiting to be published", 'about_yourself'),
         Line("why didn't you do that?", 'the rule that held a command back, or what went wrong; “do it anyway” runs it', 'why_not'),
         Line('check your phrases', 'do the everyday phrases still reach the right command (JARVIS checks each night too)', 'check_phrases'),

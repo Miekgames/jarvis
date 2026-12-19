@@ -9,6 +9,7 @@ import { Conversation } from './components/Conversation';
 import { AtmosphereFX } from './components/AtmosphereFX';
 import { DoneBurst } from './components/DoneBurst';
 import { UltronBadge } from './components/UltronBadge';
+import { ModeBadges } from './components/ModeBadges';
 import { HudFrame } from './components/HudFrame';
 import { HudCore } from './components/HudCore';
 import { TopBar } from './components/TopBar';
@@ -32,11 +33,15 @@ import { api } from './lib/api';
 import { paceAnimations } from './lib/frames';
 import { later } from './lib/later';
 import { lookFor } from './lib/mood';
+import { showing, studying } from './lib/showing';
 
 // Not in the first download: the panels (settings, 3D models and the rest) and the camera.
 const Panels = later('The panels', () => import('./components/Panels').then((m) => m.Panels),
                      <aside className="panel" aria-busy="true"><div className="panel__body"><div className="empty">Opening…</div></div></aside>);
 const CameraMode = later('Camera mode', () => import('./components/CameraMode').then((m) => m.CameraMode));
+
+const WhatsNew = later('What’s new', () => import('./components/WhatsNew').then((m) => m.WhatsNew));
+const HowItWorks = later('How JARVIS works', () => import('./components/HowItWorks').then((m) => m.HowItWorks));
 
 /** Camera mode, once it's on. On a reload while it was on, the PC says so and it's picked up again. */
 function Camera() {
@@ -64,6 +69,10 @@ export default function App() {
   const sleep = useStore((s) => s.sleep);
   const mood = useStore((s) => s.mood);
   const panelOpen = useStore((s) => s.panel !== null);
+  const howOpen = useStore((s) => s.howItWorks);
+  const tourOpen = useStore((s) => s.tour);
+  // Show mode (what's private is off the screen) and study mode (nothing but the timer): neither has cards coming in.
+  const quiet = showing(settings) || studying(settings);
   // The look: the particle field with the core's rings round it (the default), or the particles on their own
   // (Settings > Theme).
   const look: 'core' | 'classic' = settings.theme?.look === 'classic' ? 'classic' : 'core';
@@ -142,20 +151,23 @@ export default function App() {
           <Camera />
           <Dashboard />
           <UltronBadge />
+          <ModeBadges />
           <DoneBurst />
           <Moments />
           <HudFrame />
           <StatusRail />
-          <Countdowns />
+          {!quiet && <Countdowns />}
           <WidgetArea />
-          {wakeMessage && <div className="greeting">{wakeMessage}</div>}
+          {wakeMessage && !quiet && <div className="greeting">{wakeMessage}</div>}
           <Conversation />
           <WorkCard />
           <TopBar />
-          <Suggestions />
+          {!quiet && <Suggestions />}
           <CommandBar />
           <Sidebar />
           <Panels needed={panelOpen} />
+          <HowItWorks needed={howOpen} />
+          <WhatsNew needed={tourOpen} />
           <ErrorBoundary where="Directions">
             <Navigation />
           </ErrorBoundary>

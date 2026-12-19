@@ -14,6 +14,7 @@ import importlib.util
 import json
 import logging
 import os
+import re
 import subprocess
 import sys
 import time
@@ -60,6 +61,10 @@ def start_detached(command: List[str]) -> None:
                      stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
+# The page puts "(2) " and "✓ " before its name while something new is waiting and the tab isn't on show.
+_OURS = re.compile(r"(?:\(\d+\)\s+|✓\s+)*JARVIS\b(?!\.)")
+
+
 def to_front() -> bool:
     """Bring JARVIS's browser window forward. False when it isn't the tab on show (then a page is opened instead)."""
     if not IS_WINDOWS:
@@ -71,7 +76,7 @@ def to_front() -> bool:
         if user32.IsWindowVisible(hwnd):
             title = ctypes.create_unicode_buffer(300)
             user32.GetWindowTextW(hwnd, title, 300)
-            if title.value.split(" ")[0].strip() == "JARVIS" and _program(hwnd) in BROWSERS:
+            if _OURS.match(title.value) and _program(hwnd) in BROWSERS:
                 found.append(hwnd)
         return True
 

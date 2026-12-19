@@ -4,6 +4,18 @@ JARVIS runs on your PC and you use it in the browser (on the PC, or on your phon
 
 Say **“help”** in the app for this list, or **“help <area>”** (“help email”) for one part of it. **Ctrl+K** opens the command palette (go to any screen, search everything). **Ctrl+Shift+J** opens the Command Center.
 
+## New in 2.5
+
+- **Show people how JARVIS works**: “show me how you work” opens a simple diagram made for people who have never used it. It shows the six steps from asking to being answered, what stays on this PC and what uses the internet. Tap a part to read about it, or pick a request and follow it all the way through. It says how your own JARVIS is set up, with nothing personal in it, and “Save as a picture” makes one to send.
+- **Show mode**: “I'm showing someone” takes what's private off the screen before you hand JARVIS over: your email, notes, memory, earlier chats and private widgets. Notifications wait too, and JARVIS won't bring up anything personal in an answer. The clock, the weather, your music and timers stay. “I'm done showing”, or the button at the top, puts everything back as it was.
+- **Study mode**: “study mode for 45 minutes” starts a timer, clears the screen and holds your notifications until the time is up. Reminders and other timers you set still come. Say what it's for (“study biology for an hour”), or “done studying” to stop early. “My study playlist is Lo-fi Beats” has it start your music on Spotify each time.
+- **What's due**: “what's due this week?” lists school work from your email, the soonest first. “Add a due soon widget” keeps it on the screen. It reads the emails Google Classroom, Canvas and teachers send, only ever reads them, and knows only what they say: work that's just on your school's site isn't there.
+- **Finished timers stay a minute**: a timer that's done flashes by the core, with “again” for the same length and × to put it away. “Start the timer again” does the same.
+- **Is everything set up?**: “is everything set up?” shows a checklist in plain words: what works, what's off, and a button to fix it where JARVIS can. Each thing that isn't on says what it's for, so you can leave it off.
+- **What's new, a step at a time**: “what's new?” walks you through what an update added, one thing at a time.
+- **Your city**: “my city is Chicago” sets the place for the weather. There was no way to tell JARVIS before, so “what's the weather” and the weather widget kept asking.
+- **The opening**: the animation as JARVIS opens takes a little longer, and the message bar and the buttons only come in with it. They showed for a moment before it began.
+
 ## New in 2.4
 
 - **Faster**: since 2.4.1 JARVIS is ready sooner after you sign in, answers begin sooner, and an open screen asks about half as much of the graphics card on a fast monitor. Nothing looks different.
@@ -140,6 +152,7 @@ Today's facts with sources, web search, weather, units and currency, world clock
 - “turn on the gambling filter” — block another kind of site; turning one off asks first
 - “make the filter strict” — light, standard or strict; going down a level asks first
 - “weather in Chicago” — conditions and the forecast
+- “my city is Chicago” — the city “what’s the weather” and the weather widget use
 - “70 F in C” — unit conversions
 - “50 dollars in euros” — currency, at the published rate
 - “time in Tokyo” — the time anywhere
@@ -264,6 +277,7 @@ One-off and repeating reminders, timers.
 - “every weekday at 7:30 tell me to stretch” — a repeating reminder
 - “set a timer for 10 minutes” — a timer, shown by the core while it runs: tap it to pause or cancel
 - “pause the timer” — or “resume the timer”
+- “start the timer again” — the one that just finished, the same length; or press “again” on it
 - “remind me to drink water every hour” — a loop: again and again, 8am to 10pm unless you say otherwise
 - “every 30 minutes, check my email and tell me if anything is urgent” — a loop that does any job; it only speaks up when there’s something to say
 - “every morning at 8, summarise my unread emails” — loops on any schedule
@@ -301,7 +315,7 @@ Small pages JARVIS designs for you: counters, numbers, checklists, logs and note
 
 Optional cards round the core: clock, timers, weather, lists, counters, your own.
 
-- “add a weather widget” — also clock, timers, countdowns, next event, now playing, note, checklist, counter and this PC
+- “add a weather widget” — also clock, timers, countdowns, next event, due soon, now playing, note, checklist, counter and this PC
 - “put my timers on the screen” — the same, in other words
 - “make me a widget that counts my pushups today” — a new one, made for you; what you enter is kept in Your pages too
 - “add a days until Christmas widget” — or any day, or one of your countdowns
@@ -389,6 +403,7 @@ What's new, search, read, and reply (only after you approve).
 - “stop announcing emails” — JARVIS stops saying new important emails out loud (they still show); "don’t say who emails are from" keeps it to "you’ve got an important email"
 - “summarise my inbox” — by the local model on this PC; mail never leaves it
 - “where are my packages?” — from your shipping emails: status and expected day
+- “what's due this week?” — school work, from the emails Google Classroom, Canvas and teachers send
 - “find the email from my landlord” — searches your mailbox
 - “read me the latest one” — reads a message
 - “reply and say I'll be there” — sends only after you approve it
@@ -530,6 +545,9 @@ Step-by-step workflows with ifs and approvals, scheduled jobs, rules, modes.
 - “test my welcome back automation” — a dry run: which way each If goes, nothing is done
 - “stop that automation” — stops one that is running
 - “open Automations” — the step builder, templates, import and export, live runs
+- “study mode for 45 minutes” — a timer, a quiet screen, and notifications wait until it ends; “done studying” ends it early
+- “my study playlist is Lo-fi Beats” — study mode starts it on Spotify
+- “I'm showing someone” — show mode: your email, notes, memory, chats and private widgets are off the screen until “I’m done showing”
 - “switch to focus mode” — modes that quiet notifications
 
 ### Memory
@@ -672,8 +690,10 @@ What each device may do, send files to your phone, smart home.
 What JARVIS knows about itself, checking itself, and publishing its own updates.
 
 - “tell me about yourself” — its version, its code, how long it has been up, errors in its log
+- “show me how you work” — a simple diagram to show other people: what happens when you ask for something, what stays on this PC, and a request to follow all the way through; it can be saved as a picture
 - “what version are you?” — its version and where its code lives
-- “what's new in this version?” — what this version added
+- “what's new?” — a short tour of what this version added, one thing at a time
+- “is everything set up?” — a checklist: what works, what is switched off or not connected, with a button to fix it where JARVIS can
 - “what's new since your last release?” — what's waiting to be published
 - “why didn't you do that?” — the rule that held a command back, or what went wrong; “do it anyway” runs it
 - “check your phrases” — do the everyday phrases still reach the right command (JARVIS checks each night too)

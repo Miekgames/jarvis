@@ -2820,6 +2820,7 @@ html.ultron .suggestion { background: linear-gradient(180deg, rgba(40, 12, 12, 0
   box-shadow: 0 0 60px rgba(var(--glow-rgb, 90, 210, 255), 0.06);
 }
 .setup__top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.setup__how { margin-left: auto; }
 .setup__mark {
   font-family: var(--mono); font-size: 0.8rem; letter-spacing: 0.44em;
   color: var(--accent); text-shadow: 0 0 22px var(--accent-soft);
@@ -3799,12 +3800,12 @@ html.look-core.camera-mode .stage { display: none; }
 
 /* Waking: the rings fly in tilted (edge-on, like a gyroscope), a laser line cuts through them, then they
    lie flat and lock. Going to sleep runs the same backwards. */
-.core--wake .core__layer--dial { animation: core-in-dial 1500ms cubic-bezier(0.16, 0.84, 0.24, 1) both; }
-.core--wake .core__layer--thick { animation: core-in-thick 1550ms cubic-bezier(0.16, 0.84, 0.24, 1) both; }
-.core--wake .core__layer--thin { animation: core-in-thin 1450ms cubic-bezier(0.16, 0.84, 0.24, 1) 80ms both; }
-.core--wake .core__layer--mark { animation: core-in-mark 700ms cubic-bezier(0.2, 0.9, 0.3, 1.3) 950ms both; }
-.core--wake .core__laser { animation: core-laser 1300ms ease-out 250ms both; }
-.core--wake .core__brackets, .core--wake .core__particles { animation: core-in-late 600ms ease-out 1100ms both; }
+.core--wake .core__layer--dial { animation: core-in-dial calc(1500ms * var(--pace, 1)) cubic-bezier(0.16, 0.84, 0.24, 1) both; }
+.core--wake .core__layer--thick { animation: core-in-thick calc(1550ms * var(--pace, 1)) cubic-bezier(0.16, 0.84, 0.24, 1) both; }
+.core--wake .core__layer--thin { animation: core-in-thin calc(1450ms * var(--pace, 1)) cubic-bezier(0.16, 0.84, 0.24, 1) calc(80ms * var(--pace, 1)) both; }
+.core--wake .core__layer--mark { animation: core-in-mark calc(700ms * var(--pace, 1)) cubic-bezier(0.2, 0.9, 0.3, 1.3) calc(950ms * var(--pace, 1)) both; }
+.core--wake .core__laser { animation: core-laser calc(1300ms * var(--pace, 1)) ease-out calc(250ms * var(--pace, 1)) both; }
+.core--wake .core__brackets, .core--wake .core__particles { animation: core-in-late calc(600ms * var(--pace, 1)) ease-out calc(1100ms * var(--pace, 1)) both; }
 .core--dismiss .core__layer--dial { animation: core-in-dial 900ms cubic-bezier(0.6, 0, 0.8, 0.2) reverse both; }
 .core--dismiss .core__layer--thick { animation: core-in-thick 900ms cubic-bezier(0.6, 0, 0.8, 0.2) reverse both; }
 .core--dismiss .core__layer--thin { animation: core-in-thin 850ms cubic-bezier(0.6, 0, 0.8, 0.2) reverse both; }
@@ -3842,7 +3843,7 @@ html.look-core.camera-mode .stage { display: none; }
   max-width: calc(100vw - 20rem);
 }
 /* Clear of what's in the middle, when there's something there. */
-html:has(.countdown) .topbar, html.ultron .topbar { max-width: calc(50vw - 10.2rem); }
+html:has(.countdown) .topbar, html.ultron .topbar, html.showing .topbar, html.studying .topbar { max-width: calc(50vw - 11.6rem); }
 .pill {
   font-family: var(--mono); font-size: 0.58rem; font-weight: 600; line-height: 1; letter-spacing: 0.15em;
   text-transform: uppercase; color: rgba(var(--ice-rgb), 0.55);
@@ -3883,7 +3884,7 @@ html.ultron { --badge: 3rem; }                   /* Ultron mode's badge has a li
     top: calc(var(--safe-top) + 6.2rem); left: 0.8rem; right: 0.8rem; max-width: none; flex-wrap: nowrap;
     justify-content: flex-start; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px;
   }
-  html:has(.countdown) .topbar, html.ultron .topbar { max-width: none; }
+  html:has(.countdown) .topbar, html.ultron .topbar, html.showing .topbar, html.studying .topbar { max-width: none; }
   .topbar__label { display: none; }
   .countdowns { top: calc(var(--safe-top) + 8.1rem); }
   .ultron-badge { top: calc(var(--safe-top) + 8.2rem); }
@@ -4096,20 +4097,26 @@ html.reduce-motion .work-chip, html.reduce-motion .board, html.reduce-motion .bo
 }
 
 /* -- 2.4: how the screen opens, and small animations for things that happened ------------------------------
-   html.opening is there for the first four seconds (lib/opening.ts); the rings and the rest are drawn by
+   html.opening is there for the first five seconds (lib/opening.ts, which also sets --pace); the rings and the rest are drawn by
    components/Moments.tsx. Transforms and opacity only. Red only in Ultron mode: they use the core's colours. */
-.opening .topbar > *, .opening .rail--top-left .rail__line { animation: open-drop 620ms cubic-bezier(0.16, 1, 0.3, 1) 1250ms backwards; }
-.opening .topbar > :nth-last-child(2) { animation-delay: 1310ms; }
-.opening .topbar > :nth-last-child(3) { animation-delay: 1370ms; }
-.opening .topbar > :nth-last-child(4) { animation-delay: 1430ms; }
-.opening .topbar > :nth-last-child(5) { animation-delay: 1490ms; }
-.opening .topbar > :nth-last-child(6) { animation-delay: 1550ms; }
-.opening .topbar > :nth-last-child(7) { animation-delay: 1610ms; }
-.opening .topbar > :nth-last-child(n + 8) { animation-delay: 1670ms; }
-.opening .rail--top-left .rail__line:nth-child(2) { animation-delay: 1340ms; }
-.opening .countdown, .opening .timer-pill { animation: open-drop 620ms cubic-bezier(0.16, 1, 0.3, 1) 1500ms backwards; }
-.opening .command__shell { animation: open-wide 900ms cubic-bezier(0.2, 0.85, 0.2, 1) 500ms backwards; }
-.opening .sidebar { animation: open-side 700ms cubic-bezier(0.16, 1, 0.3, 1) 1500ms backwards; }
+.opening .topbar > *, .opening .rail--top-left .rail__line { animation: open-drop calc(620ms * var(--pace, 1)) cubic-bezier(0.16, 1, 0.3, 1) calc(1250ms * var(--pace, 1)) backwards; }
+.opening .topbar > :nth-last-child(2) { animation-delay: calc(1310ms * var(--pace, 1)); }
+.opening .topbar > :nth-last-child(3) { animation-delay: calc(1370ms * var(--pace, 1)); }
+.opening .topbar > :nth-last-child(4) { animation-delay: calc(1430ms * var(--pace, 1)); }
+.opening .topbar > :nth-last-child(5) { animation-delay: calc(1490ms * var(--pace, 1)); }
+.opening .topbar > :nth-last-child(6) { animation-delay: calc(1550ms * var(--pace, 1)); }
+.opening .topbar > :nth-last-child(7) { animation-delay: calc(1610ms * var(--pace, 1)); }
+.opening .topbar > :nth-last-child(n + 8) { animation-delay: calc(1670ms * var(--pace, 1)); }
+.opening .rail--top-left .rail__line:nth-child(2) { animation-delay: calc(1340ms * var(--pace, 1)); }
+.opening .countdown, .opening .timer-pill { animation: open-drop calc(620ms * var(--pace, 1)) cubic-bezier(0.16, 1, 0.3, 1) calc(1500ms * var(--pace, 1)) backwards; }
+.opening .command__shell { animation: open-wide calc(900ms * var(--pace, 1)) cubic-bezier(0.2, 0.85, 0.2, 1) calc(500ms * var(--pace, 1)) backwards; }
+.opening .sidebar { animation: open-side calc(700ms * var(--pace, 1)) cubic-bezier(0.16, 1, 0.3, 1) calc(1500ms * var(--pace, 1)) backwards; }
+.opening .command__hint, .opening .conversation, .opening .rail--bottom-left, .opening .sidebar-toggle {
+  animation: open-fade calc(600ms * var(--pace, 1)) ease-out calc(1150ms * var(--pace, 1)) backwards;
+}
+/* Before it begins (the start-up screen is still fading), none of these is there yet: they only come in once. */
+html.before-opening :is(.topbar, .command, .conversation, .countdown, .timer-pill, .sidebar, .sidebar-toggle, .rail) { opacity: 0 !important; }
+@keyframes open-fade { from { opacity: 0; } }
 @keyframes open-drop { from { opacity: 0; translate: 0 -22px; } }
 @keyframes open-side { from { opacity: 0; translate: 60px 0; } }
 @keyframes open-wide {
@@ -4130,9 +4137,9 @@ html.reduce-motion .work-chip, html.reduce-motion .board, html.reduce-motion .bo
   box-shadow: 0 0 26px rgba(var(--core-rgb), 0.55), inset 0 0 26px rgba(var(--core-rgb), 0.35);
 }
 /* Opening: a wave from the core, over the whole screen. */
-.moment--opening .moment__ring { animation: moment-wave 1300ms cubic-bezier(0.15, 0.6, 0.35, 1) both; }
-.moment--opening .moment__ring:nth-child(2) { animation-delay: 110ms; border-width: 1px; }
-.moment--opening .moment__ring:nth-child(3) { animation-delay: 230ms; border-width: 1px; border-color: rgba(var(--ice-rgb), 0.5); box-shadow: none; }
+.moment--opening .moment__ring { animation: moment-wave calc(1300ms * var(--pace, 1)) cubic-bezier(0.15, 0.6, 0.35, 1) both; }
+.moment--opening .moment__ring:nth-child(2) { animation-delay: calc(110ms * var(--pace, 1)); border-width: 1px; }
+.moment--opening .moment__ring:nth-child(3) { animation-delay: calc(230ms * var(--pace, 1)); border-width: 1px; border-color: rgba(var(--ice-rgb), 0.5); box-shadow: none; }
 @keyframes moment-wave { 0% { opacity: 0; transform: scale(0.15); } 12% { opacity: 1; } 100% { opacity: 0; transform: scale(4.6); } }
 /* "Jarvis": the rings close in on the core. */
 .moment--heard .moment__ring { animation: moment-close 620ms cubic-bezier(0.5, 0, 0.3, 1) both; }

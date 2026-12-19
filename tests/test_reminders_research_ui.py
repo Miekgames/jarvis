@@ -428,7 +428,7 @@ def test_open_and_close_happen_without_the_model(said, panel, reply):
     seen = []
     stop = bus.subscribe("ui.open_panel", lambda event: seen.append(event.data["panel"]))
     hub = SimpleNamespace(client_count=1)              # a property, like the real one
-    fake = SimpleNamespace(registry=SimpleNamespace(context=SimpleNamespace(get=lambda name: hub)))
+    fake = SimpleNamespace(registry=SimpleNamespace(context=SimpleNamespace(get=lambda name: hub)), settings_store=None)
     try:
         assert Orchestrator._open_or_close(fake, said) == reply
     finally:

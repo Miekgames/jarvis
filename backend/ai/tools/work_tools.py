@@ -540,6 +540,12 @@ def register(registry: ToolRegistry) -> None:
             # The real sleep -- the button's own presence.sleep() -- not just a quiet profile.
             result = await ctx.get("presence").sleep(reason="voice")
             return ok(result, result["message"])
+        if wanted in ("study", "show") and ctx.get("study") is not None:
+            # The real ones (2.5): the timer, the quiet screen, what's private put away.
+            from .screen_mode_tools import screen_mode_said
+
+            tool, arguments = screen_mode_said(f"{wanted} mode") or ("", {})
+            return await registry.dispatch(tool, arguments)
         if wanted in ("camera", "ultron"):
             return fail(f"{wanted.title()} mode has its own switch: call {wanted}_mode with on true"
                         + (" (it asks the owner first)." if wanted == "ultron" else "."))

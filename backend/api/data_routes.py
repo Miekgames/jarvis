@@ -698,5 +698,9 @@ async def universal_search(
     service = container.get("search")
     if service is None:
         raise HTTPException(status_code=503, detail="Search isn't available.")
+    from ..services import show_mode
+
+    if show_mode.is_on(container.get("settings_store")):
+        raise HTTPException(status_code=403, detail=show_mode.HIDDEN)
     wanted = [x.strip() for x in sources.split(",") if x.strip()] or None
     return await service.search(q, wanted, limit)

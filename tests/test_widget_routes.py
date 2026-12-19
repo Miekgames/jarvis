@@ -11,6 +11,7 @@ from httpx import ASGITransport, AsyncClient
 from backend.ai.tools import build_registry
 from backend.api import command_routes, widget_routes
 from backend.api.deps import current_user
+from backend.core.util import ahead
 from backend.services import last_action, timers
 from backend.services import widgets as w
 from backend.services.checklists import Checklists
@@ -193,7 +194,7 @@ async def test_the_weather_is_asked_for_once(page):
 
 async def test_timers_near_the_core(page):
     db, scheduler = page.services["db"], page.services["scheduler"]
-    assert (await page.client.get("/api/timers")).json() == {"timers": []}
+    assert (await page.client.get("/api/timers")).json() == {"timers": [], "done": []}
     made = await timers.start(db, scheduler, 600, "pasta")
     one = (await page.client.get("/api/timers")).json()["timers"][0]
     assert one["label"] == "Pasta timer" and 595 <= one["seconds"] <= 600 and not one["paused"]
@@ -202,8 +203,64 @@ async def test_timers_near_the_core(page):
     going = (await page.client.post(f"/api/timers/{made['timer_id']}/resume")).json()["timers"][0]
     assert not going["paused"]
     assert (await page.client.post(f"/api/timers/{made['timer_id']}/explode")).status_code == 404
-    assert (await page.client.post(f"/api/timers/{made['timer_id']}/cancel")).json() == {"timers": []}
+    assert (await page.client.post(f"/api/timers/{made['timer_id']}/cancel")).json() == {"timers": [], "done": []}
     assert (await page.client.post(f"/api/timers/{made['timer_id']}/cancel")).status_code == 404
+
+
+async def _ended(db, timer_id, seconds_ago):
+    await db.execute("UPDATE timers SET ends_at = ? WHERE id = ?", (ahead(-seconds_ago), timer_id))
+
+
+async def test_a_finished_timer_stays_for_a_minute(page):
+    """2.5: at zero it used to be gone at once, so nobody could see which one had rung."""
+    db, scheduler = page.services["db"], page.services["scheduler"]
+    pasta = (await timers.start(db, scheduler, 600, "pasta"))["timer_id"]
+    cancelled = (await timers.start(db, scheduler, 60, "tea"))["timer_id"]
+    await page.client.post(f"/api/timers/{cancelled}/cancel")
+    await _ended(db, pasta, 10)
+    got = (await page.client.get("/api/timers")).json()
+    assert got["timers"] == [] and [(d["label"], d["duration"]) for d in got["done"]] == [("Pasta timer", 600)]
+    assert 45 <= got["done"][0]["stays"] <= 50
+    # "Again": the same name and length, and the finished one is gone.
+    after = (await page.client.post(f"/api/timers/{pasta}/again")).json()
+    assert after["done"] == [] and after["timers"][0]["label"] == "Pasta timer" and 595 <= after["timers"][0]["seconds"] <= 600
+    assert any((s.get("action") or {}).get("timer_id") == after["timers"][0]["id"] for s in await scheduler.list(enabled_only=True, limit=50))
+    # × puts it away; a minute does it by itself.
+    second = after["timers"][0]["id"]
+    await _ended(db, second, 5)
+    assert (await page.client.post(f"/api/timers/{second}/done")).json() == {"timers": [], "done": []}
+    assert (await page.client.post(f"/api/timers/{second}/done")).status_code == 404
+    third = (await timers.start(db, scheduler, 60, "egg"))["timer_id"]
+    await _ended(db, third, 61)
+    assert (await page.client.get("/api/timers")).json() == {"timers": [], "done": []}
+
+
+async def test_start_it_again_by_asking(page):
+    from backend.ai.tools import build_registry
+
+    db, scheduler = page.services["db"], page.services["scheduler"]
+    registry = build_registry({"db": db, "scheduler": scheduler})
+    none = await registry.dispatch("timer", {"action": "again"})
+    assert not none.ok and "How long" in none.message
+    for label, ago in (("pasta", 600), ("egg", 20)):
+        await _ended(db, (await timers.start(db, scheduler, 300, label))["timer_id"], ago)
+    assert (await registry.dispatch("timer", {"action": "list"})).message == "No timers running."
+    assert (await registry.dispatch("timer", {"action": "again", "label": "pasta"})).message == "Pasta timer set again for 5m."
+    for row in await timers.rows(db):
+        await timers.stop(db, scheduler, row["id"])
+    assert "put it away" in (await registry.dispatch("timer", {"action": "stop"})).message      # the egg one, still flashing
+    assert await timers.finished(db) == []
+
+
+@pytest.mark.parametrize("words, label", [
+    ("start the timer again", ""), ("set that pasta timer again", "pasta"), ("same timer again", ""), ("repeat the timer", ""),
+    ("Jarvis, start the same timer again", ""),
+])
+def test_the_words_for_again(words, label):
+    from backend.ai.tools.personal_tools import timer_said
+
+    assert timer_said(words) == ("timer", {"action": "again", "label": label})
+    assert timer_said("set a timer again tomorrow") is None and timer_said("pause the timer")[1]["action"] == "pause"
 
 
 async def test_the_model_buttons_are_the_commands(page, monkeypatch):

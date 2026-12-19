@@ -269,6 +269,9 @@ export function SetupScreen() {
       <div className="setup__box">
         <div className="setup__top">
           <div className="setup__mark">{(assistantName || 'JARVIS').toUpperCase()}</div>
+          <button type="button" className="btn btn--small setup__how" onClick={() => useStore.getState().setPanel('howitworks')}>
+            How JARVIS works
+          </button>
           {canLeave && (
             <button className="btn btn--small" onClick={() => { setOpen(false); setStep(0); }}>
               Close

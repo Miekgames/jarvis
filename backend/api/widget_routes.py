@@ -85,9 +85,15 @@ async def _all() -> Dict[str, Any]:
         if w.KINDS[r["kind"]].many or r["kind"] not in seen:
             removed.append({"id": r["id"], "title": r["title"], "kind": r["kind"]})
             seen.add(r["kind"])
+    from ..services import show_mode
+
+    kinds = w.KINDS
+    if show_mode.is_on(container.get("settings_store")):       # the private ones aren't sent at all; their places are kept
+        shown, removed = [s for s in shown if s["kind"] in show_mode.SAFE_WIDGETS], []
+        kinds = {name: k for name, k in kinds.items() if name in show_mode.SAFE_WIDGETS}
     return {"widgets": shown, "removed": removed[:12],
             "kinds": [{"kind": name, "label": k.label, "about": k.about, "many": k.many, "w": k.w, "h": k.h,
-                       "min_w": k.min_w, "min_h": k.min_h} for name, k in w.KINDS.items()],
+                       "min_w": k.min_w, "min_h": k.min_h} for name, k in kinds.items()],
             "presets": presets}
 
 
@@ -151,6 +157,8 @@ async def weather(place: str = Query("", max_length=60), user: Dict[str, Any] = 
     service, key = container.get("weather"), place.strip().lower()
     if service is None:
         return {"ok": False, "message": "The weather isn't available."}
+    if not key and hasattr(service, "place"):
+        key = f"home: {await service.place()}"              # another city set as home is another answer
     kept = _weather.get(key)
     if kept is not None and time.monotonic() - kept[0] < WEATHER_KEPT_S:
         return kept[1]
@@ -163,6 +171,24 @@ async def weather(place: str = Query("", max_length=60), user: Dict[str, Any] = 
         while len(_weather) > 20:
             _weather.pop(next(iter(_weather)))
     return out
+
+
+@router.get("/widgets/due", tags=["widgets"])
+async def due_soon(user: Dict[str, Any] = Depends(current_user)):
+    """School work that's due, out of the mail: read at most every half hour, or when new mail came in."""
+    from ..services import school_due, show_mode
+
+    if show_mode.is_on(container.get("settings_store")):
+        return {"ok": False, "message": "Hidden while you're showing JARVIS."}
+    if not container.get("permissions").allowed("email.read"):
+        return {"ok": False, "message": "Reading email is off in Permissions, so I can't see what's due."}
+    watch = container.get("mail_watch")
+    found = await watch.due_soon() if watch is not None else {"connected": False}
+    if not found["connected"]:
+        return {"ok": False, "connect": True, "message": "Connect your email and school work that's due shows here."}
+    if found.get("why"):
+        return {"ok": False, "message": found["why"]}
+    return {"ok": True, "due": [{k: i[k] for k in ("title", "course", "due", "time")} for i in found["due"][:12]], "days": school_due.DAYS}
 
 
 @router.post("/widgets/presets", tags=["widgets"])
@@ -257,14 +283,19 @@ async def bring_back(widget_id: str, user: Dict[str, Any] = Depends(current_user
 # -- the timers that are running, near the core or in their widget ------------------------------------------
 @router.get("/timers", tags=["timers"])
 async def running_timers(user: Dict[str, Any] = Depends(current_user)):
-    return {"timers": await timers.running(container.get("db"))}
+    return await _timers(container.get("db"))
+
+
+async def _timers(db) -> Dict[str, Any]:
+    return {"timers": await timers.running(db), "done": await timers.finished(db)}
 
 
 @router.post("/timers/{timer_id}/{action}", tags=["timers"])
 async def timer_action(timer_id: str, action: str, user: Dict[str, Any] = Depends(current_user)):
-    do = {"pause": timers.pause, "resume": timers.carry_on, "cancel": timers.stop}.get(action)
+    do = {"pause": timers.pause, "resume": timers.carry_on, "cancel": timers.stop,
+          "again": timers.again, "done": timers.put_away}.get(action)
     if do is None:
-        raise HTTPException(404, "A timer can be paused, resumed or cancelled.")
+        raise HTTPException(404, "A timer can be paused, resumed or cancelled, and a finished one set again or put away.")
     db, context = container.get("db"), _context()
     held = await last_action.before("timer", {}, context)
     try:
@@ -273,6 +304,8 @@ async def timer_action(timer_id: str, action: str, user: Dict[str, Any] = Depend
         raise _missing(exc)
     from ..ai.tools.registry import ok
 
-    said = {"pause": "Paused the timer", "resume": "Carried on with the timer", "cancel": "Cancelled the timer"}[action]
-    await last_action.done("timer", {}, ok({}, said), held, context)
-    return {"timers": await timers.running(db)}
+    said = {"pause": "Paused the timer", "resume": "Carried on with the timer", "cancel": "Cancelled the timer",
+            "again": "Set the timer again", "done": ""}[action]
+    if said:
+        await last_action.done("timer", {}, ok({}, said), held, context)
+    return await _timers(db)

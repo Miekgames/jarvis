@@ -287,6 +287,9 @@ export interface TimerRecord {
   duration: number;
 }
 
+/** One whose time was up less than a minute ago: it stays, flashing, to set again or put away. */
+export interface DoneTimer { id: string; label: string; duration: number; /** Seconds it still stays. */ stays: number }
+
 /** A timer's seconds now, `since` milliseconds after the PC gave them (this device's clock may be off). */
 export function secondsNow(timer: TimerRecord, since: number): number {
   if (timer.paused) return timer.seconds;

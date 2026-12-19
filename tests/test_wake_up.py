@@ -409,6 +409,16 @@ async def test_a_page_hidden_behind_another_tab_gets_a_new_one(pc):
     assert (await pc.up.show())["opened"] and len(pc.pages) == 1
 
 
+@pytest.mark.parametrize("title, ours", [
+    ("JARVIS", True), ("JARVIS - Google Chrome", True), ("(1) JARVIS", True), ("(12) JARVIS - Personal - Microsoft Edge", True),
+    ("✓ JARVIS", True), ("✓ (2) JARVIS and 4 more pages", True), ("(3) ✓ JARVIS", True),
+    ("How JARVIS works - Google Chrome", False), ("JARVISES", False), ("(x) JARVIS", False), ("jarvis.py - editor", False), ("", False),
+])
+def test_its_tab_is_known_with_messages_waiting(title, ours):
+    """A waiting message puts "(1) " before the tab's name, and JARVIS opened a second tab beside it (2.5)."""
+    assert bool(wu._OURS.match(title)) is ours
+
+
 async def test_asleep_it_wakes_and_says_its_own_good_morning(pc):
     pc.here, pc.presence.asleep = True, True
     assert (await pc.up.show())["woke"] and pc.presence.woken == ["voice"] and pc.speaker.said == ["Good morning."]
@@ -655,6 +665,30 @@ def test_the_opening_is_seen_and_reduced_motion_is_kept():
     assert "@keyframes notice-in" in css and "translateX(calc(-100% - 3rem))" in css        # from the left
     assert "@keyframes widget-in" in widgets and "--from-x" in widgets
     assert "html.reduce-motion .widget, html.reduce-motion .widget * { animation: none !important; }" in widgets
+
+
+def test_the_chat_bar_comes_in_once_with_the_opening():
+    """2.5: the start-up screen fades for almost a second, and the chat bar showed through it before the opening hid
+    it and brought it in again. Nothing that takes part is there until it begins."""
+    opening, css = _read("lib/opening.ts"), _read("styles/global.css")
+    assert "classList.toggle('before-opening', !useStore.getState().bootOver)" in opening       # from the very first frame
+    # Gone with the start-up screen whatever happens, also with reduced motion, where nothing plays.
+    assert "if (now.bootOver && !was.bootOver) document.documentElement.classList.remove('before-opening');" in opening
+    hidden = css[css.index("html.before-opening :is("):].split(")", 1)[0]
+    for part in (".command", ".topbar", ".conversation", ".sidebar", ".sidebar-toggle", ".countdown", ".timer-pill", ".rail"):
+        assert part in hidden, part
+
+
+def test_the_opening_runs_on_one_pace():
+    """2.5: a little longer. Delays in the code and durations in the styles come from the same number."""
+    opening, css = _read("lib/opening.ts"), _read("styles/global.css")
+    assert "export const PACE = 1.25;" in opening and "setProperty('--pace', String(PACE))" in opening
+    assert "export const OPENING_MS = 4200 * PACE;" in opening
+    for rule in css.splitlines():
+        if rule.startswith((".opening ", ".moment--opening ", ".core--wake ")) and "animation" in rule:
+            assert "var(--pace" in rule, rule
+    assert "1700 * PACE" in _read("components/HudCore.tsx") and "1500 * PACE" in _read("components/Moments.tsx")
+    assert "AT.widget(turn)" in _read("components/Widgets/WidgetArea.tsx")
 
 
 def test_the_opening_plays_again_with_the_question_and_after_the_setup_screen():

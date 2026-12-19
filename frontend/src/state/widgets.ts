@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 
 import { api, ApiError } from '../lib/api';
-import type { Box, TimerRecord, WidgetRecord } from '../lib/widgets';
+import type { Box, DoneTimer, TimerRecord, WidgetRecord } from '../lib/widgets';
 import { useStore } from './store';
 
 /**
@@ -31,6 +31,8 @@ interface WidgetStore extends View {
   /** The kinds that can be seen on this screen right now (a phone may have no room for some). */
   onScreen: string[];
   timers: TimerRecord[];
+  /** The ones that have just finished. */
+  done: DoneTimer[];
   /** When the timers were heard from the PC, by this device's clock. */
   timersAt: number;
 
@@ -48,7 +50,7 @@ interface WidgetStore extends View {
   useSet: (name: string) => Promise<void>;
   whenSet: (name: string, moods: string[]) => Promise<void>;
   deleteSet: (name: string) => Promise<void>;
-  timer: (id: string, action: 'pause' | 'resume' | 'cancel') => Promise<void>;
+  timer: (id: string, action: 'pause' | 'resume' | 'cancel' | 'again' | 'done') => Promise<void>;
 }
 
 export function said(error: unknown): string {
@@ -67,7 +69,7 @@ const tell = (error: unknown) => useStore.getState().notify(said(error));
 export const useWidgets = create<WidgetStore>((set, get) => ({
   widgets: [], removed: [], kinds: [], presets: [],
   loaded: false, editing: false, picking: false, setting: null, fresh: null, gone: [], onScreen: [],
-  timers: [], timersAt: 0,
+  timers: [], done: [], timersAt: 0,
 
   async load() {
     try {
@@ -80,8 +82,8 @@ export const useWidgets = create<WidgetStore>((set, get) => ({
 
   async loadTimers() {
     try {
-      const { timers } = await api.get<{ timers: TimerRecord[] }>('/timers');
-      if (Array.isArray(timers)) set({ timers, timersAt: Date.now() });
+      const { timers, done } = await api.get<{ timers: TimerRecord[]; done?: DoneTimer[] }>('/timers');
+      if (Array.isArray(timers)) set({ timers, done: done ?? [], timersAt: Date.now() });
     } catch { /* as they were */ }
   },
 
@@ -170,8 +172,8 @@ export const useWidgets = create<WidgetStore>((set, get) => ({
 
   async timer(id, action) {
     try {
-      const { timers } = await api.post<{ timers: TimerRecord[] }>(`/timers/${id}/${action}`);
-      set({ timers, timersAt: Date.now() });
+      const { timers, done } = await api.post<{ timers: TimerRecord[]; done?: DoneTimer[] }>(`/timers/${id}/${action}`);
+      set({ timers, done: done ?? [], timersAt: Date.now() });
     } catch (error) {
       tell(error);
       void get().loadTimers();

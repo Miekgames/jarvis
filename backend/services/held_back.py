@@ -69,17 +69,17 @@ async def recent(db: Any, limit: int = 8, days: int = 7) -> List[Dict[str, Any]]
         "SELECT * FROM held_back WHERE at >= ? ORDER BY at DESC, rowid DESC LIMIT ?", (since, limit))]
 
 
-async def latest(db: Any, conversation_id: Optional[str] = None) -> Optional[Dict[str, Any]]:
+async def latest(db: Any, conversation_id: Optional[str] = None, within: int = FRESH_S) -> Optional[Dict[str, Any]]:
     """The last one held back in this conversation, in the last hour, that hasn't been run since."""
-    since = iso(utcnow() - timedelta(seconds=FRESH_S))
+    since = iso(utcnow() - timedelta(seconds=within))
     row = await db.fetch_one("SELECT * FROM held_back WHERE at >= ? AND ran_at = '' AND conversation_id = ?"
                              " ORDER BY at DESC, rowid DESC LIMIT 1", (since, conversation_id or ""))
     return _shown(row) if row is not None else None
 
 
-def last_failed(conversation_id: Optional[str] = None) -> Optional[Tuple[str, str]]:
+def last_failed(conversation_id: Optional[str] = None, within: int = FRESH_S) -> Optional[Tuple[str, str]]:
     found = _failed.get(conversation_id or "")
-    return (found[0], found[1]) if found is not None and time.monotonic() - found[2] < FRESH_S else None
+    return (found[0], found[1]) if found is not None and time.monotonic() - found[2] < within else None
 
 
 async def ran(db: Any, held_id: str) -> None:

@@ -144,6 +144,8 @@ SETTINGS: Dict[str, Tuple[str, str, str, Any, Tuple[str, ...]]] = {
                                             ("notification learning", "learning notifications",
                                              "learning notification priorities")),
     "daily briefing": ("briefing", "enabled", "bool", None, ("morning briefing", "briefing")),
+    # Last, so "learning notifications" and "notification sounds" are found before it.
+    "notifications": ("notifications", "enabled", "bool", None, ("all notifications", "jarvis notifications")),
 }
 
 _ON = re.compile(r"\b(on|yes|enable|enabled|start|true|activate|turn it on)\b", re.I)

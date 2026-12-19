@@ -12,7 +12,7 @@
 │  FastAPI                                                              │
 │  ┌──────────────┐  ┌────────────────┐  ┌───────────────────────────┐  │
 │  │ Orchestrator │──│ Tool registry  │──│ Permissions/Confirmations │  │
-│  │  routing     │  │  64 tools      │  │  + audit trail            │  │
+│  │  routing     │  │  (see below)   │  │  + audit trail            │  │
 │  │  fallback    │  └───────┬────────┘  └───────────────────────────┘  │
 │  │  streaming   │          │                                          │
 │  └──────┬───────┘          │                                          │
@@ -29,6 +29,9 @@
                            │
                     SQLite (WAL) — data/jarvis.db
 ```
+
+How many tools there are isn't written here, because it changes with every version: say **"show me how you work"** and
+the diagram counts them live, from the registry of the copy you're running.
 
 ## Principles
 

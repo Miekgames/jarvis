@@ -366,6 +366,10 @@ export function SelfPanel() {
             <div className="control__help reliability__folder">{facts.folder}</div>
           </>
         )}
+        <div className="checklist__actions">
+          <button className="btn btn--small" onClick={() => useStore.getState().setPanel('howitworks')}>How JARVIS works</button>
+          <button className="btn btn--small" onClick={() => useStore.getState().setPanel('whatsnew')}>What’s new</button>
+        </div>
       </div>
 
       <UpdatingJarvis />

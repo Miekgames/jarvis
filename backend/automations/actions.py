@@ -152,7 +152,7 @@ class ActionRunner:
         if action.get("speak"):
             await self._speak(f"{action.get('title', '')}. {action.get('body', '')}".strip())
         shown = False
-        if action.get("desktop"):
+        if action.get("desktop") and not self._hushed():
             # Reaches the owner with no JARVIS tab open.
             from ..integrations import windows_toast
 
@@ -165,10 +165,16 @@ class ActionRunner:
         await self._speak(text)
         return {"spoken": truncate(text, 120)}
 
+    def _hushed(self) -> bool:
+        """Show mode: reminders aren't read out, or popped up, in front of somebody else. They wait in the bell."""
+        from ..services import show_mode
+
+        return show_mode.is_on(self.services.get("settings_store"))
+
     async def _speak(self, text: str) -> None:
         """Speaking happens in the browser (that's where the speakers are), so
         this publishes an event the dashboard picks up."""
-        if not text:
+        if not text or self._hushed():
             return
         bus.publish(Events.SPEAKING_START, {"text": text, "source": "automation"}, source="voice")
 

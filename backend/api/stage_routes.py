@@ -26,9 +26,12 @@ def _mood_setting() -> Any:
 @router.get("/stage", tags=["stage"])
 async def stage(_user: Dict[str, Any] = Depends(current_user)) -> Dict[str, Any]:
     """What's on the stage now: the last results board (or none), and the mood."""
-    from ..services import mood, stage_board
+    from ..services import mood, show_mode, stage_board
 
-    return {"board": stage_board.last(), "mood": mood.describe(_mood_setting())}
+    board, store = stage_board.last(), container.get("settings_store")
+    if board and show_mode.is_on(store) and str(board.get("made_at") or "") < str(show_mode.state(store).get("since") or ""):
+        board = None                                     # from before: it comes back when they're done showing
+    return {"board": board, "mood": mood.describe(_mood_setting())}
 
 
 @router.get("/mood", tags=["stage"])

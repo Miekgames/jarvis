@@ -127,16 +127,20 @@ class NotificationService:
         """Why this one should wait, or '' to deliver it now."""
         if self.attention is None or record["priority"] == "critical":
             return ""
-        if (record.get("source") or "").lower() in _URGENT_SOURCES or record.get("title") == "Reminder":
-            return ""
-        rules = await self.settings_store.get("notifications", {}) or {}
-        if not rules.get("contextual", True):
-            return ""
         try:
             state = await self.attention()
         except Exception:
             return ""
         busy = state.get("busy") or ""
+        if state.get("holds") == "all":               # show mode: somebody else is looking at the screen
+            return busy
+        if (record.get("source") or "").lower() in _URGENT_SOURCES or record.get("title") == "Reminder":
+            return ""
+        if state.get("holds") == "most":              # study mode: asked for, so the setting below doesn't matter
+            return busy
+        rules = await self.settings_store.get("notifications", {}) or {}
+        if not rules.get("contextual", True):
+            return ""
         # Important ones only wait for a game or something full screen.
         if record["priority"] == "high" and not (busy.startswith("playing") or busy.startswith("full screen")):
             return ""

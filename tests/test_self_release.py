@@ -406,6 +406,7 @@ def test_a_check_of_itself_in_words():
 # -- "what's new in this version?" (from the guide that ships with the copy) ---------------
 
 def test_whats_new_reads_the_guides_list(tmp_path):
+    from backend.ai.tools.getting_started_tools import started_said
     from backend.ai.tools.self_tools import self_said, whats_new
 
     (tmp_path / "docs").mkdir()
@@ -422,7 +423,6 @@ def test_whats_new_reads_the_guides_list(tmp_path):
     assert whats_new(tmp_path, "2.0.2") == ("New in JARVIS 2.0.2:\n- **Leaving**: say it.\n\n"
                                             "Say “help” and a name (“help 3d”) for how to use each.")
     assert "**Old**: gone." in whats_new(tmp_path, "2.0.1")   # no list of its own: the 2.0 one
-    for words in ("what's new in this version?", "what's new in 2.1", "what did the last update add"):
-        assert self_said(words) == ("about_yourself", {"topic": "new"})
-    assert self_said("what's new") is None                      # news, mail: not this
+    # 2.5: "what's new?" is the tour (test_getting_started.py). News and mail have their own words.
+    assert started_said("what's new in this version?") == ("whats_new", {}) and self_said("what's new") is None
     assert self_said("what's new since your last release?") == ("about_yourself", {"topic": "update"})
