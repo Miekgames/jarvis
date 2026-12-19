@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 
 import { api } from '../lib/api';
 import { ErrorBoundary } from './ErrorBoundary';
-import { LauncherSettings } from './LauncherSettings';
+import { WakeUpSettings } from './WakeUpSettings';
 import { takeFocus } from '../lib/focus';
 import { speakerLease } from '../lib/leader';
 import { voice } from '../lib/voice';
@@ -1339,7 +1339,7 @@ function SettingsPanel() {
                 value={!!voiceSettings.wake_word_enabled}
                 onChange={(v) => patch('voice', { wake_word_enabled: v })} />
         <WakeWordStatus />
-        <LauncherSettings />
+        <WakeUpSettings />
         <MicrophonePicker onChoose={(index) => patch('voice', { wake_device: index })} />
         <WakeWordTest />
         <VoiceInUse engine={voiceSettings.tts_engine ?? 'edge'}

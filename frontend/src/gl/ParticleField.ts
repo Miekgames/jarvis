@@ -21,6 +21,7 @@ import {
   RING_VERT,
 } from './shaders';
 import { FIELD_FRAG, FIELD_VERT, LINK_FRAG, LINK_VERT, MAX_AGENTS } from './shaders2';
+import { onFrame } from '../lib/frames';
 import { qualityDecision } from './quality';
 
 export type FieldState =
@@ -104,7 +105,8 @@ const FAR_DEFAULT: Rgb = [0.09, 0.20, 0.42];
 export class ParticleField {
   private canvas: HTMLCanvasElement;
   private gl: WebGL2RenderingContext | null = null;
-  private frame = 0;
+  private stopFrames: (() => void) | null = null;
+  private uniforms = new Map<WebGLProgram, Map<string, WebGLUniformLocation | null>>();
   private running = false;
   private startTime = 0;
   private lastFrame = 0;
@@ -522,13 +524,13 @@ export class ParticleField {
     this.fpsSamples = [];
     this.badWindows = 0;
     this.goodWindows = 0;
-    this.frame = requestAnimationFrame(this.loop);
+    this.stopFrames = onFrame(this.loop);
   }
 
   stop() {
     this.running = false;
-    if (this.frame) cancelAnimationFrame(this.frame);
-    this.frame = 0;
+    this.stopFrames?.();
+    this.stopFrames = null;
   }
 
   get isRunning() {
@@ -543,8 +545,6 @@ export class ParticleField {
     this.trackPerformance(delta);
     this.ease(delta);
     this.render((now - this.startTime) / 1000);
-
-    this.frame = requestAnimationFrame(this.loop);
   };
 
   /**
@@ -724,10 +724,20 @@ export class ParticleField {
     window.setTimeout(() => { this.target.release = PROFILES[this.state].release; }, 1400);
   }
 
+  /** Where a program keeps a value. Asked of the graphics card once each: it was asked for all of them, a
+   *  hundred or so, on every frame. */
+  private at(program: WebGLProgram, name: string): WebGLUniformLocation | null {
+    let known = this.uniforms.get(program);
+    if (!known) this.uniforms.set(program, known = new Map());
+    let place = known.get(name);
+    if (place === undefined) known.set(name, place = this.gl!.getUniformLocation(program, name));
+    return place;
+  }
+
   // ----------------------------------------------------------------------
   private setStateUniforms(program: WebGLProgram, time: number) {
     const gl = this.gl!;
-    const u = (name: string) => gl.getUniformLocation(program, name);
+    const u = (name: string) => this.at(program, name);
     gl.uniform1f(u('uTime'), time);
     gl.uniform2f(u('uResolution'), this.canvas.width, this.canvas.height);
     gl.uniform1f(u('uEnergy'), this.current.energy);
@@ -785,7 +795,7 @@ export class ParticleField {
     // ---- 1. fade the previous frame (the trail) --------------------------
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.useProgram(this.fadeProgram!);
-    gl.uniform1f(gl.getUniformLocation(this.fadeProgram!, 'uFade'), this.current.trail);
+    gl.uniform1f(this.at(this.fadeProgram!, 'uFade'), this.current.trail);
     gl.bindVertexArray(this.quadVao);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
@@ -795,17 +805,17 @@ export class ParticleField {
     if (this.lineVertexCount > 0 && this.options.connections) {
       gl.useProgram(this.lineProgram!);
       this.setStateUniforms(this.lineProgram!, time);
-      gl.uniform1f(gl.getUniformLocation(this.lineProgram!, 'uLinkRange'), 0.17);
-      gl.uniform3fv(gl.getUniformLocation(this.lineProgram!, 'uColorTask'), this.options.colorNear);
-      gl.uniform3fv(gl.getUniformLocation(this.lineProgram!, 'uAgentColors'), this.agentColours);
-      gl.uniform1f(gl.getUniformLocation(this.lineProgram!, 'uBridge'), this.bridge);
+      gl.uniform1f(this.at(this.lineProgram!, 'uLinkRange'), 0.17);
+      gl.uniform3fv(this.at(this.lineProgram!, 'uColorTask'), this.options.colorNear);
+      gl.uniform3fv(this.at(this.lineProgram!, 'uAgentColors'), this.agentColours);
+      gl.uniform1f(this.at(this.lineProgram!, 'uBridge'), this.bridge);
       gl.bindVertexArray(this.lineVao);
       gl.drawArrays(gl.LINES, 0, this.lineVertexCount);
     }
 
     gl.useProgram(this.ringProgram!);
     this.setStateUniforms(this.ringProgram!, time);
-    gl.uniform1f(gl.getUniformLocation(this.ringProgram!, 'uRingCount'), this.ringCount);
+    gl.uniform1f(this.at(this.ringProgram!, 'uRingCount'), this.ringCount);
     gl.bindVertexArray(this.ringVao);
     for (let ring = 0; ring < this.ringCount; ring += 1) {
       gl.drawArrays(gl.LINE_LOOP, ring * this.ringSegments, this.ringSegments);
@@ -813,13 +823,13 @@ export class ParticleField {
 
     gl.useProgram(this.particleProgram!);
     this.setStateUniforms(this.particleProgram!, time);
-    const u = (n: string) => gl.getUniformLocation(this.particleProgram!, n);
+    const u = (n: string) => this.at(this.particleProgram!, n);
     gl.uniform3fv(u('uColorCore'), this.options.accent);
     gl.uniform3fv(u('uColorTask'), this.options.colorNear);
     gl.uniform3fv(u('uColorAmbient'), this.options.colorFar);
     gl.uniform3fv(u('uAgentColors'), this.agentColours);
     gl.uniform1f(u('uMorph'), this.morph);
-    gl.uniform1f(gl.getUniformLocation(this.particleProgram!, 'uSizeScale'), this.current.sizeScale);
+    gl.uniform1f(this.at(this.particleProgram!, 'uSizeScale'), this.current.sizeScale);
     gl.bindVertexArray(this.particleVao);
     gl.drawArrays(gl.POINTS, 0, this.particleCount);
 
@@ -830,11 +840,11 @@ export class ParticleField {
     gl.useProgram(this.compositeProgram!);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.sceneTexture);
-    gl.uniform1i(gl.getUniformLocation(this.compositeProgram!, 'uScene'), 0);
-    gl.uniform2f(gl.getUniformLocation(this.compositeProgram!, 'uResolution'),
+    gl.uniform1i(this.at(this.compositeProgram!, 'uScene'), 0);
+    gl.uniform2f(this.at(this.compositeProgram!, 'uResolution'),
       this.canvas.width, this.canvas.height);
-    gl.uniform1f(gl.getUniformLocation(this.compositeProgram!, 'uAlpha'), this.current.alpha);
-    gl.uniform1f(gl.getUniformLocation(this.compositeProgram!, 'uDispersion'), this.current.dispersion);
+    gl.uniform1f(this.at(this.compositeProgram!, 'uAlpha'), this.current.alpha);
+    gl.uniform1f(this.at(this.compositeProgram!, 'uDispersion'), this.current.dispersion);
     gl.bindVertexArray(this.quadVao);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindVertexArray(null);
@@ -867,6 +877,7 @@ export class ParticleField {
                            this.fadeProgram, this.compositeProgram]) {
       if (program) gl.deleteProgram(program);
     }
+    this.uniforms.clear();
     gl.getExtension('WEBGL_lose_context')?.loseContext();
     this.gl = null;
   }

@@ -85,10 +85,10 @@ async def assist_said(message: str, context) -> Optional[Tuple[str, Dict[str, An
     if care is not None:
         return care
 
-    # "Turn on wake up Jarvis", "open in your own window", "close JARVIS" (which asks first).
-    from .launcher_tools import launcher_said
+    # "Open when I say wake up Jarvis", "stop listening when you're closed".
+    from .wake_up_tools import wake_up_said
 
-    opening = launcher_said(message)
+    opening = wake_up_said(message)
     if opening is not None:
         return opening
 

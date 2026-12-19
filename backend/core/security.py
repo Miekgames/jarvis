@@ -28,6 +28,8 @@ logger = logging.getLogger("jarvis.security")
 
 _PBKDF2_ROUNDS = 260_000
 _LOCAL_USERNAME = "owner"
+# How often a sign-in's "last used" is written down, at most.
+_SEEN_EVERY_S = 60.0
 
 
 # ---------------------------------------------------------------------------
@@ -189,10 +191,14 @@ class AuthService:
             if session:
                 expires = parse_iso(session["expires_at"])
                 if expires and expires > utcnow():
-                    await self.db.execute(
-                        "UPDATE sessions SET last_seen = ? WHERE token_hash = ?",
-                        (now_iso(), session["token_hash"]),
-                    )
+                    # Noted once a minute. It was a write to the disk for every request, and an open page
+                    # makes one every two seconds.
+                    seen = parse_iso(session["last_seen"])
+                    if seen is None or abs((utcnow() - seen).total_seconds()) >= _SEEN_EVERY_S:
+                        await self.db.execute(
+                            "UPDATE sessions SET last_seen = ? WHERE token_hash = ?",
+                            (now_iso(), session["token_hash"]),
+                        )
                     return {
                         "id": session["user_id"],
                         "username": session["username"],

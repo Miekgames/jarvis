@@ -19,7 +19,7 @@ from .api import (
     email_routes, setup_routes, countdown_routes, everyday_routes, reminder_routes, discord_routes, checklist_routes, custom_page_routes, self_routes, leaving_routes, models3d_routes, assist_routes,
     data_routes, security_routes, remote_routes, directions_routes, device_routes,
     dev_routes, intelligence_routes, os_routes, personal_routes, twin_routes, reliability_routes, command_routes,
-    work_routes, assistant_routes, about_routes, stage_routes, widget_routes, launcher_routes,
+    work_routes, assistant_routes, about_routes, stage_routes, widget_routes, wake_up_routes,
 )
 from . import __version__
 from .api.deps import SESSION_COOKIE
@@ -151,7 +151,7 @@ def create_app() -> FastAPI:
                    personal_routes, business_routes, autonomy_routes, skills_routes, mcp_routes, document_routes,
                    email_routes, setup_routes, countdown_routes, everyday_routes, reminder_routes, discord_routes, checklist_routes, custom_page_routes, self_routes, leaving_routes, models3d_routes, assist_routes,
                    security_routes, remote_routes, directions_routes, device_routes, twin_routes,
-                   reliability_routes, command_routes, assistant_routes, about_routes, camera_routes, stage_routes, widget_routes, launcher_routes):
+                   reliability_routes, command_routes, assistant_routes, about_routes, camera_routes, stage_routes, widget_routes, wake_up_routes):
         app.include_router(module.router, prefix="/api")
 
     # ------------------------------------------------------------------

@@ -597,7 +597,7 @@ class HotwordService:
         self.on_heard: Optional[Callable[[], float]] = None
         self.on_missed: Optional[Callable[[str], None]] = None
         self.pc_speaks: Callable[[], bool] = lambda: False
-        # "Wake up, Jarvis" was said while JARVIS runs (2.4): wake, and show it on this PC (services/launcher.py).
+        # "Wake up, Jarvis" was said while JARVIS runs (2.4): wake, and show it on this PC (services/wake_up.py).
         self.on_wake_phrase: Optional[Callable[[], Any]] = None
         self._looking = self._nothing_followed = self._woken_by_phrase = False
         self._phrase_at = -60.0
@@ -648,12 +648,15 @@ class HotwordService:
         self.why_quiet: Optional[Callable[[], Any]] = None   # async () -> reason or ''
         self._watch_task: Optional[asyncio.Task] = None
         self._release_task: Optional[asyncio.Task] = None
+        # Its library is still being loaded, in the background, at start-up (2.4.1).
+        self._getting_ready = False
 
     # -- state ------------------------------------------------------------
     def status(self) -> Dict[str, Any]:
         running = self._thread is not None and self._thread.is_alive()
         return {
-            "running": running,
+            # Still being loaded counts: the page must not open the browser's own microphone meanwhile.
+            "running": running or self._getting_ready,
             "phase": self._phase,
             "detail": self._detail,
             "engine": "openwakeword",
@@ -666,7 +669,7 @@ class HotwordService:
             "last_detection": self._last_detection,
             "started_at": self._started_at,
             "suspended": time.time() < self._suspended_until,
-            "available": self.availability()["available"],
+            "available": self._installed(),
             # Has this device ever actually delivered sound since it started?
             # Silence from a device that has worked is a quiet room. Silence
             # from one that never has is a dead input. Only the second is a
@@ -757,7 +760,9 @@ class HotwordService:
     @staticmethod
     def _stt_available() -> bool:
         try:
-            import faster_whisper  # noqa: F401
+            from .light_imports import speech_to_text
+
+            speech_to_text()
         except Exception:
             return False
         return True
@@ -770,16 +775,19 @@ class HotwordService:
         `status()`, which the interface polls every two seconds, so an
         uncached probe would be a stall on the event loop over and over --
         and during boot it was part of why the launcher gave up waiting.
+        On the event loop, use `ready()` (waits, off the loop) or `_installed()`.
         """
         if self._availability is not None:
             return self._availability
+
+        from .light_imports import wake_word
 
         missing, no_library = [], []
         for module, package in (("openwakeword", "openwakeword"),
                                 ("sounddevice", "sounddevice"),
                                 ("numpy", "numpy")):
             try:
-                __import__(module)
+                wake_word() if module == "openwakeword" else __import__(module)
             except ImportError:
                 missing.append(package)
             except OSError:
@@ -804,6 +812,32 @@ class HotwordService:
                                   "detail": "Local wake-word detection ready."}
         return self._availability
 
+    async def ready(self) -> Dict[str, Any]:
+        """`availability()`, loading what it needs in a thread: nobody else waits for it."""
+        if self._availability is not None:
+            return self._availability
+        return await asyncio.get_running_loop().run_in_executor(None, self.availability)
+
+    def _installed(self) -> bool:
+        """For the status: the real answer once it's known, until then whether the packages are there at all."""
+        if self._availability is not None:
+            return bool(self._availability["available"])
+        from importlib.util import find_spec
+
+        try:
+            return all(find_spec(name) is not None for name in ("openwakeword", "sounddevice", "numpy"))
+        except (ImportError, ValueError):
+            return False
+
+    async def begin(self) -> Dict[str, Any]:
+        """The start at boot: loading the library comes first, and the status says so meanwhile."""
+        self._getting_ready = True
+        self._phase, self._detail = "starting", "Getting ready to listen..."
+        try:
+            return await self.start()
+        finally:
+            self._getting_ready = False
+
     def suspend(self, seconds: float = 12.0) -> None:
         """Stop scoring for a while -- a browser command session has the mic."""
         self._suspended_until = max(self._suspended_until, time.time() + seconds)
@@ -816,16 +850,20 @@ class HotwordService:
                     model: Optional[str] = None,
                     threshold: Optional[float] = None) -> Dict[str, Any]:
         """Begin listening. Idempotent: starting a running detector is a no-op."""
+        # Both load a library the first time, so in a thread and before the lock.
+        ready = await self.ready()
+        can_transcribe = await asyncio.get_running_loop().run_in_executor(None, self._stt_available)
+        # Nothing is awaited while the lock is held: the page starts it too, and two starts at once would
+        # stop the whole event loop.
+        stored = await self.settings_store.get("voice", {}) or {}
         with self._lock:
             if self._thread is not None and self._thread.is_alive():
                 return self.status()
 
-            ready = self.availability()
             if not ready["available"]:
                 self._fail(ready["detail"])
                 return self.status()
 
-            stored = await self.settings_store.get("voice", {}) or {}
             try:
                 kept = float(stored.get("wake_hold_until") or 0)
             except (TypeError, ValueError):
@@ -859,7 +897,7 @@ class HotwordService:
             # importable. Promising it and then silently doing nothing after
             # the wake word fires would be the worst of both.
             wants_capture = stored.get("local_command_capture", True)
-            self._capture_commands = bool(wants_capture) and self._stt_available()
+            self._capture_commands = bool(wants_capture) and can_transcribe
             self._loop = asyncio.get_running_loop()
             self._phase = "starting"
             self._detail = "Choosing an input device..."

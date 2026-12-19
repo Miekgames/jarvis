@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { api, ApiError } from '../../lib/api';
+import { onFrame } from '../../lib/frames';
 import { fitDistance, lookAt, Mesh, multiply, orbitEye, perspective, readGlb } from '../../lib/mesh3d';
 import { useStore } from '../../state/store';
 
@@ -622,7 +623,7 @@ function Viewer({ id, updated, title, look }: { id: string; updated: string; tit
     }
     let mesh: Mesh | null = null;
     let gone = false;
-    let frame = 0;
+    let stopFrames: (() => void) | null = null;
     const buffers: WebGLBuffer[] = [];
     const drawn: { colour: [number, number, number]; position: WebGLBuffer; normal: WebGLBuffer; count: number }[] = [];
     let grid: { buffer: WebGLBuffer; count: number } | null = null;
@@ -715,19 +716,21 @@ function Viewer({ id, updated, title, look }: { id: string; updated: string; tit
     };
 
     // Frames only while it spins or something changed (browsers pause them in hidden tabs).
+    const halt = () => { stopFrames?.(); stopFrames = null; };
     const tick = (now: number) => {
-      frame = 0;
       if (gone) return;
       if (view.spinning) {
-        view.spun += Math.min(now - last, 100) * 0.00035;
+        view.spun += Math.max(0, Math.min(now - last, 100)) * 0.00035;
         view.yaw = sways ? start.yaw * Math.cos(view.spun * 2) : start.yaw + view.spun;
       }
       last = now;
       draw();
-      if (view.spinning) frame = requestAnimationFrame(tick);
+      if (!view.spinning) halt();
     };
     const redraw = () => {
-      if (!frame) frame = requestAnimationFrame((now) => { last = now; tick(now); });
+      if (stopFrames) return;
+      last = performance.now();
+      stopFrames = onFrame(tick);
     };
 
     const down = (event: PointerEvent) => {
@@ -814,7 +817,7 @@ function Viewer({ id, updated, title, look }: { id: string; updated: string; tit
 
     return () => {
       gone = true;
-      if (frame) cancelAnimationFrame(frame);
+      halt();
       resized.disconnect();
       element.removeEventListener('pointerdown', down);
       element.removeEventListener('pointermove', move);

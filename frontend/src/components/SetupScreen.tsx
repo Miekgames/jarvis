@@ -79,6 +79,8 @@ export function SetupScreen() {
   const authRequired = useStore((s) => s.authRequired);
 
   const [state, setState] = useState<SetupState | null>(null);
+  // The page was there before JARVIS: asked again as soon as it answers, and never over what's being typed.
+  const unanswered = useStore((s) => s.connected) && state === null;
   const [step, setStep] = useState(0);
   const [loadError, setLoadError] = useState('');
 
@@ -132,7 +134,7 @@ export function SetupScreen() {
       })
       .catch((exc) => setLoadError(exc instanceof ApiError ? exc.message : 'Setup could not load.'));
     return () => { cancelled = true; };
-  }, [authRequired, open, setOpen]);
+  }, [authRequired, open, setOpen, unanswered]);
 
   const info = useMemo(
     () => state?.providers.find((p) => p.id === provider) ?? null, [state, provider]);

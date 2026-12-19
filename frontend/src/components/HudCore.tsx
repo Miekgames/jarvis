@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
+import { onFrame } from '../lib/frames';
 import { MoodFader, withVoice } from '../lib/mood';
 import { corePlace, stageMode } from '../lib/stage';
 import { useStore } from '../state/store';
@@ -13,7 +14,7 @@ import { useStore } from '../state/store';
  * or has the camera up. It assembles itself when the screen wakes (the rings fly in tilted, a laser line cuts
  * through them, then they lie flat and lock) and comes apart the same way when it goes to sleep.
  *
- * Kept to 60 fps: one requestAnimationFrame loop, no React render per frame, and it only changes what the
+ * Kept light: one loop on the shared clock (lib/frames.ts), no React render per frame, and it only changes what the
  * GPU can do cheaply -- each ring is drawn once and turned as a whole layer, and the breathing and the voice
  * move opacity. The particles are a few dots on a small canvas. Speed, glow and breathing follow the
  * time-of-day mood (lib/mood.ts) and, while it speaks, the voice. With reduced motion it stands still.
@@ -89,7 +90,7 @@ export function HudCore() {
     return () => window.clearTimeout(timer);
   }, [sleeping, reduced, bootOver]);
 
-  // "Wake up, Jarvis" or JARVIS.exe while it's already on screen: it assembles again (lib/opening.ts).
+  // "Wake up, Jarvis" while it's already on screen: it assembles again (lib/opening.ts).
   useEffect(() => {
     let timer = 0;
     const again = () => {
@@ -170,7 +171,7 @@ export function HudCore() {
   useEffect(() => {
     if (phase === 'gone') return;
     let last = performance.now();
-    let frame = 0;
+    let stop: (() => void) | null = null;
     let frames = 0;
     let dotColour = '';
     const paint = (now: number) => {
@@ -215,13 +216,13 @@ export function HudCore() {
       if (hotRef.current) hotRef.current.style.opacity = Math.min(1, 0.25 + glow * 0.55).toFixed(3);
       if (lidRef.current) lidRef.current.style.opacity = (live.current.idle && !speaking ? look.droop : 0).toFixed(3);
       if (backRef.current) backRef.current.style.opacity = (0.45 + 0.4 * breath * Math.min(1.2, look.glow)).toFixed(3);
-      frame = 0;
-      if (!reduced || fader.current.fading()) frame = requestAnimationFrame(paint);
+      if (reduced && !fader.current.fading()) { stop?.(); stop = null; }
     };
-    frame = requestAnimationFrame(paint);
-    redraw.current = () => { if (!frame) frame = requestAnimationFrame(paint); };
+    const go = () => { if (!stop) stop = onFrame(paint); };
+    go();
+    redraw.current = go;
     return () => {
-      cancelAnimationFrame(frame);
+      stop?.();
       redraw.current = () => undefined;
     };
   }, [phase, reduced, mood]);  // eslint-disable-line react-hooks/exhaustive-deps

@@ -323,3 +323,49 @@ async def test_failed_action_is_reported_not_swallowed(automations):
 
     runs = await automations.runs(record["id"])
     assert runs[0]["status"] == "failed"
+
+
+# -- a stretch of skipped runs is one line (2.4.1) ------------------------------------------------------------------------
+async def _blocked(automations, settings_store, event="app.launched"):
+    await settings_store.set("active_mode", "gaming")
+    return await automations.create(
+        name="Focus music", trigger={"kind": "event", "event": event},
+        conditions=[{"kind": "mode_is", "modes": ["work"]}], actions=[{"kind": "notify", "title": "music"}])
+
+
+@pytest.mark.asyncio
+async def test_a_stretch_of_skipped_runs_is_one_line_that_counts(automations, settings_store, db):
+    record = await _blocked(automations, settings_store)
+    await automations.start()
+    await asyncio.gather(*(bus.publish_and_wait("app.launched", {"app": f"helper{i}"}) for i in range(40)))
+    await asyncio.sleep(0.3)
+    runs = await automations.runs(record["id"])
+    assert len(runs) == 1 and runs[0]["detail"]["times"] == 40 and runs[0]["detail"]["since"] <= runs[0]["ts"]
+
+    await settings_store.set("active_mode", "work")                              # now it really runs
+    await bus.publish_and_wait("app.launched", {"app": "code"})
+    await asyncio.sleep(0.3)
+    await settings_store.set("active_mode", "gaming")
+    for _ in range(3):
+        await bus.publish_and_wait("app.launched", {"app": "game"})
+    await asyncio.sleep(0.3)
+    runs = await automations.runs(record["id"])
+    assert [r["status"] for r in runs] == ["skipped", "fired", "skipped"]
+    assert [r["detail"].get("times") for r in runs] == [3, None, 40], "the real run is there to be seen"
+    await automations.stop()
+
+
+@pytest.mark.asyncio
+async def test_the_old_lines_are_folded_and_the_real_runs_stay(automations, settings_store, db):
+    record = await _blocked(automations, settings_store)
+    skipped = '{"reason": "conditions not met", "event": "app.launched"}'
+    await db.execute_many(
+        "INSERT INTO automation_runs (automation_id, ts, status, detail) VALUES (?,?,?,?)",
+        [(record["id"], f"2026-12-14T0{i // 60}:{i % 60:02d}:00+00:00", "fired" if i == 100 else "skipped",
+          '{"results": []}' if i == 100 else skipped) for i in range(300)])
+    await automations.start()
+    runs = await automations.runs(record["id"])
+    assert [r["status"] for r in runs] == ["skipped", "fired"]
+    assert runs[0]["detail"]["times"] == 299 and runs[0]["detail"]["since"] == "2026-12-14T00:00:00+00:00"
+    assert await automations._fold_skips() == 0, "once is enough"
+    await automations.stop()

@@ -19,7 +19,7 @@ import logging
 import re
 import time
 from datetime import datetime, timedelta
-from typing import Any, AsyncIterator, Dict, List, Optional, Sequence, Tuple
+from typing import Any, AsyncIterator, Callable, Dict, List, Optional, Sequence, Tuple
 
 from .plainly import for_owner, only_a_count
 from .steps import (DRAFT_ONLY, NEXT_STEP, SENDING_TOOLS, STEP_CHECK, WISH_CONTEXT, drop_false_claims, expected_tools,
@@ -1678,18 +1678,21 @@ class Orchestrator:
         max_tokens: Optional[int] = None,
         use_tools: bool = False,
         temperature: Optional[float] = None,
+        until: Optional[Callable[[str], bool]] = None,
     ) -> str:
         """Single-turn completion with no conversation persistence.
 
         `temperature` overrides the conversational setting for this one call.
         Writing a whole source file wants something close to deterministic;
         the 0.7 that suits chat produces code with creative punctuation.
+
+        `until(the text so far)`: stop there, where the provider can (the local one).
         """
         messages = [{"role": "user", "content": [{"type": "text", "text": prompt}]}]
         tools = self.registry.schemas() if use_tools else None
         completion = await self._complete_with_fallback(
             messages, system or "You are JARVIS, a precise assistant.", tools, purpose,
-            max_tokens, tool_query=prompt, temperature=temperature,
+            max_tokens, tool_query=prompt, temperature=temperature, until=until,
         )
         await self._record_usage(completion, purpose)
         return completion.text
@@ -1791,6 +1794,7 @@ class Orchestrator:
         system_compact: Optional[str] = None,
         temperature: Optional[float] = None,
         prefer: str = "",
+        until: Optional[Callable[[str], bool]] = None,
     ) -> Completion:
         await self.owner_first()
         last_error: Optional[Exception] = None
@@ -1808,6 +1812,10 @@ class Orchestrator:
             )
             for attempt in range(MAX_RETRIES):
                 try:
+                    if until is not None and not provider_tools and hasattr(provider, "complete_until"):
+                        return await provider.complete_until(messages, provider_system, model,
+                                                             max_tokens or self.settings.MAX_TOKENS,
+                                                             float(temperature if temperature is not None else 0.7), until)
                     return await provider.complete(
                         messages, provider_system, provider_tools, model,
                         max_tokens or self.settings.MAX_TOKENS,
@@ -2556,10 +2564,7 @@ class Orchestrator:
             return None
         if await self._awaiting_answer(conversation_id):
             return None
-        from .understand import understand
-
-        async def ask(prompt: str, system: str) -> str:
-            return await self.ask(prompt, system, purpose="conversation", max_tokens=100, temperature=0.0)
+        from .understand import closed, settled, understand
 
         learned: List[Tuple[str, str]] = []
         lessons = getattr(self, "lessons", None)
@@ -2570,9 +2575,21 @@ class Orchestrator:
                 logger.debug("learned examples unavailable", exc_info=True)
         db = self.registry.context.get("db") if self.registry is not None else None
         held: List[Tuple[str, str]] = []
+        wanted = await held_back.wanted(db, plain)
+        nothing_to_it = settled(self.registry, plain, learned, wanted)
+
+        async def ask(prompt: str, system: str) -> str:
+            return closed(await self.ask(prompt, system, purpose="conversation", max_tokens=100, temperature=0.0,
+                                         until=nothing_to_it))
+
         try:
+            # Loading the model isn't part of the 30 seconds: with a specialist's model in its place they ran
+            # out, and the command was never recognised.
+            local = self.providers.get("ollama")
+            if hasattr(local, "chat_model_ready"):
+                await asyncio.wait_for(local.chat_model_ready(), 180)
             found = await asyncio.wait_for(understand(ask, self.registry, plain, learned=learned, held=held,
-                                                      wanted=await held_back.wanted(db, plain)), 30)
+                                                      wanted=wanted), 30)
         except Exception as exc:
             logger.info("couldn't work out which command %r means: %s", plain[:80], exc)
             return None
@@ -2581,6 +2598,25 @@ class Orchestrator:
         if found is not None:
             logger.info("understood %r as %r (%s)", plain[:80], found[0][:80], found[1])
         return found
+
+    async def get_ready(self) -> None:
+        """The local chat model reads JARVIS's commands now, not during the first message (2.4.1)."""
+        provider = self.providers.get("ollama")
+        if provider is None or self._provider_order()[:1] != ["ollama"]:
+            return
+        from .understand import get_ready
+
+        async def ask(prompt: str, system: str) -> str:
+            model = await self._model_for_provider("ollama", "conversation")
+            done = await provider.complete([{"role": "user", "content": [{"type": "text", "text": prompt}]}], system, None,
+                                           model, 1, 0.0)
+            return done.text
+
+        lessons = getattr(self, "lessons", None)
+        try:
+            await get_ready(ask, self.registry, await lessons.examples() if lessons is not None else [])
+        except Exception:
+            logger.debug("the model couldn't read the commands yet", exc_info=True)
 
     async def _run_meant(self, tool: str, said: str, reworded: str,
                          conversation_id: Optional[str]) -> Optional[str]:

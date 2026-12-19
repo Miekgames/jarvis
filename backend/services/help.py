@@ -401,10 +401,8 @@ SECTIONS: Tuple[Section, ...] = (
             "the screen off while the PC stays on, and a restart once a night that puts sleep mode back on", (
         Line('go to sleep', "the screen goes off and the PC stays on; any key or mouse move brings it back", 'sleep_mode'),
         Line('wake up, Jarvis', 'or “Jarvis, wake up”: wakes it, turns the screen back on and shows JARVIS on the PC', 'sleep_mode'),
-        Line('turn on wake up Jarvis', "then saying it opens JARVIS even when it's closed; the PC listens for that by itself, "
-             'nothing is recorded (also in Settings, under Voice)', 'wake_launch'),
-        Line('open in your own window', 'or “open in my browser”: where JARVIS.exe opens JARVIS', 'wake_launch'),
-        Line('close JARVIS', 'stops it completely, after asking; JARVIS.exe opens it again', 'close_jarvis'),
+        Line('turn on wake up Jarvis', "then saying it opens JARVIS in your browser even when it's closed; the PC listens for that by "
+             'itself, nothing is recorded (also in Settings, under Voice)', 'wake_launch'),
         Line('restart my pc every night at 12 am', "once nobody's used it for 10 minutes, with 2 minutes' warning; "
              'if JARVIS was asleep, it goes back to sleep afterwards', 'night_restart'),
         Line('when does my pc restart?', "the time set, and why tonight's is waiting, if it is", 'night_restart'),

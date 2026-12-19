@@ -1,4 +1,4 @@
-"""Waits for "wake up, Jarvis" while JARVIS is closed, and opens it (2.4).
+"""Waits for "wake up, Jarvis" while JARVIS is closed, and opens it in the browser (2.4).
 
     pythonw -m backend.voice.wake_listener --config data/wake_listener.json
 
@@ -70,23 +70,21 @@ def on_a_call() -> bool:
 
 
 def open_jarvis(config: Dict[str, Any]) -> None:
-    """Start JARVIS.exe, or the same start without it if it was never made."""
-    exe = Path(config.get("exe") or ROOT / "JARVIS.exe")
+    """Start JARVIS the way signing in to Windows does (scripts/autostart.py): it opens in the browser once it's up."""
     flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
-    if exe.exists():
-        command = [str(exe), "--voice"]
-    else:
-        command = [sys.executable, str(ROOT / "scripts" / "autostart.py"), "run", "--delay", "0"]
-    subprocess.Popen(command, cwd=str(ROOT), creationflags=flags, close_fds=True)
+    subprocess.Popen([sys.executable, str(ROOT / "scripts" / "autostart.py"), "run", "--delay", "0"],
+                     cwd=str(ROOT), creationflags=flags, close_fds=True)
 
 
 class Ears:
     """The models and the microphone. Made only when JARVIS is closed, so this costs next to nothing otherwise."""
 
     def __init__(self, config: Dict[str, Any]):
-        from openwakeword.model import Model
-
         from .hotword import MODELS
+        from .light_imports import wake_word
+
+        wake_word()
+        from openwakeword.model import Model
 
         self.config = config
         self.model = Model(wakeword_models=[MODELS[config.get("model") or "hey_jarvis"]], inference_framework="onnx")
@@ -102,11 +100,11 @@ class Ears:
         import numpy as np
 
         if self._whisper is None:
-            from faster_whisper import WhisperModel
+            from .light_imports import speech_to_text
 
             # Only what's on this PC already: this never downloads anything.
-            self._whisper = WhisperModel(self.config.get("whisper") or "base.en", device="cpu", compute_type="int8",
-                                         local_files_only=True)
+            self._whisper = speech_to_text().WhisperModel(self.config.get("whisper") or "base.en", device="cpu",
+                                                          compute_type="int8", local_files_only=True)
         segments, _ = self._whisper.transcribe(samples.astype(np.float32) / 32768.0, language="en", beam_size=1,
                                                vad_filter=False, condition_on_previous_text=False,
                                                initial_prompt="Jarvis.")
@@ -160,7 +158,8 @@ class Listener:
             self.misses = 0
         else:
             self.misses += 1
-        self.calling = self.config.get("pause_calls", True) and self._busy()
+        # Only when it would listen: while JARVIS runs, who has the microphone is JARVIS's business.
+        self.calling = self.misses >= GONE_AFTER and bool(self.config.get("pause_calls", True)) and self._busy()
 
     def wanted(self) -> bool:
         return bool(self.config.get("on"))

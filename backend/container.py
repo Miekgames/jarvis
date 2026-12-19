@@ -125,10 +125,12 @@ class Container:
         return self.services.get(name, default)
 
     # ==================================================================
-    def _step(self, key: str, label: str, status: str, detail: str = "") -> None:
+    def _step(self, key: str, label: str, status: str, detail: str = "", since: float = 0.0) -> None:
+        """One line of the start-up. `since`: when this part began, for one that went on beside the others."""
         now = time.monotonic()
-        elapsed_ms = int((now - (self._last_step_at or self._boot_started)) * 1000)
-        self._last_step_at = now
+        elapsed_ms = int((now - (since or self._last_step_at or self._boot_started)) * 1000)
+        if not since:
+            self._last_step_at = now
 
         entry = {"key": key, "label": label, "status": status, "detail": detail,
                  "elapsed_ms": elapsed_ms, "ts": now_iso()}
@@ -257,6 +259,9 @@ class Container:
                         target = await provider.resolve_for("conversation") or ""
                     result = await provider.warm(target)
                     logger.info("model warmup: %s", result.get("detail", ""))
+                    if result.get("ok"):
+                        provider.on_return = orchestrator.get_ready      # after another model, the same again
+                        await orchestrator.get_ready()
                 except Exception:
                     logger.debug("model warmup failed", exc_info=True)
 
@@ -434,13 +439,13 @@ class Container:
         hotword = HotwordService(self.settings, settings_store, voice, activity, audit)
         hotword.run_command = self._run_spoken_command
         hotword.why_quiet = self._why_wake_quiet       # 2.0: waits during calls and games
-        # JARVIS.exe, "wake up, Jarvis", and closing JARVIS (2.4).
-        from .services.launcher import Launcher
+        # "Wake up, Jarvis": awake, and on this PC's screen; from a listener of its own while JARVIS is closed (2.4).
+        from .services.wake_up import WakeUp
 
-        launcher = Launcher(self.settings, settings_store, self.get("presence"), activity, audit,
-                            speaker=lambda: self.get("pc_speaker"))
-        self.services["launcher"] = launcher
-        hotword.on_wake_phrase = lambda: launcher.show("voice")
+        wake_up = WakeUp(self.settings, settings_store, self.get("presence"), activity, audit,
+                         speaker=lambda: self.get("pc_speaker"))
+        self.services["wake_up"] = wake_up
+        hotword.on_wake_phrase = wake_up.show
         self.services["hotword"] = hotword
         try:
             self._wire_pc_speaker(hotword)
@@ -527,34 +532,15 @@ class Container:
         self.services["discord"] = discord_bridge
         asyncio.create_task(discord_bridge.start(), name="discord-start")
 
-        # Off the loop: the probe is an import, and `openwakeword` takes the
-        # better part of fifteen seconds to load from this disk. Done inline
-        # it blocks uvicorn from answering its own health check, which is how
-        # a backend that was starting perfectly well got killed by the
-        # launcher for "failing to start".
-        wake_ready = await asyncio.get_running_loop().run_in_executor(
-            None, hotword.availability)
         try:
-            await launcher.start()
+            await wake_up.start()
         except Exception:
             logger.warning("couldn't look after the “wake up, Jarvis” listener", exc_info=True)
-        voice_prefs = await settings_store.get("voice", {}) or {}
-        if wake_ready["available"] and voice_prefs.get("wake_word_enabled"):
-            # Warm speech-to-text in the background. The first command after
-            # the wake word would otherwise stall on a model load, which from
-            # the outside is indistinguishable from the wake word not working.
-            if voice_prefs.get("local_command_capture", True):
-                asyncio.create_task(voice.preload())
-            await hotword.start()
-            state = hotword.status()
-            self._step("hotword", "WAKE WORD",
-                       "online" if state["phase"] in ("listening", "starting") else "degraded",
-                       state["detail"])
-        else:
-            self._step("hotword", "WAKE WORD",
-                       "offline" if wake_ready["available"] else "degraded",
-                       "Ready, not listening. Turn it on in Settings -> Voice."
-                       if wake_ready["available"] else wake_ready["detail"])
+
+        # Beside everything else (2.4.1): its library took 40 to 60 s of every start at sign-in, and nobody
+        # could reach JARVIS until it was done. The status says it's getting ready until it really listens.
+        self._wake_task = asyncio.create_task(self._start_wake_word(hotword, voice, settings_store),
+                                              name="wake-word-start")
 
         # ---- integrations --------------------------------------------
         integrations = IntegrationRegistry(db, self.settings, activity, audit)
@@ -954,6 +940,29 @@ class Container:
 
         hotword.on_missed = missed
 
+    async def _start_wake_word(self, hotword, voice, settings_store) -> None:
+        """The wake word, when it's switched on: its library, the microphone, and speech-to-text."""
+        began = time.monotonic()
+        try:
+            prefs = await settings_store.get("voice", {}) or {}
+            if not prefs.get("wake_word_enabled"):
+                there = hotword.status()["available"]
+                # Not loaded: whoever switches it on pays a second for it, not every start.
+                self._step("hotword", "WAKE WORD", "offline" if there else "degraded",
+                           "Off. Turn it on in Settings -> Voice." if there
+                           else (await hotword.ready())["detail"], since=began)
+                return
+            state = await hotword.begin()
+            # Warm speech-to-text as well. The first command after the wake word would otherwise stall on a
+            # model load, which from the outside is indistinguishable from the wake word not working.
+            if prefs.get("local_command_capture", True):
+                asyncio.create_task(voice.preload())
+            self._step("hotword", "WAKE WORD",
+                       "online" if state["phase"] in ("listening", "starting", "held") else "degraded",
+                       state["detail"], since=began)
+        except Exception:
+            logger.exception("the wake word couldn't be started")
+
     async def _start_assist_layer(self) -> None:
         """Using other apps, screen watching, pictures by look, the knowledge
         graph, research watches, the API hub, JARVIS's own browser, the Chrome
@@ -1163,9 +1172,11 @@ class Container:
 
         self._assist_tasks.append(asyncio.create_task(build_graph(), name="graph-build"))
 
-        # Sets of widgets that come up by themselves at a time of day.
+        # Sets of widgets that come up by themselves at a time of day; and what 2.4.0's JARVIS.exe left on the PC.
+        from .services.wake_up import tidy_240
         from .services.widgets import mood_loop
         if "PYTEST_CURRENT_TEST" not in _os.environ:
+            self._assist_tasks.append(asyncio.create_task(asyncio.to_thread(tidy_240), name="tidy-240"))
             self._assist_tasks.append(asyncio.create_task(mood_loop(s["widgets"], s["settings_store"]), name="widget-moods"))
 
         # Each night: do the everyday phrases still reach their commands (services/self_check.py)?
@@ -1259,6 +1270,9 @@ class Container:
 
         hotword = self.get("hotword")
         if hotword is not None:
+            starting = getattr(self, "_wake_task", None)
+            if starting is not None and not starting.done():
+                starting.cancel()
             try:
                 await hotword.shutdown()
             except Exception:
@@ -1268,7 +1282,7 @@ class Container:
         if confirmations:
             confirmations.cancel_all()
 
-        for name in ("launcher", "leaving", "about_you", "sports", "overnight", "shutdown_watch", "vocabulary", "reach_out", "mail_watch", "clash_watch", "download_watch", "permission_expiry",
+        for name in ("wake_up", "leaving", "about_you", "sports", "overnight", "shutdown_watch", "vocabulary", "reach_out", "mail_watch", "clash_watch", "download_watch", "permission_expiry",
                      "reliability", "twin", "proactive", "gaming", "watchers", "awareness",
                      "health", "calendar", "metrics", "automations", "scheduler"):
             service = self.get(name)

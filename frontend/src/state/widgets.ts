@@ -72,6 +72,8 @@ export const useWidgets = create<WidgetStore>((set, get) => ({
   async load() {
     try {
       const view = await api.get<View>('/widgets');
+      // While an update goes in, this page can be newer than the JARVIS it asks: that one answers with a web page.
+      if (!Array.isArray(view?.widgets)) return;
       set({ ...view, loaded: true });
     } catch { /* shown as they were until the next load */ }
   },
@@ -79,7 +81,7 @@ export const useWidgets = create<WidgetStore>((set, get) => ({
   async loadTimers() {
     try {
       const { timers } = await api.get<{ timers: TimerRecord[] }>('/timers');
-      set({ timers, timersAt: Date.now() });
+      if (Array.isArray(timers)) set({ timers, timersAt: Date.now() });
     } catch { /* as they were */ }
   },
 

@@ -98,8 +98,9 @@ async def test_the_orchestrator_runs_the_command_that_was_meant(registry, db):
     orchestrator.db = db
     orchestrator._plain_photos = {}
     orchestrator._provider_order = lambda: ["ollama"]
+    orchestrator.providers = {}
 
-    async def ask(prompt, system="", purpose="fast", max_tokens=None, use_tools=False, temperature=None):
+    async def ask(prompt, system="", purpose="fast", max_tokens=None, use_tools=False, temperature=None, until=None):
         if system == u.SYSTEM:
             return '{"tool": "media_control", "say": "skip this song"}'
         return '{"action": "next"}'

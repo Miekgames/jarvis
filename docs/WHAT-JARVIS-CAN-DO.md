@@ -6,9 +6,9 @@ Say **“help”** in the app for this list, or **“help <area>”** (“help e
 
 ## New in 2.4
 
-- **JARVIS.exe**: JARVIS is a program you can double-click, pin or put on the desktop. It starts JARVIS when it isn't running and brings it to the screen when it is. It's made on your own PC the first time you start 2.4.
-- **“Wake up, Jarvis”**: or “Jarvis, wake up”: JARVIS wakes, the screen comes on and JARVIS opens up in front of you. Switch on **Settings > Voice > Open with “Wake up, Jarvis”** (or say “turn on wake up Jarvis”) and it works while JARVIS is closed too. The PC has to be on and signed in. Nothing is recorded, and nothing leaves the PC.
-- **Close JARVIS**: “close JARVIS” closes it for real, after asking, and it stays closed until you open it again.
+- **Faster**: since 2.4.1 JARVIS is ready sooner after you sign in, answers begin sooner, and an open screen asks about half as much of the graphics card on a fast monitor. Nothing looks different.
+- **“Wake up, Jarvis”**: or “Jarvis, wake up”: JARVIS wakes, the screen comes on and it opens in your browser. While JARVIS is running that needs the wake word on; say “turn on wake up Jarvis” and it works while JARVIS is closed too. Nothing is recorded, and nothing leaves the PC.
+- **No separate program**: JARVIS.exe, which came with 2.4.0, is gone again since 2.4.1. JARVIS lives in your browser, and starts with Windows or start.bat as it always did.
 - **You see it open**: the core sends out a wave, your widgets fly out of it one after another, and a question slides in from the left and unfolds, like a notification. There are new small ones for a message sent, something remembered, a timer that's done and a job that failed. Reduce motion turns them all off.
 - **The clock is a widget**: it's no longer always at the top. Say “add a clock widget” to have one, wherever you like.
 - **Widgets**: optional, round the core, without boxes or titles (those show only while you arrange them): clock, timers, countdowns, weather, next event, now playing, a note, a checklist, a counter, this PC, or one of your own pages. None are there until you add one. Press **Widgets** at the top (or say “edit my widgets”) to add, drag, resize or take them off; or just ask: “add a weather widget”, “make the clock widget bigger”, “remove the weather widget”. Taking one off keeps what's in it, and “undo that” brings it back.
@@ -470,9 +470,7 @@ The screen off while the PC stays on, and a restart once a night that puts sleep
 
 - “go to sleep” — the screen goes off and the PC stays on; any key or mouse move brings it back
 - “wake up, Jarvis” — or “Jarvis, wake up”: wakes it, turns the screen back on and shows JARVIS on the PC
-- “turn on wake up Jarvis” — then saying it opens JARVIS even when it's closed; the PC listens for that by itself, nothing is recorded (also in Settings, under Voice)
-- “open in your own window” — or “open in my browser”: where JARVIS.exe opens JARVIS
-- “close JARVIS” — stops it completely, after asking; JARVIS.exe opens it again
+- “turn on wake up Jarvis” — then saying it opens JARVIS in your browser even when it's closed; the PC listens for that by itself, nothing is recorded (also in Settings, under Voice)
 - “restart my pc every night at 12 am” — once nobody's used it for 10 minutes, with 2 minutes' warning; if JARVIS was asleep, it goes back to sleep afterwards
 - “when does my pc restart?” — the time set, and why tonight's is waiting, if it is
 - “turn off the nightly restart” — or change it on the System screen, under Night restart

@@ -93,7 +93,7 @@ CANT = {
     "make_3d_model": "say “delete the” and its name, then “model”", "make_3d_word": "say “delete the” and its name, then “model”",
     "make_3d_gift": "say “delete the” and its name, then “model”", "delete_3d_model": "a deleted model is gone",
     "im_leaving": "say “never mind, I'm staying”", "ultron_mode": "say “back to JARVIS”", "camera_mode": "say “turn the camera off”",
-    "sleep_mode": "say “wake up”", "close_jarvis": "double-click JARVIS.exe to open it again", "wake_launch": "say “turn off wake up Jarvis”", "security_lockdown": "say “unlock JARVIS”", "start_workout": "say “end the workout”",
+    "sleep_mode": "say “wake up”", "wake_launch": "say “turn off wake up Jarvis”", "security_lockdown": "say “unlock JARVIS”", "start_workout": "say “end the workout”",
     "start_focus_session": "say “stop the focus session”", "start_away_work": "say “I'm back”", "open_panel": "say “close it”",
     "browser_open": "say “close your browser”", "chrome_open": "close the tab in Chrome", "open_site": "close the tab",
     "update_jarvis": "say “undo the last update”", "restore_backup": "say “undo the restore”",

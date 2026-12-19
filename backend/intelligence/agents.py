@@ -71,7 +71,7 @@ COMMON_TOOLS: FrozenSet[str] = frozenset({
 NEVER_TOOLS: FrozenSet[str] = frozenset({
     "security_unlock", "security_lockdown", "guardian_ai", "content_filter_off", "remote_enable",
     "authorize_device", "remote_disconnect", "discord_pair", "discord_unpair", "pair_chrome_extension",
-    "phone_https", "change_setting", "undo_setting", "undo_that", "do_it_anyway", "start_ollama", "get_coding_model", "wake_launch", "close_jarvis", "set_personality", "use_model", "self_edit_model",
+    "phone_https", "change_setting", "undo_setting", "undo_that", "do_it_anyway", "start_ollama", "get_coding_model", "wake_launch", "set_personality", "use_model", "self_edit_model",
     "edit_yourself", "apply_edit", "undo_edit", "discard_edit", "propose_code_change", "apply_code_change",
     "rollback_code_change", "run_agent", "team_task", "stop_agent", "agent_status", "agent_permissions",
     "pursue_goal", "stop_all_tasks", "start_away_work", "stop_away_work", "forget_lesson", "set_mode",

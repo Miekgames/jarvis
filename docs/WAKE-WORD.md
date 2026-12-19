@@ -206,11 +206,15 @@ judged right. None opened JARVIS by mistake, and one "wake up, Jarvis" was
 missed because the name scored 0.035. These are synthetic voices in a quiet
 recording, so a real room will do somewhat worse.
 
-**While JARVIS runs**, its own wake word does this, so the wake word has to be on.
+**While JARVIS runs**, its own wake word does this, so the wake word has to be
+on. JARVIS wakes, the monitor comes on, and JARVIS comes forward in your
+browser, or opens there when no page was open.
 
-**While JARVIS is closed**, a separate small program listens
-([`wake_listener.py`](../backend/voice/wake_listener.py)), and only when you
-switch it on: Settings > Voice > **Open with "Wake up, Jarvis"**.
+**While JARVIS is closed**, a separate small listener
+([`wake_listener.py`](../backend/voice/wake_listener.py)) hears it, starts JARVIS
+the way signing in to Windows does, and JARVIS opens in your browser. It's there
+only when you switch it on: Settings > Voice > **Open with "Wake up, Jarvis"**,
+or say "turn on wake up Jarvis".
 
 - It starts when you sign in to Windows (the shortcut is in your Startup
   folder, and Task Manager > Startup apps can switch it off).
@@ -220,12 +224,16 @@ switch it on: Settings > Voice > **Open with "Wake up, Jarvis"**.
   only says what it's doing.
 - It never downloads anything. Without the speech model on this PC, it says in
   Settings that it can't listen.
-- It uses about 155 MB of memory and 3.4% of one processor core, and up to about
-  430 MB once it has had to look closer.
+- It uses about 100 MB of memory and 3.3% of one processor core while it
+  listens, about 255 MB once it has had to look closer, and up to 420 MB for the
+  moment it does.
 - The PC has to be on and signed in. It can't hear you while the PC sleeps.
 
-"Close JARVIS" leaves a note for the program that restarts JARVIS after a crash,
-so it stays closed.
+From the last word to the page in the browser took 10 seconds, measured with a
+recording and a test copy of JARVIS.
+
+Version 2.4.0 did this with a program, `JARVIS.exe`. That's gone since 2.4.1, and
+JARVIS takes it off your PC the next time it starts.
 
 ---
 

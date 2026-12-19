@@ -7,6 +7,7 @@
  * backend when speaking or listening starts and stops so the field stays in
  * sync with what is actually happening.
  */
+import { onFrame } from './frames';
 import { browserVoice, type Mood } from './mood';
 import { api } from './api';
 
@@ -35,7 +36,7 @@ declare global {
 class VoiceController {
   private audioContext: AudioContext | null = null;
   private analyser: AnalyserNode | null = null;
-  private amplitudeFrame = 0;
+  private stopAmplitude: (() => void) | null = null;
   /** The time-of-day mood (lib/mood.ts): the browser's own voice is slower and softer late at night.
    *  The server voice gets the same from the PC itself. */
   private mood: Mood | null = null;
@@ -342,7 +343,8 @@ class VoiceController {
   private startAmplitudeLoop() {
     if (!this.analyser) return;
     const data = new Uint8Array(this.analyser.frequencyBinCount);
-    const tick = () => {
+    this.stopAmplitude?.();
+    this.stopAmplitude = onFrame(() => {
       if (!this.analyser) return;
       this.analyser.getByteFrequencyData(data);
       // Weight the vocal range — it tracks speech far better than a flat mean.
@@ -356,14 +358,12 @@ class VoiceController {
       }
       const level = weight ? (sum / weight) / 190 : 0;
       this.onAmplitude?.(Math.min(1.5, level));
-      this.amplitudeFrame = requestAnimationFrame(tick);
-    };
-    this.amplitudeFrame = requestAnimationFrame(tick);
+    });
   }
 
   private stopAmplitudeLoop() {
-    if (this.amplitudeFrame) cancelAnimationFrame(this.amplitudeFrame);
-    this.amplitudeFrame = 0;
+    this.stopAmplitude?.();
+    this.stopAmplitude = null;
   }
 
   // ======================================================================

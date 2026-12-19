@@ -36,7 +36,7 @@ interface Draft {
 
 interface Running { run_id: string; automation_id: string; name: string; step: string; started: string }
 interface Result { status: string; kind: string; says?: string; message?: string; branch?: string; results?: Result[] }
-interface Run { id: number; ts: string; status: string; detail: { results?: Result[]; reason?: string; trigger?: string } }
+interface Run { id: number; ts: string; status: string; detail: { results?: Result[]; reason?: string; trigger?: string; times?: number; since?: string } }
 interface TestReport { when: string; conditions_met: boolean; conditions: { says: string; met: boolean }[]; results: Result[] }
 
 const MODES = ['normal', 'focus', 'work', 'gaming', 'study', 'meeting', 'away', 'developer', 'privacy', 'sleep'];
@@ -834,6 +834,7 @@ export function AutomationCenter() {
                     <summary>
                       {when(run.ts)} · {STATUS_WORDS[run.status] ?? run.status}
                       {run.detail?.reason ? ` — ${run.detail.reason}` : ''}
+                      {(run.detail?.times ?? 1) > 1 ? ` · ${run.detail.times!.toLocaleString()} times since ${when(run.detail.since ?? run.ts)}` : ''}
                     </summary>
                     {run.detail?.results?.length ? <Trace results={run.detail.results} /> : <p className="row__sub">No steps ran.</p>}
                   </details>

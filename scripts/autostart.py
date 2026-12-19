@@ -284,14 +284,9 @@ def already_running(port: int) -> bool:
         return False
 
 
-def close_note() -> Path:
-    """Where JARVIS leaves word that the owner closed it (services/launcher.py), so it isn't started again."""
-    return LOG_DIR / "closed-by-owner"
-
-
 def only_one():
-    """A lock held for as long as this looks after JARVIS. None when another launcher already does: logging on and
-    JARVIS.exe, or "wake up, Jarvis" a second after a crash, must never start two."""
+    """A lock held for as long as this looks after JARVIS. None when another one already does: signing in, and
+    "wake up, Jarvis" a moment after a crash, must never start two."""
     LOG_DIR.mkdir(parents=True, exist_ok=True)
     handle = (LOG_DIR / "autostart.lock").open("a+")
     if IS_WINDOWS:
@@ -307,7 +302,7 @@ def only_one():
 
 
 def wait_for_the_other(port: int, url: str, open_browser: bool, seconds: float = 180.0) -> int:
-    log("another launcher is already looking after JARVIS -- leaving it to that one")
+    log("JARVIS is already being looked after -- leaving it to that one")
     deadline = time.time() + seconds
     while time.time() < deadline:
         if already_running(port):
@@ -338,7 +333,7 @@ def spawn_backend(backend_log: Path):
     handle = backend_log.open("a", encoding="utf-8")
     # JARVIS_SUPERVISED: the backend may stop itself (to finish a restore) knowing it'll be started again.
     process = subprocess.Popen(
-        [sys.executable, "-m", "backend"], cwd=ROOT, env={**os.environ, "JARVIS_SUPERVISED": "1", "JARVIS_CLOSE_NOTE": str(close_note())},
+        [sys.executable, "-m", "backend"], cwd=ROOT, env={**os.environ, "JARVIS_SUPERVISED": "1"},
         stdout=handle, stderr=subprocess.STDOUT, creationflags=creation_flags)
     return process, handle
 
@@ -354,7 +349,7 @@ def wait_until_healthy(process, port: int, seconds: float = 90.0) -> bool:
     return False
 
 
-def run(delay: float = 8.0, open_browser: bool = True, supervise: bool = True) -> int:
+def run(delay: float = 3.0, open_browser: bool = True, supervise: bool = True) -> int:
     """Start the backend and keep it up. Run by the Startup shortcut."""
     port = backend_port()
     url = f"http://127.0.0.1:{port}"
@@ -385,8 +380,6 @@ def run(delay: float = 8.0, open_browser: bool = True, supervise: bool = True) -
 
     crashes = 0
     opened = False
-    if close_note().exists():
-        close_note().unlink()                  # from the last time it was closed
 
     while True:
         # An update JARVIS got ready before it stopped goes in now, while it isn't running.
@@ -446,11 +439,6 @@ def run(delay: float = 8.0, open_browser: bool = True, supervise: bool = True) -
         finally:
             handle.close()
 
-        if close_note().exists():
-            close_note().unlink()
-            log("JARVIS was closed by the owner -- not starting it again")
-            return 0
-
         lifetime = time.time() - started_at
         if lifetime >= HEALTHY_RUN_S:
             # It ran for a while and then stopped. That is a restart, not a
@@ -491,8 +479,8 @@ def main() -> int:
                         choices=["install", "uninstall", "status", "run", "logs"])
     parser.add_argument("--build", action="store_true",
                         help="rebuild the interface during install")
-    parser.add_argument("--delay", type=float, default=8.0,
-                        help="seconds to wait at logon before starting (default 8)")
+    parser.add_argument("--delay", type=float, default=3.0,
+                        help="seconds to wait at logon before starting (default 3)")
     parser.add_argument("--no-open", action="store_true",
                         help="do not open a browser")
     parser.add_argument("--no-supervise", action="store_true",

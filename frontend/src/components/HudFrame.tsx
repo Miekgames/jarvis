@@ -104,10 +104,21 @@ function polygon(radius: number, sides: number, rotation = 0): string {
   }).join(' ');
 }
 
+/** The core. Breathes with real audio amplitude while speaking. On its own, so that a word spoken draws two
+ *  circles again and not the whole frame. */
+function Pupil() {
+  const amplitude = useStore((s) => s.amplitude);
+  return (
+    <>
+      <circle r={44 + amplitude * 20} className="hud__iris" />
+      <circle r={22 + amplitude * 14} className="hud__pupil" />
+    </>
+  );
+}
+
 export function HudFrame() {
   const state = useStore((s) => s.state);
   const metrics = useStore((s) => s.metrics);
-  const amplitude = useStore((s) => s.amplitude);
   const confidence = useStore((s) => s.confidence);
   const connected = useStore((s) => s.connected);
   const tasks = useStore((s) => s.tasks);
@@ -283,9 +294,7 @@ export function HudFrame() {
           </g>
         )}
 
-        {/* The core. Breathes with real audio amplitude while speaking. */}
-        <circle r={44 + amplitude * 20} className="hud__iris" />
-        <circle r={22 + amplitude * 14} className="hud__pupil" />
+        <Pupil />
       </svg>
 
       {/* --------------------------------------------------- edge telemetry */}

@@ -29,6 +29,7 @@ import { WidgetArea } from './components/Widgets/WidgetArea';
 import { Suggestions } from './components/Suggestions';
 import { useStore } from './state/store';
 import { api } from './lib/api';
+import { paceAnimations } from './lib/frames';
 import { later } from './lib/later';
 import { lookFor } from './lib/mood';
 
@@ -68,6 +69,7 @@ export default function App() {
   const look: 'core' | 'classic' = settings.theme?.look === 'classic' ? 'classic' : 'core';
 
   useEffect(() => { void init(); }, [init]);
+  useEffect(() => paceAnimations(), []);
 
   // Auto-dismiss toasts.
   useEffect(() => {

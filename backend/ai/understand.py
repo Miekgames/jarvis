@@ -65,7 +65,7 @@ UNDOING_TOOLS = frozenset({
     "stop_building", "stop_agent", "close_app", "memory_cleanup", "rollback_code_change", "discard_edit",
     "discard_mail_reply", "life_goal_status", "reset_checklist", "undo_edit", "undo_setting", "undo_that", "remove_widget",
     "delete_page", "delete_3d_model", "forget_about_me", "forget_place", "forget_lesson", "leaving_remove",
-    "remove_bookmark", "unblock_site", "close_jarvis",
+    "remove_bookmark", "unblock_site",
 })
 # These lose something kept (a page, a model, what JARVIS knows) or lift a block, so a passing "don't" or "done"
 # isn't enough: "I'm done with my lego page for now" isn't "delete it", "I don't go to that gym anymore" isn't
@@ -73,8 +73,6 @@ UNDOING_TOOLS = frozenset({
 _DELETING = r"delete|remove|get\s+rid\s+of|erase|trash|bin|wipe|scrap"
 _UNDO_WORDS_FOR = {
     "delete_page": re.compile(rf"\b(?:{_DELETING})\b", re.I),
-    # JARVIS itself, by name: "close that" and "quit it" are never about closing JARVIS.
-    "close_jarvis": re.compile(r"\b(?:close|quit|exit|shut|stop|turn|switch)\b.*\b(?:jarvis|yourself)\b", re.I),
     "delete_3d_model": re.compile(rf"\b(?:{_DELETING})\b", re.I),
     "remove_bookmark": re.compile(rf"\b(?:{_DELETING}|un-?bookmark)\b", re.I),
     "forget_about_me": re.compile(rf"\b(?:forget|{_DELETING}|clear)\b", re.I),
@@ -475,6 +473,67 @@ _QUICKLY = re.compile(r"\b(?:quick(?:ly)?|briefly|fast|in\s+a\s+(?:minute|hurry|
                       r"|^\W*(?:(?:hey\s+)?jarvis\W+)?(?:please\s+|can\s+you\s+)?(?:do\s+(?:a|some)\s+)?quick", re.I)
 
 
+def _menu(registry: Any, learned: Sequence[Tuple[str, str]] = ()) -> List[Tuple[str, str]]:
+    """Every command and one way to say it, then the owner's own wordings."""
+    menu = commands(registry)
+    known = set(menu)
+    return menu + [(say, tool) for say, tool in learned
+                   if say and tool and (say, tool) not in known and registry is not None and registry.get(tool) is not None]
+
+
+def _prompt(menu: List[Tuple[str, str]], said: str) -> str:
+    return PROMPT.format(commands="\n".join(f"- {say} [{tool}]" for say, tool in menu), said=said.replace('"', "'"))
+
+
+def _picked(data: dict, menu: List[Tuple[str, str]], registry: Any, said: str,
+            wanted: Sequence[str] = ()) -> Tuple[str, str, str]:
+    """(the tool the reply picked, why it isn't taken, the same for the owner) -- no reason means it's taken."""
+    tool = _which(data, menu, registry)
+    if not tool:
+        return "", "no command", ""
+    if tool in ("research_topic", "deep_research") and _QUICKLY.search(said) and registry.get("quick_research") is not None:
+        tool = "quick_research"                       # "research 3D printers quickly" started the 17-minute one
+    if not allowed(tool, said):
+        return tool, "nothing in it says to stop or remove anything", \
+            "nothing you said clearly asked me to stop, remove or undo something"
+    if tool not in wanted and not asked_for(tool, said):
+        return tool, "their words don't ask for that", "your words didn't clearly ask for it"
+    if tool not in wanted and not is_about(registry.get(tool), said, [say for say, t in menu if t == tool]):
+        return tool, "it has nothing to do with that", "your words didn't seem to be about it"
+    return tool, "", ""
+
+
+# The reply names the tool first. Once that's there, it's known whether anything comes of it.
+_NAMED = re.compile(r'^\s*(?:```(?:json)?\s*)?\{\s*"tool"\s*:\s*"([^"]*)"')
+
+
+def settled(registry: Any, said: str, learned: Sequence[Tuple[str, str]] = (), wanted: Sequence[str] = ()):
+    """A check for the reply so far: True once it's clear that no command comes of it (2.4.1).
+
+    Most of what people say is talk, and then the rest of the reply -- the request, reworded -- is thrown away
+    unread. Measured: it was half the wait of this step, before every single answer."""
+    menu = _menu(registry, learned)
+
+    def check(text: str) -> bool:
+        named = _NAMED.match(text or "")
+        return named is not None and bool(_picked({"tool": named.group(1)}, menu, registry, said, wanted)[1])
+    return check
+
+
+def closed(text: str) -> str:
+    """A reply that was stopped after its tool, as whole JSON again."""
+    named = _NAMED.match(text or "")
+    return json.dumps({"tool": named.group(1)}) if named is not None and "}" not in text else text
+
+
+async def get_ready(ask, registry: Any, learned: Sequence[Tuple[str, str]] = ()) -> None:
+    """Have the model read the list of commands now. It keeps what it has read, so the first message after a
+    start doesn't wait for it (measured: 3.2 s, and 0.2 s from then on)."""
+    menu = _menu(registry, learned)
+    if menu:
+        await ask(_prompt(menu, "hello"), SYSTEM)
+
+
 async def understand(ask, registry: Any, said: str, learned: Sequence[Tuple[str, str]] = (),
                      held: Optional[List[Tuple[str, str]]] = None,
                      wanted: Sequence[str] = ()) -> Optional[Tuple[str, str]]:
@@ -487,35 +546,18 @@ async def understand(ask, registry: Any, said: str, learned: Sequence[Tuple[str,
     you do that?". `wanted`: commands these same words were held back from and the
     owner then ran anyway (services/held_back.py): not held back twice.
     """
-    menu = commands(registry)
-    known = set(menu)
-    menu += [(say, tool) for say, tool in learned
-             if say and tool and (say, tool) not in known and registry is not None and registry.get(tool) is not None]
+    menu = _menu(registry, learned)
     if not menu or registry is None or is_talk(said):
         return None
-    listing = "\n".join(f"- {say} [{tool}]" for say, tool in menu)
-    data = _reply_json(await ask(PROMPT.format(commands=listing, said=said.replace('"', "'")), SYSTEM))
+    data = _reply_json(await ask(_prompt(menu, said), SYSTEM))
     if not data:
         return None
-    tool = _which(data, menu, registry)
-    if not tool:
-        return None
-    if tool in ("research_topic", "deep_research") and _QUICKLY.search(said) and registry.get("quick_research") is not None:
-        tool = "quick_research"                       # "research 3D printers quickly" started the 17-minute one
-    if not allowed(tool, said):
-        logger.info("not taking %r as %s: nothing in it says to stop or remove anything", said[:80], tool)
-        if held is not None:
-            held.append((tool, "nothing you said clearly asked me to stop, remove or undo something"))
-        return None
-    if tool not in wanted and not asked_for(tool, said):
-        logger.info("not taking %r as %s: their words don't ask for that", said[:80], tool)
-        if held is not None:
-            held.append((tool, "your words didn't clearly ask for it"))
-        return None
-    if tool not in wanted and not is_about(registry.get(tool), said, [say for say, t in menu if t == tool]):
-        logger.info("not taking %r as %s: it has nothing to do with that", said[:80], tool)
-        if held is not None:
-            held.append((tool, "your words didn't seem to be about it"))
+    tool, why, for_owner = _picked(data, menu, registry, said, wanted)
+    if why:
+        if tool:
+            logger.info("not taking %r as %s: %s", said[:80], tool, why)
+            if held is not None:
+                held.append((tool, for_owner))
         return None
     reworded = " ".join(str(data.get("say") or "").split())
     if borrowed(reworded, said, [say for say, t in menu if t == tool], [say for say, t in menu if t != tool]):

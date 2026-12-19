@@ -433,10 +433,18 @@ function justSaid(utterances: Utterance[], role: string, text: string): boolean 
 let backendInstance: string | null = null;
 let staleNoticeShown = false;
 
+/** How the first load went: 'failed' is tried again as soon as JARVIS answers. */
+let loading: 'busy' | 'done' | 'failed' = 'busy';
+
 async function checkBackendInstance(set: (patch: Partial<Store>) => void) {
   try {
-    const status = await api.get<{ instance_id?: string }>('/status');
-    const instance = status.instance_id ?? null;
+    const status = await api.get<any>('/status');
+    const instance: string | null = status.instance_id ?? null;
+    // It answers again, so "offline" is over, also when nothing else happens for a while.
+    if (useStore.getState().state === 'offline') {
+      const sleeping = !!status.presence?.sleeping;
+      set({ sleeping, state: sleeping ? 'sleep' : (status.state ?? 'idle') });
+    }
     if (!instance) return;
     if (backendInstance === null) {
       backendInstance = instance;
@@ -579,14 +587,18 @@ export const useStore = create<Store>((set, get) => ({
       eventStream.onStatus((connected) => {
         set({ connected });
         if (!connected && !useStore.getState().sleeping) set({ state: 'offline' });
+        if (!connected) return;
+        // The page was there before JARVIS (left open, or JARVIS still starting): everything it couldn't load, now.
+        if (loading === 'failed') void useStore.getState().init();
         // Reconnecting is the moment a restart becomes visible.
-        if (connected) void checkBackendInstance(set);
+        else void checkBackendInstance(set);
       });
       eventStream.subscribe((event) => handleEvent(event, set, useStore.getState));
       // The time-of-day mood moves with the PC's clock: looked at once a minute (and when the setting changes).
       window.setInterval(() => { if (!document.hidden) void useStore.getState().loadMood(); }, 60_000);
     }
     eventStream.connect();
+    loading = 'busy';
 
     try {
       const boot = await api.get<{ steps: BootStep[]; online: boolean }>('/boot');
@@ -640,7 +652,9 @@ export const useStore = create<Store>((set, get) => ({
         activity: activity.activity ?? [],
         confirmations: confirmations.pending ?? [],
       });
+      loading = 'done';
     } catch (error) {
+      loading = 'failed';
       console.error('[store] init failed', error);
       // A 401 is not an unreachable backend -- it is a reachable one asking
       // who you are. Saying "is it running on port 8000?" to someone whose
@@ -1208,13 +1222,9 @@ function handleEvent(event: BusEvent, set: any, get: () => Store) {
       moment('failed');
       break;
 
-    // JARVIS.exe, or "wake up, Jarvis", while it's open already: the screen opens up again, on the PC itself.
+    // "Wake up, Jarvis" while it's open already: the screen opens up again, on the PC itself.
     case 'screen.open':
       if (['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)) window.dispatchEvent(new CustomEvent('jarvis:show'));
-      break;
-
-    case 'screen.closing':
-      set({ toast: 'JARVIS is closing.' });
       break;
 
     // A message went out, or something was remembered: the PC says so only once it has (ai/tools/registry.py).

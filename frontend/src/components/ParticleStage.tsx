@@ -18,7 +18,6 @@ export function ParticleStage() {
 
   const state = useStore((s) => s.state);
   const sleeping = useStore((s) => s.sleeping);
-  const amplitude = useStore((s) => s.amplitude);
   const settings = useStore((s) => s.settings);
   const fieldContext = useStore((s) => s.fieldContext);
   const confidence = useStore((s) => s.confidence);
@@ -156,9 +155,10 @@ export function ParticleStage() {
     };
   }, []);
 
-  useEffect(() => {
-    fieldRef.current?.setAmplitude(amplitude);
-  }, [amplitude]);
+  // The voice goes straight to the field: it changes on every frame while JARVIS speaks.
+  useEffect(() => useStore.subscribe((now, before) => {
+    if (now.amplitude !== before.amplitude) fieldRef.current?.setAmplitude(now.amplitude);
+  }), []);
 
   useEffect(() => {
     fieldRef.current?.setOptions(fieldOptions(particleSettings, theme));

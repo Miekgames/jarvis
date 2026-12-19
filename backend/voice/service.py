@@ -242,9 +242,9 @@ class VoiceService:
         self._loading = True
         try:
             def _load():
-                from faster_whisper import WhisperModel
+                from .light_imports import speech_to_text
 
-                return WhisperModel(self.settings.WHISPER_MODEL, device="cpu", compute_type="int8")
+                return speech_to_text().WhisperModel(self.settings.WHISPER_MODEL, device="cpu", compute_type="int8")
 
             logger.info("loading Whisper '%s' (first use only)", self.settings.WHISPER_MODEL)
             self._whisper = await asyncio.get_event_loop().run_in_executor(None, _load)
@@ -353,7 +353,9 @@ class VoiceService:
         except Exception:
             pass
         try:
-            import faster_whisper  # noqa: F401
+            from .light_imports import speech_to_text
+
+            speech_to_text()
             stt = True
         except Exception:
             pass

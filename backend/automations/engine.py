@@ -60,6 +60,7 @@ class AutomationEngine:
         self._clock: Optional[asyncio.Task] = None
         self._live: Dict[str, Dict[str, Any]] = {}          # run id -> what it's doing now
         self._minute_done: Dict[str, str] = {}               # schedule: the minute it last fired
+        self._skips: Dict[str, Dict[str, Any]] = {}          # automation id -> the stretch of skipped runs it's in
 
     # ==================================================================
     async def start(self) -> None:
@@ -67,6 +68,10 @@ class AutomationEngine:
             return
         self._unsubscribe = bus.subscribe("*", self._on_event)
         self._running = True
+        try:
+            await self._fold_skips()
+        except Exception:
+            logger.debug("couldn't fold the skipped runs", exc_info=True)
         self._clock = asyncio.create_task(self._schedule_loop())
         count = int(await self.db.fetch_value("SELECT COUNT(*) FROM automations WHERE enabled = 1", default=0))
         logger.info("automation engine started (%s enabled)", count)
@@ -82,6 +87,8 @@ class AutomationEngine:
             task = run.get("task")
             if task is not None and not task.done():
                 task.cancel()
+        for automation_id in list(self._skips):
+            await self._end_skips(automation_id)
         self._running = False
 
     @property
@@ -101,8 +108,7 @@ class AutomationEngine:
                 if not self._trigger_matches(automation["trigger"], event):
                     continue
                 if not await self._conditions_pass(automation["conditions"], event):
-                    await self._record_run(automation["id"], "skipped",
-                                           {"reason": "conditions not met", "event": event.type})
+                    await self._skipped(automation["id"], event.type)
                     continue
                 cooldown = int(automation.get("cooldown") or 0)
                 if cooldown and time.monotonic() - self._last_fired.get(automation["id"], 0) < cooldown:
@@ -141,7 +147,7 @@ class AutomationEngine:
                 continue
             self._minute_done[automation["id"]] = minute
             if not await passes(automation["conditions"], {}, self.settings_store, self.metrics):
-                await self._record_run(automation["id"], "skipped", {"reason": "conditions not met", "event": "schedule"})
+                await self._skipped(automation["id"], "schedule")
                 continue
             self.start_run(automation, None, via="schedule")
             fired.append(automation["id"])
@@ -311,7 +317,66 @@ class AutomationEngine:
         return {"conditions_met": all(c["met"] for c in conditions), "conditions": conditions,
                 "when": self.preview(automation)["when"], "results": results}
 
+    SKIPS_WRITTEN_EVERY_S = 60.0
+
+    async def _skipped(self, automation_id: str, event: str) -> None:
+        """It was triggered, but its conditions weren't met. One line for a whole stretch of those, with how often.
+
+        "When an app opens" is triggered by every process Windows starts: that wrote 27,000 lines in five days, and
+        the last real runs were nowhere to be seen between them (2.4.1)."""
+        stretch = self._skips.get(automation_id)
+        if stretch is None or stretch["event"] != event:
+            at = now_iso()
+            new = {"row": None, "event": event, "times": 1, "since": at, "last": at, "written": time.monotonic(),
+                   "told": 1}
+            self._skips[automation_id] = new                # before anything is awaited: events come in bunches
+            if stretch is not None:
+                await self._write_skips(stretch)
+            await self.db.execute(
+                "INSERT INTO automation_runs (automation_id, ts, status, detail) VALUES (?,?,?,?)",
+                (automation_id, at, "skipped", dumps({"reason": "conditions not met", "event": event})))
+            new["row"] = await self.db.fetch_value(
+                "SELECT MAX(id) FROM automation_runs WHERE automation_id = ? AND ts = ? AND status = 'skipped'",
+                (automation_id, at))
+            return
+        stretch["times"] += 1
+        stretch["last"] = now_iso()
+        if time.monotonic() - stretch["written"] >= self.SKIPS_WRITTEN_EVERY_S:
+            await self._write_skips(stretch)
+
+    async def _write_skips(self, stretch: Dict[str, Any]) -> None:
+        if stretch["row"] is None or stretch["times"] == stretch["told"]:
+            return
+        stretch["written"], stretch["told"] = time.monotonic(), stretch["times"]
+        await self.db.execute(
+            "UPDATE automation_runs SET ts = ?, detail = ? WHERE id = ?",
+            (stretch["last"], dumps({"reason": "conditions not met", "event": stretch["event"],
+                                     "times": stretch["times"], "since": stretch["since"]}), stretch["row"]))
+
+    async def _end_skips(self, automation_id: str) -> None:
+        stretch = self._skips.pop(automation_id, None)
+        if stretch is not None:
+            await self._write_skips(stretch)
+
+    async def _fold_skips(self) -> int:
+        """The lines written one by one before 2.4.1: each kind becomes one line that says how often, and since when."""
+        groups = await self.db.fetch_all(
+            "SELECT automation_id, detail, COUNT(*) AS n, MIN(ts) AS since, MAX(id) AS last FROM automation_runs"
+            " WHERE status = 'skipped' AND detail NOT LIKE '%\"times\"%' GROUP BY automation_id, detail HAVING n > 20")
+        folded = 0
+        for group in groups:
+            detail = loads(group["detail"], {}) or {}
+            detail.update(times=group["n"], since=group["since"])
+            folded += await self.db.execute(
+                "DELETE FROM automation_runs WHERE status = 'skipped' AND automation_id = ? AND detail = ? AND id != ?",
+                (group["automation_id"], group["detail"], group["last"]))
+            await self.db.execute("UPDATE automation_runs SET detail = ? WHERE id = ?", (dumps(detail), group["last"]))
+        if folded:
+            logger.info("folded %s lines about skipped automation runs into %s", folded, len(groups))
+        return folded
+
     async def _record_run(self, automation_id: str, status: str, detail: Dict[str, Any]) -> None:
+        await self._end_skips(automation_id)
         await self.db.execute(
             "INSERT INTO automation_runs (automation_id, ts, status, detail) VALUES (?,?,?,?)",
             (automation_id, now_iso(), status, dumps(detail)),
@@ -375,6 +440,8 @@ class AutomationEngine:
         return await self.db.execute("DELETE FROM automations WHERE id = ?", (automation_id,)) > 0
 
     async def runs(self, automation_id: str, limit: int = 50) -> List[Dict[str, Any]]:
+        if automation_id in self._skips:
+            await self._write_skips(self._skips[automation_id])
         rows = await self.db.fetch_all(
             "SELECT * FROM automation_runs WHERE automation_id = ? ORDER BY id DESC LIMIT ?",
             (automation_id, limit),

@@ -29,7 +29,7 @@ class Connection:
         self.id = new_id("ws")
         self.ws = ws
         self.user_id = user_id
-        self.here = here                  # a page on the PC JARVIS runs on (2.4: JARVIS.exe shows that one)
+        self.here = here                  # a page on the PC JARVIS runs on (2.4: "wake up, Jarvis" shows that one)
         self.topics: List[str] = list(DEFAULT_TOPICS)
         self.queue: asyncio.Queue = asyncio.Queue(maxsize=_QUEUE_LIMIT)
         self.connected_at = now_iso()

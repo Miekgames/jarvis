@@ -60,6 +60,10 @@ def register(registry: ToolRegistry) -> None:
             answer = await specialists.ask(provider.host, chosen, question, earlier, keep_alive=keep_alive)
         except Exception as exc:  # noqa: BLE001 -- whatever went wrong is said, never hidden
             return fail(f"{chosen.label[0].upper()}{chosen.label[1:]} couldn't answer: {str(exc)[:160] or type(exc).__name__}")
+        finally:
+            # The next message starts with the chat model, whatever it's about: it comes back now, not then.
+            if keep_alive is None and hasattr(provider, "come_back"):
+                provider.come_back(after=1.0)
         reply = specialists.finish(chosen, question, answer["text"])
         return ok({"subject": chosen.subject, "model": name, "seconds": answer["seconds"],
                    "thought_seconds": answer["thought_seconds"], "answer": reply}, reply)

@@ -8,11 +8,12 @@ appear and the orchestrator handles the plain-text turn normally.
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import re
 import time
-from typing import Any, AsyncIterator, Dict, List, Optional, Set
+from typing import Any, AsyncIterator, Awaitable, Callable, Dict, List, Optional, Set
 
 import httpx
 
@@ -263,6 +264,10 @@ class OllamaProvider(Provider):
         self._missing: set = set()                 # purposes whose chosen model isn't installed (said once)
         self._capabilities: Dict[str, Dict[str, Any]] = {}
         self._purpose_cache: Dict[str, str] = {}
+        # The way back to the chat model after another one was used, and what follows once it's there (2.4.1).
+        self._returning: Optional[asyncio.Task] = None
+        self._answering = 0
+        self.on_return: Optional[Callable[[], Awaitable[None]]] = None
 
     def _options(self, temperature: float, max_tokens: int) -> Dict[str, Any]:
         """Generation options, including how much context to actually use."""
@@ -545,6 +550,53 @@ class OllamaProvider(Provider):
             await self.unload(name)
         await self._load(model)
 
+    # Every message starts with the chat model (it works out which command was meant). So once a specialist, the
+    # vision model or the coder has answered, the chat model comes back by itself instead of during the next
+    # message. Measured: after one science question, "tell me a joke" took 48 seconds.
+    RETURN_AFTER_S = 45.0
+
+    def come_back(self, after: Optional[float] = None) -> None:
+        """Load the chat model again once nothing else has been asked of another model for `after` seconds."""
+        if self.keep_alive == 0:
+            return                                         # set to let go of it after every answer
+        if self._returning is not None and not self._returning.done():
+            self._returning.cancel()
+        try:
+            self._returning = asyncio.get_running_loop().create_task(
+                self._come_back(self.RETURN_AFTER_S if after is None else after), name="chat-model-returns")
+        except RuntimeError:
+            self._returning = None
+
+    async def _come_back(self, after: float) -> None:
+        await asyncio.sleep(after)
+        self._returning = None                             # from here on it's finished, not called off halfway
+        if self._answering:
+            return                                         # that answer asks for the way back when it's done
+        try:
+            chat = await self.resolve_for("conversation") or self.default_model
+            resident = [m.get("model") or "" for m in await self.loaded()]
+            if self._tagged(chat) in {self._tagged(n) for n in resident}:
+                return
+            for name in resident:
+                logger.info("%s is done; unloading it, %s comes back", name, chat)
+                await self.unload(name)
+            if await self._load(chat) and self.on_return is not None:
+                await self.on_return()
+        except Exception:
+            logger.debug("the chat model didn't come back by itself", exc_info=True)
+
+    async def chat_model_ready(self) -> None:
+        """Wait until the chat model is loaded, when another one has its place or nothing is loaded."""
+        chat = await self.resolve_for("conversation") or self.default_model
+        resident = {self._tagged(m.get("model") or "") for m in await self.loaded()}
+        if self._tagged(chat) not in resident and not self._just_refused():
+            await (self._make_room(chat) if resident else self._load(chat))
+
+    def _done_with(self, model: str) -> None:
+        self._answering = max(0, self._answering - 1)
+        if self._tagged(model) not in self._pinned():
+            self.come_back()
+
     async def _load(self, model: str) -> bool:
         """Load `model` now, before asking it anything (an empty prompt loads and generates nothing), with
         the same context size a real request uses -- different options would make Ollama load it twice."""
@@ -706,6 +758,7 @@ class OllamaProvider(Provider):
         started = time.monotonic()
         if self._refused_this_moment():
             raise self._not_running()
+        self._answering += 1
         try:
             response = await self._http().post("/api/chat", json=payload)
             if response.status_code == 404:
@@ -725,9 +778,33 @@ class OllamaProvider(Provider):
             if self._refused(exc):
                 raise self._not_running() from exc
             raise ProviderError(f"Ollama unreachable at {self.host}: {exc}") from exc
+        finally:
+            self._done_with(model)
 
         return self._to_completion(data, model, int((time.monotonic() - started) * 1000),
                                    _tool_names(tools))
+
+    async def complete_until(self, messages: List[Dict[str, Any]], system: str, model: Optional[str], max_tokens: int,
+                             temperature: float, until: Callable[[str], bool]) -> Completion:
+        """One answer, stopped as soon as `until(the text so far)` says the rest doesn't matter."""
+        text, pieces, started = "", 0, time.monotonic()
+        events = self.stream(messages, system, None, model, max_tokens, temperature)
+        try:
+            async for event in events:
+                if event["type"] == "done":
+                    return event["completion"]
+                text += event["text"]
+                pieces += 1
+                if until(text):
+                    break
+        except ProviderError:
+            if text:
+                raise
+            return await self.complete(messages, system, None, model, max_tokens, temperature)   # says what's wrong
+        finally:
+            await events.aclose()
+        return self._to_completion({"message": {"content": text}, "eval_count": pieces}, model or self.default_model,
+                                   int((time.monotonic() - started) * 1000))
 
     # ------------------------------------------------------------------
     async def stream(
@@ -766,6 +843,7 @@ class OllamaProvider(Provider):
         # They have to be gathered as they go.
         gathered_calls: List[Dict[str, Any]] = []
         final: Dict[str, Any] = {}
+        self._answering += 1
         try:
             async with self._http().stream("POST", "/api/chat", json=payload) as response:
                 response.raise_for_status()
@@ -790,6 +868,8 @@ class OllamaProvider(Provider):
             if not collected and self._refused(exc):
                 raise self._not_running() from exc
             raise ProviderError(f"Ollama stream failed: {exc}") from exc
+        finally:
+            self._done_with(model)
 
         if not final:
             final = {"message": {}}
@@ -888,6 +968,8 @@ class OllamaProvider(Provider):
         )
 
     async def close(self) -> None:
+        if self._returning is not None:
+            self._returning.cancel()
         if self._client is not None:
             await self._client.aclose()
             self._client = None

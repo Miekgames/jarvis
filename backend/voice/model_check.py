@@ -102,7 +102,9 @@ async def compare(voice, models: Sequence[str] = ("base.en", "small.en"),
 
 
 def _measure(model: str, clips: List[tuple]) -> Dict[str, Any]:
-    from faster_whisper import WhisperModel
+    from .light_imports import speech_to_text
+
+    WhisperModel = speech_to_text().WhisperModel
 
     started = time.perf_counter()
     whisper = WhisperModel(model, device="cpu", compute_type="int8")

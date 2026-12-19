@@ -43,7 +43,6 @@ SAID: Tuple[Tuple[str, str], ...] = (
     ("make me a blue aurora for my phone", "make_images"), ("start Ollama", "start_ollama"),
     ("why didn't you do that?", "why_not"), ("download the coding model", "get_coding_model"),
     ("wake up, jarvis", "sleep_mode"), ("jarvis, wake up", "sleep_mode"), ("turn on wake up jarvis", "wake_launch"),
-    ("close jarvis", "close_jarvis"), ("shut yourself down", "close_jarvis"),
     ("turn the volume up", "volume_control"), ("it's too dark in here", "smart_home_control"),
 )
 
@@ -54,7 +53,7 @@ AT_ONCE: Tuple[Tuple[str, str], ...] = (
     ("make me a widget that counts my pushups today", "add_widget"), ("edit my widgets", "my_widgets"),
     ("remove the weather widget", "remove_widget"), ("make the clock widget bigger", "change_widget"),
     ("save my widgets as school day", "widget_preset"), ("pause the pasta timer", "timer"),
-    ("wake up, jarvis", "sleep_mode"), ("open when I say wake up jarvis", "wake_launch"), ("close jarvis", "close_jarvis"),
+    ("wake up, jarvis", "sleep_mode"), ("open when I say wake up jarvis", "wake_launch"),
     ("which model are you using", "current_model"), ("run a check-up", "run_diagnostics"), ("start Ollama", "start_ollama"),
 )
 
