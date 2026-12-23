@@ -338,7 +338,7 @@ _NOT_AN_APP = {"it", "that", "this", "them", "everything", "all", "panel", "the 
                "window", "app", "tab", "loop", "list", "task", "research", "project", "computer", "pc", "laptop",
                "system", "windows", "jarvis", "yourself", "you", "browser", "your browser", "the browser",
                "camera mode", "the camera mode", "sleep mode", "the sleep mode", "sleep", "ultron",
-               "ultron mode", "the ultron mode"}
+               "ultron mode", "the ultron mode", "christmas", "christmas mode", "the christmas mode"}
 
 
 def _app_known(app: str) -> bool:

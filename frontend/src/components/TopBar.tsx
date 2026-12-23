@@ -4,6 +4,7 @@ import { api, ApiError } from '../lib/api';
 import { stageMode } from '../lib/stage';
 import { useStore } from '../state/store';
 import { useWidgets } from '../state/widgets';
+import { inSeason, useChristmas } from './Christmas';
 
 /**
  * The small outlined buttons along the top right. Each one does what it says, through the same code as
@@ -16,6 +17,7 @@ import { useWidgets } from '../state/widgets';
  *   CAMERA       camera mode on or off (it has its own permission; the reason is shown when it can't start)
  *   CAMERA SOURCE  which camera camera mode uses, from this device's own list
  *   SCREEN       screen watching on or off (also behind its own permission)
+ *   CHRISTMAS    Christmas mode on or off (1 December to 6 January, and whenever it's on)
  */
 
 export const CAMERA_SOURCE_KEY = 'jarvis.camera-source';
@@ -47,6 +49,7 @@ export function TopBar() {
   const clearView = useStore((s) => s.clearView);
   const editing = useWidgets((s) => s.editing);
   const setEditing = useWidgets((s) => s.setEditing);
+  const christmas = useChristmas();
 
   const [cameras, setCameras] = useState<{ id: string; label: string }[]>([]);
   const [source, setSource] = useState(chosenCamera());
@@ -104,6 +107,18 @@ export function TopBar() {
     }
   };
 
+  const toggleChristmas = async () => {
+    setBusy('christmas');
+    try {
+      const done = await api.post<{ said?: string }>('/christmas-mode', { on: !christmas });
+      if (done?.said) notify(done.said);
+    } catch (error) {
+      notify(`Christmas mode didn't ${christmas ? 'turn off' : 'come on'}: ${why(error)}`);
+    } finally {
+      setBusy('');
+    }
+  };
+
   const shown = works.filter((w) => !chipped.includes(w.id));
   const canClear = stageMode(shown, board, Date.now()) !== 'idle';
 
@@ -134,6 +149,12 @@ export function TopBar() {
       <button className={`pill ${screenWatch ? 'pill--on' : ''}`} onClick={() => void toggleScreen()}
               disabled={busy === 'screen'} aria-pressed={screenWatch}
               title="Screen watching: JARVIS keeps an eye on what's on your screen">Screen</button>
+      {(christmas || inSeason()) && (
+        <button className={`pill pill--christmas ${christmas ? 'pill--on' : ''}`} onClick={() => void toggleChristmas()}
+                disabled={busy === 'christmas'} aria-pressed={christmas}
+                title={christmas ? 'Christmas mode is on: press to take the hat off and stop the snow'
+                                 : 'Christmas mode: a Santa hat, lights, falling snow and Christmas music'}>Christmas</button>
+      )}
     </nav>
   );
 }

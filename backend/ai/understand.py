@@ -153,6 +153,8 @@ _ASKS_FOR = {
     "camera_mode": r"\bcamera\b",
     "camera_highlight": r"\b(?:highlight|outline|circle|mark|point\s+(?:at|to|out))\b",
     "ultron_mode": r"\b(?:ultron|jarvis\s+mode|back\s+to\s+(?:jarvis|normal))\b",
+    "christmas_mode": r"\b(?:christmas\s+mode|festive|santa\s+hat|make\s+it\s+christmas|christmas\s+is\s+over|"
+                      r"no\s+more\s+christmas)\b",
     "camera_learn_more": r"\b(?:it'?s|that'?s|this\s+is|look\s+(?:it|that)\s+up|tell\s+me\s+(?:more\s+)?about|what\s+is)\b",
     "follow_ups": r"\b(?:follow(?:ing)?[\s-]?ups?|ask(?:ing)?\s+(?:me\s+)?(?:about|how))\b",
     "life_goals": r"\bgoals?\b",

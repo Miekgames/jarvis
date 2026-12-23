@@ -124,8 +124,8 @@ SECTIONS: Tuple[Section, ...] = (
         Line('make me a blue aurora for my phone', 'the image maker: 1-6 original abstract images, made on this PC',
              'make_images'),
         Line('show my images', 'what the image maker has made, on screen', 'my_images'),
-        Line('activate camera mode', 'the camera fills the screen and JARVIS looks too, asking about what catches '
-             'its eye; say what something is and it looks it up, with videos; "stop camera mode" ends it',
+        Line('activate camera mode', 'the camera fills the screen and JARVIS looks too. Tap something, or say what it is '
+             'and it looks it up, with videos; "stop camera mode" ends it',
              'camera_mode'),
         Line('highlight it', 'in camera mode: outlines what you were just talking about on the feed (or "highlight '
              'the keyboard"); tap the feed to point at something yourself', 'camera_highlight'),
@@ -562,6 +562,8 @@ SECTIONS: Tuple[Section, ...] = (
         Line('stop listening for an hour', 'the wake word pauses and the microphone is let go', 'wake_word_pause'),
         Line('start listening again', 'ends the pause', 'wake_word_pause'),
         Line('are you listening?', 'says whether it is, and why not (a call, a game, a pause)', 'wake_word_pause'),
+        Line('turn off hearing me quietly', 'your name said softly or from across the room is checked by its words '
+             '(on by default)', 'change_setting'),
         Line('turn off pausing the wake word in calls', 'it waits during calls unless you say so', 'change_setting'),
         Line('turn off speaking over you', 'in talk mode, talking over a reply stops it (on by default)',
              'change_setting'),
@@ -577,6 +579,8 @@ SECTIONS: Tuple[Section, ...] = (
         Line('speak a bit slower', 'voice speed and volume', 'change_setting'),
         Line('switch to the Ember theme', 'themes', 'change_setting'),
         Line('stop changing colours', 'skill colours on or off', 'change_setting'),
+        Line('Christmas mode', 'a Santa hat, lights and falling snow, then “Want some Christmas music?” (Spotify, else '
+             'iHeart); add “with iHeart” or “with no music”; “turn off Christmas mode” ends it', 'christmas_mode'),
         Line('activate Ultron mode', 'asks first, then the screen goes red and JARVIS gets raw, blunt and over the '
              'top -- same safety; "back to JARVIS" ends it', 'ultron_mode'),
         Line('clear the view', 'the results board and job cards off the screen; also “tidy the board” and “bring the '

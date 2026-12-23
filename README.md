@@ -230,7 +230,9 @@ for one area. It's built from what your copy actually has: anything switched
 off in Permissions says which switch turns it on.
 
 - **Conversation** with streaming replies, tool use, voice in and out, and a
-  wake word ("Jarvis, …").
+  wake word ("Jarvis, …"). Since 2.5.1 a normal voice from across the room is
+  enough: it goes by how loud you said the name, and checks the words when it
+  isn't sure it heard it ("turn off hearing me quietly" switches that off).
 - **"Wake up, Jarvis" (2.4)**, or "Jarvis, wake up": JARVIS wakes, the screen
   comes on, and JARVIS opens up in your browser. It works while JARVIS is running
   with the wake word on, and also while it's closed, when you switch that on in
@@ -251,9 +253,9 @@ off in Permissions says which switch turns it on.
   quiz" and "stop following up" are yours.
 - **Camera mode (2.3):** "activate camera mode" fills the screen with your
   camera and moves the particles to a corner. Every few seconds JARVIS looks at
-  one small still and asks about what catches its eye ("what's that black
-  rectangle in the middle?"); tell it what something is, or say "look it up",
-  and it finds what it is, with videos, beside the feed. A red **Camera on**
+  one small still, so it can answer when you ask; it doesn't ask about what it
+  sees. Tap something, tell it what something is, or say "look it up", and it
+  finds what it is, with videos, beside the feed. A red **Camera on**
   badge shows while it's on; "stop camera mode" or the button ends it and
   releases the camera. Stills are looked at by your local vision model
   (`ollama pull gemma3`) and never saved; a cloud model only if you turn on
@@ -268,6 +270,10 @@ off in Permissions says which switch turns it on.
   change: permissions, confirmation cards, the Security Guardian and refusals
   stay exactly the same, and mail to other people stays in your voice. "Back
   to JARVIS" or the button turns it off.
+- **Christmas mode (2.5.1):** "Christmas mode" puts a Santa hat on JARVIS, hangs
+  lights along the top, sets snow falling and asks whether you'd like Christmas music (your Spotify, else
+  iHeart's Christmas station in the browser; "with no music" to skip the question). "Turn off Christmas
+  mode" ends it.
 - **A second brain:**
   - "note: the spare key is under the blue pot", "idea: …" and "brain dump:
     …" save things in one breath. They're tagged and linked to the people

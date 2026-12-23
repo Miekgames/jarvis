@@ -446,6 +446,7 @@ class Container:
                          speaker=lambda: self.get("pc_speaker"))
         self.services["wake_up"] = wake_up
         hotword.on_wake_phrase = wake_up.show
+        hotword.hears_quiet = lambda: (settings_store.get_cached("voice", {}) or {}).get("wake_quiet", True) is not False
         self.services["hotword"] = hotword
         try:
             self._wire_pc_speaker(hotword)

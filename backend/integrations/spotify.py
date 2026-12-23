@@ -52,6 +52,7 @@ DASHBOARD = "https://developer.spotify.com/dashboard"
 SEARCH_LIMIT = 5          # Development Mode: at most 10 results a type (Feb 2026)
 # How long a sign-in link stays good.
 PENDING_S = 30 * 60
+CHRISTMAS_WORDS = re.compile(r"christmas|x-?mas|\bnoel\b|santa|jingle|yule|festive", re.I)
 # Spotify's busy signal (429): waited out and tried again when it's short, at most this many times.
 RETRY_429 = 3
 RETRY_WAIT_MAX_S = 5.0
@@ -490,6 +491,42 @@ class Spotify:
         self._explain(response)
         return {**found, "device": device.get("name", ""), "type": device.get("type", "")}
 
+    async def play_christmas(self, prefer: str = "active") -> Dict[str, Any]:
+        """Christmas music (Christmas mode): the owner's own playlist with a Christmas word in its name, else
+        Spotify's "christmas hits" playlists, else Christmas albums. Spotify keeps some of its own playlists from
+        apps in Development Mode, so one it won't play is passed over for the next. Returns what played:
+        {"from": "yours" | "playlist" | "album", "name", "by", "uri", "device"}."""
+        device = self._pick(await self.devices(), prefer)
+        if device is None:
+            raise SpotifyError("Spotify doesn't see a device to play on. Open the Spotify app on your phone or "
+                               "PC, then ask again.")
+        choices: List[Dict[str, Any]] = []
+        try:
+            mine = [p for p in await self.playlists() if CHRISTMAS_WORDS.search(p["name"])]
+        except SpotifyError:
+            mine = []
+        choices += [{"from": "yours", "name": p["name"], "by": "", "uri": p["uri"]} for p in mine[:2]]
+        for query, kind in (("christmas hits", "playlist"), ("christmas", "album")):
+            if len(choices) >= 6:
+                break
+            try:
+                found = (await self.search(query, kind)).get(kind) or []
+            except SpotifyError:
+                found = []
+            choices += [{"from": kind, "name": f["name"], "by": f.get("by", ""), "uri": f["uri"]} for f in found[:3]]
+        if not choices:
+            raise SpotifyError("Spotify didn't find any Christmas music for JARVIS to play.")
+        said = ""
+        for choice in choices:
+            response = await self._api("PUT", f"/me/player/play?device_id={device['id']}",
+                                       json={"context_uri": choice["uri"]})
+            said = problem(response)
+            if not said:
+                return {**choice, "device": device.get("name", "")}
+            if response.status_code not in (400, 404):
+                break                                     # Premium, the allowance, the user list: the same for all
+        raise SpotifyError(said or "Spotify wouldn't play any of the Christmas music it found.")
+
     async def queue_named(self, name: str, artist: str = "") -> Dict[str, Any]:
         """Add a song to play next, after the one that's on (POST /me/player/queue; the permission to control
         playback JARVIS already has)."""
@@ -525,6 +562,7 @@ class Spotify:
         by = ", ".join(a.get("name", "") for a in item.get("artists") or [] if a) or (item.get("show") or {}).get("name", "")
         return {"name": item.get("name", ""), "by": by, "album": (item.get("album") or {}).get("name", ""),
                 "kind": item.get("type", "track"), "uri": item.get("uri", ""), "playing": bool(player.get("is_playing")),
+                "context": (player.get("context") or {}).get("uri", ""),
                 "device": device.get("name", ""), "volume": device.get("volume_percent"),
                 "can_change_volume": device.get("supports_volume", True) is not False,
                 "shuffle": bool(player.get("shuffle_state")),

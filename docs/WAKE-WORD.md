@@ -60,6 +60,27 @@ microphone --> 80ms frames --> melspectrogram --> embedding --> classifier
                                    websocket --> the page opens a command session
 ```
 
+### Said quietly, or from across the room (2.5.1)
+
+Two things used to go wrong when you weren't close to the microphone.
+
+- The name was heard, but the command after it was taken for silence: voice
+  detection misses quiet talk. Now what it judges is first made as loud as
+  talk close by, going by how loud the name was. Only the judging: what's
+  written down is the sound as it came in.
+- The name by itself ("Jarvis, ..." without "hey") often scores just under the
+  threshold. Now a score that low makes it look closer: the last few seconds
+  are turned into words on this PC, and it counts when the name opens a
+  sentence. "I was telling Jarvis about it" doesn't. What you say meanwhile is
+  kept, so the command can follow in the same breath.
+
+Measured on 16 commands said quietly in eight computer voices, with the room's
+echo and a little noise added: 4 were heard before, 15 are now. It didn't wake
+on ordinary talk that never uses the name.
+
+The switch is in Settings > Voice > Listening controls, or say "turn off
+hearing me quietly".
+
 The page's only job is to react. The backend listens for *the word*; it never
 listens for a command, so nothing is transcribed until you are actually
 addressing it.

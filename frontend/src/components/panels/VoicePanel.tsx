@@ -248,6 +248,11 @@ function ListeningControls() {
         </div>
         <div className="plugin__switches">
           <label className="plugin__switch">
+            <button className={`switch ${on('wake_quiet') ? 'switch--on' : ''}`} role="switch"
+                    aria-checked={on('wake_quiet')} onClick={() => flip('wake_quiet')} />
+            <span>Hear my name when you say it quietly or from across the room</span>
+          </label>
+          <label className="plugin__switch">
             <button className={`switch ${on('auto_pause_calls') ? 'switch--on' : ''}`} role="switch"
                     aria-checked={on('auto_pause_calls')} onClick={() => flip('auto_pause_calls')} />
             <span>Wait during calls (Discord, Zoom, Teams…)</span>

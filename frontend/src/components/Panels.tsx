@@ -1989,8 +1989,8 @@ function WakeWordTest() {
       } else if (peakScore > 0.15) {
         setReport(`Audio arrived (peak level ${(peakLevel * 100).toFixed(0)}%) and the best `
                 + `match reached ${(peakScore * 100).toFixed(0)}%, short of the `
-                + `${((status?.threshold ?? 0.5) * 100).toFixed(0)}% threshold. Say it a little `
-                + 'more clearly, or lower the sensitivity.');
+                + `${((status?.threshold ?? 0.5) * 100).toFixed(0)}% it takes by itself. With “Hear my `
+                + 'name when you say it quietly” on (Listening controls, below), I check the words too.');
       } else {
         setReport(`Audio arrived (peak level ${(peakLevel * 100).toFixed(0)}%) but nothing `
                 + `resembling the wake word. Say "hey ${wakeWord}" as one phrase.`);

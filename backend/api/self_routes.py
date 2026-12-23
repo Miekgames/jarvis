@@ -71,6 +71,17 @@ async def study_mode(payload: ModeRequest, user: Dict[str, Any] = Depends(curren
     return await _tool("study_mode", {"on": payload.on})
 
 
+class ChristmasRequest(BaseModel):
+    on: bool
+    music: str = "ask"            # turned on from the button, it asks about music too
+
+
+@router.post("/christmas-mode", tags=["self"])
+async def christmas_mode(payload: ChristmasRequest, user: Dict[str, Any] = Depends(current_user)):
+    """The top bar's "Christmas" button: the same tool as saying it."""
+    return await _tool("christmas_mode", {"on": payload.on, "music": payload.music})
+
+
 class FixRequest(BaseModel):
     word: str = ""
 

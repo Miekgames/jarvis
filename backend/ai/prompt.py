@@ -312,7 +312,7 @@ async def _live_context(db, settings_store, settings) -> str:
     except Exception:
         pass
 
-    # 2.2: camera mode -- what's in view, and what JARVIS just asked about (services/camera_mode.py).
+    # 2.2: camera mode -- what's in view, and what was just pointed out (services/camera_mode.py).
     try:
         from ..services import camera_mode
 

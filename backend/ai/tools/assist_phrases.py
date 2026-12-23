@@ -75,6 +75,14 @@ async def assist_said(message: str, context) -> Optional[Tuple[str, Dict[str, An
     if ultron is not None:
         return ultron
 
+    # Christmas mode: "Christmas mode", "let's get festive", "take off your Santa hat", and "yes" / "no thanks" to
+    # "Want some Christmas music?" while it waits. ("It's Christmas" and "play Christmas music" aren't these.)
+    from .christmas_tools import christmas_said
+
+    christmas = christmas_said(message, context.get("settings_store") if context is not None else None)
+    if christmas is not None:
+        return christmas
+
     # The screen's own buttons and mood, said: "clear the view", "tidy the board", "set the mood to evening".
     from .stage_tools import stage_said
 

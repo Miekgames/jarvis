@@ -8,11 +8,11 @@ import { useStore } from '../state/store';
  * 2.2 camera mode. The live camera fills the screen and the particles move to a
  * corner (html.camera-mode, global.css). Every few seconds one small still
  * (640 px JPEG) goes to JARVIS, which looks at it in memory and drops it -- no
- * video is sent and nothing is saved. When JARVIS is curious it asks out loud
- * (a spoken message in the conversation); what it looks up shows on the right.
+ * video is sent and nothing is saved. It never asks about what it sees; what
+ * it looks up when asked shows on the right.
  *
- * Highlights: what JARVIS asks or talks about, "highlight it" / "highlight the
- * keyboard", and a tap on the feed get an outline on the picture. Boxes are in
+ * Highlights: "highlight it" / "highlight the keyboard", what it looks up, and
+ * a tap on the feed get an outline on the picture. Boxes are in
  * percent of the picture; they follow the thing as new stills come in and fade
  * after a few seconds. Several can show at once, each its own colour (all red in
  * Ultron mode). A dashed outline is a rough one, from where the model said the

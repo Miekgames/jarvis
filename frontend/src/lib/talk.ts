@@ -114,6 +114,9 @@ export function releaseMicrophone() {
  * The room's own noise is the quiet end of the last three seconds, so talking the moment the button is
  * pressed still counts: it used to be the loudest of the first half second, and whoever spoke straight away
  * was taken for the room and never heard.
+ *
+ * How loud counts as talking goes by the person (2.5.1): a seventh of how loud they've been, so someone
+ * speaking softly, or with the phone on the table, is heard, and the end of a loud sentence is still the end.
  */
 export class SpeechWatch {
   private recent: number[] = [];
@@ -133,8 +136,10 @@ export class SpeechWatch {
     }
     this.recent.push(level);
     if (this.recent.length > 50) this.recent.shift();
-    const room = [...this.recent].sort((a, b) => a - b)[Math.floor(this.recent.length * 0.1)];
-    const voice = level > Math.max(0.012, room * 2.5);
+    const sorted = [...this.recent].sort((a, b) => a - b);
+    const room = sorted[Math.floor(sorted.length * 0.1)];
+    const loud = sorted[Math.floor(sorted.length * 0.9)];
+    const voice = level > Math.max(0.005, room * 2.5, loud * 0.15);
     this.voiced.push(voice);
     if (this.voiced.length > 8) this.voiced.shift();
     // Three of the last eight: a word, not the tap on the button.

@@ -134,7 +134,8 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
         listening = (id, file)
 
         // The same "when did they start and stop talking" rule the web page uses (SpeechWatch in talk.ts): the
-        // room's noise is the quiet end of the last three seconds, so talking straight away still counts.
+        // room's noise is the quiet end of the last three seconds, so talking straight away still counts, and how
+        // loud counts as talking goes by how loud they've been, so softer talk is heard (2.5.1).
         let started = Date()
         var recent: [Double] = []
         var voiced: [Bool] = []
@@ -149,8 +150,10 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
             let elapsed = now.timeIntervalSince(started) * 1000
             recent.append(level)
             if recent.count > 50 { recent.removeFirst() }
-            let room = recent.sorted()[recent.count / 10]
-            let voice = level > max(0.012, room * 2.5)
+            let sorted = recent.sorted()
+            let room = sorted[recent.count / 10]
+            let loud = sorted[recent.count * 9 / 10]
+            let voice = level > max(0.005, room * 2.5, loud * 0.15)
             voiced.append(voice)
             if voiced.count > 8 { voiced.removeFirst() }
             // Three of the last eight: a word, not the tap on the button.

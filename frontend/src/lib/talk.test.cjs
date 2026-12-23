@@ -59,6 +59,18 @@ const quiet = (n, by = 0.003) => Array.from({ length: n }, (_, i) => by + (i % 3
       assert.ok(at < end + wait * 60 + 1800, `${name} only ended at ${at}`);
     }
   }
+  // The same two, said at an eighth of that loudness: someone across the room, or the phone on the table (2.5.1).
+  for (const [name, { end, levels }] of Object.entries(SAID)) {
+    for (const wait of [0, 40]) {
+      const soft = levels.map((l) => Math.max(0.0015, l / 8));
+      const [state, at] = heard([...quiet(wait, 0.001), ...soft, ...quiet(40, 0.001)]);
+      assert.strictEqual(state, 'done', `${name}, softly, after ${wait}`);
+      assert.ok(at > end + wait * 60 - 400, `${name}, softly, cut off at ${at}`);
+    }
+  }
+  // Someone moving about at the level a soft voice has doesn't keep it open after a normal one.
+  const rustle = Array.from({ length: 60 }, (_, i) => (i % 5 ? 0.003 : 0.009));
+  assert.ok(heard([...SAID.short.levels.slice(0, 13), ...rustle])[1] < 3200);
   assert.strictEqual(heard(quiet(200))[0], 'nothing');
   assert.strictEqual(heard(quiet(200, 0.03))[0], 'nothing');                        // a fan
   assert.strictEqual(heard([0.2, 0.1, ...quiet(200)])[0], 'nothing');                // the tap on the button

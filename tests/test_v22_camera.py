@@ -14,7 +14,7 @@ from types import SimpleNamespace
 import pytest
 
 from backend.services import camera_mode
-from backend.services.camera_mode import CameraMode, is_product, key_of, parse_things, question_for, youtube_id
+from backend.services.camera_mode import CameraMode, is_product, key_of, parse_things, youtube_id
 
 ROOT = Path(__file__).resolve().parents[1]
 JPEG = b"\xff\xd8\xff\xe0" + b"\x00" * 200
@@ -121,15 +121,8 @@ def test_reading_the_vision_models_lines():
     assert key_of("glass") == "glass"
 
 
-def test_asking_like_a_curious_person():
-    assert question_for({"name": "keyboard", "where": "middle", "looks": "flat black rectangle"}) \
-        == "What's that flat black rectangle in the middle?"
-    assert question_for({"name": "mug", "where": "bottom left", "looks": "white round cup"}) \
-        == "What's that white round cup at the bottom left?"
-    assert question_for({"name": "plant", "where": "", "looks": ""}) == "What's that thing?"
+def test_a_thing_known_by_its_name():
     assert is_product("Logitech MX Master 3 mouse") and not is_product("keyboard")
-    assert question_for({"name": "Logitech MX Master 3 mouse", "where": "right", "looks": ""}) \
-        == "Is that a Logitech MX Master 3 mouse on the right? I can look it up if you like."
 
 
 def test_youtube_links_from_search_results():
@@ -153,40 +146,31 @@ def test_on_and_off_like_sleep_mode(events, clock):
     started = _run(camera.start())
     assert started["ok"] and camera.on and "stop camera mode" in started["message"]
     assert events[-1] == ("camera.mode", {"on": True, "look_every_s": camera_mode.LOOK_EVERY_S})
-    camera.seen["mug"] = {"asked": True}
+    camera.talked_about = "mug"
     again = _run(camera.start())
-    assert again["message"] == "Camera mode is already on." and "mug" in camera.seen, "said twice: nothing forgotten"
+    assert again["message"] == "Camera mode is already on." and camera.talked_about == "mug", "said twice: nothing forgotten"
     camera.problem = "no vision model"
     stopped = _run(camera.stop())
     assert stopped["ok"] and not camera.on and "released" in stopped["message"] and camera.problem == ""
     assert events[-1][0] == "camera.mode" and events[-1][1]["on"] is False
-    assert camera.seen == {} and camera.in_view == [] and camera.pending is None, "nothing kept"
+    assert camera.talked_about == "" and camera.in_view == [] and camera.pending is None, "nothing kept"
 
 
-# -- looking and asking -------------------------------------------------------------------------------------------
-def test_it_asks_about_something_new_once_and_not_too_often(events, clock):
+# -- looking, without asking --------------------------------------------------------------------------------------
+def test_it_never_asks_about_what_it_sees(events, clock):
+    """The owner, 2.5.1: "remove the fact that jarvis asks questions about whats on my desk"."""
     vision = _Vision()
     camera, orchestrator = _camera(vision)
-    _run(camera.start())
-    clock.now += 2
-    first = _run(camera.look(JPEG))
-    assert first["ok"] and [t["name"] for t in first["in_view"]] == ["keyboard", "person", "mug"]
-    assert first["asked"] == "", "a few seconds to settle first"
-    clock.now += 8
-    second = _run(camera.look(JPEG))
-    assert second["asked"] == "What's that flat black rectangle in the middle?"
-    # Said out loud, and kept in the conversation so it can be answered.
-    assert orchestrator.saved == [("conv1", "assistant", second["asked"])]
-    spoken = [d for k, d in events if k == "conversation.message"]
-    assert spoken[-1]["speak"] is True and spoken[-1]["late"] is True and spoken[-1]["text"] == second["asked"]
-    # Not again soon, and never about the same thing twice.
-    clock.now += 10
-    assert _run(camera.look(JPEG))["asked"] == ""
-    clock.now += camera_mode.ASK_GAP_S
-    third = _run(camera.look(JPEG))
-    assert third["asked"] == "What's that white round cup at the bottom left?", "the mug next, never the person"
-    clock.now += camera_mode.ASK_GAP_S
-    assert _run(camera.look(JPEG))["asked"] == "", "nothing new left to ask about"
+    started = _run(camera.start())
+    assert "ask" not in started["message"] and "?" not in started["message"]
+    for _ in range(40):                                # ten minutes of looking, new things coming into view
+        clock.now += 15
+        vision.answer = f"gadget {_} | middle | flat black rectangle\nLogitech MX Master {_} mouse | right | grey"
+        seen = _run(camera.look(JPEG))
+        assert seen["ok"] and len(seen["in_view"]) == 2 and "asked" not in seen
+    assert orchestrator.saved == [] and camera.pending is None
+    assert {kind for kind, _ in events} == {"camera.mode"}, "nothing said, nothing outlined"
+    assert "Don't ask about those things" in camera.context_line(), "nor in the middle of an answer"
     assert all(call["allow_cloud"] is False and call["media_type"] == "image/jpeg" for call in vision.calls)
 
 
@@ -261,7 +245,7 @@ def test_learning_more_finds_what_it_is_and_videos(events, clock):
     assert result["message"].startswith("A Keychron K2 -- nice. From example.com: The Keychron K2 is a compact")
     assert "2 videos beside the camera" in result["message"]
     assert ("camera.info", {k: result[k] for k in ("thing", "pages", "videos")}) in events
-    assert camera.seen["keychron k2"]["asked"] is True
+    assert camera.talked_about == "Keychron K2"
 
 
 def test_videos_come_from_a_video_search(events, clock):
@@ -343,23 +327,27 @@ def test_saying_camera_mode(said, expected):
     assert camera_said(said) == expected
 
 
-def test_answering_its_question(events, clock):
+def test_asking_about_what_was_pointed_out(events, clock):
     from backend.ai.tools.camera_tools import camera_said
 
-    camera, _ = _camera()
+    vision = _Vision()
+    camera, _ = _camera(vision)
     assert camera_said("it's my Keychron K2") is None, "not in camera mode: just words"
     _run(camera.start())
     clock.now += 10
     _run(camera.look(JPEG))
-    assert camera.pending["name"] == "keyboard"
-    assert camera_said("it's my Keychron K2") == ("camera_learn_more", {"thing": "Keychron K2"})
+    assert "keyboard, flat black rectangle, middle" in camera.context_line(), "so “what's that black thing?” can be answered"
+    assert camera_said("look it up") is None, "nothing pointed out yet"
+    _run(camera.highlight("the mug"))
+    assert camera_said("look it up") == ("camera_learn_more", {"thing": "mug"})
+    vision.answer = "A keyboard."
+    _run(camera.point(JPEG, [10, 10, 40, 40]))
+    assert camera_said("it's a Keychron K2") == ("camera_learn_more", {"thing": "Keychron K2"})
     assert camera_said("look it up") == ("camera_learn_more", {"thing": "keyboard"})
-    assert camera_said("yes") is None, "a bare yes is only for 'is that a …?'"
-    camera.pending["product"] = True
-    assert camera_said("yes please") == ("camera_learn_more", {"thing": "keyboard"})
+    assert camera_said("yes") is None, "nothing was asked"
     line = camera.context_line()
-    assert "Camera mode is on" in line and "What's that flat black rectangle" in line and "camera_learn_more" in line
-    camera.pending = None                    # nothing asked: only plain look-ups and "it's my …"
+    assert "Camera mode is on" in line and "That's a keyboard." in line and "camera_learn_more" in line
+    camera.pending, camera.talked_about = None, ""      # nothing pointed out: only plain look-ups and "it's my …"
     assert camera_said("look up mechanical keyboards") == ("camera_learn_more", {"thing": "mechanical keyboards"})
     assert camera_said("show me videos of the Keychron K2") == ("camera_learn_more", {"thing": "Keychron K2"})
     assert camera_said("it's my mechanical keyboard") == ("camera_learn_more", {"thing": "mechanical keyboard"})
@@ -489,23 +477,25 @@ def _highlights(events):
     return [data for kind, data in events if kind == "camera.highlight"]
 
 
-def test_what_it_asks_about_is_outlined(events, clock):
+def test_an_outline_and_where_things_are(events, clock):
     camera, _ = _camera(_Vision(BOXED))
     _run(camera.start())
     clock.now += 10
-    asked = _run(camera.look(JPEG))
-    assert asked["asked"].startswith("What's that flat black rectangle")
+    seen = _run(camera.look(JPEG))
+    assert _highlights(events) == [], "only when something is pointed out"
+    _run(camera.highlight("the keyboard"))
     outline = _highlights(events)[-1]
-    assert outline["items"] == [{"key": "keyboard", "label": "?", "box": [25.0, 45.0, 75.0, 70.0], "rough": False}]
+    assert outline["items"] == [{"key": "keyboard", "label": "keyboard", "box": [25.0, 45.0, 75.0, 70.0], "rough": False}]
     assert outline["ttl_s"] == camera_mode.HIGHLIGHT_S
-    assert asked["in_view"][0]["key"] == "keyboard" and asked["in_view"][0]["box"], "the screen moves outlines with these"
+    assert seen["in_view"][0]["key"] == "keyboard" and seen["in_view"][0]["box"], "the screen moves outlines with these"
 
 
 def test_saying_highlight_it(events, clock):
     camera, _ = _camera(_Vision(BOXED))
     _run(camera.start())
     clock.now += 10
-    _run(camera.look(JPEG))                          # asks about the keyboard
+    _run(camera.look(JPEG))
+    _run(camera.highlight("the keyboard"))
     it = _run(camera.highlight("it"))
     assert it["ok"] and it["message"] == "There -- the keyboard." and it["items"][0]["key"] == "keyboard"
     named = _run(camera.highlight("the mug"))
@@ -519,10 +509,10 @@ def test_highlight_it_with_nothing_talked_about_is_a_best_guess(events, clock):
     camera, _ = _camera(_Vision("person | left | someone\nmug | bottom left | white cup | 5,70,22,95"))
     _run(camera.start())
     assert not _run(camera.highlight("it"))["ok"], "nothing seen yet: said plainly"
-    _run(camera.look(JPEG))                          # too soon to ask: nothing talked about
+    _run(camera.look(JPEG))
     guess = _run(camera.highlight("this"))
-    assert guess["guess"] is True and guess["message"] == "This one? It looks like a mug."
-    assert guess["items"][0]["label"] == "mug?", "never a person first"
+    assert guess["guess"] is True and guess["message"] == "My best guess is this one. It looks like a mug."
+    assert guess["items"][0]["label"] == "mug", "never a person first"
 
 
 def test_learning_more_outlines_the_thing(events, clock):
@@ -530,7 +520,8 @@ def test_learning_more_outlines_the_thing(events, clock):
     _run(camera.start())
     clock.now += 10
     _run(camera.look(JPEG))
-    _run(camera.learn_more("Keychron K2"))         # the answer to "what's that rectangle?"
+    _run(camera.highlight("the keyboard"))
+    _run(camera.learn_more("Keychron K2"))         # "it's my Keychron K2"
     assert _highlights(events)[-1]["items"][0] == {"key": "keyboard", "label": "Keychron K2",
                                                    "box": [25.0, 45.0, 75.0, 70.0], "rough": False}
     assert _run(camera.highlight("it"))["ok"]
@@ -547,6 +538,8 @@ def test_a_tap_on_the_feed(events, clock):
     assert _highlights(events)[-1]["items"][0]["box"] == [10.0, 10.0, 40.0, 40.0]
     assert orchestrator.saved[-1][2] == "That's a coffee mug.", "said, and kept in the conversation"
     assert camera.pending["name"] == "coffee mug", "so 'look it up' works next"
+    vision.answer = "Logitech MX Master 3"
+    assert _run(camera.point(JPEG, [10, 10, 40, 40]))["message"] == "That's a Logitech MX Master 3. Say “look it up” to hear more."
     assert not _run(camera.point(b"nope", [10, 10, 40, 40]))["ok"]
 
 

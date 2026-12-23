@@ -99,6 +99,9 @@ SETTINGS: Dict[str, Tuple[str, str, str, Any, Tuple[str, ...]]] = {
     "listening for my answer": ("voice", "follow_up", "bool", None,
                                 ("listening for answers", "listening after a question", "listening after questions",
                                  "auto listen", "auto-listen", "auto listening", "follow up listening")),
+    "hearing quiet talk": ("voice", "wake_quiet", "bool", None,
+                           ("hearing me quietly", "hearing me when i'm quiet", "hearing me from across the room",
+                            "hearing me from far away", "microphone sensitivity", "mic sensitivity")),
     "speaking over you": ("voice", "interruptible", "bool", None,
                           ("barge in", "barge-in", "interrupting you", "talking over you", "interrupting")),
     "voice replies": ("voice", "enabled", "bool", None,
@@ -257,6 +260,9 @@ def plain_setting(message: str):
     said = " ".join((message or "").lower().strip(" .!?").replace("’", "'").split())
     said = re.sub(r"^(?:jarvis,?\s+)?(?:can you\s+|could you\s+)?", "", said)
     said = re.sub(r",?\s+(?:please|for me|now|jarvis)$", "", said)
+    m = re.fullmatch(r"(?:please\s+)?make\s+(?:my|the|your)\s+(?:mic|microphone)\s+(more|less)\s+sensitive", said)
+    if m:
+        return "hearing quiet talk", "on" if m.group(1) == "more" else "off"
     m = re.fullmatch(r"(?:please\s+)?(?:use|switch\s+to|change\s+to|go\s+to|show)\s+(?:the\s+|a\s+)?(12|24)[- ]?hour"
                      r"(?:\s+(?:time|clock|format|times))?", said)
     if m:

@@ -9,6 +9,7 @@ import { Conversation } from './components/Conversation';
 import { AtmosphereFX } from './components/AtmosphereFX';
 import { DoneBurst } from './components/DoneBurst';
 import { UltronBadge } from './components/UltronBadge';
+import { ChristmasLights, ChristmasSnow } from './components/Christmas';
 import { ModeBadges } from './components/ModeBadges';
 import { HudFrame } from './components/HudFrame';
 import { HudCore } from './components/HudCore';
@@ -148,6 +149,8 @@ export default function App() {
       {!sleeping && !authRequired && (
         <>
           <AtmosphereFX />
+          <ChristmasSnow />
+          <ChristmasLights />
           <Camera />
           <Dashboard />
           <UltronBadge />

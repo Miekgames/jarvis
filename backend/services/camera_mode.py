@@ -1,10 +1,8 @@
-"""Camera mode (2.2): JARVIS looks through the camera with you, and asks about what it sees.
+"""Camera mode (2.2): JARVIS looks through the camera with you.
 
 From the owner: a new mode, like sleep mode -- "activate camera mode" and the live
-camera feed takes over the screen (the particles move to a corner), JARVIS sees it
-too, and when it's curious about something it asks ("what's that rectangle in the
-middle?" for a keyboard). It can pull live info and videos about a thing to tell
-you more.
+camera feed takes over the screen (the particles move to a corner) and JARVIS sees it
+too. It can pull live info and videos about a thing to tell you more.
 
 How it works:
 
@@ -15,16 +13,13 @@ How it works:
   the mode is on -- never video. Each is looked at by the vision model in memory and
   dropped: nothing is written to disk. The local model is used unless the owner lets
   a cloud model see the camera (Settings, off by default; never in privacy mode).
-* **Curious, not chatty.** Something new in view earns one question, said out loud
-  and put in the conversation; never twice about the same thing, and at least
-  ASK_GAP_S apart. Everyday things (people, walls, the ceiling) aren't asked about.
-  Something it recognises by name ("a Logitech MX Master 3") gets "is that a ...?
-  I can look it up" instead.
+* **Quiet.** It never asks about what it sees (2.5.1: it used to, and the owner didn't
+  want that). It only speaks when something is tapped, named or asked about.
 * **Learning more.** When the owner says what something is ("it's my Keychron K2")
   or asks to look it up, a web search finds what it is and videos about it
   (YouTube links from the search results), shown beside the feed.
-* **Highlighting.** What it asks about gets an outline on the feed, and "highlight it" /
-  "highlight the keyboard" (or a tap on the feed) points something out. The box comes
+* **Highlighting.** "Highlight it" / "highlight the keyboard" (or a tap on the feed)
+  points something out with an outline on the feed. The box comes
   from the vision model when it gives one, else a rough region from where it said the
   thing is (`rough`), and follows the thing as new stills come in.
 * **Never left on by accident.** No still for STALE_S while on: the mode ends.
@@ -49,10 +44,8 @@ ASIDE: ContextVar[bool] = ContextVar("camera_aside", default=False)
 SETTING = "camera"                  # {"cloud": False}
 LOOK_EVERY_S = 5                    # how often the screen sends a still
 MIN_LOOK_GAP_S = 2.5                # a still sooner than this is skipped (the model is still looking)
-ASK_GAP_S = 40                      # at least this long between questions
 STALE_S = 120                       # no still for this long: the mode ends
 MAX_FRAME_BYTES = 1_500_000
-MAX_SEEN = 60
 HIGHLIGHT_S = 8                     # an outline on the feed fades after this long (it follows the thing meanwhile)
 
 BORING = {"person", "people", "man", "woman", "boy", "girl", "child", "face", "hand", "hands", "arm", "head",
@@ -149,30 +142,6 @@ def is_product(name: str) -> bool:
     return bool(capitalised)
 
 
-def _where_words(where: str) -> str:
-    where = (where or "").lower().strip()
-    if not where:
-        return ""
-    if where in ("middle", "center", "centre", "the middle", "the center", "the centre"):
-        return "in the middle"
-    if where.startswith(("in ", "on ", "at ", "near ", "by ", "behind ", "under ", "above ")):
-        return where
-    if where in ("left", "right", "the left", "the right"):
-        return "on the " + where.replace("the ", "")
-    return "at the " + where.replace("the ", "", 1) if " " in where or where in ("top", "bottom", "back", "front") \
-        else "on the " + where
-
-
-def question_for(thing: Dict[str, str]) -> str:
-    """What JARVIS asks: about how it looks, like you would ("what's that black rectangle in the middle?")."""
-    where = _where_words(thing.get("where", ""))
-    if is_product(thing["name"]):
-        return f"Is that a {thing['name']}{' ' + where if where else ''}? I can look it up if you like."
-    looks = thing.get("looks") or ""
-    looks = " ".join(looks.split()[:4]) or "thing"
-    return f"What's that {looks}{' ' + where if where else ''}?"
-
-
 def youtube_id(url: str) -> str:
     """The video id of a YouTube watch / youtu.be / shorts link, else ""."""
     try:
@@ -197,14 +166,12 @@ class CameraMode:
         self.on = False
         self.started_at = 0.0
         self.last_frame_at = 0.0
-        self.last_ask_at = 0.0
         self.busy = False
-        self.seen: Dict[str, Dict[str, Any]] = {}
         self.in_view: List[Dict[str, str]] = []
-        self.pending: Optional[Dict[str, Any]] = None
+        self.pending: Optional[Dict[str, Any]] = None      # what a tap pointed out: "look it up", "it's a …"
         self.learned: List[Dict[str, Any]] = []
         self.problem = ""
-        self.talked_about = ""              # the thing last asked about, named or looked up: "highlight it"
+        self.talked_about = ""              # the thing last tapped, named or looked up: "highlight it"
         CURRENT = self
 
     # -- settings and permission ---------------------------------------------------------------------------
@@ -225,23 +192,22 @@ class CameraMode:
         vision = self.services.get("vision")
         if vision is None:
             return {"ok": False, "message": "Camera mode needs the vision service, and it isn't running."}
-        if self.on:                         # said twice: keep what it has already seen and asked about
+        if self.on:                         # said twice: keep what was already pointed out
             self._conversation = conversation_id or self._conversation
             return {"ok": True, "on": True, "message": "Camera mode is already on."}
         self.on, self.started_at, self.last_frame_at = True, time.monotonic(), 0.0
-        self.seen, self.in_view, self.pending, self.learned, self.problem = {}, [], None, [], ""
+        self.in_view, self.pending, self.learned, self.problem = [], None, [], ""
         self.talked_about = ""
-        self.last_ask_at = time.monotonic() - ASK_GAP_S + 8      # the first question after a few seconds
         self._conversation = conversation_id
         bus.publish("camera.mode", {"on": True, "look_every_s": LOOK_EVERY_S}, source="camera")
         await self._note("Camera mode on.", "camera.start")
-        return {"ok": True, "on": True, "message": "Camera mode on. I'll ask if something catches my eye -- say "
+        return {"ok": True, "on": True, "message": "Camera mode on. Tap something to hear what it is. Say "
                 "“stop camera mode” when you're done."}
 
     async def stop(self, why: str = "") -> Dict[str, Any]:
         was_on = self.on
         self.on = False
-        self.seen, self.in_view, self.pending, self.busy, self.problem = {}, [], None, False, ""
+        self.in_view, self.pending, self.busy, self.problem = [], None, False, ""
         self.talked_about = ""
         bus.publish("camera.mode", {"on": False, "why": why}, source="camera")
         if was_on:
@@ -262,7 +228,7 @@ class CameraMode:
 
     # -- seeing ------------------------------------------------------------------------------------------
     async def look(self, frame: bytes) -> Dict[str, Any]:
-        """One still from the screen: what's in view, and a question if something new is worth one."""
+        """One still from the screen: what's in view. It's kept for when the owner asks; nothing is said about it."""
         if not self.on:
             return {"ok": False, "on": False, "message": "Camera mode isn't on."}
         if not self.allowed():
@@ -291,23 +257,7 @@ class CameraMode:
             return {"ok": True, "on": False, "in_view": []}
         things = parse_things(text)
         self.in_view = things
-        asked = ""
-        thing = self._curious_about(things, now)
-        if thing is not None:
-            asked = question_for(thing)
-            self.last_ask_at = now
-            self.pending = {"name": thing["name"], "question": asked, "product": is_product(thing["name"]),
-                            "at": time.time()}
-            self.talked_about = thing["name"]
-            self._highlight(thing, "?")             # an outline round what it's asking about
-            await self._say(asked)
-        for one in things:
-            key = key_of(one["name"])
-            if key and key not in self.seen and len(self.seen) < MAX_SEEN:
-                self.seen[key] = {"name": one["name"], "asked": False}
-        if thing is not None:
-            self.seen[key_of(thing["name"])] = {"name": thing["name"], "asked": True}
-        return {"ok": True, "on": True, "in_view": things, "asked": asked}
+        return {"ok": True, "on": True, "in_view": things}
 
     # -- highlighting ------------------------------------------------------------------------------------
     def _highlight(self, thing: Dict[str, Any], label: str) -> Dict[str, Any]:
@@ -343,9 +293,9 @@ class CameraMode:
                 return {"ok": True, "items": [item], "message": f"There -- the {thing['name']}."}
             guess = next((t for t in self.in_view if key_of(t["name"]).split()[-1:] != []
                           and key_of(t["name"]).split()[-1] not in BORING), self.in_view[0])
-            item = self._highlight(guess, guess["name"] + "?")
+            item = self._highlight(guess, guess["name"])
             self.talked_about = guess["name"]
-            return {"ok": True, "items": [item], "guess": True, "message": f"This one? It looks like a {guess['name']}."}
+            return {"ok": True, "items": [item], "guess": True, "message": f"My best guess is this one. It looks like a {guess['name']}."}
         thing = self._find(target)
         if thing is None:
             seen = ", ".join(t["name"] for t in self.in_view[:4])
@@ -381,30 +331,20 @@ class CameraMode:
         thing = {"name": name, "where": "", "looks": "", "box": region, "rough": False}
         item = self._highlight(thing, name)
         self.talked_about = name
-        said = f"That's a {name}." + (" Want me to look it up?" if is_product(name) else "")
-        self.pending = {"name": name, "question": said, "product": True, "at": time.time()}
+        said = f"That's a {name}." + (" Say “look it up” to hear more." if is_product(name) else "")
+        self.pending = {"name": name, "said": said, "at": time.time()}
         await self._say(said)
         return {"ok": True, "on": True, "name": name, "items": [item], "message": said}
 
-    def _curious_about(self, things: List[Dict[str, str]], now: float) -> Optional[Dict[str, str]]:
-        if now - self.last_ask_at < ASK_GAP_S:
-            return None
-        for thing in things:
-            key = key_of(thing["name"])
-            if not key or self.seen.get(key, {}).get("asked") or key.split()[-1] in BORING or key in BORING:
-                continue
-            return thing
-        return None
-
     async def _say(self, text: str) -> None:
-        """Out loud on the screen that has the camera, and in the conversation so it can be answered."""
+        """What a tap pointed out: out loud on the screen that has the camera, and in the conversation."""
         orchestrator = self.services.get("orchestrator")
         conversation_id = getattr(orchestrator, "active_conversation_id", None) or getattr(self, "_conversation", None)
         if orchestrator is not None and conversation_id:
             try:
                 await orchestrator._save_message(conversation_id, "assistant", text, [{"type": "text", "text": text}])
             except Exception:
-                logger.debug("couldn't keep the camera question in the conversation", exc_info=True)
+                logger.debug("couldn't keep what was pointed out in the conversation", exc_info=True)
         bus.publish("conversation.message", {"conversation_id": conversation_id, "role": "assistant", "text": text,
                                              "source": "camera", "late": True, "speak": True}, source="camera")
 
@@ -447,13 +387,10 @@ class CameraMode:
                  for r in results if r.get("url") and not youtube_id(str(r.get("url")))][:4]
         info = {"thing": thing, "pages": pages, "videos": videos[:4]}
         self.learned.append({"thing": thing, "at": time.time()})
-        asked_about = (self.pending or {}).get("name", "")
+        before = (self.pending or {}).get("name", "") or self.talked_about
         self.pending = None
-        key = key_of(thing)
-        if key:
-            self.seen[key] = {"name": thing, "asked": True}
         self.talked_about = thing
-        shown = self._find(thing) or (self._find(asked_about) if asked_about else None)
+        shown = self._find(thing) or (self._find(before) if before else None)
         if shown is not None:
             self._highlight(shown, thing)                # what it's telling you about, outlined
         bus.publish("camera.info", info, source="camera")
@@ -474,12 +411,13 @@ class CameraMode:
     def context_line(self) -> str:
         if not self.on:
             return ""
-        names = ", ".join(t["name"] for t in self.in_view[:5]) or "nothing clear yet"
-        line = (f"- Camera mode is on: you can see through the owner's camera. In view now: {names}.")
+        names = "; ".join(", ".join(w for w in (t["name"], t.get("looks"), t.get("where")) if w)
+                          for t in self.in_view[:5]) or "nothing clear yet"
+        line = (f"- Camera mode is on: you can see through the owner's camera. In view now: {names}. Don't ask about "
+                "those things or remark on them unless they bring it up.")
         if self.pending and time.time() - self.pending.get("at", 0) < 300:
-            line += (f" You just asked “{self.pending['question']}” (the camera model's guess: "
-                     f"{self.pending['name']}). If they tell you what it is, or say yes to looking it up, reply "
-                     "in one short, interested sentence and call camera_learn_more with what it is.")
+            line += (f" They just tapped something and you said “{self.pending['said']}” If they tell you what it really "
+                     "is, or want to know more, reply in one short sentence and call camera_learn_more with what it is.")
         line += " To point something out on the feed, call camera_highlight with what it is."
         return line
 

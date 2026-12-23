@@ -33,7 +33,12 @@ class Music:
 
 
 @pytest.fixture
-async def world(db, settings_store, scheduler, notifications):
+async def world(db, settings_store, scheduler, notifications, monkeypatch):
+    # The owner's own screen isn't part of it: a film full screen on the PC made "you're busy" true.
+    from backend.core import attention
+
+    monkeypatch.setattr(attention, "fullscreen_app", lambda: "")
+    monkeypatch.setattr("backend.intelligence.awareness.idle_seconds", lambda: 0.0)
     services = {"db": db, "settings_store": settings_store, "scheduler": scheduler, "notifications": notifications, "spotify": Music()}
     services["study"] = Study(services)
 

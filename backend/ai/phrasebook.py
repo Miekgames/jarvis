@@ -64,6 +64,8 @@ AT_ONCE: Tuple[Tuple[str, str], ...] = (
     ("what's new?", "whats_new"), ("is everything set up?", "check_setup"), ("my city is Chicago", "weather_place"),
     ("start the timer again", "timer"), ("add a due soon widget", "add_widget"),
     ("which model are you using", "current_model"), ("run a check-up", "run_diagnostics"), ("start Ollama", "start_ollama"),
+    ("Christmas mode", "christmas_mode"), ("let's get festive", "christmas_mode"), ("put on your Santa hat", "christmas_mode"),
+    ("turn off Christmas mode", "christmas_mode"), ("Christmas is over", "christmas_mode"),
 )
 
 NOT: Tuple[Tuple[str, str], ...] = (
@@ -74,6 +76,8 @@ NOT: Tuple[Tuple[str, str], ...] = (
     ("make me laugh", "make_3d_model"), ("what's a good name for a dog", "make_3d_word"), ("make a plan for my day", "make_images"),
     ("plan a fun saturday in chicago", "timer"), ("what's the weather", "add_widget"), ("I'm done with my homework", "remove_widget"),
     ("show me a picture of a cat", "show_mode"), ("what does this study say", "study_mode"), ("the rent is due friday", "due_soon"),
+    ("it's Christmas", "christmas_mode"), ("play Christmas music", "christmas_mode"),
+    ("how many days until Christmas", "christmas_mode"),
 )
 
 

@@ -3737,6 +3737,35 @@ html.look-core .stage { top: -3vh; bottom: 3vh; height: auto; }
 html.look-core:has(.core--corner) .stage { opacity: 0.4; }
 html.look-core.camera-mode .stage { display: none; }
 
+/* Christmas mode (components/Christmas.tsx): falling snow over the core, under everything you use. */
+.snow { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 7; pointer-events: none; }
+.santa-hat__cone { fill: #d62a2a; }
+.santa-hat__shade { fill: #a51c22; }
+.santa-hat__fur { fill: #f7f4ee; }
+.core__hat { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.45)); }
+.santa-hat__drop { animation: santa-hat-on 700ms cubic-bezier(0.2, 0.9, 0.3, 1.25) both; }
+@keyframes santa-hat-on { from { transform: translateY(-46px); opacity: 0; } to { transform: none; opacity: 1; } }
+.core--wake .core__hat { animation: core-in-late calc(600ms * var(--pace, 1)) ease-out calc(1100ms * var(--pace, 1)) both; }
+.core--dismiss .core__hat { animation: core-in-late 350ms ease-in reverse both; }
+.identity { position: relative; }
+.classic-hat { position: absolute; left: -0.62em; top: -0.95em; width: 1.55em; height: 1.3em; transform: rotate(-22deg);
+  pointer-events: none; overflow: visible; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.5)); }
+.pill--christmas.pill--on { border-color: #e0474c; color: #ffd9d9; box-shadow: 0 0 10px rgba(224, 71, 76, 0.35); }
+.reduce-motion .santa-hat__drop, .core--still .santa-hat__drop { animation: none; }
+@media (prefers-reduced-motion: reduce) { .santa-hat__drop { animation: none; } }
+/* Christmas lights: loops of bulbs along the top edge, each twinkling at its own pace (under the rails and bar). */
+.xmas-lights { position: fixed; top: 0; left: 0; width: 100vw; height: 34px; z-index: 7; pointer-events: none;
+  overflow: visible; }
+.xmas-lights__wire { fill: none; stroke: rgba(30, 52, 40, 0.95); stroke-width: 1.6; }
+.xmas-lights__cap { fill: #2c3a33; }
+.xmas-lights__glow { opacity: 0.28; animation: xmas-glow 2.4s ease-in-out infinite alternate; }
+.xmas-lights__bulb { opacity: 0.95; animation: xmas-twinkle 2.4s ease-in-out infinite alternate; }
+@keyframes xmas-glow { from { opacity: 0.08; } to { opacity: 0.42; } }
+@keyframes xmas-twinkle { from { opacity: 0.45; } to { opacity: 1; } }
+.reduce-motion .xmas-lights__glow, .reduce-motion .xmas-lights__bulb { animation: none; }
+@media (prefers-reduced-motion: reduce) { .xmas-lights__glow, .xmas-lights__bulb { animation: none; } }
+
 .core-backdrop {
   position: fixed; inset: 0; z-index: 0; pointer-events: none; will-change: opacity;
   background:

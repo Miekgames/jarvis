@@ -546,6 +546,8 @@ def register(registry: ToolRegistry) -> None:
 
             tool, arguments = screen_mode_said(f"{wanted} mode") or ("", {})
             return await registry.dispatch(tool, arguments)
+        if wanted in ("christmas", "xmas"):
+            return await registry.dispatch("christmas_mode", {"on": True})
         if wanted in ("camera", "ultron"):
             return fail(f"{wanted.title()} mode has its own switch: call {wanted}_mode with on true"
                         + (" (it asks the owner first)." if wanted == "ultron" else "."))

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { onFrame } from '../lib/frames';
+import { HatShape, useChristmas } from './Christmas';
 import { MoodFader, withVoice } from '../lib/mood';
 import { PACE } from '../lib/opening';
 import { corePlace, stageMode } from '../lib/stage';
@@ -73,6 +74,7 @@ export function HudCore() {
   const name = useStore((s) => s.settings.personality?.name as string | undefined);
   const reducedSetting = useStore((s) => !!s.settings.theme?.reduced_motion);
   const reduced = reducedSetting || prefersReducedMotion();
+  const christmas = useChristmas();
 
   const [phase, setPhase] = useState<'wake' | 'live' | 'dismiss' | 'gone'>(sleeping || !bootOver ? 'gone' : 'wake');
   const mode = stageMode(works.filter((w) => !chipped.includes(w.id)), board, Date.now());
@@ -302,6 +304,14 @@ export function HudCore() {
           <path d="M 386 354 L 386 386 L 354 386" />
           <path d="M 46 386 L 14 386 L 14 354" />
         </svg>
+        {christmas && (
+          // Christmas mode: a Santa hat sitting tilted on the top left of the dial ring (it doesn't turn with it).
+          <svg className="core__hat" viewBox="0 0 400 400" aria-hidden="true">
+            <g transform="translate(136 61) rotate(-25) translate(-60 -84)">
+              <g className="santa-hat__drop"><HatShape /></g>
+            </g>
+          </svg>
+        )}
         <div ref={lidRef} className="core__lid" />
         <div className="core__laser" />
       </div>

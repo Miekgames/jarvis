@@ -7,6 +7,7 @@ a reason to look closer: the last few seconds are turned into words, and only th
 from __future__ import annotations
 
 import re
+from typing import Optional
 
 # How Whisper writes the name when it mishears it.
 NAMES = ("jarvis", "jarvus", "jervis", "travis", "javis", "jarvas", "jervus", "jarviss")
@@ -17,8 +18,9 @@ NAME_HEARD = 0.5
 # How much is listened back to, and how long to keep listening after the name ("Jarvis, wake up").
 BEFORE_S = 2.4
 AFTER_S = 1.3
-# The PC isn't asked to look closer more often than this.
-EVERY_S = 4.0
+# The PC isn't asked to look closer more often than this (2.5.1: it was 4 s, so saying the name again straight
+# away, because the first time wasn't heard, went unnoticed too).
+EVERY_S = 1.5
 
 _NAME = r"(?:%s)" % "|".join(NAMES)
 _POLITE = r"(?:\s+(?:please|now|buddy|man|for\s+me|already|come\s+on|rise\s+and\s+shine))*"
@@ -29,6 +31,35 @@ _PHRASE = re.compile(
 
 
 _ALONE = re.compile(rf"{_WAKE}{_POLITE}", re.I)
+
+# The name said to JARVIS (2.5.1), not about it: it opens the sentence, and "is", "said"... doesn't follow. "Travis"
+# isn't taken for it here: with nothing but the words to go by, that's a person.
+_SURE = r"(?:%s)" % "|".join(n for n in NAMES if n != "travis")
+_CALLED = re.compile(
+    rf"(?:(?:hey|hi|hello|ok|okay|yo|so|um|uh|and|alright|all\s+right)\s+)*{_SURE}"
+    rf"(?!\w|'s\b|\s+(?:is|was|has|had|said|says|did|does|will|would|just|it's)\b)(.*)", re.I)
+_MENTIONED = re.compile(rf"\b{_SURE}", re.I)
+
+
+def called(text: str) -> Optional[str]:
+    """Is JARVIS being spoken to? What was said after the name ("" for the name alone), or None.
+
+    For a name the wake-word model wasn't sure about: said quietly, from across the room, or without "hey"."""
+    plain = (text or "").replace("\u2019", "'")
+    parts = [" ".join(re.sub(r"[^\w' ]+", " ", p).split()) for p in re.split(r"[.!?\n]+", plain)]
+    parts = [p for p in parts if p]
+    if len(parts) > 6:
+        return None                               # the same word over and over: noise, not talk
+    after = None
+    for part in parts:
+        match = _CALLED.fullmatch(part)
+        if match:
+            after = match.group(1).strip()
+        elif _MENTIONED.search(part):
+            return None                           # "I was telling Jarvis about it": talking about it
+        elif after is not None:
+            after = f"{after} {part}".strip()
+    return after
 
 
 def is_wake_phrase(text: str, score: float = 0.0) -> bool:

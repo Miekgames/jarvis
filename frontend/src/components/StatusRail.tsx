@@ -1,5 +1,6 @@
 import { showing, studying } from '../lib/showing';
 import { useStore } from '../state/store';
+import { ClassicHat } from './Christmas';
 import { ModelSwitch } from './ModelSwitch';
 
 /**
@@ -38,6 +39,7 @@ export function StatusRail() {
   const screenWatch = useStore((s) => s.screenWatch);
   const shown = useStore((s) => showing(s.settings));          // show mode: not what the owner has open, or did
   const study = useStore((s) => studying(s.settings));
+  const classicLook = useStore((s) => s.settings.theme?.look === 'classic');
 
   const active = tasks.filter((t) => ['running', 'queued', 'paused', 'waiting'].includes(t.status));
   const running = active.find((t) => t.status === 'running');
@@ -47,7 +49,7 @@ export function StatusRail() {
     <>
       {/* ---------------- identity ---------------- */}
       <div className="rail rail--top-left">
-        <div className="identity">JARVIS</div>
+        <div className="identity">{classicLook && <ClassicHat />}JARVIS</div>
         <div className="rail__line">
           <span className={`pulse-dot ${dotClass(state, connected)}`} />
           <span className="identity__state">{STATE_LABEL[state] ?? state.toUpperCase()}</span>

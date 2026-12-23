@@ -15,6 +15,9 @@ Say **“help”** in the app for this list, or **“help <area>”** (“help e
 - **What's new, a step at a time**: “what's new?” walks you through what an update added, one thing at a time.
 - **Your city**: “my city is Chicago” sets the place for the weather. There was no way to tell JARVIS before, so “what's the weather” and the weather widget kept asking.
 - **The opening**: the animation as JARVIS opens takes a little longer, and the message bar and the buttons only come in with it. They showed for a moment before it began.
+- **Talk from where you are**: since 2.5.1 a normal voice from across the room is enough: JARVIS goes by how loud you said its name, and when it isn't sure it heard the name, it checks the words. “Turn off hearing me quietly” if it answers when it shouldn't.
+- **Camera mode doesn't ask**: since 2.5.1 it no longer asks about the things it sees. Tap something, or ask about it yourself, and it answers.
+- **Christmas mode**: since 2.5.1 “Christmas mode” (or “let's get festive”) puts a Santa hat on JARVIS, hangs lights along the top and sets snow falling, then asks “Want some Christmas music?”. Say yes and it's your own Christmas playlist on Spotify, else Spotify's Christmas hits, else iHeart's Christmas Pop station in your browser. Add “with iHeart” or “with no music” to choose up front; “turn off Christmas mode” takes the hat off. From 1 December to 6 January there's a Christmas button in the top bar too.
 
 ## New in 2.4
 
@@ -43,7 +46,7 @@ Say **“help”** in the app for this list, or **“help <area>”** (“help e
 - **Understands everyday talk better**: “I had a rough day” is talk, not a command. “What time is it”, timers (cancelling one really cancels it), “what's on my to-do list”, “how many ounces in a cup” and “research 3D printers quickly” all do what you'd expect, and JARVIS no longer makes up appointments or says it did something it didn't.
 - **Gets things done**: “plan my evening” (or “plan my day”, “plan tomorrow”) checks your calendar, the weather, reminders and to-dos, sets the reminders that help and says what it set. Jobs of several steps end with a short summary of what was done.
 - **Talks like a friend**: replies sound like a person, not a form; it remembers things you mention (a quiz, an interview) and asks how they went, once, afterwards, and the greeting says what's next. “What are you going to ask me about?” lists them; “stop following up” turns it off.
-- **Camera mode**: “activate camera mode”: the camera fills the screen and JARVIS looks too, asking about what catches its eye; say what something is and it looks it up, with videos. “Highlight it” (or “highlight the keyboard”) outlines things on the feed, and you can tap the feed to point. It uses a local vision model and frames are never saved, and it has its own permission (off until you turn it on).
+- **Camera mode**: “activate camera mode”: the camera fills the screen and JARVIS looks too. Tap something, or say what it is and it looks it up, with videos. “Highlight it” (or “highlight the keyboard”) outlines things on the feed, and you can tap the feed to point. It uses a local vision model and frames are never saved, and it has its own permission (off until you turn it on).
 - **Ultron mode**: “activate Ultron mode” asks “are you sure?” first; then the screen fades to red and replies get raw, blunt and over the top. Only the tone and effort change: permissions, confirmations and the Security Guardian work the same. “Back to JARVIS” (or the button) ends it.
 - **Sleep mode by voice**: “activate sleep mode”, “sleep mode on” or “go to sleep” now turn the screen off just like the button; any key or mouse move wakes it.
 - **Images and a tidier screen**: the image maker replaces the wallpaper workshop, the sidebar is in six folding groups, finished jobs get a small “done” animation, and Reduce motion calms the whole screen.
@@ -217,7 +220,7 @@ What just happened on your screen, and pictures found by what they look like.
 - “find the screenshot with the blue error box” — finds pictures by what they look like
 - “make me a blue aurora for my phone” — the image maker: 1-6 original abstract images, made on this PC
 - “show my images” — what the image maker has made, on screen
-- “activate camera mode” — the camera fills the screen and JARVIS looks too, asking about what catches its eye; say what something is and it looks it up, with videos; "stop camera mode" ends it
+- “activate camera mode” — the camera fills the screen and JARVIS looks too. Tap something, or say what it is and it looks it up, with videos; "stop camera mode" ends it
 - “highlight it” — in camera mode: outlines what you were just talking about on the feed (or "highlight the keyboard"); tap the feed to point at something yourself
 - “send those images to my phone” — the newest ones, over Tailscale (asks first)
 
@@ -627,6 +630,7 @@ Pause the wake word, waiting during calls and games, speaking over JARVIS, the w
 - “stop listening for an hour” — the wake word pauses and the microphone is let go
 - “start listening again” — ends the pause
 - “are you listening?” — says whether it is, and why not (a call, a game, a pause)
+- “turn off hearing me quietly” — your name said softly or from across the room is checked by its words (on by default)
 - “turn off pausing the wake word in calls” — it waits during calls unless you say so
 - “turn off speaking over you” — in talk mode, talking over a reply stops it (on by default)
 - “turn off listening for my answer” — when a spoken reply ends with a question, the microphone opens for the answer by itself, with no wake word (on by default)
@@ -641,6 +645,7 @@ Wake word, answer length, voice, themes, skill colours, undo.
 - “speak a bit slower” — voice speed and volume
 - “switch to the Ember theme” — themes
 - “stop changing colours” — skill colours on or off
+- “Christmas mode” — a Santa hat, lights and falling snow, then “Want some Christmas music?” (Spotify, else iHeart); add “with iHeart” or “with no music”; “turn off Christmas mode” ends it
 - “activate Ultron mode” — asks first, then the screen goes red and JARVIS gets raw, blunt and over the top -- same safety; "back to JARVIS" ends it
 - “clear the view” — the results board and job cards off the screen; also “tidy the board” and “bring the results back”
 - “set the mood to evening” — how I sound and move by the time of day: morning, day, evening, night, auto or off; “what mood are you in?”

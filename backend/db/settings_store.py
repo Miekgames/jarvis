@@ -94,6 +94,7 @@ DEFAULTS: Dict[str, Any] = {
         "interruptible": True,       # talk mode: speak over JARVIS to stop it (2.0)
         "follow_up": True,           # a reply that ends with a question: listen for the answer (2.1)
         "continuous": False,
+        "wake_quiet": True,          # the name said quietly, checked by its words (2.5.1)
         "auto_pause_calls": True,    # the wake word waits during calls (2.0)
         "auto_pause_games": True,    # ... and while a game is running
         "wake_hold_until": 0,        # the owner's pause: 0, a time, or -1 (until told)
@@ -162,6 +163,8 @@ DEFAULTS: Dict[str, Any] = {
     "camera": {"cloud": False},
     # 2.2 Ultron mode: red, raw and over the top, same safety. Turned on by asking (it asks "are you sure?").
     "ultron": {"on": False},
+    # Christmas mode: a Santa hat, falling snow and Christmas music (services/christmas.py). Kept across a restart.
+    "christmas": {"on": False, "music": "auto", "playing": "", "context": "", "since": ""},
     # The time-of-day mood (services/mood.py): auto, off, or one held ("night").
     "mood": {"mode": "auto"},
     "gaming": {

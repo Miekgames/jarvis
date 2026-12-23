@@ -62,7 +62,10 @@ class Talker:
 
 
 @pytest.fixture
-def services(db, settings_store, notifications, audit):
+def services(db, settings_store, notifications, audit, monkeypatch):
+    # The owner's own screen isn't part of it: a film full screen on the PC made "you're busy" true.
+    monkeypatch.setattr(attention, "fullscreen_app", lambda: "")
+    monkeypatch.setattr("backend.intelligence.awareness.idle_seconds", lambda: 0.0)
     return {"db": db, "settings_store": settings_store, "notifications": notifications, "audit": audit,
             "orchestrator": Talker(db, "conv_mine")}
 

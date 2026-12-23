@@ -89,7 +89,9 @@ def test_the_iphone_app_hears_by_the_same_rule():
     """The app's recorder can't be run here, so its numbers are held to the page's."""
     swift = (ROOT / "ios" / "JARVIS" / "NativeBridge.swift").read_text(encoding="utf-8")
     page = (FRONTEND / "src" / "lib" / "talk.ts").read_text(encoding="utf-8")
-    assert "max(0.012, room * 2.5)" in swift and "Math.max(0.012, room * 2.5)" in page
+    assert "max(0.005, room * 2.5, loud * 0.15)" in swift and "Math.max(0.005, room * 2.5, loud * 0.15)" in page
+    assert "sorted[recent.count / 10]" in swift and "sorted[Math.floor(sorted.length * 0.1)]" in page
+    assert "sorted[recent.count * 9 / 10]" in swift and "sorted[Math.floor(sorted.length * 0.9)]" in page
     assert "recent.count > 50" in swift and "this.recent.length > 50" in page
     assert 'case "finishListening"' in swift
     assert "finishListening" in (ROOT / "ios" / "JARVIS" / "bridge.js").read_text(encoding="utf-8")

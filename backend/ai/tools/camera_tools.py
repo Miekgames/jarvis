@@ -20,7 +20,7 @@ _MORE = re.compile(r"(?:look\s+it\s+up|tell\s+me\s+(?:more\s+)?about\s+(?:it|tha
                    r"find\s+out\s+more|look\s+that\s+up)", re.I)
 _IT_IS = re.compile(r"(?:it'?s|it\s+is|that'?s|that\s+is|this\s+is|those\s+are|they'?re)\s+"
                     r"(?:just\s+)?(?:a|an|my|the|our|some)\s+(?P<thing>[\w' .+-]{2,60})", re.I)
-# While camera mode is on, whether or not it has asked: "look up X", "show me videos of X", "it's my X".
+# While camera mode is on: "look up X", "show me videos of X", "it's my X".
 _LOOKUP = re.compile(r"(?:look\s+up|search\s+for|tell\s+me\s+(?:more\s+)?about|show\s+me\s+(?:videos?\s+(?:of|about)|"
                      r"more\s+about))\s+(?:the\s+|this\s+|that\s+|my\s+|our\s+|a\s+|an\s+)?"
                      r"(?P<thing>(?!(?:it|that|this|them|those)$)[\w' .+-]{2,60})", re.I)
@@ -32,8 +32,8 @@ _MINE = re.compile(r"(?:it'?s|it\s+is|that'?s|that\s+is|this\s+is)\s+(?:my|our)\
 
 
 def camera_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
-    """Plainly worded camera commands. While camera mode has just asked about something,
-    "it's my Keychron K2" and "look it up" go to learning more about it."""
+    """Plainly worded camera commands. While something was just tapped or pointed out, "it's a Keychron K2" and
+    "look it up" go to learning more about it."""
     from ...services import camera_mode
 
     said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
@@ -49,13 +49,14 @@ def camera_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
             return "camera_highlight", {"thing": found.group("thing").strip()}
     pending = camera.pending if camera is not None and camera.on else None
     if pending and time.time() - pending.get("at", 0) < 300:
-        if _MORE.fullmatch(said) or (pending.get("product") and said.lower() in ("yes", "yeah", "yep", "sure",
-                                                                                 "yes please", "go on")):
+        if _MORE.fullmatch(said):
             return "camera_learn_more", {"thing": pending["name"]}
         found = _IT_IS.fullmatch(said)
         if found:
             return "camera_learn_more", {"thing": found.group("thing").strip()}
     if camera is not None and camera.on:
+        if _MORE.fullmatch(said) and getattr(camera, "talked_about", ""):      # "highlight the mug", then "look it up"
+            return "camera_learn_more", {"thing": camera.talked_about}
         found = _LOOKUP.fullmatch(said) or _MINE.fullmatch(said)
         if found:
             return "camera_learn_more", {"thing": found.group("thing").strip()}
@@ -66,8 +67,8 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "camera_mode",
-        "Turn camera mode on or off. On: the live camera feed fills the screen, JARVIS looks every few seconds "
-        "and asks about things it's curious about. Use for 'activate camera mode', 'stop camera mode'.",
+        "Turn camera mode on or off. On: the live camera feed fills the screen and JARVIS looks every few seconds, "
+        "so it can say what something is when asked. Use for 'activate camera mode', 'stop camera mode'.",
         {"type": "object", "properties": {"on": {"type": "boolean"}}, "required": ["on"]},
         permission="camera.view",
         category="camera",
