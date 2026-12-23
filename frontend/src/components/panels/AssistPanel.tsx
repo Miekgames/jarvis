@@ -5,6 +5,7 @@ import { useStore } from '../../state/store';
 import { LoopsSection, MailSection } from './AssistSections';
 import { Extension, ExtensionSection, FormDetailsSection, OwnBrowserSection } from './BrowserSections';
 import { OvernightSection } from './OvernightSection';
+import { HabitsSection } from './HabitsSection';
 import { PersonalSections } from './PersonalSections';
 import { SpotifySection } from './SpotifySection';
 
@@ -79,6 +80,7 @@ export function AssistPanel() {
     <>
       <LoopsSection />
       <PersonalSections />
+      <HabitsSection />
       <OvernightSection />
       <MailSection />
       <SpotifySection />

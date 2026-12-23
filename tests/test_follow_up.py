@@ -246,3 +246,59 @@ def test_the_page_reads_questions_like_the_pc(tmp_path):
     assert ran.returncode == 0, ran.stdout + ran.stderr
     import json
     assert json.loads(ran.stdout.strip().splitlines()[-1]) == [fu.ends_with_question(c) for c in cases]
+
+
+# -- 3.0: a question mark anywhere, or an offer ----------------------------------------------------------------
+# The owner, 2026-12-23: "make it detect if theres a question mark or if it says it can do something if i want, if any
+# of these show up, it autolistens after the question" -- for "I can set a reminder for you if you want."
+@pytest.mark.parametrize("said", [
+    "I can set a reminder for you if you want.",
+    "If you’d like, I can add it to your calendar.",
+    "I could text Sam for you.",
+    "Just say the word and I'll start it.",
+    "Should I? I'll check anyway.",                                  # a question mark anywhere now
+    "Do you have any questions about it？",                          # the full-width one
+    "Let me know if you want the long version.",
+    "I'd be happy to look that up.",
+])
+def test_listens_after_a_question_mark_or_an_offer(said):
+    assert fu.wants_answer(said)
+
+
+@pytest.mark.parametrize("said", [
+    "Done.", "", "Let me know if you need anything else.", "I can see three windows open.",
+    "I can’t find that file.", "Here it is: https://example.com/search?q=cats", "I've added it to your calendar.",
+])
+def test_no_listening_after_a_plain_reply(said):
+    assert not fu.wants_answer(said)
+
+
+def test_both_the_pc_and_the_page_use_it():
+    hotword = (ROOT / "backend" / "voice" / "hotword.py").read_text(encoding="utf-8")
+    assert "if not asked and not wants_answer(spoken):" in hotword
+    page = (FRONTEND / "src" / "lib" / "voice.ts").read_text(encoding="utf-8")
+    bar = (FRONTEND / "src" / "components" / "CommandBar.tsx").read_text(encoding="utf-8")
+    assert "export function wantsAnswer" in page and "(!wanted && !wantsAnswer(clean))" in bar
+
+
+@pytest.mark.skipif(shutil.which("node") is None or not (FRONTEND / "node_modules").exists(),
+                    reason="needs node and an installed frontend (npm install --prefix frontend)")
+def test_the_page_hears_offers_like_the_pc(tmp_path):
+    built = subprocess.run(
+        ["npx", "esbuild", "src/lib/voice.ts", "--bundle", "--format=cjs", "--platform=node",
+         f"--outfile={tmp_path / 'voice.cjs'}"],
+        cwd=FRONTEND, capture_output=True, text=True, shell=(shutil.which("npx.cmd") is not None))
+    assert built.returncode == 0, built.stdout + built.stderr
+    cases = ["I can set a reminder for you if you want.", "If you’d like, I can add it.", "Should I? I'll check anyway.",
+             "Do you have any questions about it？", "Let me know if you need anything else.", "I can see three windows.",
+             "I can’t find that file.", "Here it is: https://example.com/search?q=cats", "Just say the word.", "Done.", ""]
+    script = tmp_path / "check.cjs"
+    script.write_text(
+        "global.window = global; global.navigator = { userAgent: 'node' };\n"
+        f"const v = require({str(tmp_path / 'voice.cjs')!r});\n"
+        f"const cases = {cases!r};\n"
+        "console.log(JSON.stringify(cases.map((c) => v.wantsAnswer(c))));\n", encoding="utf-8")
+    ran = subprocess.run(["node", str(script)], capture_output=True, text=True, timeout=60, encoding="utf-8")
+    assert ran.returncode == 0, ran.stdout + ran.stderr
+    import json
+    assert json.loads(ran.stdout.strip().splitlines()[-1]) == [fu.wants_answer(c) for c in cases]

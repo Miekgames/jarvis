@@ -176,6 +176,8 @@ class AwarenessService:
         self._running = False
 
         self.current: Optional[Dict[str, Any]] = None
+        # The window before this one that wasn't JARVIS (3.0): what "this" means when JARVIS is in front.
+        self.previous: Optional[Dict[str, Any]] = None
         self._session_id: Optional[str] = None
         self._session_started = 0.0
         self._was_idle = False
@@ -270,6 +272,8 @@ class AwarenessService:
         changed = self.current is None or self.current.get("app") != app
         title_changed = self.current is not None and self.current.get("title") != title
 
+        if changed or title_changed:
+            self._remember_previous()
         if changed:
             await self._close_session()
             self.current = {"app": app, "title": title, "pid": window.get("pid", 0),
@@ -293,6 +297,12 @@ class AwarenessService:
             bus.publish("awareness.title", self.current, source="awareness")
 
         await self._check_hang(window)
+
+    def _remember_previous(self) -> None:
+        from ..services.screen_sense import is_jarvis
+
+        if self.current and not is_jarvis(self.current.get("app", ""), self.current.get("title", "")):
+            self.previous = {"app": self.current.get("app", ""), "title": self.current.get("title", "")}
 
     # ==================================================================
     async def _close_session(self) -> None:

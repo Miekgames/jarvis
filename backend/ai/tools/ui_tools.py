@@ -52,7 +52,7 @@ PANELS: Dict[str, Tuple[str, List[str]]] = {
     "security": ("Security", ["security center", "security centre", "guardian", "threats"]),
     "models": ("AI and models", ["models", "ai models", "model manager", "ai status", "which models", "local models",
                                   "model switcher", "models switcher", "switcher", "brain switcher"]),
-    "system": ("System", ["system monitor", "pc stats", "performance"]),
+    "system": ("System", ["system monitor", "performance"]),         # "PC stats": the side panel (3.0)
     "integrations": ("Integrations", ["connections"]),
     "plugins": ("Plug-ins", ["plugins", "plug ins", "mcp"]),
     "settings": ("Settings", ["preferences", "options"]),

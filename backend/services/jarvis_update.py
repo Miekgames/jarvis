@@ -51,8 +51,10 @@ class UpdateError(Exception):
 
 
 def version_tuple(text: str) -> Optional[Tuple[int, ...]]:
-    m = re.fullmatch(r"\s*v?(\d+)\.(\d+)\.(\d+)\s*", str(text or ""))
-    return tuple(int(x) for x in m.groups()) if m else None
+    """3.0: test builds too ("3.0.0-alpha1"), each before its release (core/versions.py)."""
+    from ..core.versions import parse
+
+    return parse(text)
 
 
 def is_newer(candidate: str, current: str) -> bool:
@@ -250,6 +252,21 @@ class JarvisUpdate:
         stored["told"] = release["version"]
         await self.settings_store.set(SETTING, stored)
         return release
+
+    async def at_start(self) -> Dict[str, Any]:
+        """For the card when JARVIS opens (3.0): whether this copy is older than the newest release, and whether it
+        can update itself from here. Any copy is told it's older (a git copy too, with how it's updated instead of
+        an Update button); nothing is shown while "tell me when a new version is out" is off."""
+        out: Dict[str, Any] = {"show": False, "current": self.current, "latest": "", "can_install": self.can_install(),
+                               "notes": "", "page": "", "published": ""}
+        if not (await self.settings())["tell_me"]:
+            return out
+        result = await self.check()                    # at most once every 15 minutes, however often it opens
+        release = result.get("release")
+        if result.get("newer") and release:
+            out.update(show=True, latest=release["version"], notes=(release.get("notes") or "")[:600],
+                       page=release.get("page", ""), published=release.get("published", ""))
+        return out
 
     def start(self) -> None:
         if self._task is None and self.downloaded:

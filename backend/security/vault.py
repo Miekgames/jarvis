@@ -73,6 +73,8 @@ PROTECTED: Dict[str, Tuple[str, ...]] = {
     "widget_presets": ("layout",),
     "saved_state": ("value",),
     "held_back": ("said", "arguments"),
+    # 3.0: what each earlier day had in it.
+    "days": ("summary", "topics", "done", "work"),
 }
 # Columns looked up by exact value (and kept unique) can't take a random nonce: they hold a
 # keyed fingerprint instead -- the same words always give the same one, and it can't be read back.

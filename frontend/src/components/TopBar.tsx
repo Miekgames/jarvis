@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { api, ApiError } from '../lib/api';
+import { deskCan, rememberDesk } from '../lib/desk';
 import { stageMode } from '../lib/stage';
-import { useStore } from '../state/store';
+import { useStore, type HeldOrder } from '../state/store';
 import { useWidgets } from '../state/widgets';
 import { inSeason, useChristmas } from './Christmas';
 
@@ -14,8 +15,10 @@ import { inSeason, useChristmas } from './Christmas';
  *   TIDY         puts the results board's panels square in a grid (there has to be a board)
  *   CLEAR VIEW   fades the board out, shrinks job cards to chips and brings the core back to the middle
  *   WIDGETS      the handles to add, move, resize and take off widgets (components/Widgets)
- *   CAMERA       camera mode on or off (it has its own permission; the reason is shown when it can't start)
- *   CAMERA SOURCE  which camera camera mode uses, from this device's own list
+ *   CAMERA       camera mode on or off (it has its own permission; the reason is shown when it can't start); on a
+ *                PC it watches for gestures too (3.0, idea 5: point and hold, thumbs up, open hand)
+ *   DESK         the virtual desk on or off, on a PC (3.0, idea 53: a pinch opens your menu round your hand)
+ *   CAMERA SOURCE  which camera camera mode and the desk use, from this device's own list
  *   SCREEN       screen watching on or off (also behind its own permission)
  *   CHRISTMAS    Christmas mode on or off (1 December to 6 January, and whenever it's on)
  */
@@ -43,6 +46,10 @@ export function TopBar() {
   const works = useStore((s) => s.works);
   const chipped = useStore((s) => s.chipped);
   const cameraOn = useStore((s) => s.cameraOn);
+  const deskOn = useStore((s) => s.deskOn);
+  const onlineLink = useStore((s) => s.onlineLink);
+  const heldOrders = useStore((s) => s.heldOrders);
+  const [now, setNow] = useState(Date.now());
   const screenWatch = useStore((s) => s.screenWatch);
   const notify = useStore((s) => s.notify);
   const tidyBoard = useStore((s) => s.tidyBoard);
@@ -95,6 +102,72 @@ export function TopBar() {
     }
   };
 
+  // 3.0 JARVIS online: the sign shows while a public link is on; one click takes JARVIS offline (no asking).
+  useEffect(() => {
+    api.get<{ link: boolean }>('/online/brief')
+      .then((found) => useStore.setState({ onlineLink: !!found.link }))
+      .catch(() => { /* older backend, or not signed in yet */ });
+  }, []);
+  // 3.0 ordering: an order waiting out its undo window shows here, counting down, with Cancel.
+  useEffect(() => {
+    api.get<{ held: HeldOrder[] }>('/shopping/held')
+      .then((found) => useStore.setState({ heldOrders: found.held }))
+      .catch(() => { /* older backend, or not signed in yet */ });
+  }, []);
+  useEffect(() => {
+    if (!heldOrders.length) return undefined;
+    const tick = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(tick);
+  }, [heldOrders.length]);
+  const waiting = heldOrders[0];
+  const left = waiting ? Math.max(0, Math.round((new Date(waiting.until).getTime() - now) / 1000)) : 0;
+  const cancelOrder = async () => {
+    if (!waiting) return;
+    setBusy('order');
+    try {
+      const done = await api.post<{ message: string }>('/shopping/cancel', { id: waiting.id });
+      useStore.setState((s) => ({ heldOrders: s.heldOrders.filter((o) => o.id !== waiting.id) }));
+      notify(done.message);
+    } catch (error) {
+      notify(`The order didn't cancel: ${why(error)}`);
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const takeOffline = async () => {
+    setBusy('online');
+    try {
+      const done = await api.post<{ message: string; link: boolean }>('/online/link', { on: false });
+      useStore.setState({ onlineLink: done.link });
+      notify(done.message);
+    } catch (error) {
+      notify(`The public link didn't turn off: ${why(error)}`);
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const desk = deskCan();
+  const toggleDesk = async () => {
+    setBusy('desk');
+    try {
+      if (deskOn) {
+        rememberDesk(false);
+        useStore.setState({ deskOn: false });
+        await api.post('/desk/off', {});
+      } else {
+        await api.post('/desk/on', {});
+        rememberDesk(true);
+        useStore.setState({ deskOn: true });
+      }
+    } catch (error) {
+      notify(`The virtual desk didn't ${deskOn ? 'stop' : 'start'}: ${why(error)}`);
+    } finally {
+      setBusy('');
+    }
+  };
+
   const toggleScreen = async () => {
     setBusy('screen');
     try {
@@ -137,8 +210,28 @@ export function TopBar() {
       <button className={`pill ${editing ? 'pill--on' : ''}`} onClick={() => setEditing(!editing)} aria-pressed={editing}
               disabled={cameraOn}
               title={cameraOn ? 'Widgets come back when the camera stops' : 'Add, move, resize or take off widgets'}>Widgets</button>
+      {waiting && (
+        <button className="pill pill--on pill--order" onClick={() => void cancelOrder()} disabled={busy === 'order'}
+                title={`${waiting.quantity > 1 ? `${waiting.quantity} × ` : ''}${waiting.item} from ${waiting.shop_title}: click to cancel it before it goes`}>
+          {`Ordering in ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} · Cancel`}
+        </button>
+      )}
+      {onlineLink && (
+        <button className="pill pill--on pill--online" onClick={() => void takeOffline()} disabled={busy === 'online'}
+                aria-pressed title="A public link leads to JARVIS's connector door. Click to take JARVIS offline.">
+          Online
+        </button>
+      )}
       <button className={`pill ${cameraOn ? 'pill--on' : ''}`} onClick={() => void toggleCamera()}
-              disabled={busy === 'camera'} aria-pressed={cameraOn}>Camera</button>
+              disabled={busy === 'camera'} aria-pressed={cameraOn}
+              title={cameraOn ? 'Stop camera mode (the camera turns off)'
+                : 'Camera mode: tap or point at something and JARVIS says what it is'}>Camera</button>
+      {desk && (
+        <button className={`pill ${deskOn ? 'pill--on' : ''}`} onClick={() => void toggleDesk()}
+                disabled={busy === 'desk'} aria-pressed={deskOn}
+                title={deskOn ? 'Stop the virtual desk (the camera turns off)'
+                  : 'The virtual desk: the camera watches for a pinch, which opens your menu round your hand'}>Desk</button>
+      )}
       <label className="topbar__label" htmlFor="topbar-camera">Camera source</label>
       <select id="topbar-camera" className="pill pill--select" value={source} aria-label="Camera source"
               onChange={(e) => pickCamera(e.target.value)}

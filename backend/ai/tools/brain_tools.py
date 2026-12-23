@@ -7,7 +7,7 @@ Recall: "what did I say about …?", "what was that … idea?", "do I have any
 notes on …?", "search my notes for …".
 Open loops: "what's on my plate?", "what do I need to do?", "done with …",
 "drop …".
-Rhythm: "good morning" / "morning brief", "good night" / "wrap up my day",
+Rhythm: "good morning" / "morning brief", "wrap up my day" ("goodnight" is the goodnight routine, routine_tools),
 "weekly review", "send my morning brief at 7", "stop the evening wrap-up".
 """
 from __future__ import annotations
@@ -49,7 +49,8 @@ _DROP = re.compile(r"(?:drop|forget\s+about|never\s*mind|scrap|cancel)\s+(?:the\
 _BRIEF = [
     ("morning", re.compile(r"good\s+morning(?:\s+jarvis)?|(?:give\s+me\s+)?(?:my\s+|the\s+)?(?:morning\s+)?(?:brief|briefing|rundown)(?:\s+for\s+today)?"
                            r"|start\s+my\s+day", re.I)),
-    ("evening", re.compile(r"good\s*night(?:\s+jarvis)?|(?:wrap\s+up|sum\s+up|recap)\s+(?:my\s+|the\s+)?day|(?:my\s+|the\s+)?evening\s+(?:wrap(?:-?up)?|recap|summary)"
+    ("evening", re.compile(r"(?:wrap\s+up|sum\s+up|recap)\s+(?:my\s+|the\s+)?day|(?:my\s+|the\s+)?evening\s+(?:wrap(?:-?up)?|recap|summary)"
+                           r"|(?:give\s+me\s+)?(?:my\s+|the\s+|tonight'?s\s+)?night(?:ly)?\s+(?:recap|wrap(?:-?up)?|summary)"
                            r"|how\s+did\s+my\s+day\s+go", re.I)),
     ("weekly", re.compile(r"(?:my\s+|the\s+)?week(?:ly)?\s+(?:review|recap|summary)|review\s+my\s+week|how\s+did\s+my\s+week\s+go", re.I)),
 ]

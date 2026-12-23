@@ -45,13 +45,16 @@ export function WidgetArea() {
   const centred = corePlace(mode, cameraOn) === 'center';
   const aside = mode === 'dashboard';
   const on = widgets.length > 0 || editing;
+  // The area is taken off the screen in camera mode and comes back as a new element: everything that measures it
+  // starts again then (the owner, 2026-12-23: the widgets were gone after camera mode, until a reload).
+  const shown = on && !cameraOn;
 
   // -- what there is to work with ------------------------------------------------------------------------
   const areaRef = useRef<HTMLDivElement>(null);
   const [space, setSpace] = useState<{ area: Rect; width: number; height: number; others: Rect[] } | null>(null);
   useLayoutEffect(() => {
     const el = areaRef.current;
-    if (!el || !on) return;
+    if (!el || !shown) return;
     const measure = () => {
       const box = el.getBoundingClientRect();
       // Where the card will be, not where it is while it slides in (its place, without the animation).
@@ -86,7 +89,7 @@ export function WidgetArea() {
       window.removeEventListener('resize', measure);
       window.removeEventListener('jarvis:notice-gone', measure);
     };
-  }, [on]);
+  }, [shown]);
 
   const grid = useMemo<Grid | null>(() => {
     if (!space || space.area.width < 50) return null;
@@ -168,7 +171,7 @@ export function WidgetArea() {
   return (
     <>
       <TimerStrip />
-      {on && !cameraOn && (
+      {shown && (
         <section className={name} ref={areaRef} aria-label="Your widgets"
                  style={grid ? { ['--col' as string]: `${grid.colPx}px`, ['--row' as string]: `${grid.rowPx}px` } : undefined}>
           {grid && editing && <Lines grid={grid} />}

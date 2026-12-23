@@ -177,7 +177,8 @@ class Guardian:
         if not already:
             await self._tell("🛡️ JARVIS is locked down", f"{reason or 'Locked down'} (by {by}). "
                              + (f"Stopped: {'; '.join(stopped)}. " if stopped else "")
-                             + "Only reading and stopping things works until you unlock it at the PC.", "critical")
+                             + "Only reading and stopping things works until you unlock it at the PC.", "critical",
+                             say="I've locked myself down. Unlock me at the PC.")
         return {"locked": True, "reason": self.locked_reason, "since": self.locked_at, "stopped": stopped}
 
     async def unlock(self, by: str = "owner", local: bool = False) -> Dict[str, Any]:
@@ -218,7 +219,8 @@ class Guardian:
             if len(recent) >= BLOCKS_TO_ALERT:
                 self._blocks.clear()
                 await self._tell("🛡️ Security alert", f"I blocked {len(recent)} actions in a few minutes; the "
-                                 f"last: {tool} ({verdict.why}). Say “lock down” to freeze me.", "high")
+                                 f"last: {tool} ({verdict.why}). Say “lock down” to freeze me.", "high",
+                                 say=f"I've blocked {len(recent)} things in a few minutes. Have a look at Security.")
             else:
                 await self._tell("🛡️ Blocked an action", truncate(summary, 300), "normal")
 
@@ -246,13 +248,13 @@ class Guardian:
         kept with the Guardian's events, and the owner told."""
         await self._event("suspect", "high", tool=tool, rule="agent", summary=summary, detail=detail,
                           source=source)
-        await self._tell("🛡️ Agent stopped", truncate(summary, 300), "high")
+        await self._tell("🛡️ Agent stopped", truncate(summary, 300), "high", say="I stopped one of the agents. It's in Security.")
 
-    async def _tell(self, title: str, body: str, priority: str) -> None:
+    async def _tell(self, title: str, body: str, priority: str, say: str = "") -> None:
         if self.notifications is None:
             return
         try:
-            await self.notifications.create(title, body, priority, source="guardian")
+            await self.notifications.create(title, body, priority, source="guardian", say=say)
         except Exception:
             logger.debug("couldn't tell the owner", exc_info=True)
 

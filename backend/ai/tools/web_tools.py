@@ -236,7 +236,14 @@ def register(registry: ToolRegistry) -> None:
             payload["forecast"] = result["forecast"]
             payload["sunrise"] = result["sunrise"]
             payload["sunset"] = result["sunset"]
-        return ok(payload, result["summary"])
+        summary = result["summary"]
+        alerts = ctx.get("weather_alerts")
+        if alerts is not None and not location:
+            warned = alerts.brief()                  # 3.0: a warning that's out, from the last check
+            if warned:
+                payload["alerts"] = warned
+                summary = f"{summary}. {warned}"
+        return ok(payload, summary)
 
     # ==================================================================
     @registry.add(
@@ -273,7 +280,10 @@ def register(registry: ToolRegistry) -> None:
                     return node.value
                 raise ValueError("Only numbers are allowed.")
             if isinstance(node, ast.BinOp) and type(node.op) in operators:
-                return operators[type(node.op)](evaluate(node.left), evaluate(node.right))
+                left, right = evaluate(node.left), evaluate(node.right)
+                if isinstance(node.op, ast.Pow) and isinstance(right, (int, float)) and abs(right) > 1000:
+                    raise ValueError("that power is too big to work out")     # 9**9**9 would hang JARVIS
+                return operators[type(node.op)](left, right)
             if isinstance(node, ast.UnaryOp) and type(node.op) in operators:
                 return operators[type(node.op)](evaluate(node.operand))
             if isinstance(node, ast.Name) and node.id in constants:

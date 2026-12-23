@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 
+import { api } from '../lib/api';
 import { addedText, clockText, hexId, primary, type WorkItem } from '../lib/stage';
 import { useStore } from '../state/store';
 
@@ -95,6 +96,16 @@ export function WorkCard() {
             </div>
             <button className="work-card__shrink" onClick={() => chipWork(big.id, true)}
                     aria-label={`Shrink ${big.title} to a chip`} title="Shrink to a chip">–</button>
+            {big.kind === 'ROUTINE' && big.state === 'active' && (
+              // A routine's run is stopped like any automation's (the steps already done stay done).
+              <button className="work-card__stop" onClick={() => void api.post(`/automations-live/${big.id}/stop`).catch(() => undefined)}
+                      aria-label={`Stop ${big.title}`} title="Stop the routine">Stop</button>
+            )}
+            {big.kind !== 'ROUTINE' && big.state === 'active' && (
+              // 3.0: any job can be stopped from its card (a task: research and the like).
+              <button className="work-card__stop" onClick={() => void api.post(`/tasks/${big.id}/cancel`).catch(() => undefined)}
+                      aria-label={`Stop ${big.title}`} title="Stop it">Stop</button>
+            )}
           </div>
           <div className="work-card__meta">
             {addedText(now - big.startedAt)} · {hexId(big.id)} · {Math.round(big.progress * 100)}%

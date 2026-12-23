@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from ..container import container
@@ -23,6 +23,10 @@ class LearnRequest(BaseModel):
 class PointRequest(BaseModel):
     image: str                       # base64 JPEG: the part of the feed round the tap
     box: List[float] = []            # where that part is, in percent of the whole picture: left, top, right, bottom
+
+
+class DeskMenuRequest(BaseModel):
+    menu: List[Dict[str, Any]] = []  # [{"label": "Time", "say": "what time is it"}, ...]
 
 
 class HighlightRequest(BaseModel):
@@ -78,9 +82,100 @@ async def highlight(payload: HighlightRequest, _user: Dict[str, Any] = Depends(c
     return await _camera().highlight(payload.thing)
 
 
+# -- 3.0 the virtual desk (services/desk.py): the hand tracking is the screen's; here are its menu, on and off --
+def _desk():
+    desk = container.get("desk")
+    if desk is None:
+        raise HTTPException(status_code=503, detail="The virtual desk isn't available.")
+    return desk
+
+
+@router.get("/desk", tags=["camera"])
+async def desk_status(_user: Dict[str, Any] = Depends(current_user)) -> Dict[str, Any]:
+    from ..services import desk as desk_rules
+
+    desk = _desk()
+    return {"menu": desk.menu(), "usual": desk_rules.DEFAULT_MENU, "allowed": desk.allowed(),
+            "max": desk_rules.MAX_ITEMS, "label_max": desk_rules.LABEL_MAX, "say_max": desk_rules.SAY_MAX}
+
+
+@router.put("/desk/menu", tags=["camera"])
+async def desk_menu(payload: DeskMenuRequest, _user: Dict[str, Any] = Depends(current_user)) -> Dict[str, Any]:
+    try:
+        return {"menu": await _desk().set_menu(payload.menu)}
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+
+
+@router.post("/desk/on", tags=["camera"])
+async def desk_on(_user: Dict[str, Any] = Depends(current_user)) -> Dict[str, Any]:
+    result = await _desk().turn(True, via="screen")
+    if not result.get("ok"):
+        raise HTTPException(status_code=403, detail=result["message"])
+    return result
+
+
+@router.post("/desk/off", tags=["camera"])
+async def desk_off(_user: Dict[str, Any] = Depends(current_user)) -> Dict[str, Any]:
+    return await _desk().turn(False, via="screen")
+
+
 @router.post("/camera/learn", tags=["camera"])
 async def learn(payload: LearnRequest, _user: Dict[str, Any] = Depends(current_user)) -> Dict[str, Any]:
     permissions = container.get("permissions")
     if permissions is not None and not permissions.allowed("web.search"):
         raise HTTPException(status_code=403, detail="Web search is off in Permissions.")
     return await _camera().learn_more(payload.thing)
+
+
+# -- 3.0 (the owner's list 81): room memory -- the switch, forgetting, and a kept picture (on the PC's screen only) --
+class RoomChange(BaseModel):
+    on: bool
+
+
+def _room():
+    room = container.get("room_memory")
+    if room is None:
+        raise HTTPException(status_code=503, detail="Room memory isn't running.")
+    return room
+
+
+@router.get("/room", tags=["camera"])
+async def room_status(_user: Dict[str, Any] = Depends(current_user)) -> Dict[str, Any]:
+    return _room().status()
+
+
+@router.post("/room", tags=["camera"])
+async def room_change(payload: RoomChange, _user: Dict[str, Any] = Depends(current_user)) -> Dict[str, Any]:
+    permissions = container.get("permissions")
+    if payload.on and permissions is not None and not permissions.allowed("camera.view"):
+        raise HTTPException(status_code=403, detail="Camera mode is off in Permissions.")
+    state = await _room().set_on(payload.on)
+    audit = container.get("audit")
+    if audit is not None:
+        await audit.record("room.memory", "on" if payload.on else "off")
+    return state
+
+
+@router.delete("/room", tags=["camera"])
+async def room_forget(_user: Dict[str, Any] = Depends(current_user)) -> Dict[str, Any]:
+    gone = _room().forget()
+    audit = container.get("audit")
+    if audit is not None:
+        await audit.record("room.forget", f"{gone} pictures")
+    return {**_room().status(), "deleted": gone}
+
+
+@router.get("/room/picture/{name}", tags=["camera"])
+async def room_picture(name: str, request: Request, _user: Dict[str, Any] = Depends(current_user)):
+    """A kept room picture: only to the PC's own screen, so the pictures stay on this PC."""
+    from fastapi.responses import FileResponse
+
+    from .security_routes import at_the_pc
+
+    if not at_the_pc(request):
+        raise HTTPException(status_code=403, detail="Room pictures are shown only on the PC itself.")
+    path = _room().picture(name)
+    if path is None:
+        raise HTTPException(status_code=404, detail="No such room picture.")
+    return FileResponse(str(path), headers={"Cache-Control": "no-store"})

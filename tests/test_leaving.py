@@ -103,7 +103,7 @@ class Notifications:
         self.made: List[Dict[str, Any]] = []
         self.listed: List[Dict[str, Any]] = []
 
-    async def create(self, title, body="", priority="normal", source="jarvis", action=None):
+    async def create(self, title, body="", priority="normal", source="jarvis", action=None, say=""):
         record = {"title": title, "body": body, "priority": priority, "source": source, "action": action}
         self.made.append(record)
         return record

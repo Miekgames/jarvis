@@ -9,6 +9,8 @@
  *   old version for days, asking for screen files an update had removed.)
  *   The built files (named by their contents) are kept once fetched.
  *   Nothing from /api is ever cached: it's always live.
+ * - Share to JARVIS (3.0): on Android, JARVIS on the home screen is in the share menu. What's shared is kept
+ *   here on the phone (sent nowhere) and the page asks what to do with it (components/ShareCard.tsx).
  */
 const CACHE = 'jarvis-v2';
 const WAIT_MS = 6000;   // how long to wait for the PC before showing the kept page
@@ -18,6 +20,29 @@ self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     for (const name of await caches.keys()) if (name !== CACHE) await caches.delete(name);
     await self.clients.claim();
+  })());
+});
+
+self.addEventListener('fetch', (event) => {
+  const url = new URL(event.request.url);
+  if (event.request.method !== 'POST' || url.origin !== self.location.origin || url.pathname !== '/share-target') return;
+  event.respondWith((async () => {
+    try {
+      const form = await event.request.formData();
+      const cache = await caches.open(CACHE);
+      const item = { title: String(form.get('title') || ''), text: String(form.get('text') || ''),
+                     url: String(form.get('url') || ''), at: Date.now() };
+      await cache.put('/shared/item', new Response(JSON.stringify(item), { headers: { 'Content-Type': 'application/json' } }));
+      const photo = form.get('photo');
+      if (photo && typeof photo !== 'string' && String(photo.type).startsWith('image/')) {
+        await cache.put('/shared/photo', new Response(photo, { headers: { 'Content-Type': photo.type } }));
+      } else {
+        await cache.delete('/shared/photo');
+      }
+      return Response.redirect('/?open=share', 303);
+    } catch (error) {
+      return Response.redirect('/?open=share&missed=1', 303);
+    }
   })());
 });
 
@@ -62,7 +87,8 @@ self.addEventListener('push', (event) => {
     body: data.body || '',
     icon: '/icon-192.png',
     badge: '/icon-192.png',
-    data: { url: data.url || '/' },
+    // A tap opens what it's about: "/?open=reminders" (3.0).
+    data: { url: typeof data.url === 'string' && data.url.startsWith('/') ? data.url : '/' },
   }));
 });
 
@@ -71,7 +97,13 @@ self.addEventListener('notificationclick', (event) => {
   const url = (event.notification.data && event.notification.data.url) || '/';
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    for (const client of windows) if ('focus' in client) return client.focus();
+    for (const client of windows) {
+      if ('focus' in client) {
+        // The open window opens the panel itself (lib/notificationOpen.ts) rather than reloading.
+        if (url !== '/') client.postMessage({ type: 'jarvis:open', url });
+        return client.focus();
+      }
+    }
     return self.clients.openWindow(url);
   })());
 });

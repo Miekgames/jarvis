@@ -55,6 +55,10 @@ async def undo_last(store) -> Tuple[bool, str]:
         name = themes.THEMES.get(preset, {}).get("name", preset.replace("_", " ").title())
         return True, f"Back to the {name} theme."
     name = change["what"]
+    if name == PERSONALITY_STYLE:
+        from ...services import personality as styles
+
+        return True, f"Back to how I talked before: {styles.summary(change['before'])}"
     if name == PERSONALITY:
         before = (change["before"].get("description") or "").strip()
         return True, (f"My personality is back to: “{before}”." if before
@@ -120,7 +124,8 @@ SETTINGS: Dict[str, Tuple[str, str, str, Any, Tuple[str, ...]]] = {
                       ("answers", "replies", "response length", "reply length")),
     "tone": ("personality", "tone", "choice",
              {"composed": "composed", "calm": "composed", "warm": "warm", "friendly": "warm",
-              "terse": "terse", "blunt": "terse", "playful": "playful", "funny": "playful"},
+              "terse": "terse", "blunt": "terse", "playful": "playful", "funny": "playful",
+              "encouraging": "encouraging", "upbeat": "encouraging", "motivating": "encouraging"},
              ("personality", "manner", "style")),
     "humour": ("personality", "humour", "scale", (0.0, 1.0, 0.2, 0.2), ("humor", "jokes")),
     # 2.1.1: "use 24-hour time", "set the clock to 12-hour"
@@ -299,6 +304,7 @@ def plain_setting(message: str):
 
 # -- the personality, in the owner's own words ------------------------------------------------------
 PERSONALITY = "personality description"
+PERSONALITY_STYLE = "personality style"          # 3.0: a style, or one step ("be more playful")
 PERSONALITY_MAX = 500
 _TONE_WORDS = SETTINGS["tone"][3]
 _PERSONALITY_SET = [
@@ -346,6 +352,16 @@ async def set_personality_text(store, words: str) -> Tuple[bool, str]:
     tone = _TONE_WORDS.get(words.lower().strip(" ."))
     if tone:
         return await apply(store, "tone", tone)
+    # 3.0: a style by name ("coach"), or a step ("more playful") -- not a description.
+    from ...services import personality as styles
+    from .personality_tools import nudge_named
+
+    style = styles.style_named(words)
+    if style:
+        return await styles.apply_style(store, style)
+    step = nudge_named(words)
+    if step:
+        return await styles.adjust(store, *step)
     if len(words) > PERSONALITY_MAX:
         return False, (f"That's {len(words)} characters; keep the personality under {PERSONALITY_MAX} "
                        "so it fits alongside everything else I have to keep in mind.")

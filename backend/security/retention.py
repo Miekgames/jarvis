@@ -300,6 +300,11 @@ class Retention:
                 await self.db.execute(f"DELETE FROM messages WHERE conversation_id IN ({marks})", chunk)
                 await self.db.execute(f"DELETE FROM conversation_summaries WHERE conversation_id IN ({marks})", chunk)
                 await self.db.execute(f"DELETE FROM conversations WHERE id IN ({marks})", chunk)
+            # What those days had in them goes with them (3.0).
+            try:
+                await self.db.execute("DELETE FROM days WHERE day < ?", (str(params[0])[:10],))
+            except Exception:
+                pass
             return len(ids)
         count = await self.db.execute(f"DELETE FROM {kind.table} WHERE {clause}", params)
         if kind.key == "tasks":

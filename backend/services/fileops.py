@@ -19,7 +19,7 @@ import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 logger = logging.getLogger("services.fileops")
 
@@ -333,6 +333,36 @@ class FileOpsService:
             "total": len(found),
             "partial": partial,
         }
+
+    def find_named(self, name: str, folder: bool = False, seconds: float = 8.0) -> Optional[str]:
+        """3.0: the newest file called `name` ("essay" also finds "essay.docx"), or with `folder`, the folder of that
+        name, in the folders JARVIS may look in; None when there's none, or time's up first."""
+        wanted = " ".join(str(name or "").lower().split())
+        if not wanted:
+            return None
+        plain = not re.search(r"\.[a-z0-9]{1,6}$", wanted)
+        deadline = time.monotonic() + max(0.5, seconds)
+        best: Optional[Tuple[float, str]] = None
+        for root in self._roots():
+            if not root.exists():
+                continue
+            for path, stat in self._walk(root):
+                if time.monotonic() > deadline:
+                    return best[1] if best else None
+                if folder:
+                    for parent in path.parents:
+                        if parent == root.parent or len(parent.parts) < len(root.parts):
+                            break
+                        if parent.name.lower() == wanted:
+                            if best is None or stat.st_mtime > best[0]:
+                                best = (stat.st_mtime, str(parent))
+                            break
+                    continue
+                low = path.name.lower()
+                if low == wanted or (plain and path.stem.lower() == wanted):
+                    if best is None or stat.st_mtime > best[0]:
+                        best = (stat.st_mtime, str(path))
+        return best[1] if best else None
 
     # ==================================================================
     # bulk rename -- planned, reviewed, then applied

@@ -556,8 +556,11 @@ def register(registry: ToolRegistry) -> None:
         except KeyError as exc:
             available = [m["key"] for m in await ctx.get("modes").list()]
             return fail(f"{exc} Available modes: {', '.join(available)}.")
-        return ok({"mode": record["key"]},
-                  f"{record['name']} mode active. {(record.get('config') or {}).get('description', '')}")
+        said = f"{record['name']} mode active. {(record.get('config') or {}).get('description', '')}"
+        if record.get("key") == "gaming" and ctx.get("gaming_mode") is not None:
+            from ...services.gaming_mode import line as _card_line   # 3.0: the graphics card goes to the game
+            said = f"{said} {_card_line(await ctx.get('gaming_mode').begin())}".strip()
+        return ok({"mode": record["key"]}, said)
 
     @registry.add(
         "sleep_mode",

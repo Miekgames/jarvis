@@ -407,7 +407,11 @@ class Brain:
         noted = await self._notes_between(start, now)
         noted = [n for n in noted if n["kind"] != "journal"]
         if noted:
-            parts.append("🧠 Noted today: " + "; ".join(truncate(n["title"], 50) for n in noted[:6]))
+            parts.append("🧠 Noted today: " + "; ".join(("🎙️ " if n["kind"] == "voice" else "") + truncate(n["title"], 50)
+                                                        for n in noted[:6]))
+        focused = await self._focus_between(start, now)
+        if focused:
+            parts.append(focused)
         loops = await self.open_loops(50)
         still_open = ""
         if loops:
@@ -417,6 +421,13 @@ class Brain:
         reminders = await self._reminders_between(tomorrow, tomorrow.replace(hour=23, minute=59))
         if reminders:
             parts.append("⏰ Tomorrow: " + "; ".join(reminders[:5]))
+        booked = await self._calendar_between(tomorrow, tomorrow.replace(hour=23, minute=59))
+        if booked:
+            parts.append("📅 Tomorrow's calendar: " + "; ".join(booked[:5])
+                         + (f" (and {len(booked) - 5} more)" if len(booked) > 5 else ""))
+        waiting = await self._drafts_waiting()
+        if waiting:
+            parts.append(waiting)
         closing = "Anything to remember from today? Say “note: …” or “journal: …”."
         whole = "\n\n".join(parts + [closing])               # the journal keeps the whole day
         if changes_only:
@@ -603,6 +614,75 @@ class Brain:
             except Exception:
                 logger.debug("nothing personal for the morning", exc_info=True)
         return lines
+
+    async def _focus_between(self, start: datetime, end: datetime) -> str:
+        """3.0 nightly recap: "🎯 Focused 1 hr 10 min in 2 sessions (your essay, maths); drifted 3 times." """
+        try:
+            rows = await self.db.fetch_all(
+                "SELECT goal, started_at, ended_at, interruptions FROM pomodoro_sessions "
+                "WHERE started_at >= ? AND started_at <= ? AND ended_at IS NOT NULL AND ended_at != ''",
+                (start.astimezone(timezone.utc).isoformat(timespec="seconds"),
+                 end.astimezone(timezone.utc).isoformat(timespec="seconds")))
+        except Exception:
+            return ""
+        seconds, drifts, goals = 0.0, 0, []
+        for row in rows:
+            began, ended = parse_iso(row["started_at"] or ""), parse_iso(row["ended_at"] or "")
+            if began is None or ended is None:
+                continue
+            seconds += max(0.0, (ended - began).total_seconds())
+            drifts += int(row["interruptions"] or 0)
+            goal = re.sub(r"\bmy\b", "your", " ".join(str(row["goal"] or "").split()))
+            if goal and goal not in goals:
+                goals.append(goal)
+        if seconds < 60:
+            return ""
+        minutes = int(seconds // 60)
+        took = f"{minutes // 60} hr {minutes % 60} min" if minutes >= 60 else f"{minutes} min"
+        took = took.replace(" 0 min", "")
+        count = len(rows)
+        line = f"🎯 Focused {took} in {count} session{'s' if count != 1 else ''}"
+        if goals:
+            line += " (" + ", ".join(truncate(g, 40) for g in goals[:3]) + ")"
+        if drifts:
+            line += f"; drifted {drifts} time{'s' if drifts != 1 else ''}"
+        return line + "."
+
+    async def _calendar_between(self, start: datetime, end: datetime) -> List[str]:
+        """What's booked (the calendar), not just the reminders: "9 AM Dentist", "all day: Sam's birthday"."""
+        calendar = self.services.get("calendar")
+        if calendar is None:
+            return []
+        try:
+            events = await calendar.range(start.astimezone(timezone.utc).isoformat(),
+                                          end.astimezone(timezone.utc).isoformat())
+        except Exception:
+            return []
+        out = []
+        for event in sorted(events, key=lambda e: str(e.get("start_at") or "")):
+            title = truncate(" ".join(str(event.get("title") or "").split()), 50)
+            if not title:
+                continue
+            when = parse_iso(str(event.get("start_at") or ""))
+            if event.get("all_day") or when is None:
+                out.append(f"all day: {title}")
+            else:
+                out.append(f"{say_clock(when.astimezone())} {title}")
+        return out
+
+    async def _drafts_waiting(self) -> str:
+        drafts = self.services.get("drafts")
+        if drafts is None:
+            return ""
+        try:
+            waiting = await drafts.waiting()
+        except Exception:
+            return ""
+        if not waiting:
+            return ""
+        many = len(waiting)
+        return (f"✉️ {many} draft{'s are' if many != 1 else ' is'} waiting for your OK — say “show my drafts” "
+                "to send or drop them.")
 
     async def _reminders_between(self, start: datetime, end: datetime) -> List[str]:
         if self.reminders is None:

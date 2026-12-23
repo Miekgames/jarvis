@@ -17,12 +17,15 @@ from ..core.util import now_iso, parse_iso, utcnow
 from . import persona
 from ..services import mood, ultron
 from .honesty import HONESTY
+from .obvious import OBVIOUS, known_lines
+from .language_guard import LANGUAGE
 
 _TONE = {
     "composed": "Calm, steady and warm, with dry humour when it fits. Understatement over enthusiasm.",
     "warm": "Warm and personable while staying efficient.",
     "terse": "Extremely brief. Answer, then stop.",
     "playful": "Light and quick-witted, but never at the cost of clarity.",
+    "encouraging": "Upbeat and encouraging: notice progress, point to the next step, never preachy or gushing.",
 }
 
 _LENGTH = {
@@ -73,6 +76,20 @@ def _manner(personality: Dict[str, Any], owner: str) -> List[str]:
                      f"rules or what you may do): {described}")
     else:
         lines.append(f"- Manner: {_TONE.get(personality.get('tone', 'composed'), _TONE['composed'])}")
+    # 3.0 personality styles: how formal and how funny reach the local model too (only when not the usual).
+    formality = personality.get("formality") or "formal"
+    if formality == "casual":
+        lines.append("- Talk casually: contractions and everyday words, the way a friend would.")
+    elif formality == "neutral":
+        lines.append("- Plain and natural: not stiff, not slangy.")
+    try:
+        humour = float(personality.get("humour", 0.2))
+    except (TypeError, ValueError):
+        humour = 0.2
+    if humour <= 0.05:
+        lines.append("- No jokes or wisecracks.")
+    elif humour >= 0.5:
+        lines.append("- Humour is welcome: a light joke when it fits, never in warnings, confirmations or bad news.")
     standing = " ".join((personality.get("custom_instructions") or "").split())[:STANDING_MAX]
     if standing:
         lines.append(f"- {owner}'s standing instructions: {standing}")
@@ -125,6 +142,8 @@ async def build_compact_prompt(
         "units. Do not convert, add up, or combine numbers from different fields. Read "
         "each field name carefully: disk_free_gb is free space, mem_total_gb is memory.",
         HONESTY,
+        OBVIOUS,
+        LANGUAGE,
         _emoji_rule(personality),
     ]
     if ultron.is_on(settings_store):
@@ -221,7 +240,7 @@ async def build_system_prompt(
     if personality.get("custom_instructions"):
         sections.append(f"Standing instructions from {owner}:\n{personality['custom_instructions']}")
 
-    sections.append(_BASE_RULES.strip() + "\n" + HONESTY)
+    sections.append(_BASE_RULES.strip() + "\n" + HONESTY + "\n" + OBVIOUS + "\n" + LANGUAGE)
 
     # -- live context --------------------------------------------------------
     context = await _live_context(db, settings_store, settings)
@@ -298,6 +317,12 @@ async def _live_context(db, settings_store, settings) -> str:
 
     if show_mode.hushed(settings_store):
         return "\n".join(lines)
+
+    # 3.0 (idea 54): what it would otherwise ask -- where home is (ai/obvious.py).
+    try:
+        lines += await known_lines(settings_store)
+    except Exception:
+        pass
 
     # next events
     try:

@@ -3,7 +3,7 @@ watching, the picture index, and the knowledge graph."""
 from __future__ import annotations
 
 import asyncio
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field
@@ -339,6 +339,41 @@ async def brain_brief(which: str = "morning", user: Dict[str, Any] = Depends(cur
     return {"which": which, "text": await (brain.evening(keep=False) if which == "evening" else brain.weekly(keep=False))}
 
 
+class QuickButtonsBody(BaseModel):
+    buttons: List[Dict[str, Any]]
+
+
+@router.get("/phone/buttons", tags=["phone"])
+async def phone_buttons(user: Dict[str, Any] = Depends(current_user)):
+    """Quick buttons on the phone (3.0): the owner's one-tap phrases, the same on every phone."""
+    from ..services import quick_buttons
+
+    return {"buttons": quick_buttons.buttons_of(await _need("settings_store").get(quick_buttons.SETTING, None))}
+
+
+@router.put("/phone/buttons", tags=["phone"])
+async def phone_buttons_set(body: QuickButtonsBody, user: Dict[str, Any] = Depends(current_user)):
+    from ..services import quick_buttons
+
+    try:
+        rows = quick_buttons.validate(body.buttons)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    await _need("settings_store").set(quick_buttons.SETTING, rows)
+    return {"buttons": quick_buttons.buttons_of(rows)}
+
+
+@router.get("/phone/morning", tags=["phone"])
+async def phone_morning(user: Dict[str, Any] = Depends(current_user)):
+    """The morning card on the phone (3.0): the morning brief, cut into lines. Looking isn't the brief itself."""
+    from datetime import datetime
+
+    from ..services import morning_card
+
+    card = morning_card.card_from(await _need("brain").morning())
+    return {**card, "morning": morning_card.is_morning(datetime.now()), "said": morning_card.spoken(card)}
+
+
 @router.post("/brain/rhythm", tags=["brain"])
 async def brain_rhythm(body: Rhythm, user: Dict[str, Any] = Depends(current_user)):
     try:
@@ -635,6 +670,38 @@ async def push_subscribe(body: PushSubscription, user: Dict[str, Any] = Depends(
 @router.post("/push/unsubscribe", tags=["push"])
 async def push_unsubscribe(body: PushEndpoint, user: Dict[str, Any] = Depends(current_user)):
     return {"ok": await _need("web_push").unsubscribe(body.endpoint)}
+
+
+class PhoneRules(BaseModel):
+    groups: Dict[str, bool] = {}
+    quiet: Dict[str, Any] = {}
+    away_only: bool = False
+
+
+def _phone_rules_reply(rules: Dict[str, Any]) -> Dict[str, Any]:
+    from ..services import phone_push
+
+    return {"rules": rules, "groups": [{"key": g, "label": phone_push.LABELS[g]} for g in phone_push.GROUPS]}
+
+
+@router.get("/push/rules", tags=["push"])
+async def push_rules(user: Dict[str, Any] = Depends(current_user)):
+    """Which notifications come to the phones, quiet hours there, and "only while I'm away" (3.0)."""
+    from ..services import phone_push
+
+    return _phone_rules_reply(phone_push.rules_of(await _need("settings_store").get(phone_push.SETTING, {})))
+
+
+@router.put("/push/rules", tags=["push"])
+async def push_rules_set(body: PhoneRules, user: Dict[str, Any] = Depends(current_user)):
+    from ..services import phone_push
+
+    try:
+        rules = phone_push.validate(body.dict())
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    await _need("settings_store").set(phone_push.SETTING, rules)
+    return _phone_rules_reply(rules)
 
 
 @router.post("/push/test", tags=["push"])

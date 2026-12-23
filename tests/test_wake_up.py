@@ -469,7 +469,8 @@ async def test_the_listener_gets_no_secrets_and_follows_stop_listening(pc):
     await pc.up.start()
     config = pc.config()
     assert config["device"] == 3 and config["hold_until"] == -1.0 and config["port"] == 8123
-    assert set(config) == {"on", "port", "model", "whisper", "device", "device_proven", "hold_until", "pause_calls"}
+    assert set(config) == {"on", "port", "model", "whisper", "device", "device_proven", "hold_until", "pause_calls",
+                           "clap_only"}                                # 3.0 (82): only after two claps
     await pc.store.set("voice", {"wake_model": "hey_jarvis", "wake_hold_until": 0}, actor="user")
     await pc.up._on_settings(SimpleNamespace(data={"key": "voice"}))
     assert pc.config()["hold_until"] == 0

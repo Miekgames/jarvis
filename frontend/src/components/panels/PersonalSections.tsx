@@ -28,6 +28,8 @@ interface Overview {
 }
 interface Package {
   key: string; carrier: string; shop: string; status: string; eta: string; tracking: string; order: string; what: string;
+  /** 3.0: the owner's name for it, whether they added it themselves, and the carrier's own tracking page. */
+  label?: string; own?: boolean; link?: string;
 }
 
 const when = (iso: string) => {
@@ -159,19 +161,34 @@ export function PersonalSections() {
 
       <div className="panel__section">
         <div className="control__label">Packages</div>
-        <div className="control__help">From your shipping emails of the last three weeks. Carriers’ sites aren’t checked.</div>
-        {packages && !packages.connected && <div className="control__help">Connect your email to see packages.</div>}
+        <div className="control__help">
+          From your shipping emails of the last three weeks, and the tracking numbers you give me (“track 1Z… as the
+          new keyboard”). Track opens the carrier’s own page.
+        </div>
+        {packages && !packages.connected && packages.packages.length === 0
+          && <div className="control__help">Connect your email to see packages, or give me a tracking number.</div>}
         {packages?.connected && packages.why && <div className="control__help">{packages.why}</div>}
         {packages?.connected && packages.packages.length === 0 && !packages.why
           && <div className="control__help">No packages in your shipping emails.</div>}
-        {packages?.connected && packages.packages.length > 0 && (
+        {packages && packages.packages.length > 0 && (
           <ul className="personal__list">
             {packages.packages.slice(0, 10).map((p) => (
               <li key={p.key}>
-                <strong>{p.shop || p.carrier || 'A package'}</strong>
-                {p.carrier && p.carrier !== p.shop ? ` via ${p.carrier}` : ''}: {p.status}
+                <strong>{p.label || p.shop || p.carrier || 'A package'}</strong>
+                {p.carrier && p.carrier !== (p.label || p.shop) ? ` via ${p.carrier}` : ''}
+                {p.own ? ': added by you' : `: ${p.status}`}
                 {p.eta && p.status !== 'delivered' ? `, expected ${day(p.eta)}` : ''}
                 <span className="personal__meta">{p.tracking ? ` · ${p.tracking}` : p.order ? ` · order ${p.order}` : ''}</span>
+                {p.link && (
+                  <> · <a href={p.link} target="_blank" rel="noopener noreferrer">Track</a></>
+                )}
+                {p.own && (
+                  <> · <button type="button" className="mini-action" disabled={busy}
+                    onClick={() => void act(async () => {
+                      await api.del(`/assistant/packages/${encodeURIComponent(p.tracking)}`);
+                      await loadPackages(false);
+                    })}>Stop tracking</button></>
+                )}
               </li>
             ))}
           </ul>

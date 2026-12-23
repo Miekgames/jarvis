@@ -241,7 +241,7 @@ async def test_the_tool(registry, settings_store):
     announcer, _ = make(settings_store)
     registry.context._services["announcer"] = announcer
     told = await registry.dispatch("announcements", {})
-    assert told.ok and "an important email comes in and a meeting is 15 minutes away" in told.message
+    assert told.ok and "an important email comes in, a meeting is 15 minutes away, " in told.message
     off = await registry.dispatch("announcements", {"what": "mail", "on": False})
     assert off.ok and off.message.startswith("I'll stop saying important emails out loud.")
     assert (await announcer.settings())["mail"] is False and (await announcer.settings())["on"] is True

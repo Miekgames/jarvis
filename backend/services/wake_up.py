@@ -150,7 +150,18 @@ class WakeUp:
         return {"running": fresh, "state": said.get("state", "") if fresh else "", "detail": said.get("detail", "")}
 
     async def status(self) -> Dict[str, Any]:
-        return {"wake_launch": await self.switched_on(), "can": self.can_listen(), "listener": self.listener_state()}
+        voice = await self.settings_store.get("voice", {}) or {}
+        return {"wake_launch": await self.switched_on(), "can": self.can_listen(), "listener": self.listener_state(),
+                "clap_only": bool(voice.get("wake_clap_only"))}
+
+    async def set_clap_only(self, on: bool) -> Dict[str, Any]:
+        """3.0 (82): open JARVIS only when two claps came first ("clap clap, wake up, Jarvis")."""
+        voice = await self.settings_store.get("voice", {}) or {}
+        await self.settings_store.set("voice", {**voice, "wake_clap_only": bool(on)}, actor="user")
+        await self.write_config()
+        if self.audit is not None:
+            await self.audit.record("launcher.wake_clap_only", "on" if on else "off")
+        return await self.status()
 
     async def change(self, wake_launch: bool) -> Dict[str, Any]:
         if wake_launch:
@@ -174,6 +185,7 @@ class WakeUp:
             "model": voice.get("wake_model") or "hey_jarvis", "whisper": self.settings.WHISPER_MODEL,
             "device": voice.get("wake_device"), "device_proven": voice.get("wake_device_proven"),
             "hold_until": voice.get("wake_hold_until") or 0, "pause_calls": voice.get("auto_pause_calls", True),
+            "clap_only": bool(voice.get("wake_clap_only")),          # 3.0 (82): only after two claps
         }
         fresh = self.config_path.with_suffix(".new")
         fresh.write_text(json.dumps(config, indent=1), encoding="utf-8")

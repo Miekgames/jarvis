@@ -52,8 +52,12 @@ jobs:
         run: |
           zip="release/JARVIS-${GITHUB_REF_NAME}-windows.zip"
           notes="docs/releases/${GITHUB_REF_NAME}.md"
+          # A test build (v3-alpha1, -beta2, -rc1) is a pre-release: never "latest", so no copy on a real
+          # release is offered it and the releases page still leads with the last real one.
+          pre=""
+          case "$GITHUB_REF_NAME" in *-alpha*|*-beta*|*-rc*) pre="--prerelease" ;; esac
           if [ -f "$notes" ]; then
-            gh release create "$GITHUB_REF_NAME" "$zip" --title "JARVIS ${GITHUB_REF_NAME}" --notes-file "$notes"
+            gh release create "$GITHUB_REF_NAME" "$zip" --title "JARVIS ${GITHUB_REF_NAME}" --notes-file "$notes" $pre
           else
-            gh release create "$GITHUB_REF_NAME" "$zip" --title "JARVIS ${GITHUB_REF_NAME}" --generate-notes
+            gh release create "$GITHUB_REF_NAME" "$zip" --title "JARVIS ${GITHUB_REF_NAME}" --generate-notes $pre
           fi

@@ -109,6 +109,29 @@ async def clear_memory(
 
 
 # ===========================================================================
+# earlier days (3.0)
+# ===========================================================================
+@router.get("/days", tags=["memory"])
+async def earlier_days(user: Dict[str, Any] = Depends(current_user)):
+    days = container.get("days")
+    if days is None:
+        return {"on": False, "days": [], "today": None}
+    return {"on": await days.on(), "days": await days.listed(), "today": await days.today()}
+
+
+@router.delete("/days/{day}", tags=["memory"])
+async def forget_day(day: str, user: Dict[str, Any] = Depends(current_user)):
+    import re as _re
+
+    days = container.get("days")
+    if days is None or not _re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
+        raise HTTPException(status_code=404, detail="No such day.")
+    await days.forget(day, day)
+    await container.get("audit").record("days.forget", subject=day, detail={"days": 1})
+    return {"forgotten": day}
+
+
+# ===========================================================================
 # timeline
 # ===========================================================================
 class TimelineRequest(BaseModel):

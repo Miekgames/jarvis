@@ -16,6 +16,12 @@ import { VoicePanel } from './panels/VoicePanel';
 import { AwayPanel } from './panels/AwayPanel';
 import { SkillsPanel } from './panels/SkillsPanel';
 import { PluginsPanel } from './panels/PluginsPanel';
+import { DeskSettings } from './panels/DeskSettings';
+import { PersonalityStyles } from './panels/PersonalityStyles';
+import { OnlineSettings } from './panels/OnlineSettings';
+import { OrderingSettings } from './panels/OrderingSettings';
+import { AiAppsSettings } from './panels/AiAppsSettings';
+import { PhoneLineSettings } from './panels/PhoneLineSettings';
 import { RemindersPanel } from './panels/RemindersPanel';
 import { CountdownsPanel } from './panels/CountdownsPanel';
 import { CalendarPanel } from './panels/CalendarPanel';
@@ -37,9 +43,12 @@ import { YourAppsPanel } from './panels/YourApps';
 import { YouPanel } from './panels/YouPanel';
 import { Reliability } from './panels/Reliability';
 import { NightRestart } from './panels/NightRestart';
+import { UpkeepSettings } from './panels/UpkeepSettings';
+import { RoomMemorySettings } from './panels/RoomMemorySettings';
 import { CommandCenter } from './panels/CommandCenter';
 import { SecurityCenter } from './panels/SecurityCenter';
 import { ModelsPanel } from './panels/ModelsPanel';
+import { BrainPicker, VoicePicker } from './panels/VoiceBrainPicker';
 import { AgentsPanel, GoalsPanel, ResearchPanel, SelfEditPanel } from './panels/WorkPanels';
 import { useStore } from '../state/store';
 
@@ -442,7 +451,7 @@ function ActivityPanel() {
 //   To confirm -- what it picked up on its own and hasn't had confirmed.
 //   History    -- replaced, ran out, or said to be wrong; any of it can be put back.
 //   Timeline   -- the owner's important events, newest first.
-type MemoryView = 'current' | 'assumed' | 'history' | 'timeline';
+type MemoryView = 'current' | 'assumed' | 'history' | 'timeline' | 'days';
 
 const ENDED: Record<string, string> = {
   outdated: 'replaced', expired: 'ran out', rejected: 'you said it was wrong',
@@ -450,6 +459,15 @@ const ENDED: Record<string, string> = {
 const TIMELINE_ICON: Record<string, string> = {
   life: '🌟', journal: '📓', goal: '🎯', project: '🏁', task: '✅', calendar: '📅',
 };
+
+/** 4800 seconds -> "1 h 20 min", like JARVIS says it (services/work_log.py spoken_time). */
+function workTime(seconds: number): string {
+  const total = Math.max(1, Math.round((seconds || 0) / 60));
+  const hours = Math.floor(total / 60);
+  const minutes = total % 60;
+  if (hours && minutes) return `${hours} h ${minutes} min`;
+  return hours ? `${hours} h` : `${minutes} min`;
+}
 
 function shortDay(iso?: string | null): string {
   if (!iso) return '';
@@ -462,6 +480,7 @@ function MemoryPanel() {
   const [view, setView] = useState<MemoryView>('current');
   const [memories, setMemories] = useState<any[]>([]);
   const [events, setEvents] = useState<any[]>([]);
+  const [days, setDays] = useState<{ on: boolean; days: any[]; today: any }>({ on: true, days: [], today: null });
   const [stats, setStats] = useState<any>({});
   const [search, setSearch] = useState('');
   const [period, setPeriod] = useState('');
@@ -474,7 +493,9 @@ function MemoryPanel() {
   const load = useCallback(async () => {
     setError('');
     try {
-      if (view === 'timeline') {
+      if (view === 'days') {
+        setDays(await api.get<{ on: boolean; days: any[]; today: any }>('/days'));
+      } else if (view === 'timeline') {
         const query = new URLSearchParams();
         if (period.trim()) query.set('period', period.trim());
         if (search.trim()) query.set('about', search.trim());
@@ -525,8 +546,17 @@ function MemoryPanel() {
           {tab('assumed', `To confirm${stats.assumed ? ` (${stats.assumed})` : ''}`)}
           {tab('history', `History${stats.history ? ` (${stats.history})` : ''}`)}
           {tab('timeline', 'Timeline')}
+          {tab('days', 'Earlier days')}
         </div>
-        <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.8rem' }}>
+        {view === 'days' && (
+          <p style={{ fontSize: '0.76rem', color: 'var(--ink-ghost)', marginBottom: '0.8rem' }}>
+            Once a day is over, JARVIS writes a few lines on what you talked about, lists what it did, and what you
+            worked on (from the windows you had open), so “what did we talk about yesterday?” and “pick up where I left
+            off” have an answer. It’s made only from that day’s chats, history and window names. Show mode chats are
+            left out. Forgetting a day here leaves the chats in History.
+          </p>
+        )}
+        {view !== 'days' && <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.8rem' }}>
           <input className="text-input" style={{ flex: 1, maxWidth: 'none' }}
                  placeholder={view === 'timeline' ? 'Look for…' : 'Search memories…'}
                  value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -535,7 +565,7 @@ function MemoryPanel() {
                    title="A month, “last month”, “this year”, a year, or “last 30 days”"
                    value={period} onChange={(e) => setPeriod(e.target.value)} />
           )}
-        </div>
+        </div>}
         {view === 'current' && (
           <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem' }}>
             <input className="text-input" style={{ flex: 1, maxWidth: 'none' }}
@@ -584,13 +614,59 @@ function MemoryPanel() {
         {error && <p className="empty" style={{ color: 'var(--danger)' }}>{error}</p>}
       </div>
 
-      {view !== 'timeline' && memories.length === 0 && (
+      {view === 'days' && !days.on && (
+        <p className="empty">Memory is switched off, so earlier days aren’t kept.</p>
+      )}
+      {view === 'days' && days.on && days.days.length === 0 && !(days.today && (days.today.summary || days.today.done.length
+                                                                                  || (days.today.work || []).length)) && (
+        <p className="empty">Nothing yet. Each day is written up after it’s over, the next time JARVIS isn’t busy.</p>
+      )}
+      {view === 'days' && days.on && [...(days.today && (days.today.summary || days.today.done.length || (days.today.work || []).length)
+                                          ? [{ ...days.today, isToday: true }] : []),
+                                      ...days.days].map((day) => (
+        <div className="row" key={day.day}>
+          <div className="row__head">
+            <span className="row__title" style={{ fontSize: '0.86rem' }}>{day.isToday ? 'Today so far' : shortDay(day.day)}</span>
+            <span className="row__meta">
+              {day.isToday ? '' : day.by_model ? 'written by the local AI' : 'the chats’ names (the AI wasn’t running)'}
+            </span>
+          </div>
+          {day.summary && (
+            <div style={{ fontSize: '0.8rem', color: 'var(--ink-faint)', whiteSpace: 'pre-line', marginTop: '0.3rem' }}>
+              {day.summary}
+            </div>
+          )}
+          {day.done.length > 0 && (
+            <div style={{ fontSize: '0.76rem', color: 'var(--ink-ghost)', whiteSpace: 'pre-line', marginTop: '0.3rem' }}>
+              {'Done: ' + day.done.join(' · ')}
+            </div>
+          )}
+          {(day.work || []).length > 0 && (
+            <div style={{ fontSize: '0.76rem', color: 'var(--ink-ghost)', marginTop: '0.3rem' }}>
+              {'Worked on: ' + (day.work as { name: string; app?: string; seconds: number }[]).slice(0, 6)
+                .map((w) => `${w.name}${w.app && w.app !== w.name ? ` (${w.app}, ${workTime(w.seconds)})` : ` (${workTime(w.seconds)})`}`)
+                .join(' · ')}
+            </div>
+          )}
+          {!day.isToday && (
+            <div className="row__actions">
+              <span className="row__meta">{day.said} message{day.said === 1 ? '' : 's'}</span>
+              <button className="mini-action mini-action--danger" onClick={() => {
+                if (!window.confirm('Forget what JARVIS wrote about this day? The chats stay in History.')) return;
+                void act(() => api.del(`/days/${day.day}`));
+              }}>Forget this day</button>
+            </div>
+          )}
+        </div>
+      ))}
+
+      {view !== 'timeline' && view !== 'days' && memories.length === 0 && (
         <p className="empty">
           {search ? 'Nothing matches that.' : view === 'assumed' ? 'Nothing waiting to be confirmed.'
             : view === 'history' ? 'Nothing in history yet.' : 'Nothing remembered yet.'}
         </p>
       )}
-      {view !== 'timeline' && memories.map((memory) => (
+      {view !== 'timeline' && view !== 'days' && memories.map((memory) => (
         <div className="row" key={memory.id}>
           <div className="row__head">
             {editing && editing.id === memory.id ? (
@@ -771,6 +847,8 @@ function SystemPanel() {
       <Reliability />
 
       <NightRestart />
+
+      <UpkeepSettings />
 
       <div className="panel__section">
         <div className="panel__section-title">Machine</div>
@@ -1348,6 +1426,10 @@ function SettingsPanel() {
 
       <div className="panel__section">
         <div className="panel__section-title">Voice</div>
+        <p style={{ fontSize: '0.76rem', color: 'var(--ink-ghost)', marginBottom: '0.9rem' }}>
+          One voice: JARVIS speaks from one place at a time, the PC&rsquo;s speakers or one screen. When it starts
+          something new in one place, whatever it was saying in another stops, and the same line isn&rsquo;t said twice.
+        </p>
         <Toggle label="Voice enabled" help="Speech output and recognition"
                 value={voiceSettings.enabled !== false}
                 onChange={(v) => patch('voice', { enabled: v })} />
@@ -1371,6 +1453,8 @@ function SettingsPanel() {
             <option value="browser">Browser</option>
           </select>
         </div>
+        <VoicePicker engine={voiceSettings.tts_engine ?? 'edge'} current={voiceSettings.voice ?? ''}
+                     onPick={(name) => patch('voice', { voice: name })} />
         <Range label="Speaking rate" min={0.5} max={1.8} step={0.1}
                value={voiceSettings.rate ?? 1}
                onChange={(v) => patch('voice', { rate: v })} />
@@ -1417,6 +1501,14 @@ function SettingsPanel() {
       <VoiceTrace />
 
       <div className="panel__section">
+        <div className="panel__section-title">Brain</div>
+        <p style={{ fontSize: '0.76rem', color: 'var(--ink-ghost)', marginBottom: '0.9rem' }}>
+          Which installed model talks to you, and which one writes code.
+        </p>
+        <BrainPicker />
+      </div>
+
+      <div className="panel__section">
         <div className="panel__section-title">Theme</div>
         <p style={{ fontSize: '0.76rem', color: 'var(--ink-ghost)', marginBottom: '0.9rem' }}>
           Themes retint the particle field itself, not just the accents.
@@ -1444,6 +1536,19 @@ function SettingsPanel() {
               <span className="theme-swatch__name">{preset.name}</span>
             </button>
           ))}
+        </div>
+        <div className="control">
+          <div>
+            <div className="control__label">Layout</div>
+            <div className="control__help">Where the core sits; the conversation goes under it or beside it</div>
+          </div>
+          <div className="layout-pick" role="group" aria-label="Layout">
+            {([['middle', 'Middle'], ['left', 'Core left'], ['right', 'Core right']] as const).map(([key, label]) => (
+              <button key={key} type="button" aria-pressed={(settings.screen_layout ?? 'middle') === key}
+                      className={`mini-action${(settings.screen_layout ?? 'middle') === key ? ' mini-action--on' : ''}`}
+                      onClick={() => void update('screen_layout', key)}>{label}</button>
+            ))}
+          </div>
         </div>
         <Toggle label="High contrast" help="Brighter text throughout"
                 value={!!theme.high_contrast}
@@ -1519,9 +1624,11 @@ function SettingsPanel() {
 
       <div className="panel__section">
         <div className="panel__section-title">Personality</div>
+        <PersonalityStyles personality={personality} />
         <div className="control" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
           <div className="control__label" style={{ marginBottom: '0.4rem' }}>In your own words</div>
           <textarea className="text-input" rows={2} maxLength={500} style={{ maxWidth: '100%', width: '100%' }}
+                    key={`description:${personality.description ?? ''}`}
                     defaultValue={personality.description ?? ''}
                     onBlur={(e) => patch('personality', { description: e.target.value.trim() })}
                     placeholder="e.g. Calm, dry wit, a bit like a butler. Used instead of the tone below." />
@@ -1534,8 +1641,24 @@ function SettingsPanel() {
             <option value="warm">Warm</option>
             <option value="terse">Terse</option>
             <option value="playful">Playful</option>
+            <option value="encouraging">Encouraging</option>
           </select>
         </div>
+        <div className="control">
+          <div className="control__label">Formality</div>
+          <select className="select" value={personality.formality ?? 'formal'}
+                  onChange={(e) => patch('personality', { formality: e.target.value })}>
+            <option value="formal">Formal</option>
+            <option value="neutral">Neutral</option>
+            <option value="casual">Casual</option>
+          </select>
+        </div>
+        <Range label="Humour" min={0} max={1} step={0.1}
+               value={typeof personality.humour === 'number' ? personality.humour : 0.2}
+               onChange={(v) => patch('personality', { humour: Math.round(v * 10) / 10 })} />
+        <Toggle label="Emojis" help="One now and then, where it really fits"
+                value={personality.emojis !== false}
+                onChange={(v) => patch('personality', { emojis: v })} />
         <div className="control">
           <div>
             <div className="control__label">Times</div>
@@ -1596,6 +1719,10 @@ function SettingsPanel() {
                 help="Let JARVIS look at your screen when asked. Still needs the screenshot permission and confirms each time"
                 value={awareness.vision !== false}
                 onChange={(v) => patch('awareness', { vision: v })} />
+        <Toggle label="Read the screen when I say “this”"
+                help="“What does this error mean?”, “summarize this”: JARVIS reads the text of the window you’re looking at, for the model on this PC only, and says under the answer what it read. Never password managers, private windows or banking pages. Needs Screen vision on"
+                value={awareness.screen_this !== false}
+                onChange={(v) => patch('awareness', { screen_this: v })} />
         <div className="control">
           <div>
             <div className="control__label">Learned habits</div>
@@ -1631,6 +1758,10 @@ function SettingsPanel() {
                 help="Switch to gaming mode automatically, and back again afterwards"
                 value={!!gaming.auto_mode}
                 onChange={(v) => patch('gaming', { auto_mode: v })} />
+        <Toggle label="Free the graphics card"
+                help="In gaming mode the local AI lets go of the graphics card. A question during the game loads it for that answer only"
+                value={gaming.free_gpu !== false}
+                onChange={(v) => patch('gaming', { free_gpu: v })} />
       </div>
 
       <ModelServers current={aiSettings.local_server ?? {}}
@@ -1652,10 +1783,17 @@ function SettingsPanel() {
                 value={privacy.cloud_ai !== false}
                 onChange={(v) => patch('privacy', { cloud_ai: v })} />
         <Toggle label="Let a cloud model see the camera"
-                help="Camera mode looks with the local vision model. With this on, a cloud model is used when there's no local one (never in privacy mode). Frames are never saved either way."
+                help="Camera mode looks with the local vision model. With this on, a cloud model is used when there's no local one (never in privacy mode). Frames aren't saved either way, unless Room memory is on (then on this PC only)."
                 value={!!(settings.camera ?? {}).cloud}
                 onChange={(v) => patch('camera', { cloud: v })} />
+        <RoomMemorySettings />
       </div>
+
+      <DeskSettings />
+      <OnlineSettings />
+      <OrderingSettings />
+      <AiAppsSettings />
+      <PhoneLineSettings />
 
       <div className="panel__section">
         <div className="panel__section-title">Capabilities</div>
@@ -2069,6 +2207,9 @@ function WakeWordTest() {
       <button className="mini-action" onClick={() => void run()} disabled={running}>
         {running ? 'Listening…' : 'Test'}
       </button>
+      {/* 3.0: tune it to the owner's voice, with the mic room test (components/WakeTuneCard.tsx). */}
+      <button className="mini-action" disabled={running}
+        onClick={() => window.dispatchEvent(new CustomEvent('jarvis:wake-tune'))}>Tune to my voice</button>
     </div>
   );
 }

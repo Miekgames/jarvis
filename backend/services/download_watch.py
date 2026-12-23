@@ -17,7 +17,7 @@ import os
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from ..core.util import now_iso
+from ..core.util import now_iso, truncate
 from . import file_check
 
 logger = logging.getLogger("jarvis.download_watch")
@@ -160,7 +160,8 @@ class DownloadWatch:
             await self.notifications.create(
                 ("Don't open " if result["verdict"] == "danger" else "Careful with ") + result["name"],
                 file_check.said(result), "high" if result["verdict"] == "danger" else "normal", source="security",
-                action={"panel": "security"})
+                action={"panel": "security"},
+                say=f"Don't open {truncate(result['name'], 60)}. It looks dangerous." if result["verdict"] == "danger" else "")
         except Exception:
             logger.debug("notification failed", exc_info=True)
 

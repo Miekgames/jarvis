@@ -441,6 +441,8 @@ class TaskEngine:
                     priority="normal",
                     source="tasks",
                     action={"kind": "open_task", "task_id": task_id},
+                    # Said out loud (proactive mode) only for a task asked for in a chat, not JARVIS's own.
+                    say=f"Your task {truncate(record['name'], 80)} is done." if record.get("conversation_id") else "",
                 )
 
         except TaskPaused:
@@ -510,6 +512,8 @@ class TaskEngine:
                 priority="high",
                 source="tasks",
                 action={"kind": "open_task", "task_id": task_id},
+                say=(f"Your task {truncate(record.get('name') or '', 80)} didn't work. It's in Tasks."
+                     if record.get("conversation_id") else ""),
             )
 
     # ==================================================================

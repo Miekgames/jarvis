@@ -8,6 +8,7 @@ allowed to back-pressure the whole application.
 from __future__ import annotations
 
 import asyncio
+import itertools
 import logging
 from typing import Any, Dict, List, Optional, Set
 
@@ -22,11 +23,14 @@ logger = logging.getLogger("jarvis.ws")
 DEFAULT_TOPICS = ["*"]
 _SEND_TIMEOUT = 5.0
 _QUEUE_LIMIT = 256
+_ORDER = itertools.count(1)             # which screen connected last
 
 
 class Connection:
-    def __init__(self, ws: WebSocket, user_id: Optional[int], here: bool = False):
+    def __init__(self, ws: WebSocket, user_id: Optional[int], here: bool = False, screen: str = ""):
         self.id = new_id("ws")
+        self.screen = screen              # 3.0: the screen's own id (one browser tab), kept through a reload
+        self.order = next(_ORDER)
         self.ws = ws
         self.user_id = user_id
         self.here = here                  # a page on the PC JARVIS runs on (2.4: "wake up, Jarvis" shows that one)
@@ -67,6 +71,15 @@ class WebSocketHub:
         """Is JARVIS on screen in a browser on this PC?"""
         return any(c.here and c.alive for c in self._connections)
 
+    def pick_screen(self, asked: str = "") -> str:
+        """3.0: the screen something that belongs to one screen (camera mode) opens on -- the one that asked;
+        with no screen asking (the wake word, a text), the newest one on this PC, else the newest one."""
+        if asked:
+            return asked
+        live = [c for c in self._connections if c.alive and c.screen]
+        here = [c for c in live if c.here]
+        return max(here or live, key=lambda c: c.order).screen if live else ""
+
     def stats(self) -> Dict[str, Any]:
         return {
             "clients": len(self._connections),
@@ -91,11 +104,12 @@ class WebSocketHub:
                 conn.alive = False
 
     # ------------------------------------------------------------------
-    async def serve(self, ws: WebSocket, user_id: Optional[int] = None, here: bool = False) -> None:
+    async def serve(self, ws: WebSocket, user_id: Optional[int] = None, here: bool = False,
+                    screen: str = "") -> None:
         """Own the socket for its whole lifetime: a writer task drains the
         queue while this coroutine reads client control messages."""
         await ws.accept()
-        conn = Connection(ws, user_id, here)
+        conn = Connection(ws, user_id, here, screen)
         self._connections.add(conn)
         logger.info("ws client connected (%s total)", len(self._connections))
 

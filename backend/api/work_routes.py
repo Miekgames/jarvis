@@ -3,11 +3,12 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel
 
 from ..container import container
 from .deps import current_user
+from .device_guard import device_may
 
 router = APIRouter()
 
@@ -360,6 +361,293 @@ async def metrics_history(
     hours: int = Query(6, le=48), user: Dict[str, Any] = Depends(current_user)
 ):
     return {"history": await container.get("metrics").history(hours)}
+
+
+class TranslateRequest(BaseModel):
+    text: str
+    to: str
+    source: str = ""
+
+
+def _translator():
+    translator = container.get("translator")
+    if translator is None:
+        raise HTTPException(503, "JARVIS is still starting.")
+    return translator
+
+
+@router.get("/translate/status", tags=["translate"])
+async def translate_status(user: Dict[str, Any] = Depends(current_user)):
+    """3.0: the translator card's languages, and whether other languages can be heard yet."""
+    return _translator().status()
+
+
+@router.post("/translate", tags=["translate"])
+async def translate(body: TranslateRequest, user: Dict[str, Any] = Depends(current_user)):
+    try:
+        return await _translator().translate(body.text, body.to, body.source)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+
+@router.post("/translate/hear", tags=["translate"])
+async def translate_hear(request: Request, lang: str = Query("English"),
+                         user: Dict[str, Any] = Depends(current_user)):
+    """Raw audio, written down on the PC in `lang` (the translator's Me / Them buttons)."""
+    audio = await request.body()
+    if not audio:
+        raise HTTPException(400, "No audio received.")
+    if len(audio) > 25_000_000:
+        raise HTTPException(413, "That recording is too long.")
+    try:
+        text = await _translator().hear(audio, lang, request.headers.get("x-filename", "speech.webm"))
+    except RuntimeError as exc:
+        raise HTTPException(503, str(exc))
+    return {"text": text, "lang": lang}
+
+
+def _voice_notes():
+    keeper = container.get("voice_notes")
+    if keeper is None:
+        raise HTTPException(503, "JARVIS is still starting.")
+    return keeper
+
+
+@router.get("/voice-notes", tags=["voice notes"])
+async def voice_notes_list(user: Dict[str, Any] = Depends(current_user)):
+    """3.0: the voice notes card -- newest first, with what was said."""
+    return {"notes": await _voice_notes().recent(30)}
+
+
+@router.post("/voice-notes", tags=["voice notes"])
+async def voice_notes_save(request: Request, user: Dict[str, Any] = Depends(current_user)):
+    """A recording from the card (raw audio): written down on the PC and kept as a note."""
+    audio = await request.body()
+    try:
+        return await _voice_notes().save(audio, request.headers.get("x-filename", "voice.webm"))
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+
+@router.get("/voice-notes/{note_id}/audio", tags=["voice notes"])
+async def voice_notes_audio(note_id: str, user: Dict[str, Any] = Depends(current_user)):
+    from fastapi.responses import FileResponse
+
+    path = _voice_notes().audio_path(note_id)
+    if path is None or not path.exists():
+        raise HTTPException(404, "That recording isn't here.")
+    kinds = {".webm": "audio/webm", ".ogg": "audio/ogg", ".mp4": "audio/mp4", ".m4a": "audio/mp4",
+             ".wav": "audio/wav", ".mp3": "audio/mpeg"}
+    return FileResponse(str(path), media_type=kinds.get(path.suffix, "application/octet-stream"),
+                        headers={"Cache-Control": "no-store"})
+
+
+@router.delete("/voice-notes/{note_id}", tags=["voice notes"])
+async def voice_notes_delete(note_id: str, user: Dict[str, Any] = Depends(current_user)):
+    try:
+        return await _voice_notes().delete(note_id)
+    except LookupError as exc:
+        raise HTTPException(404, str(exc))
+
+
+def _drop():
+    keeper = container.get("phone_drop")
+    if keeper is None:
+        raise HTTPException(503, "JARVIS is still starting.")
+    return keeper
+
+
+# Opened in the page only for these (a file never runs as a page here); everything else downloads.
+_DROP_SHOWN = {"image/png", "image/jpeg", "image/gif", "image/webp", "video/mp4", "video/webm", "video/quicktime",
+               "audio/mpeg", "audio/mp4", "audio/wav", "audio/x-wav", "audio/ogg", "application/pdf", "text/plain"}
+
+
+@router.get("/drop", tags=["phone drop"])
+async def drop_list(user: Dict[str, Any] = Depends(current_user)):
+    """3.0: the phone drop card -- what went to the phone and what came from it."""
+    return await _drop().recent()
+
+
+@router.get("/drop/{item_id}/file", tags=["phone drop"])
+async def drop_file(item_id: str, inline: bool = False, user: Dict[str, Any] = Depends(current_user)):
+    import mimetypes
+
+    from fastapi.responses import FileResponse
+
+    item = await _drop().find(item_id)
+    path = _drop().path_of(item) if item else None
+    if path is None:
+        raise HTTPException(404, "That isn't here any more.")
+    kind = mimetypes.guess_type(item["name"])[0] or "application/octet-stream"
+    shown = inline and kind in _DROP_SHOWN
+    return FileResponse(str(path), media_type=kind if shown else "application/octet-stream", filename=item["name"],
+                        content_disposition_type="inline" if shown else "attachment",
+                        headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
+                                 "Content-Security-Policy": "sandbox"})
+
+
+@router.post("/drop", tags=["phone drop"])
+async def drop_receive(request: Request, user: Dict[str, Any] = Depends(current_user)):
+    """A file from the phone (the raw bytes; its name in X-Filename): saved in Downloads\\From your phone."""
+    from urllib.parse import unquote
+
+    from ..services.phone_drop import MAX_BYTES
+
+    if int(request.headers.get("content-length") or 0) > MAX_BYTES:
+        raise HTTPException(413, "That's more than 200 MB, so it can't go this way.")
+    try:
+        return await _drop().receive(unquote(request.headers.get("x-filename", "file")), request.stream())
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+
+@router.delete("/drop/{item_id}", tags=["phone drop"])
+async def drop_remove(item_id: str, user: Dict[str, Any] = Depends(current_user)):
+    try:
+        return await _drop().remove(item_id)
+    except LookupError as exc:
+        raise HTTPException(404, str(exc))
+
+
+class WakeTuneFinish(BaseModel):
+    use: bool = False
+
+
+@router.post("/wake-tune/{step}", tags=["voice"])
+async def wake_tune(step: str, request: Request, payload: Optional[WakeTuneFinish] = None,
+                    user: Dict[str, Any] = Depends(current_user)):
+    """3.0 (the owner's list 39, 52): the tuning card's steps. At the PC only: it opens the PC's microphone."""
+    from .security_routes import at_the_pc
+
+    if not at_the_pc(request):
+        raise HTTPException(403, "Tuning runs at the PC itself: it listens through the PC's microphone.")
+    tuner = container.get("wake_tuning")
+    if tuner is None:
+        raise HTTPException(503, "The wake word isn't available on this PC.")
+    try:
+        if step == "begin":
+            return await tuner.begin()
+        if step in ("quiet", "voice", "wake", "talk"):
+            return await getattr(tuner, step)()
+        if step == "result":
+            return tuner.result()
+        if step == "finish":
+            return await tuner.finish(bool(payload and payload.use))
+        if step == "default":
+            from ..services.wake_tuning import DEFAULT_THRESHOLD
+
+            return {"threshold": await tuner.set_threshold(DEFAULT_THRESHOLD)}
+    except RuntimeError as exc:
+        await tuner.stop()
+        raise HTTPException(409, str(exc))
+    raise HTTPException(404, "There's no such step.")
+
+
+@router.get("/offline", tags=["offline"])
+async def offline_state(user: Dict[str, Any] = Depends(current_user)):
+    """3.0: whether the PC's internet is up, and what waits for it (components/OfflinePill.tsx)."""
+    offline = container.get("offline")
+    if offline is None:
+        return {"online": True, "waiting": [], "still_works": ""}
+    return offline.status()
+
+
+@router.post("/translate/get-hearing", tags=["translate"])
+async def translate_get_hearing(user: Dict[str, Any] = Depends(current_user)):
+    """The owner pressed "Get it": Whisper's multilingual model, downloaded once if it isn't on the PC."""
+    try:
+        await _translator().load_hearing(allow_download=True)
+    except RuntimeError as exc:
+        raise HTTPException(503, str(exc))
+    return _translator().status()
+
+
+class DraftEdit(BaseModel):
+    to: Optional[str] = None
+    subject: Optional[str] = None
+    body: Optional[str] = None
+
+
+def _drafts():
+    drafts = container.get("drafts")
+    if drafts is None:
+        raise HTTPException(503, "JARVIS is still starting.")
+    return drafts
+
+
+@router.get("/drafts", tags=["drafts"])
+async def drafts_waiting(user: Dict[str, Any] = Depends(current_user)):
+    """3.0: the emails and calendar events waiting for the owner's OK (components/DraftsCard.tsx)."""
+    email = container.get("email")
+    connected = bool(email is not None and getattr(email, "connected", False))
+    return {"drafts": await _drafts().waiting(),
+            "email": {"connected": connected, "address": getattr(email, "address", "") if connected else ""}}
+
+
+@router.post("/drafts/{draft_id}/send", tags=["drafts"], dependencies=[device_may("email")])
+async def drafts_send(draft_id: str, body: DraftEdit, user: Dict[str, Any] = Depends(current_user)):
+    """The owner pressed Send on this exact text: that is the approval."""
+    from ..services.drafts import DraftError
+
+    try:
+        return {"said": (await _drafts().send(draft_id, body.to, body.subject, body.body))["said"]}
+    except DraftError as exc:
+        raise HTTPException(400, str(exc))
+
+
+@router.post("/drafts/{draft_id}/add", tags=["drafts"])
+async def drafts_add(draft_id: str, body: DraftEdit, user: Dict[str, Any] = Depends(current_user)):
+    """The owner pressed Add on these words: that is the approval."""
+    from ..services.drafts import DraftError
+
+    try:
+        return {"said": (await _drafts().add(draft_id, body.body))["said"]}
+    except DraftError as exc:
+        raise HTTPException(400, str(exc))
+
+
+@router.post("/drafts/{draft_id}/save", tags=["drafts"])
+async def drafts_save(draft_id: str, body: DraftEdit, user: Dict[str, Any] = Depends(current_user)):
+    from ..services.drafts import DraftError
+
+    try:
+        return await _drafts().update(draft_id, body.to, body.subject, body.body)
+    except DraftError as exc:
+        raise HTTPException(400, str(exc))
+
+
+@router.post("/drafts/{draft_id}/discard", tags=["drafts"])
+async def drafts_discard(draft_id: str, user: Dict[str, Any] = Depends(current_user)):
+    from ..services.drafts import DraftError
+
+    try:
+        return await _drafts().discard(draft_id)
+    except DraftError as exc:
+        raise HTTPException(400, str(exc))
+
+
+class FoundOpen(BaseModel):
+    number: int
+    show: bool = False
+
+
+@router.post("/files/found/open", tags=["files"])
+async def open_found(body: FoundOpen, user: Dict[str, Any] = Depends(current_user)):
+    """3.0: the file card's Open / Show in folder -- through the tool, so permissions, the file check and the
+    audit log apply as when it's said."""
+    registry = container.get("registry")
+    if registry is None:
+        raise HTTPException(503, "JARVIS is still starting.")
+    result = await registry.dispatch("open_found_file", {"number": body.number, "show": body.show})
+    return {"ok": result.ok, "said": result.message}
+
+
+@router.get("/system/pc-health", tags=["system"])
+async def pc_health(user: Dict[str, Any] = Depends(current_user)):
+    """3.0: "how's my PC's health?" -- findings and what to do (systemmon/pc_health.py; it only reads)."""
+    from ..systemmon.pc_health import check
+
+    return await check(container.services)
 
 
 @router.get("/system/info", tags=["system"])

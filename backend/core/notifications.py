@@ -166,7 +166,7 @@ class NotificationService:
         if waiting:
             # One push for the catch-up, not one per notification.
             self._to_phone({"title": f"{len(waiting)} notification(s) while you were {because}", "body": titles,
-                            "priority": "normal"})
+                            "priority": "normal", "digest": True, "source": "notifications"})
         bus.publish("notifications.caught_up", digest, source="notifications")
         logger.info("released %d held notification(s) after %s", len(waiting), because)
         return digest

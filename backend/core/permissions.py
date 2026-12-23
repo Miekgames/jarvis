@@ -96,8 +96,8 @@ REGISTRY: List[PermissionDef] = [
     PermissionDef("system.control", "Control the machine", "Volume, brightness and media keys.", Risk.MEDIUM, True),
     PermissionDef("system.screenshot", "Take screenshots", "Capture the screen to the local data folder.", Risk.MEDIUM, False),
     # 2.2: camera mode -- a live view the AI looks at every few seconds while the mode is on. Off until chosen.
-    PermissionDef("camera.view", "Camera mode", "Use the camera while camera mode is on; frames are looked at "
-                  "and never saved.", Risk.MEDIUM, False),
+    PermissionDef("camera.view", "Camera mode", "Use the camera while camera mode or the virtual desk is on; "
+                  "frames are looked at and never saved.", Risk.MEDIUM, False),
     PermissionDef("system.power", "Power control", "Lock, sleep, restart or shut down the computer.", Risk.CRITICAL, False),
     PermissionDef("shell.execute", "Run shell commands", "Execute arbitrary commands. Developer mode only.", Risk.CRITICAL, False),
     PermissionDef("code.self_modify", "Edit its own code",
@@ -127,6 +127,10 @@ REGISTRY: List[PermissionDef] = [
     PermissionDef("discord.chat", "Chat through Discord",
                   "Answer you on Discord through your own bot. Only accounts you pair can use it.",
                   Risk.HIGH, False),
+    PermissionDef("phone.send", "Calls and texts",
+                  "Phone and text people through your own phone provider (Settings, Calls and texts). Each call "
+                  "and text asks you first; JARVIS says it's an AI. Off until you add your own key.",
+                  Risk.HIGH, False),
 
     # -- home ----------------------------------------------------------------
     PermissionDef("smarthome.control", "Control smart home", "Lights, plugs, thermostats and scenes.", Risk.HIGH, False),
@@ -135,6 +139,21 @@ REGISTRY: List[PermissionDef] = [
     # -- assistant internals -------------------------------------------------
     PermissionDef("tasks.create", "Create background tasks", "Queue long-running work.", Risk.LOW, True),
     PermissionDef("automation.manage", "Manage automations", "Create, edit and run automations.", Risk.MEDIUM, True),
+    PermissionDef("plugins.manage", "Manage plugins",
+                  "Turn plugins on and start new ones. A plugin is a program on this PC; each is off until you look "
+                  "at it.", Risk.HIGH, True),
+    PermissionDef("online.link", "Public link",
+                  "Put JARVIS online: a public https address (Tailscale Funnel) that leads to the connector door, "
+                  "and only that -- never the rest of JARVIS. Asks first every time; off by default.",
+                  Risk.HIGH, False),
+    PermissionDef("shopping.alone", "Order on its own",
+                  "Order from your trusted shops without asking, inside your limits (Settings, Ordering): only on your "
+                  "limited card, under your spending caps, and every order waits out an undo window first. Off by "
+                  "default; anything outside the limits still asks.", Risk.HIGH, False),
+    PermissionDef("connector.use", "AI app connector",
+                  "Let AI apps you connect (like Claude) talk to JARVIS through the connector door, with the limits of "
+                  "a device away from the PC. Each one needs your yes on your screen; off by default.",
+                  Risk.HIGH, False),
     PermissionDef("memory.write", "Write to memory", "Remember preferences and facts about you.", Risk.LOW, True),
     PermissionDef("notifications.read", "Read desktop notifications",
                   "Read the notifications Windows itself receives -- messages, "

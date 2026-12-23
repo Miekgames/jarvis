@@ -7,6 +7,7 @@ interface WakeUpStatus {
   wake_launch: boolean;
   can: { ok: boolean; why: string };
   listener: { running: boolean; state: string; detail: string };
+  clap_only?: boolean;
 }
 
 /**
@@ -37,6 +38,13 @@ export function WakeUpSettings() {
     finally { setSaving(false); }
   };
 
+  const clapOnly = async (on: boolean) => {          // 3.0 (82): only after two claps
+    setSaving(true);
+    try { setState(await api.post<WakeUpStatus>('/wake-up', { clap_only: on })); }
+    catch (error) { notify((error as Error).message); await load(); }
+    finally { setSaving(false); }
+  };
+
   const { listener } = state;
   const doing = !state.wake_launch
     ? state.can.ok ? 'Off: while JARVIS is closed, nothing listens.' : state.can.why
@@ -46,14 +54,31 @@ export function WakeUpSettings() {
           + 'Nothing is recorded or sent anywhere.';
 
   return (
-    <div className="control">
-      <div>
-        <div className="control__label">Open with “Wake up, Jarvis”</div>
-        <div className="control__help" role="status">{doing}</div>
+    <>
+      <div className="control">
+        <div>
+          <div className="control__label">Open with “Wake up, Jarvis”</div>
+          <div className="control__help" role="status">{doing}</div>
+        </div>
+        <button className={`switch ${state.wake_launch ? 'switch--on' : ''}`} aria-pressed={state.wake_launch}
+                aria-label="Open with “Wake up, Jarvis”" disabled={saving || (!state.wake_launch && !state.can.ok)}
+                onClick={() => void change(!state.wake_launch)} />
       </div>
-      <button className={`switch ${state.wake_launch ? 'switch--on' : ''}`} aria-pressed={state.wake_launch}
-              aria-label="Open with “Wake up, Jarvis”" disabled={saving || (!state.wake_launch && !state.can.ok)}
-              onClick={() => void change(!state.wake_launch)} />
-    </div>
+      {state.wake_launch ? (
+        <div className="control">
+          <div>
+            <div className="control__label">Only after two claps</div>
+            <div className="control__help">
+              {state.clap_only
+                ? 'Clap twice, then say “Wake up, Jarvis” within a few seconds. Without the claps, the words alone don’t open it.'
+                : 'Two claps before the words always help it hear you. Turn this on so the words open JARVIS only after them.'}
+            </div>
+          </div>
+          <button className={`switch ${state.clap_only ? 'switch--on' : ''}`} aria-pressed={!!state.clap_only}
+                  aria-label="Only after two claps" disabled={saving}
+                  onClick={() => void clapOnly(!state.clap_only)} />
+        </div>
+      ) : null}
+    </>
   );
 }

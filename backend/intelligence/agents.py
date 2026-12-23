@@ -838,7 +838,9 @@ class AgentOrchestrator:
             try:
                 await self.notifications.create(title="Your agents finished" if status == "completed"
                                                 else "Your agents stopped", body=truncate(report, 300),
-                                                priority="normal", source="agents")
+                                                priority="normal", source="agents",
+                                                say="Your agents have finished." if status == "completed"
+                                                else "Your agents stopped before they finished.")
             except Exception:
                 logger.debug("couldn't notify", exc_info=True)
 

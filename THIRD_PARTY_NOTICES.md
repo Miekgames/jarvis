@@ -40,6 +40,22 @@ The Directions map (`frontend/src/components/NavMap.tsx`) is drawn with
 - License: BSD 2-Clause, © 2010-2023 Volodymyr Agafonkin, © 2010-2011 CloudMade.
   Full text in [`third_party/Leaflet-LICENSE.txt`](third_party/Leaflet-LICENSE.txt)
 
+## MediaPipe
+
+The virtual desk (`frontend/src/components/VirtualDesk.tsx`) finds hands with
+**MediaPipe Tasks Vision** 1.5.0 (`@mediapipe/tasks-vision`) and its Hand
+Landmarker model (`frontend/src/assets/models/hand_landmarker.task`), both
+served by JARVIS itself, so the camera's pictures never leave the PC.
+
+- Source: https://github.com/google-ai-edge/mediapipe, https://ai.google.dev/edge/mediapipe
+- License: Apache License 2.0 — full text in
+  [`third_party/MediaPipe-LICENSE.txt`](third_party/MediaPipe-LICENSE.txt); its
+  NOTICE file, with the licenses of what it includes, is
+  [`third_party/MediaPipe-NOTICE.txt`](third_party/MediaPipe-NOTICE.txt)
+- Changed: MediaPipe sends usage figures to Google. JARVIS's build takes that
+  address out of the library (`frontend/vite.config.ts`), and the desk refuses
+  the request as well, so nothing about it is sent.
+
 ## OpenStreetMap data
 
 Directions use OpenStreetMap data: map tiles from tile.openstreetmap.org, place

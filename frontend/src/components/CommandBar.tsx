@@ -5,7 +5,7 @@ import { useStore } from '../state/store';
 import { claimUtterance, speakerLease } from '../lib/leader';
 import { loadDraft, recallList, rememberSent, saveDraft } from '../lib/recall';
 import { showing } from '../lib/showing';
-import { endsWithQuestion, FOLLOW_UPS_IN_A_ROW, speakable, voice } from '../lib/voice';
+import { FOLLOW_UPS_IN_A_ROW, speakable, voice, wantsAnswer } from '../lib/voice';
 import { canRecord, endsTalk, isHandheld, listenOnce, releaseMicrophone, secureOrWhy, transcribe, wakeAudio, waitForBargeIn } from '../lib/talk';
 import { matchWakeWord } from '../lib/wakeword';
 import { holdRecoveryCode, recoveryCodeIn } from '../lib/recovery';
@@ -180,6 +180,16 @@ export function CommandBar() {
   const followUpsRef = useRef(0);
   // The phone's way of listening (record here, JARVIS writes it down): set once `talk` exists, below.
   const talkRef = useRef<((once?: boolean) => Promise<void>) | null>(null);
+  // 3.0: camera mode's question about what was pointed at wants an answer though it was a tap, not words, and its
+  // last sentence ("If so, I can look it up.") isn't a question. The store says which line; it's kept a moment.
+  const answerWantedRef = useRef<{ text: string; at: number }>({ text: '', at: 0 });
+  useEffect(() => {
+    const wanted = (event: Event) => {
+      answerWantedRef.current = { text: speakable(String((event as CustomEvent).detail ?? '')), at: Date.now() };
+    };
+    window.addEventListener('jarvis:answer-wanted', wanted);
+    return () => window.removeEventListener('jarvis:answer-wanted', wanted);
+  }, []);
   const say = useCallback((text: string, reply = false) => {
     if (!voiceEnabled || sleeping) return;
     if (!speakerLease.shouldSpeak) return;
@@ -205,8 +215,11 @@ export function CommandBar() {
       voice: voiceSettings.voice,
       rate: voiceSettings.rate ?? 1,
     }).then(() => {
-      if (!reply || localCommands || voice.lastSpeakInterrupted || !lastInputWasSpokenRef.current) return;
-      if (voiceSettings.follow_up === false || !endsWithQuestion(clean)
+      const wanted = answerWantedRef.current.text === clean && Date.now() - answerWantedRef.current.at < 60_000;
+      if (wanted) answerWantedRef.current = { text: '', at: 0 };
+      if ((!reply && !wanted) || localCommands || voice.lastSpeakInterrupted
+          || (!lastInputWasSpokenRef.current && !wanted)) return;
+      if (voiceSettings.follow_up === false || (!wanted && !wantsAnswer(clean))
           || followUpsRef.current >= FOLLOW_UPS_IN_A_ROW) {
         followUpsRef.current = 0;
         return;
@@ -913,6 +926,11 @@ export function CommandBar() {
         return;
       }
       if (event.key === 'Escape') {
+        // 3.0: Esc also stops what JARVIS is thinking about or doing (not just the talking).
+        const { busy: thinking, state: now, works } = useStore.getState();
+        if (thinking || now === 'thinking' || now === 'working' || works.some((w) => w.state === 'active')) {
+          void useStore.getState().stopNow();
+        }
         if (voice.isSpeaking) voice.stopSpeaking();
         if (listening) stopListening();
         inputRef.current?.blur();
@@ -924,6 +942,10 @@ export function CommandBar() {
 
   // ======================================================================
   const displayed = interim || text;
+  const fieldState = useStore((s) => s.state);
+  const jobsGoing = useStore((s) => s.works.some((w) => w.state === 'active'));
+  const stopNow = useStore((s) => s.stopNow);
+  const working = busy || fieldState === 'thinking' || fieldState === 'working' || jobsGoing;
 
   return (
     <div className="command">
@@ -965,7 +987,18 @@ export function CommandBar() {
           disabled={!!interim}
         />
 
-        {voice.isSpeaking && (
+        {working ? (
+          // 3.0: while JARVIS is thinking or doing something, this stops it (and the talking), wherever it started.
+          <button
+            type="button"
+            className="command__icon command__stop"
+            onClick={() => void stopNow()}
+            title="Stop (Esc)"
+            aria-label="Stop what JARVIS is doing"
+          >
+            <StopIcon />
+          </button>
+        ) : voice.isSpeaking && (
           <button
             type="button"
             className="command__icon"

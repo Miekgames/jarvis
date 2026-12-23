@@ -269,7 +269,9 @@ async def long_research_handler(ctx: TaskContext):
         await notifications.create(title=(f"Research watch: {question[:60]}" if watch_id else
                                           f"Research finished: {question[:70]}"),
                                    body=first[:400], priority="high", source="research",
-                                   action={"panel": "research"})
+                                   action={"panel": "research"},
+                                   say=(f"There's something new on {question[:60]}." if watch_id else
+                                        f"Your research on {question[:70]} is done."))
     await ctx.progress(1.0, "Done")
     return {key: result.get(key) for key in ("report", "sources", "minutes", "searches",
                                              "pages_read", "findings", "stopped_early")} | {

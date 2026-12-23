@@ -306,6 +306,10 @@ export function Conversation() {
               <div className="xray__held" role="note">{utterance.telemetry.held}</div>
             )}
 
+            {utterance.role === 'jarvis' && !utterance.streaming && utterance.telemetry?.screen && (
+              <div className="xray__screen" role="note">{utterance.telemetry.screen}</div>
+            )}
+
             {utterance.role === 'jarvis' && !utterance.streaming && utterance.telemetry && (
               <XRay telemetry={utterance.telemetry} />
             )}

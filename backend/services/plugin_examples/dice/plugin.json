@@ -1,0 +1,28 @@
+{
+  "title": "Dice",
+  "version": "1.0.0",
+  "author": "JARVIS example",
+  "description": "Rolls dice and flips coins. An example of a plugin.",
+  "server": "server.py",
+  "needs": [],
+  "says": [
+    {
+      "words": "roll a die",
+      "tool": "roll",
+      "arguments": {
+        "dice": "1d6"
+      }
+    },
+    {
+      "words": "flip a coin",
+      "tool": "flip"
+    },
+    {
+      "words": "roll {dice}",
+      "tool": "roll",
+      "arguments": {
+        "dice": "{dice}"
+      }
+    }
+  ]
+}

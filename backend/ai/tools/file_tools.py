@@ -104,10 +104,14 @@ def register(registry: ToolRegistry) -> None:
     # ==================================================================
     @registry.add(
         "find_files",
-        "Search for files by name, and optionally by content. Use this for 'find my maths homework', "
-        "'where is that invoice', 'which file mentions the API key rotation'.",
+        "Find a file from how the owner describes it, or search inside files: 'find my maths homework', 'the PDF I "
+        "downloaded last week', 'where's the budget spreadsheet', 'photos from yesterday in Downloads', 'which file "
+        "mentions the API key rotation' (search_content). The results are shown on the screen with Open and Show "
+        "in folder; open_found_file opens one by its number.",
         {"type": "object", "properties": {
-            "pattern": {"type": "string", "description": "Text to match in the filename (or content)"},
+            "pattern": {"type": "string", "description": "The file as described, in the owner's words: name "
+                                                         "words, kind, when, folder (or text inside, with "
+                                                         "search_content)"},
             "root": {"type": "string", "description": "Folder to search from; defaults to the home folder"},
             "search_content": {"type": "boolean", "description": "Also search inside text files (slower)"},
             "limit": {"type": "integer"},
@@ -117,6 +121,21 @@ def register(registry: ToolRegistry) -> None:
         timeout=90.0,
     )
     async def find_files(ctx, pattern: str, root: str = "", search_content: bool = False, limit: int = 25):
+        finder = ctx.get("file_finder")
+        if finder is not None and not search_content and not root:
+            # 3.0: names, kinds, dates and folders as described, Windows' search index when it's on.
+            from ...core.events import bus
+            from ...services.file_finder import said_about
+
+            result = await finder.find(pattern, limit=max(1, min(int(limit or 10), 10)))
+            items = result.get("items") or []
+            if items:
+                bus.publish("files.found", {"asked": pattern, "close": bool(result.get("close")),
+                                            "items": [{k: i[k] for k in ("number", "name", "folder", "when", "size",
+                                                                         "kind")} for i in items]}, source="files")
+            return ok({"count": len(items), "close": bool(result.get("close")), "how": result.get("how"),
+                       "matches": [{k: i[k] for k in ("number", "path", "name", "folder", "when", "size")}
+                                   for i in items]}, said_about(result))
         try:
             hits = await files(ctx).search(pattern, root or None, min(limit, 60), search_content)
         except PathNotAllowed as exc:
@@ -386,6 +405,64 @@ def register(registry: ToolRegistry) -> None:
             said = f"Showing **{path.name}** in its folder ({where})."
         else:
             said = f"Opened **{path.name}** ({where}).{caution}"
+        return ok({"path": str(path), "shown": bool(show or runnable)}, said)
+
+    # ==================================================================
+    @registry.add(
+        "open_found_file",
+        "Open one of the files find_files just found, or show it in its folder, by its number in that list: 'open "
+        "the first one', 'open number 3', 'show the second one in its folder', 'open it'. Programs and scripts are "
+        "only shown in their folder, never run.",
+        {"type": "object", "properties": {
+            "number": {"type": "integer", "description": "Its number in the list; 1 is the first"},
+            "show": {"type": "boolean", "description": "Show it in its folder instead of opening it"},
+        }},
+        permission="apps.launch",
+        category="open found file first second third one number show folder files",
+    )
+    async def open_found_file(ctx, number: int = 1, show: bool = False):
+        from . import browser_data_tools as opener
+
+        finder = ctx.get("file_finder")
+        item = finder.pick(int(number or 1)) if finder is not None else None
+        if item is None:
+            return fail("There's no file with that number from the last search. Ask me to find it first.")
+        path = Path(item["path"])
+        if not path.is_file():
+            return fail(f"“{path.name}” isn't there any more.")
+        runnable = path.suffix.lower() in opener.RUNNABLE
+        loop = asyncio.get_event_loop()
+        caution = ""
+        if not (show or runnable):
+            from ...services import file_check
+
+            try:
+                size = path.stat().st_size
+                checked = await loop.run_in_executor(
+                    None, lambda: file_check.check(str(path), scan=size < 300 * 1024 * 1024))
+            except Exception:
+                checked = None
+            if checked is not None and checked["verdict"] == "danger":
+                return fail(file_check.said(checked) + " So I haven't opened it.")
+            if checked is not None and checked["verdict"] == "caution":
+                caution = " " + file_check.said(checked)
+        try:
+            await loop.run_in_executor(None, opener._open_file, str(path), show or runnable)
+        except OSError as exc:
+            return fail(f"Windows couldn't open it: {exc}")
+        audit = ctx.get("audit")
+        if audit is not None:
+            try:
+                await audit.record("file.open", subject=path.name, detail={"shown": bool(show or runnable),
+                                                                           "found": True})
+            except Exception:
+                pass
+        if runnable and not show:
+            said = f"“{path.name}” is a program or script, so I've shown it in its folder instead of running it."
+        elif show:
+            said = f"Showing **{path.name}** in its folder ({item['folder']})."
+        else:
+            said = f"Opened **{path.name}**.{caution}"
         return ok({"path": str(path), "shown": bool(show or runnable)}, said)
 
     # ==================================================================

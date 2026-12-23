@@ -77,7 +77,7 @@ _MUSIC = [("next", re.compile(r"skip(?:\s+(?:this|the|that))?(?:\s+(?:song|track
 
 
 def workout_said(message: str, active: bool = False, music: bool = False,
-                 spotify: bool = False) -> Optional[Tuple[str, Dict[str, Any]]]:
+                 spotify: bool = False, dj: bool = False) -> Optional[Tuple[str, Dict[str, Any]]]:
     """(tool, arguments) for a plainly worded workout request, else None.
 
     `active`: a workout is going on, so "next", "did 12" and "15 reps" mean it.
@@ -117,7 +117,7 @@ def workout_said(message: str, active: bool = False, music: bool = False,
     if spotify:
         from .music_tools import music_said
 
-        found = music_said(said)
+        found = music_said(said, dj=dj)
         if found is not None:
             return found
     m = _PLAY.fullmatch(said)

@@ -291,6 +291,9 @@ export function Sidebar() {
               {overall.toUpperCase()}
             </span>
           </div>
+          <button className="sidebar__more" onClick={() => window.dispatchEvent(new CustomEvent('jarvis:pcstats'))}>
+            All stats
+          </button>
         </div>
       </div>
 

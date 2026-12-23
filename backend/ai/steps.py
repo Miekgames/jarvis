@@ -114,7 +114,7 @@ def holds_back(text: str) -> bool:
 
 # Commands that send something out of the PC. "...and show me before sending" takes them away for that request.
 SENDING_TOOLS = frozenset({
-    "send_email", "send_mail_reply", "discord_notify", "discord_send_project", "send_photo", "send_file_to_device",
+    "send_email", "send_mail_reply", "send_draft", "discord_notify", "discord_send_project", "send_photo", "send_file_to_device",
     "send_screenshot", "send_images_to_phone", "send_built_app_to_device", "send_project_overnight",
 })
 DRAFT_ONLY = ("The owner wants to see it before anything goes out. Write it as a draft only (draft_message never "
@@ -229,6 +229,10 @@ def split_steps(message: str) -> List[str]:
         return [text] if text else []
     if agent_job(text) is not None:
         return [text]
+    from ..services.chains import understood as makes_routine
+
+    if makes_routine(text) is not None:
+        return [text]                   # "when I say set up for homework, open ... and ...": one routine, its steps in it
     if _ONE_PIECE.match(text):
         # "remind me to call Mum and email Dad": one reminder. Only an explicit
         # "once you're done / after that" starts another job.

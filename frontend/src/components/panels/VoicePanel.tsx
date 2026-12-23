@@ -149,17 +149,20 @@ function confidenceTone(score: number | null): string {
  * is the real detector stopping.
  */
 /**
- * Speaking up by itself (services/announcer.py): an important email arriving, a meeting 15 minutes away.
+ * Speaking up by itself (services/announcer.py): an important email arriving, a meeting 15 minutes away, and
+ * proactive mode (3.0): work finishing, an OK it's waiting for, homework due tomorrow, low disk space, security.
  * Each switch is the real "announce" setting the backend reads before saying anything.
  */
-const ANNOUNCE_DEFAULTS = { on: true, mail: true, calendar: true, details: true, quiet_from: '22:30', quiet_to: '07:30' };
+const ANNOUNCE_DEFAULTS = { on: true, mail: true, calendar: true, work: true, waiting: true, due: true, pc: true,
+                            security: true, weather: true, dj: true, details: true, quiet_from: '22:30', quiet_to: '07:30' };
+type AnnounceField = 'on' | 'mail' | 'calendar' | 'work' | 'waiting' | 'due' | 'pc' | 'security' | 'weather' | 'dj' | 'details';
 
 function SpeakingUp() {
   const stored = useStore((s) => s.settings.announce ?? {}) as Record<string, any>;
   const updateSetting = useStore((s) => s.updateSetting);
   const announce = { ...ANNOUNCE_DEFAULTS, ...stored };
   const flip = (field: string) => void updateSetting('announce', { ...announce, [field]: !announce[field as keyof typeof announce] });
-  const row = (field: 'on' | 'mail' | 'calendar' | 'details', label: string, disabled = false) => (
+  const row = (field: AnnounceField, label: string, disabled = false) => (
     <label className="plugin__switch">
       <button className={`switch ${announce[field] ? 'switch--on' : ''}`} role="switch" disabled={disabled}
               aria-checked={!!announce[field]} onClick={() => flip(field)} />
@@ -168,7 +171,7 @@ function SpeakingUp() {
   );
   return (
     <div className="panel__section">
-      <div className="panel__section-title">Speaking up by itself</div>
+      <div className="panel__section-title">Proactive mode: speaking up by itself</div>
       <div className="control control--stack">
         <div className="control__help">
           {announce.on
@@ -176,13 +179,20 @@ function SpeakingUp() {
               + "on your phone if it's open. Never in a call, a game, something full screen or a focus session, "
               + `and not between ${announce.quiet_from} and ${announce.quiet_to}. `
               + "They still show as notifications either way."
-            : 'Off: new important emails and meetings only show as notifications.'}
+            : 'Off: these only show as notifications, and an OK I\'m waiting for stays on its card.'}
         </div>
         <div className="plugin__switches">
           {row('on', 'Speak up without being asked')}
           {row('mail', 'When an important email comes in', !announce.on)}
           {row('calendar', 'When a meeting is 15 minutes away', !announce.on)}
           {row('details', 'Say who an email is from and what it\'s about', !announce.on || !announce.mail)}
+          {row('work', 'When research, a project or a task you asked for is done', !announce.on)}
+          {row('waiting', 'When I\'m waiting for your OK', !announce.on)}
+          {row('due', 'When homework is due tomorrow (from your school mail)', !announce.on)}
+          {row('pc', 'When the PC is running out of space', !announce.on)}
+          {row('security', 'When I stop something dangerous', !announce.on)}
+          {row('weather', 'When a weather warning comes in for your city', !announce.on)}
+          {row('dj', 'As the DJ, every few songs', !announce.on)}
         </div>
       </div>
     </div>

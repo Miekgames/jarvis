@@ -18,6 +18,9 @@ EXEMPT = {
     ("POST", "/auth/login"), ("GET", "/health"), ("GET", "/boot"),
     ("POST", "/extension/pair"), ("POST", "/extension/request"), ("POST", "/extension/request/{request_id}"),
     ("GET", "/spotify/callback"),
+    # 3.0: a Siri shortcut and a home screen widget carry a phone key (X-Jarvis-Device), not a session; each route
+    # refuses with 401 unless that key is on (tests/test_share_and_siri.py, tests/test_phone_widget.py).
+    ("POST", "/phone/ask"), ("GET", "/phone/widget"),
 }
 
 

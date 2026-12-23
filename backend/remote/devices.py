@@ -65,6 +65,13 @@ class Devices:
                                     can_control=waiting["can_control"], can_approve=waiting["can_approve"])
         return device, token
 
+    async def make_key(self, name: str, kind: str = "shortcut") -> Tuple[Dict[str, Any], str]:
+        """At the PC (3.0): a key for a Shortcut on the phone (Siri, the share sheet) -> (device, key). Shown once;
+        only its hash is kept; no remote control or approvals; Disconnect turns it off at once."""
+        token = secrets.token_urlsafe(32)
+        device = await self._create(kind, name or "Siri", _hash(token), can_control=False, can_approve=False)
+        return device, token
+
     async def authorize_discord(self, user_id: str, name: str = "Discord") -> Dict[str, Any]:
         """At the PC: the paired Discord account may watch and control the PC (with approvals)."""
         existing = await self.find_discord(user_id)

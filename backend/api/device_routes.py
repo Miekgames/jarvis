@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel
 
 from ..container import container
@@ -52,6 +52,120 @@ async def _here(request: Request) -> Dict[str, Any]:
     return {"at_pc": at_the_pc(request), "device": key,
             "name": (origin().get("authorized") or {}).get("name") or ("this PC" if key is None else
                                                                      _OTHERS.get(key, ("this device",))[0])}
+
+
+class ShortcutKeyBody(BaseModel):
+    name: str = "Siri"
+
+
+@router.post("/phone/shortcut-key", tags=["devices"])
+async def shortcut_key(body: ShortcutKeyBody, request: Request, user: Dict[str, Any] = Depends(current_user)):
+    """Siri and the share sheet (3.0): a key for a Shortcut on the phone, made at the PC only and shown once,
+    with the steps to build the shortcuts (services/shortcut_keys.py)."""
+    from ..services import shortcut_keys
+
+    if not at_the_pc(request):
+        raise HTTPException(403, "Make the key at the PC: a key lets a phone ask JARVIS things, so only the PC "
+                                 "gives one out.")
+    device, key = await _devices().make_key((body.name or "").strip()[:60] or "Siri", kind=shortcut_keys.KIND)
+    address = ""
+    try:
+        from ..remote.phone_https import status
+
+        address = (await status()).get("url") or ""
+    except Exception:
+        address = ""
+    return {"device": device, "key": key, "address": address, "steps": shortcut_keys.steps(address)}
+
+
+class PhoneAskBody(BaseModel):
+    text: str = ""
+    shared: Optional[Any] = None
+
+
+@router.post("/phone/ask", tags=["devices"])
+async def phone_ask(body: PhoneAskBody, x_jarvis_device: Optional[str] = Header(None)):
+    """Siri and the share sheet (3.0): a Shortcut asks, JARVIS answers ("said" is for speaking). Only with a key
+    that's on (X-Jarvis-Device): a key that was disconnected is refused at once. What it leads to is judged by
+    that key's own switches in Devices, like any paired device."""
+    from ..services import shortcut_keys
+
+    device = await _devices().lookup(x_jarvis_device) if x_jarvis_device else None
+    if device is None:
+        raise HTTPException(401, "That key isn't on. Make a new one at the PC: Devices, Siri and the share sheet.")
+    if device.get("kind") == shortcut_keys.WIDGET_KIND:
+        raise HTTPException(403, "A widget key can only show the summary; it can't ask JARVIS things.")
+    message = shortcut_keys.compose(body.text, body.shared)
+    if not message:
+        raise HTTPException(400, "Nothing was said.")
+    orchestrator = container.get("orchestrator")
+    if orchestrator is None:
+        raise HTTPException(503, "JARVIS is still starting.")
+    audit = container.get("audit")
+    if audit is not None:
+        try:
+            await audit.record("shortcut.ask", subject=device.get("name") or "a shortcut",
+                               detail={"device": device.get("id"), "shared": body.shared is not None})
+        except Exception:
+            pass
+    final, conversation = "", None
+    async for event in orchestrator.chat(message, source="shortcut", stream=False):
+        if event.get("type") == "final":
+            final, conversation = event.get("text") or "", event.get("conversation_id")
+        elif event.get("type") == "error":
+            raise HTTPException(502, str(event.get("error") or "JARVIS couldn't answer."))
+    return {"said": shortcut_keys.speakable(final) or "Done.", "text": final, "conversation_id": conversation}
+
+
+async def _phone_address() -> str:
+    try:
+        from ..remote.phone_https import status
+
+        return (await status()).get("url") or ""
+    except Exception:
+        return ""
+
+
+@router.post("/phone/widget-key", tags=["devices"])
+async def widget_key(body: ShortcutKeyBody, request: Request, user: Dict[str, Any] = Depends(current_user)):
+    """A home screen widget (3.0): a key that can only read the widget's summary, made at the PC and shown once,
+    inside the Scriptable script that draws the widget (services/shortcut_keys.py)."""
+    from ..services import shortcut_keys
+
+    if not at_the_pc(request):
+        raise HTTPException(403, "Make the widget key at the PC.")
+    name = (body.name or "").strip()[:60]
+    device, key = await _devices().make_key(name if name and name != "Siri" else "Widget",
+                                            kind=shortcut_keys.WIDGET_KIND)
+    address = await _phone_address()
+    return {"device": device, "script": shortcut_keys.widget_script(address, key),
+            "steps": shortcut_keys.widget_steps(address)}
+
+
+_widget_kept: Dict[str, Any] = {"at": 0.0, "summary": None}
+WIDGET_KEEP_S = 300
+
+
+@router.get("/phone/widget", tags=["devices"])
+async def phone_widget(x_jarvis_device: Optional[str] = Header(None)):
+    """The home screen widget's few lines (the morning brief's: weather, calendar, today's reminders, your plate),
+    kept 5 minutes. Any key that's on may read it; a disconnected one is refused at once."""
+    import time
+    from datetime import datetime
+
+    from ..services import morning_card, shortcut_keys
+
+    device = await _devices().lookup(x_jarvis_device) if x_jarvis_device else None
+    if device is None:
+        raise HTTPException(401, "That widget key isn't on. Make a new one at the PC: Devices, Home screen widget.")
+    if _widget_kept["summary"] is not None and time.monotonic() - _widget_kept["at"] < WIDGET_KEEP_S:
+        return _widget_kept["summary"]
+    brain = container.get("brain")
+    if brain is None:
+        raise HTTPException(503, "JARVIS is still starting.")
+    summary = shortcut_keys.widget_summary(morning_card.card_from(await brain.morning()), datetime.now())
+    _widget_kept.update(at=time.monotonic(), summary=summary)
+    return summary
 
 
 @router.get("/phone/https", tags=["devices"])

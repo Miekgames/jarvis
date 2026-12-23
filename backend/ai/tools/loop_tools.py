@@ -63,6 +63,12 @@ def loop_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
         if action in ("pause", "resume"):
             return "pause_loop", {"what": g.get("what", ""), "paused": action == "pause"}
         if action == "stop":
+            # "Stop telling me when my PC is full", "stop telling me about homework": proactive mode's, not a loop.
+            if g.get("what2"):
+                from .personal_assistant_tools import announce_kind
+
+                if re.match(r"(?:when|if|that)\b", g["what2"], re.I) or announce_kind(g["what2"]):
+                    return None
             return "stop_loop", {"what": g.get("what") or g.get("what2", "")}
         what = g["what"].strip(" ,")
         if not what or _NOT_ASKING.match(what) or _RESEARCH.match(what):

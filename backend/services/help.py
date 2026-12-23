@@ -46,7 +46,9 @@ SECTIONS: Tuple[Section, ...] = (
         Line("what's on my plate?", 'everything you said you need to do', 'open_loops'),
         Line('done with the landlord email', 'ticks it off (“drop …” to let it go)', 'close_loop'),
         Line('good morning', 'your brief: weather, calendar, reminders, your plate, a note worth a second look', 'brain_brief'),
-        Line('good night', "the day's wrap-up, kept as your journal", 'brain_brief'),
+        Line('wrap up my day', "the day's wrap-up, kept as your journal", 'brain_brief'),
+        Line('goodnight', 'saves open work, sets your alarm and dims the screen (“goodnight, shut down” turns the PC off)', 'goodnight'),
+        Line('wake me up at 7 on weekdays', 'an alarm with the weather, your day and a song (“wake me up with” a song)', 'wake_alarm'),
         Line('send my morning brief at 7am', 'the brief comes by itself every day (evening wrap-up at 9pm, with only what changed since the night before; review on Sundays)', 'brain_rhythm'),
     )),
     Section('lookup', 'Ask and look things up', ('ask', 'look up', 'lookups', 'facts', 'web', 'weather'),
@@ -124,11 +126,22 @@ SECTIONS: Tuple[Section, ...] = (
         Line('make me a blue aurora for my phone', 'the image maker: 1-6 original abstract images, made on this PC',
              'make_images'),
         Line('show my images', 'what the image maker has made, on screen', 'my_images'),
-        Line('activate camera mode', 'the camera fills the screen and JARVIS looks too. Tap something, or say what it is '
-             'and it looks it up, with videos; "stop camera mode" ends it',
+        Line('turn on the virtual desk', 'the PC camera watches for a pinch: then a circle menu of your choices opens '
+             'round your hand, and moving onto one picks it. Click the sign (or "stop watching my hands") to stop',
+             'desk_mode'),
+        Line("what's on my desk menu?", 'the virtual desk\'s choices; "add play my study playlist to my desk menu", '
+             '"take weather off my desk menu"', 'desk_menu'),
+        Line('activate camera mode', 'the camera fills the screen and JARVIS looks too. Tap something and it asks '
+             '"Is that a mug in the middle? If so, I can look it up." and listens: say yes, or what it really is. On '
+             'a PC, gestures too: point at something and hold still (the same as a tap), thumbs up (looks it up), '
+             'open hand (clears the outlines); "stop camera mode" ends it',
              'camera_mode'),
         Line('highlight it', 'in camera mode: outlines what you were just talking about on the feed (or "highlight '
              'the keyboard"); tap the feed to point at something yourself', 'camera_highlight'),
+        Line('turn on room memory', 'while camera mode is on, JARVIS keeps a picture now and then, on this PC only, '
+             'for a week; "forget my room" deletes them', 'room_memory'),
+        Line('where are my keys?', 'where it last saw them: marked on the camera, or in the room picture they were '
+             'in, with when and where (the picture only on the PC)', 'find_item'),
         Line('send those images to my phone', 'the newest ones, over Tailscale (asks first)', 'send_images_to_phone'),
     )),
     Section('knowledge', 'What JARVIS knows, joined up', ('knowledge', 'graph', 'people', 'connections', 'who'),
@@ -307,6 +320,9 @@ SECTIONS: Tuple[Section, ...] = (
         Line('any calendar clashes this week?', 'events that overlap, or leave under 15 minutes to get between places',
              'calendar_clashes'),
         Line('stop announcing meetings', 'no spoken "Dentist starts in 15 minutes" (it still shows)', 'announcements'),
+        Line('turn on proactive mode', 'JARVIS speaks up by itself when something needs you: work you asked for done, an OK '
+             'it\u2019s waiting for, homework due tomorrow, the PC running out of space, something dangerous stopped; '
+             '"stop telling me when my PC is full" turns one off', 'announcements'),
         Line('where did my time go this week?', 'time per app and per project, from activity on this PC',
              'where_my_time_went'),
         Line('what should I do next?', "a suggestion from what's due", 'what_should_i_do_next'),
@@ -346,7 +362,7 @@ SECTIONS: Tuple[Section, ...] = (
         Line('what documents have you made?', 'the list, and opens Documents', 'my_documents'),
         Line('find my resume', 'finds files', 'find_files'),
         Line('what files did I change today?', 'newest first, with where they are', 'recently_changed_files'),
-        Line('open the file I was working on', 'the newest one you changed, or one you name; programs are only shown', 'open_recent_file'),
+        Line('open the spreadsheet I edited earlier', 'the newest file you changed, or one you name; programs are only shown', 'open_recent_file'),
         Line("what's in my Downloads folder?", 'lists a folder', 'list_folder'),
         Line('what does my lease say about pets?', 'answers from your documents, citing them', 'search_documents'),
         Line('summarise this PDF', 'a summary of a document', 'summarise_document'),
@@ -473,6 +489,15 @@ SECTIONS: Tuple[Section, ...] = (
         Line('every morning at 8, tell me the weather', 'a scheduled job', 'create_schedule'),
         Line('every Sunday at 6pm, ask me first, then check for software updates',
              'an approval step: asks on Discord and on screen, a no stops it', 'build_automation'),
+        Line('what plugins do I have?', 'plugins: new skills from the plugins folder, each off until you look at it; '
+             '"add the dice example plugin", "make a plugin called weather station"', 'list_plugins'),
+        Line('turn on the dice plugin', "shows what it is and what it says it uses, then asks; then its own words work "
+             '("roll 2d6"). "Turn off the dice plugin"', 'plugin_on'),
+        Line('when I say set up for homework, open Google Classroom, start study mode for 45 minutes and play my study playlist',
+             'a routine: one thing said does each step in order (shown to you before it saves)', 'make_chain'),
+        Line('set up for homework', 'runs that routine; the work card shows each step, and the chat gets what each '
+             'one did; "stop the routine" stops it', 'run_chain'),
+        Line('what routines do I have?', 'their words and steps; "delete the movie night routine"', 'list_chains'),
         Line('what automations do I have?', 'the list', 'list_automations'),
         Line("why didn't my game mode automation work?", 'what each step did last time, and why', 'automation_history'),
         Line('test my welcome back automation', 'a dry run: which way each If goes, nothing is done', 'control_automation'),
@@ -495,6 +520,14 @@ SECTIONS: Tuple[Section, ...] = (
         Line('those are right', 'answers the evening “are these right?” question (or “2 is wrong”)', 'confirm_memories'),
         Line('what happened in March?', 'your timeline: life events, finished goals and projects, past calendar, journal', 'timeline'),
         Line('add to my timeline that I graduated in June', 'puts an event on it', 'add_to_timeline'),
+        Line('what did we talk about yesterday?', 'what was talked about and done that day ("on Monday", "last week")', 'earlier_days'),
+        Line('when did we last talk about the printer?', 'the days it came up, and what was said first', 'when_we_talked'),
+        Line('what was I working on yesterday?', 'the documents, projects and work pages you spent time on, numbered '
+             '("open the second one" next)', 'worked_on'),
+        Line('pick up where I left off', 'opens the last thing you worked on; "pull up the essay I worked on Tuesday", '
+             '"open everything I worked on yesterday"; then "summarize it", "send it to my phone", "remind me to finish '
+             'it tomorrow"', 'open_worked_on'),
+        Line('forget what we talked about yesterday', "forgets JARVIS's write-up of that day; the chats stay in History", 'forget_days'),
         Line("forget that I'm vegetarian", 'deletes it', 'forget'),
         Line('what are you going to ask me about?', 'things you mentioned (a quiz, an interview) that it will ask how '
              'they went, once, afterwards; "don\u2019t ask about the quiz", "stop following up"', 'follow_ups'),
@@ -508,6 +541,7 @@ SECTIONS: Tuple[Section, ...] = (
         Line('start my day', 'opens what you open first on the PC, and gives you your brief', 'start_my_day'),
         Line('when I first get on my PC, open Discord and Spotify', 'does it by itself, the first time you’re there each day', 'tell_about_me'),
         Line("what's new for me?", 'fresh headlines on the things you’re into', 'new_for_me'),
+        Line("what's the news?", 'the top headlines with their sources; “news about …” for one topic', 'news_now'),
         Line('how are my teams doing?', 'last result, the score if they’re playing, and the next game', 'team_scores'),
         Line('follow the Yankees', 'results and today’s games in your morning brief (or “unfollow …”)', 'follow_team'),
         Line('only tell me final scores', 'how much you hear about your teams: every score, the end, or nothing', 'score_alerts'),
@@ -564,6 +598,19 @@ SECTIONS: Tuple[Section, ...] = (
         Line('are you listening?', 'says whether it is, and why not (a call, a game, a pause)', 'wake_word_pause'),
         Line('turn off hearing me quietly', 'your name said softly or from across the room is checked by its words '
              '(on by default)', 'change_setting'),
+        Line('is JARVIS online?', 'who can reach JARVIS: this PC, your Tailscale devices, and the public link for AI '
+             'apps (off unless you turn it on)', 'online_status'),
+        Line('put JARVIS online', 'a public link (Tailscale Funnel) to the connector door only, never the rest of '
+             'JARVIS; asks first. "Take JARVIS offline" closes it', 'online_link_on'),
+        Line('order coffee pods from the practice shop', 'orders from a shop you trust: on its own inside your limits '
+             '(Settings, Ordering), after an undo window; otherwise it asks', 'shop_order'),
+        Line('cancel that order', 'stops an order still in its undo window: nothing reaches the shop', 'shop_cancel'),
+        Line('which AI apps are connected?', 'AI apps like Claude can use JARVIS as a connector once you say yes on '
+             'your screen (Settings, AI apps); "disconnect the AI apps" cuts them off', 'ai_apps_status'),
+        Line('be my coach', 'a personality style: JARVIS (the usual), friend, coach or straight to the point; '
+             '"what personality styles do you have?"', 'personality_style'),
+        Line('be more playful', '"fewer jokes", "be more casual", "talk less": a step at a time; "undo that" puts it '
+             'back', 'personality_adjust'),
         Line('turn off pausing the wake word in calls', 'it waits during calls unless you say so', 'change_setting'),
         Line('turn off speaking over you', 'in talk mode, talking over a reply stops it (on by default)',
              'change_setting'),

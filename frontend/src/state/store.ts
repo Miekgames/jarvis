@@ -14,9 +14,16 @@ import type { ActiveSkill } from './skillColours';
 import { isMood, type Mood } from '../lib/mood';
 import { lastExchange, rememberShowing, showing, type ShowMode } from '../lib/showing';
 import { prune, reduceWork, seedFromTasks, type Board, type WorkItem } from '../lib/stage';
+import { deskCan, deskWanted, rememberDesk, type DeskItem } from '../lib/desk';
 import { voice } from '../lib/voice';
+import { forThisScreen } from '../lib/screen';
 
 /** Live state of the wake word, so the UI can show it honestly. */
+/** 3.0 ordering: an order in its undo window. */
+export interface HeldOrder {
+  id: string; item: string; quantity: number; shop_title: string; total: number; currency: string; until: string;
+}
+
 export interface WakeStatus {
   /** 'off' — not enabled. 'starting' — opening the microphone.
    *  'armed' — listening. 'triggered' — just heard. 'silent' — the device is
@@ -189,7 +196,15 @@ export interface Metrics {
   mem_used_gb?: number;
   mem_total_gb?: number;
   disk_free_gb?: number;
+  disk_total_gb?: number;
   processes?: number;
+  // 3.0, for the PC stats panel
+  gpu_mem?: number | null;
+  gpu_mem_used_gb?: number | null;
+  gpu_mem_total_gb?: number | null;
+  gpu_name?: string | null;
+  temps?: Record<string, number>;
+  power_plugged?: boolean | null;
 }
 
 /** 2.2 camera mode: what was looked up about the thing in front of the camera. */
@@ -237,6 +252,14 @@ interface Store {
   cameraOn: boolean;
   /** What camera mode looked up about the thing in front of it (shown beside the feed). */
   cameraInfo: CameraInfo | null;
+  /** 3.0 the virtual desk: watching for a pinch on this screen (a PC's; remembered here). */
+  deskOn: boolean;
+  /** Its circle menu (null until it's been asked for). */
+  deskMenu: DeskItem[] | null;
+  /** 3.0 JARVIS online: a public link to the connector door is on (the top bar shows a sign). */
+  onlineLink: boolean;
+  /** 3.0 ordering: orders waiting out their undo window (the top bar counts down, with Cancel). */
+  heldOrders: HeldOrder[];
   wakeMessage: string;
 
   // -- conversation --------------------------------------------------------
@@ -387,6 +410,8 @@ interface Store {
   refreshTasks: () => Promise<void>;
   refreshNotifications: () => Promise<void>;
   stopAll: () => Promise<void>;
+  /** 3.0: stop whatever JARVIS is thinking about or doing, now (the Stop button, Esc). */
+  stopNow: () => Promise<void>;
   loadSettings: () => Promise<void>;
   updateSetting: (key: string, value: any) => Promise<void>;
   clearConversation: () => void;
@@ -483,6 +508,10 @@ export const useStore = create<Store>((set, get) => ({
   amplitude: 0,
   cameraOn: false,
   cameraInfo: null,
+  deskOn: deskWanted(),
+  deskMenu: null,
+  onlineLink: false,
+  heldOrders: [],
   wakeMessage: '',
 
   utterances: [],
@@ -771,6 +800,7 @@ export const useStore = create<Store>((set, get) => ({
             finished = true;
             patch((u) => ({ ...u, text: event.text || u.text, streaming: false,
                             telemetry: event.telemetry ?? u.telemetry,
+                            ...(event.quiet ? { quiet: true } : {}),
                             ...(event.photos?.length ? { photos: [...(u.photos ?? []), ...event.photos] } : {}),
                             ...(event.links?.length ? { links: event.links } : {}) }));
             set({ conversationId: event.conversation_id ?? get().conversationId });
@@ -991,6 +1021,17 @@ export const useStore = create<Store>((set, get) => ({
     }
   },
 
+  async stopNow() {
+    voice.stopSpeaking();
+    try {
+      const result = await api.post<{ said: string }>('/ai/stop');
+      set({ toast: result.said });
+    } catch (error) {
+      set({ toast: `Couldn't stop: ${(error as Error).message}` });
+    }
+    await get().refreshTasks();
+  },
+
   async loadSettings() {
     try {
       const result = await api.get<{ settings: Record<string, any> }>('/settings');
@@ -1040,14 +1081,15 @@ function showingChanged(mode: ShowMode | undefined, set: any, get: () => Store) 
 }
 
 const STAGE_EVENTS = new Set(['task.created', 'task.started', 'task.resumed', 'task.progress', 'task.paused',
-  'task.completed', 'task.failed', 'task.cancelled', 'research.progress', 'research.completed', 'research.failed']);
+  'task.completed', 'task.failed', 'task.cancelled', 'research.progress', 'research.completed', 'research.failed',
+  'chain.started', 'chain.progress', 'chain.finished']);
 
 function handleEvent(event: BusEvent, set: any, get: () => Store) {
   // The stage's cards follow the same events (lib/stage.ts); the cases below still do their own work.
   if (STAGE_EVENTS.has(event.type)) {
     const now = Date.now();
     set((s: Store) => ({ works: visibleWorks(prune(reduceWork(s.works, event as any, now), now)) }));
-    if (['task.completed', 'task.failed', 'task.cancelled', 'research.completed', 'research.failed']
+    if (['task.completed', 'task.failed', 'task.cancelled', 'research.completed', 'research.failed', 'chain.finished']
       .includes(event.type)) {
       window.setTimeout(() => get().pruneWorks(), 3000);     // the DONE card goes after its moment
     }
@@ -1073,6 +1115,166 @@ function handleEvent(event: BusEvent, set: any, get: () => Store) {
 
     case 'jarvis.state':
       if (!get().sleeping) set({ state: event.data.state as FieldState });
+      break;
+
+    case 'translate.open':
+      // 3.0: the two-way translator (components/TranslateCard.tsx).
+      window.dispatchEvent(new CustomEvent('jarvis:translate', { detail: event.data ?? {} }));
+      break;
+
+    case 'translate.line':
+      window.dispatchEvent(new CustomEvent('jarvis:translate-line', { detail: event.data ?? {} }));
+      break;
+
+    case 'wake_tune.open':
+      // 3.0: tune the wake word, test the mic (components/WakeTuneCard.tsx).
+      window.dispatchEvent(new CustomEvent('jarvis:wake-tune'));
+      break;
+
+    case 'history.open':
+      // 3.0: command history (components/HistoryCard.tsx).
+      window.dispatchEvent(new CustomEvent('jarvis:history', { detail: event.data ?? {} }));
+      break;
+
+    case 'offline.changed':
+      // 3.0: offline mode (components/OfflinePill.tsx).
+      window.dispatchEvent(new CustomEvent('jarvis:offline', { detail: event.data ?? {} }));
+      break;
+
+    case 'drop.open':
+      // 3.0: the phone drop (components/DropCard.tsx).
+      window.dispatchEvent(new CustomEvent('jarvis:drop'));
+      break;
+
+    case 'drop.changed':
+      window.dispatchEvent(new CustomEvent('jarvis:drop-changed', { detail: event.data ?? {} }));
+      break;
+
+    case 'voicenotes.open':
+      // 3.0: voice notes (components/VoiceNotesCard.tsx).
+      window.dispatchEvent(new CustomEvent('jarvis:voicenotes', { detail: event.data ?? {} }));
+      break;
+
+    case 'tv.open':
+      // 3.0: live TV (components/TvCard.tsx).
+      window.dispatchEvent(new CustomEvent('jarvis:tv', { detail: event.data ?? {} }));
+      break;
+
+    case 'taskboard.open':
+      window.dispatchEvent(new CustomEvent('jarvis:taskboard'));     // 3.0 (63)
+      break;
+
+    case 'outing.open':                                               // 3.0 (68): the outing planner
+      window.dispatchEvent(new CustomEvent('jarvis:outing', { detail: event.data ?? {} }));
+      break;
+
+    case 'video.open':                                                // 3.0 (70): video breakdown
+      window.dispatchEvent(new CustomEvent('jarvis:video', { detail: event.data ?? {} }));
+      break;
+
+    case 'video.breakdown':
+      window.dispatchEvent(new CustomEvent('jarvis:video-breakdown', { detail: event.data ?? {} }));
+      break;
+
+    case 'video.progress':
+      window.dispatchEvent(new CustomEvent('jarvis:video-progress', { detail: event.data ?? {} }));
+      break;
+
+    case 'dictation.state':                                           // 3.0 (71): typing what's said
+      window.dispatchEvent(new CustomEvent('jarvis:dictation', { detail: event.data ?? {} }));
+      break;
+
+    case 'wake.ring':                                                 // 3.0 (74): the wake-up alarm
+      window.dispatchEvent(new CustomEvent('jarvis:wake', { detail: event.data ?? {} }));
+      break;
+
+    case 'wake.stop':
+      window.dispatchEvent(new CustomEvent('jarvis:wake-stop', { detail: event.data ?? {} }));
+      break;
+
+    case 'weekly.report':                                             // 3.0 (80): the weekly report card
+      window.dispatchEvent(new CustomEvent('jarvis:weekly', { detail: event.data ?? {} }));
+      break;
+
+    case 'holiday.theme':                                             // 3.0 (78): a preview or a change
+      void get().loadSettings();
+      break;
+
+    case 'explain.selection':                                         // 3.0 (72): "explain this", highlighted
+      window.dispatchEvent(new CustomEvent('jarvis:explain', { detail: event.data ?? {} }));
+      break;
+
+    case 'room.found':                                                // 3.0 (81): "where are my keys?"
+      window.dispatchEvent(new CustomEvent('jarvis:room', { detail: event.data ?? {} }));
+      break;
+
+    case 'song.found':                                                // 3.0 (69): the song finder
+      window.dispatchEvent(new CustomEvent('jarvis:song', { detail: event.data ?? {} }));
+      break;
+
+    case 'outing.more':
+      window.dispatchEvent(new CustomEvent('jarvis:outing-more'));
+      break;
+
+    case 'addon.progress':                                            // 3.0 (67): the add-on builder's window
+      window.dispatchEvent(new CustomEvent('jarvis:addon', { detail: event.data ?? {} }));
+      break;
+
+    case 'team.open':
+      window.dispatchEvent(new CustomEvent('jarvis:team'));          // 3.0 (64)
+      break;
+
+    case 'brainview.open':
+      // 3.0: the brain view (components/BrainView.tsx), and what lights its "Remembering".
+      window.dispatchEvent(new CustomEvent('jarvis:brainview', { detail: event.data ?? {} }));
+      break;
+
+    case 'brain.recalled':
+      window.dispatchEvent(new CustomEvent('jarvis:brain-recalled', { detail: event.data ?? {} }));
+      break;
+
+    case 'globe.open':
+      // 3.0: God's eye view (components/GodsEye.tsx), on the screen that asked.
+      if (forThisScreen(event.data?.screen)) {
+        window.dispatchEvent(new CustomEvent('jarvis:globe', { detail: event.data ?? {} }));
+      }
+      break;
+    case 'globe.close':                                               // "close the globe"
+      window.dispatchEvent(new CustomEvent('jarvis:globe-close'));
+      break;
+
+    case 'tv.changed':
+      window.dispatchEvent(new CustomEvent('jarvis:tv-changed', { detail: event.data ?? {} }));
+      break;
+
+    case 'voicenotes.changed':
+      window.dispatchEvent(new CustomEvent('jarvis:voicenotes-changed', { detail: event.data ?? {} }));
+      break;
+
+    case 'clipboard.show':
+      // 3.0: clipboard history (components/ClipboardCard.tsx).
+      window.dispatchEvent(new CustomEvent('jarvis:clipboard', { detail: event.data ?? {} }));
+      break;
+
+    case 'clipboard.changed':
+      window.dispatchEvent(new CustomEvent('jarvis:clipboard-changed', { detail: event.data ?? {} }));
+      break;
+
+    case 'focus.changed':
+    case 'focus.nudge':
+    case 'focus.done':
+      // 3.0: focus mode (components/FocusPill.tsx) -- the time left, a nudge back, the wrap-up.
+      window.dispatchEvent(new CustomEvent('jarvis:focus', { detail: { type: event.type, ...(event.data ?? {}) } }));
+      break;
+
+    case 'drafts.changed':
+      // 3.0: drafts you approve (components/DraftsCard.tsx) -- refreshed, and shown when one is new or asked for.
+      window.dispatchEvent(new CustomEvent('jarvis:drafts', { detail: event.data ?? {} }));
+      break;
+
+    case 'files.found':
+      // 3.0: the file finder's results, on a card with Open and Show in folder (components/FilesCard.tsx).
+      window.dispatchEvent(new CustomEvent('jarvis:files', { detail: event.data ?? {} }));
       break;
 
     case 'system.metrics':
@@ -1234,6 +1436,11 @@ function handleEvent(event: BusEvent, set: any, get: () => Store) {
       }
       if (event.data.panel === 'whatsnew') {
         set({ tour: true });
+        break;
+      }
+      if (event.data.panel === 'pcstats') {
+        // 3.0: the PC stats sit on the side of the screen, beside whatever else is open.
+        window.dispatchEvent(new CustomEvent('jarvis:pcstats', { detail: { on: event.data.on !== false } }));
         break;
       }
       // "Close that" closes the diagram too, and another screen takes its place. The tour stays beside a screen.
@@ -1434,12 +1641,41 @@ function handleEvent(event: BusEvent, set: any, get: () => Store) {
       set({ sleeping: true, state: 'sleep', cameraOn: false, panel: null });
       break;
 
-    case 'camera.mode':
-      set({ cameraOn: !!event.data.on, ...(event.data.on ? {} : { cameraInfo: null }) });
+    // 3.0: camera mode is the screen's that asked. Every other screen stays as it is -- and one that had it
+    // gives it up when another screen takes it ("activate camera mode" said there).
+    case 'camera.mode': {
+      const on = !!event.data.on && forThisScreen(event.data.screen);
+      set({ cameraOn: on, ...(on ? {} : { cameraInfo: null }) });
       break;
+    }
 
     case 'camera.info':
       set({ cameraInfo: event.data as CameraInfo });
+      break;
+
+    // 3.0 the virtual desk: only a PC screen opens its camera for it; it remembers, so a reload comes back on.
+    case 'desk.mode':
+      if (deskCan()) {
+        rememberDesk(!!event.data.on);
+        set({ deskOn: !!event.data.on });
+      }
+      break;
+
+    case 'desk.menu':
+      set({ deskMenu: (event.data.menu ?? []) as DeskItem[] });
+      break;
+
+    // 3.0 JARVIS online: the public link went on or off (from any screen, by voice, or a lockdown).
+    case 'online.changed':
+      set({ onlineLink: !!event.data?.link });
+      break;
+
+    // 3.0 ordering: an order is waiting out its undo window; then it went, or was cancelled.
+    case 'shopping.held':
+      set({ heldOrders: [event.data as unknown as HeldOrder, ...get().heldOrders.filter((o) => o.id !== event.data.id)] });
+      break;
+    case 'shopping.done':
+      set({ heldOrders: get().heldOrders.filter((o) => o.id !== event.data.id) });
       break;
 
     // 2.2: an outline round something on the camera feed (CameraMode draws it).
@@ -1529,6 +1765,10 @@ function handleEvent(event: BusEvent, set: any, get: () => Store) {
         // against repeating itself. Never a reply that went to Discord: the
         // owner is on their phone there, not at this PC.
         // Camera mode's questions are always said out loud: asking is the point (2.2).
+        // 3.0: "Is that a mug in the middle? If so, I can look it up." wants an answer: the screen listens after it.
+        if (event.data.speak && event.data.answer && !via && !more) {
+          window.dispatchEvent(new CustomEvent('jarvis:answer-wanted', { detail: text }));
+        }
         if (event.data.speak && !via && !more) window.dispatchEvent(new CustomEvent('jarvis:speak', { detail: text }));
         else if (!via && !more) window.dispatchEvent(new CustomEvent('jarvis:spoke', { detail: text }));
       }
@@ -1556,6 +1796,11 @@ function handleEvent(event: BusEvent, set: any, get: () => Store) {
     // The wake word was heard over the top of a reply. Stop talking.
     case 'jarvis.speaking.stop':
       window.dispatchEvent(new CustomEvent('jarvis:silence'));
+      break;
+
+    // 3.0 one voice: another screen, or the PC's speakers, started a new line -- this page stops, if it's the one.
+    case 'jarvis.voice.hush':
+      voice.hush(String(event.data?.speaker ?? ''));
       break;
 
     // JARVIS speaking up by itself (an important email, a meeting about to start): the PC's speakers

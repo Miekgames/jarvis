@@ -448,6 +448,9 @@ from .schema_v24 import V24  # noqa: E402
 from .schema_v25 import V25  # noqa: E402
 from .schema_v26 import V26  # noqa: E402
 from .schema_v27 import V27  # noqa: E402
+from .schema_v28 import V28  # noqa: E402
+from .schema_v29 import V29  # noqa: E402
+from .schema_v30 import V30  # noqa: E402
 
 MIGRATIONS: List[Tuple[int, str, List[str]]] = [
     (1, "initial schema", V1),
@@ -477,4 +480,7 @@ MIGRATIONS: List[Tuple[int, str, List[str]]] = [
     (25, "your pages", V25),
     (26, "a full calendar", V26),
     (27, "widgets and a screen kept over a restart", V27),
+    (28, "earlier days", V28),
+    (29, "what was worked on each day", V29),
+    (30, "what JARVIS did each day, counted", V30),
 ]

@@ -40,6 +40,34 @@ from ..core.util import truncate
 logger = logging.getLogger("jarvis.camera")
 # Set while JARVIS checks its own phrases (ai/phrasebook.py): what they mean with the camera off, on or not.
 ASIDE: ContextVar[bool] = ContextVar("camera_aside", default=False)
+ASK_S = 120.0          # how long "yes" / "no, it's a stapler" still answers the question about what was pointed at
+
+
+def place_of(box: List[float]) -> str:
+    """Where a box (percent of the picture) is, as said out loud: "in the middle", "on the left", "at the top right".
+    The feed isn't mirrored, so the picture's left is the screen's left."""
+    x = (box[0] + box[2]) / 2
+    y = (box[1] + box[3]) / 2
+    side = "left" if x < 36 else "right" if x > 64 else ""
+    level = "top" if y < 33 else "bottom" if y > 67 else ""
+    if side and level:
+        return f"at the {level} {side}"
+    if side:
+        return f"on the {side}"
+    if level:
+        return f"at the {level}"
+    return "in the middle"
+
+
+def asking_about(name: str, where: str) -> str:
+    """3.0 (the owner's words): "Is that a mug in the middle? If so, I can look it up." -- only ever about something
+    the owner pointed at or tapped: camera mode still never asks about what it sees by itself (2.5.1)."""
+    if re.match(r"(?:my|your|our|the|this|that|some|a|an)\s", name, re.I):
+        return f"Is that {name} {where}? If so, I can look it up."
+    if re.search(r"[^su]s$", name, re.I) and not re.search(r"(?:ss|us|is|ics)$", name, re.I):
+        return f"Are those {name} {where}? If so, I can look them up."
+    article = "an" if re.match(r"[aeiou]", name, re.I) else "a"
+    return f"Is that {article} {name} {where}? If so, I can look it up."
 
 SETTING = "camera"                  # {"cloud": False}
 LOOK_EVERY_S = 5                    # how often the screen sends a still
@@ -172,6 +200,7 @@ class CameraMode:
         self.learned: List[Dict[str, Any]] = []
         self.problem = ""
         self.talked_about = ""              # the thing last tapped, named or looked up: "highlight it"
+        self.screen = ""                    # 3.0: the one screen camera mode is on
         CURRENT = self
 
     # -- settings and permission ---------------------------------------------------------------------------
@@ -185,21 +214,40 @@ class CameraMode:
         return permissions is None or permissions.allowed("camera.view")
 
     # -- on and off --------------------------------------------------------------------------------------
-    async def start(self, conversation_id: Optional[str] = None) -> Dict[str, Any]:
+    def _asked_from(self, screen: str = "") -> str:
+        from ..security import context as security_context
+
+        return screen or security_context.screen()
+
+    def _which_screen(self, asked: str) -> str:
+        """3.0 (the owner: "only on the screen that asked"): camera mode opens on one screen, not on every JARVIS
+        screen at once -- the one the request came from, or for the wake word the newest one on this PC."""
+        pick = getattr(self.services.get("hub"), "pick_screen", None)
+        return (pick(asked) or "") if callable(pick) else asked
+
+    async def start(self, conversation_id: Optional[str] = None, screen: str = "") -> Dict[str, Any]:
         if not self.allowed():
             return {"ok": False, "message": "Camera mode is off in Permissions (“Camera mode”). Turn it on there "
                                             "if you want me to use the camera."}
         vision = self.services.get("vision")
         if vision is None:
             return {"ok": False, "message": "Camera mode needs the vision service, and it isn't running."}
+        asked = self._asked_from(screen)
         if self.on:                         # said twice: keep what was already pointed out
             self._conversation = conversation_id or self._conversation
+            if asked and asked != self.screen:      # asked on another screen: it moves there
+                self.screen = asked
+                bus.publish("camera.mode", {"on": True, "look_every_s": LOOK_EVERY_S, "screen": asked},
+                            source="camera")
+                return {"ok": True, "on": True, "message": "Camera mode is on this screen now."}
             return {"ok": True, "on": True, "message": "Camera mode is already on."}
         self.on, self.started_at, self.last_frame_at = True, time.monotonic(), 0.0
         self.in_view, self.pending, self.learned, self.problem = [], None, [], ""
         self.talked_about = ""
         self._conversation = conversation_id
-        bus.publish("camera.mode", {"on": True, "look_every_s": LOOK_EVERY_S}, source="camera")
+        self.screen = self._which_screen(asked)
+        bus.publish("camera.mode", {"on": True, "look_every_s": LOOK_EVERY_S, "screen": self.screen},
+                    source="camera")
         await self._note("Camera mode on.", "camera.start")
         return {"ok": True, "on": True, "message": "Camera mode on. Tap something to hear what it is. Say "
                 "“stop camera mode” when you're done."}
@@ -209,7 +257,8 @@ class CameraMode:
         self.on = False
         self.in_view, self.pending, self.busy, self.problem = [], None, False, ""
         self.talked_about = ""
-        bus.publish("camera.mode", {"on": False, "why": why}, source="camera")
+        bus.publish("camera.mode", {"on": False, "why": why, "screen": self.screen}, source="camera")
+        self.screen = ""
         if was_on:
             await self._note("Camera mode off." + (f" ({why})" if why else ""), "camera.stop")
         return {"ok": True, "on": False, "message": "Camera mode off -- the camera's released." if was_on
@@ -224,7 +273,7 @@ class CameraMode:
             await self.stop("nothing came from the camera for two minutes")
         return {"on": self.on, "in_view": self.in_view, "pending": self.pending, "learned": self.learned[-5:],
                 "look_every_s": LOOK_EVERY_S, "cloud": bool(self._settings().get("cloud")),
-                "allowed": self.allowed(), "problem": self.problem}
+                "allowed": self.allowed(), "problem": self.problem, "screen": self.screen}
 
     # -- seeing ------------------------------------------------------------------------------------------
     async def look(self, frame: bytes) -> Dict[str, Any]:
@@ -257,6 +306,13 @@ class CameraMode:
             return {"ok": True, "on": False, "in_view": []}
         things = parse_things(text)
         self.in_view = things
+        # 3.0 (81): room memory keeps a still now and then, on this PC, when the owner has it on.
+        room = self.services.get("room_memory")
+        if room is not None:
+            try:
+                room.seen(frame, things)
+            except Exception:
+                logger.exception("room memory couldn't take the still")
         return {"ok": True, "on": True, "in_view": things}
 
     # -- highlighting ------------------------------------------------------------------------------------
@@ -328,16 +384,30 @@ class CameraMode:
         name = re.sub(r"^(?:it'?s|this is|that'?s|a|an|the)\s+", "", name, flags=re.I).strip()
         if not name:
             return {"ok": False, "on": True, "message": "I can't tell what that is."}
-        thing = {"name": name, "where": "", "looks": "", "box": region, "rough": False}
+        where = place_of(region)
+        thing = {"name": name, "where": where, "looks": "", "box": region, "rough": False}
         item = self._highlight(thing, name)
         self.talked_about = name
-        said = f"That's a {name}." + (" Say “look it up” to hear more." if is_product(name) else "")
-        self.pending = {"name": name, "said": said, "at": time.time()}
-        await self._say(said)
+        said = asking_about(name, where)
+        self.pending = {"name": name, "said": said, "at": time.time(), "asked": time.time()}
+        await self._say(said, answer=True)
         return {"ok": True, "on": True, "name": name, "items": [item], "message": said}
 
-    async def _say(self, text: str) -> None:
-        """What a tap pointed out: out loud on the screen that has the camera, and in the conversation."""
+    def question_waiting(self) -> bool:
+        """Whether JARVIS just asked about something pointed at, and "yes" / "no, it's a ..." would answer it."""
+        asked = (self.pending or {}).get("what_at") or (self.pending or {}).get("asked")
+        return bool(self.on and asked and time.time() - asked < ASK_S)
+
+    def answered(self, how: str) -> None:
+        """"no thanks": the question is closed. "no": JARVIS asks what it is, and the next few words are the answer."""
+        if how == "what" and self.pending:
+            self.pending = {**self.pending, "asked": 0, "what_at": time.time()}
+        else:
+            self.pending = None
+
+    async def _say(self, text: str, answer: bool = False) -> None:
+        """What a tap pointed out: out loud on the screen that has the camera, and in the conversation. `answer`: it
+        asks something, so the place that says it listens for the answer afterwards (voice/follow_up.py)."""
         orchestrator = self.services.get("orchestrator")
         conversation_id = getattr(orchestrator, "active_conversation_id", None) or getattr(self, "_conversation", None)
         if orchestrator is not None and conversation_id:
@@ -345,8 +415,13 @@ class CameraMode:
                 await orchestrator._save_message(conversation_id, "assistant", text, [{"type": "text", "text": text}])
             except Exception:
                 logger.debug("couldn't keep what was pointed out in the conversation", exc_info=True)
+        if answer:
+            from ..voice.follow_up import ask_for_answer
+
+            ask_for_answer(text)
         bus.publish("conversation.message", {"conversation_id": conversation_id, "role": "assistant", "text": text,
-                                             "source": "camera", "late": True, "speak": True}, source="camera")
+                                             "source": "camera", "late": True, "speak": True, "answer": answer},
+                    source="camera")
 
     # -- learning more -----------------------------------------------------------------------------------
     async def learn_more(self, thing: str) -> Dict[str, Any]:
@@ -355,7 +430,7 @@ class CameraMode:
         if not thing:
             thing = (self.pending or {}).get("name", "")
         if not thing:
-            return {"ok": False, "message": "What should I look up?"}
+            return {"ok": False, "message": "What should I look up? Point at it and hold still, tap it, or say what it is."}
         web = self.services.get("web")
         if web is None:
             return {"ok": False, "message": "Web search isn't available, so I can't look it up."}

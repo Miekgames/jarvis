@@ -50,6 +50,206 @@ async def patch_setting(
     return {"key": key, "value": value}
 
 
+# -- 3.0 personality styles ---------------------------------------------------------------------
+class StyleRequest(BaseModel):
+    style: str
+
+
+@router.get("/personality", tags=["settings"])
+async def personality_styles(user: Dict[str, Any] = Depends(current_user)):
+    """The styles, which one JARVIS is in ("" = the owner's own mix or description), and a sentence saying how."""
+    from ..services import personality
+
+    current = (await container.get("settings_store").get("personality", {})) or {}
+    return {"styles": personality.listed(), "current": personality.style_of(current),
+            "summary": personality.summary(current)}
+
+
+@router.post("/personality/style", tags=["settings"])
+async def personality_style(payload: StyleRequest, user: Dict[str, Any] = Depends(current_user)):
+    from ..services import personality
+
+    store = container.get("settings_store")
+    done, said = await personality.apply_style(store, payload.style)
+    if not done:
+        raise HTTPException(status_code=400, detail=said)
+    current = (await store.get("personality", {})) or {}
+    await container.get("audit").record("personality.style", subject=personality.style_of(current) or payload.style,
+                                        detail={"via": "screen"})
+    return {"ok": True, "message": said, "current": personality.style_of(current),
+            "summary": personality.summary(current)}
+
+
+from ..services.shopping import UNDO_CHOICES  # noqa: E402
+
+
+# -- 3.0 online: how JARVIS is reached, and the public link ---------------------------------------------
+class LinkRequest(BaseModel):
+    on: bool
+
+
+def _online():
+    online = container.get("online")
+    if online is None:
+        raise HTTPException(status_code=503, detail="The online settings aren't available.")
+    return online
+
+
+@router.get("/online", tags=["online"])
+async def online_status(user: Dict[str, Any] = Depends(current_user)):
+    return await _online().status()
+
+
+@router.get("/online/brief", tags=["online"])
+async def online_brief(user: Dict[str, Any] = Depends(current_user)):
+    """No Tailscale call: what the screen's sign needs."""
+    return await _online().brief()
+
+
+@router.post("/online/link", tags=["online"])
+async def online_link(payload: LinkRequest, user: Dict[str, Any] = Depends(current_user)):
+    """The screen asks first (its own two-step button); turning it off always works."""
+    online = _online()
+    if payload.on:
+        if not online.allowed():
+            raise HTTPException(status_code=403, detail="A public link needs the “Public link” permission, and it's "
+                                                        "off. Turn it on in Permissions if you want one.")
+        done, said = await online.link_on("screen")
+        if not done:
+            raise HTTPException(status_code=409, detail=said)
+    else:
+        done, said = await online.link_off("screen")
+    return {"ok": True, "message": said, **(await online.brief())}
+
+
+# -- 3.0 ordering from trusted shops -------------------------------------------------------------------------
+def _shopping():
+    shopping = container.get("shopping")
+    if shopping is None:
+        raise HTTPException(status_code=503, detail="Ordering isn't available.")
+    return shopping
+
+
+@router.get("/shopping", tags=["shopping"])
+async def shopping_status(user: Dict[str, Any] = Depends(current_user)):
+    shopping = _shopping()
+    config = await shopping.config()
+    return {"config": config, "allowed": shopping.allowed(), "undo_choices": list(UNDO_CHOICES),
+            "shops": [{"name": s.name, "title": s.title, "pretend": s.pretend, "can_cancel": s.can_cancel}
+                      for s in shopping.shops()],
+            "spent": shopping.spent_this_month(config["currency"]), "orders": shopping.log()[:30]}
+
+
+@router.get("/shopping/held", tags=["shopping"])
+async def shopping_held(user: Dict[str, Any] = Depends(current_user)):
+    return {"held": _shopping().held()}
+
+
+@router.post("/shopping/settings", tags=["shopping"])
+async def shopping_settings(payload: Dict[str, Any], user: Dict[str, Any] = Depends(current_user)):
+    allowed = {"alone", "per_order", "per_month", "currency", "trusted", "card", "undo_s"}
+    done, said = await _shopping().configure({k: v for k, v in payload.items() if k in allowed}, via="screen")
+    if not done:
+        raise HTTPException(status_code=400, detail=said)
+    return {"ok": True, "message": said}
+
+
+class CancelOrder(BaseModel):
+    id: str = ""
+
+
+@router.post("/shopping/cancel", tags=["shopping"])
+async def shopping_cancel(payload: CancelOrder, user: Dict[str, Any] = Depends(current_user)):
+    done, said = await _shopping().cancel(payload.id, via="screen")
+    if not done:
+        raise HTTPException(status_code=409, detail=said)
+    return {"ok": True, "message": said}
+
+
+# -- 3.0 calls and texts (idea 18): the owner's own phone provider ------------------------------------------------
+def _phone_line():
+    line = container.get("phone_line")
+    if line is None:
+        raise HTTPException(status_code=503, detail="Calls and texts aren't available.")
+    return line
+
+
+@router.get("/phone/line", tags=["phone line"])
+async def phone_line_status(request: Request, user: Dict[str, Any] = Depends(current_user)):
+    from .security_routes import at_the_pc
+
+    return {**_phone_line().status(), "at_pc": at_the_pc(request)}
+
+
+@router.post("/phone/line", tags=["phone line"])
+async def phone_line_settings(payload: Dict[str, Any], request: Request, user: Dict[str, Any] = Depends(current_user)):
+    """A key, numbers, turning on, letting someone reply: at the PC only. Turning off and taking away: anywhere."""
+    from ..services.phone_line import PhoneLineError
+    from .security_routes import at_the_pc
+
+    allowed = {"provider", "key", "agent_number", "owner_number", "on", "allow_reply", "stop_reply"}
+    try:
+        said = await _phone_line().configure({k: v for k, v in payload.items() if k in allowed},
+                                             at_pc=at_the_pc(request), via="screen")
+    except PhoneLineError as exc:
+        raise HTTPException(status_code=403 if "at the PC" in str(exc) else 400, detail=str(exc))
+    return {"ok": True, "message": said}
+
+
+@router.post("/phone/line/hang-up", tags=["phone line"])
+async def phone_line_hang_up(user: Dict[str, Any] = Depends(current_user)):
+    ended = await _phone_line().end_calls("screen")
+    return {"ok": True, "ended": ended, "message": f"Ended {ended} call(s)." if ended else "JARVIS isn't on a call."}
+
+
+# -- 3.0 AI apps: the connector, and the cloud brain ---------------------------------------------------------------
+def _apps():
+    apps = container.get("ai_apps")
+    if apps is None:
+        raise HTTPException(status_code=503, detail="AI apps aren't available.")
+    return apps
+
+
+@router.get("/ai-apps", tags=["ai apps"])
+async def ai_apps_status(user: Dict[str, Any] = Depends(current_user)):
+    return await _apps().shown()
+
+
+class DirectTools(BaseModel):
+    on: bool
+
+
+@router.post("/ai-apps/direct-tools", tags=["ai apps"])
+async def ai_apps_direct_tools(payload: DirectTools, user: Dict[str, Any] = Depends(current_user)):
+    await _apps().set_direct_tools(payload.on)
+    return {"ok": True}
+
+
+class Disconnect(BaseModel):
+    id: str = ""
+
+
+@router.post("/ai-apps/disconnect", tags=["ai apps"])
+async def ai_apps_disconnect(payload: Disconnect, user: Dict[str, Any] = Depends(current_user)):
+    gone = await _apps().disconnect(payload.id)
+    return {"ok": True, "disconnected": gone}
+
+
+class Brain(BaseModel):
+    provider: str = ""
+    model: str = ""
+    key: Optional[str] = None
+
+
+@router.post("/ai-apps/brain", tags=["ai apps"])
+async def ai_apps_brain(payload: Brain, user: Dict[str, Any] = Depends(current_user)):
+    """The key comes in once and is sealed at once; it is never sent back."""
+    done, said = await _apps().set_brain(payload.provider, payload.model, payload.key)
+    if not done:
+        raise HTTPException(status_code=400, detail=said)
+    return {"ok": True, "message": said}
+
+
 @router.post("/settings/reset", tags=["settings"])
 async def reset_settings(
     key: Optional[str] = None, user: Dict[str, Any] = Depends(current_user)
@@ -272,7 +472,7 @@ async def export_data(
 
 
 DELETABLE = {
-    "conversations": ["DELETE FROM messages", "DELETE FROM conversations"],
+    "conversations": ["DELETE FROM messages", "DELETE FROM conversations", "DELETE FROM days"],
     "tasks": ["DELETE FROM task_logs", "DELETE FROM task_deps", "DELETE FROM tasks"],
     "memory": ["DELETE FROM memory"],
     "logs": ["DELETE FROM activity_log"],

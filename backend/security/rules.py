@@ -9,7 +9,9 @@ or block. The strictest verdict of all the rules is the one that stands.
 
   lockdown      while JARVIS is locked down, only reading, looking and stopping
                 things is allowed
-  money         anything that pays, buys, transfers or checks out asks every time
+  money         anything that pays, buys, transfers or checks out asks every time -- except (3.0) an order
+                JARVIS's own orderer checked against every one of the owner's ordering limits, which waits
+                out a spoken undo window instead
   credentials   a secret (API key, token, private key, password in a URL) in
                 something leaving the PC is blocked; written into a file, asks
   tainted       after a web page or email tried to give orders, any action asks
@@ -92,6 +94,14 @@ _CLICKS = ("app_click", "browser_click", "use_app", "app_keys", "pc_click", "do_
 
 
 def rule_money(tool: str, arguments: Dict[str, Any]) -> Verdict:
+    if tool == "shop_order":
+        # 3.0 ordering: the owner set limits for orders that go without asking -- a trusted shop, their limited
+        # card, a per-order and a monthly cap, and ordering on its own switched on and allowed. `cleared` is set by
+        # the orderer's own check of those limits (shopping_tools._prepare, which replaces whatever the request
+        # said) just before this rule runs. Cleared orders wait out the undo window instead of asking; any other
+        # order asks, as does anything else that spends money.
+        return Verdict() if arguments.get("cleared") is True else Verdict(
+            ASK, "money", "this order is outside your ordering limits")
     if _MONEY_TOOL.search(tool or ""):
         return Verdict(ASK, "money", "this would spend or move money")
     if tool in _CLICKS:

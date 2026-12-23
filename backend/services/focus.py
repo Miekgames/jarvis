@@ -312,7 +312,8 @@ class FocusService:
 
     async def resolve_habit(self, reference: str) -> Dict[str, Any]:
         record = await self.db.fetch_one(
-            "SELECT * FROM habits WHERE id = ? OR lower(name) = lower(?) LIMIT 1",
+            # The habit tracked now before one stopped with the same name (3.0: "add a habit: read" again).
+            "SELECT * FROM habits WHERE id = ? OR lower(name) = lower(?) ORDER BY archived, created_at DESC LIMIT 1",
             (reference, reference))
         if not record:
             record = await self.db.fetch_one(

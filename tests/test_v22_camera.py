@@ -145,7 +145,8 @@ def test_on_and_off_like_sleep_mode(events, clock):
     camera, _ = _camera()
     started = _run(camera.start())
     assert started["ok"] and camera.on and "stop camera mode" in started["message"]
-    assert events[-1] == ("camera.mode", {"on": True, "look_every_s": camera_mode.LOOK_EVERY_S})
+    # 3.0: it names the screen it opens on ("" here: no screen asked and no hub to pick one).
+    assert events[-1] == ("camera.mode", {"on": True, "look_every_s": camera_mode.LOOK_EVERY_S, "screen": ""})
     camera.talked_about = "mug"
     again = _run(camera.start())
     assert again["message"] == "Camera mode is already on." and camera.talked_about == "mug", "said twice: nothing forgotten"
@@ -346,7 +347,8 @@ def test_asking_about_what_was_pointed_out(events, clock):
     assert camera_said("look it up") == ("camera_learn_more", {"thing": "keyboard"})
     assert camera_said("yes") is None, "nothing was asked"
     line = camera.context_line()
-    assert "Camera mode is on" in line and "That's a keyboard." in line and "camera_learn_more" in line
+    assert "Camera mode is on" in line and "Is that a keyboard at the top left? If so, I can look it up." in line
+    assert "camera_learn_more" in line
     camera.pending, camera.talked_about = None, ""      # nothing pointed out: only plain look-ups and "it's my …"
     assert camera_said("look up mechanical keyboards") == ("camera_learn_more", {"thing": "mechanical keyboards"})
     assert camera_said("show me videos of the Keychron K2") == ("camera_learn_more", {"thing": "Keychron K2"})
@@ -442,7 +444,7 @@ def test_the_screen_takes_over_and_lets_go():
     assert "Camera on" in view and "Stop camera mode" in view
     # It comes when the mode is on (or was, before a reload), and stays to let the camera go.
     app = _src("App.tsx")
-    assert "<Camera />" in app and "<CameraMode needed={on} />" in app and "api.get<{ on: boolean }>('/camera/status')" in app
+    assert "<Camera />" in app and "<CameraMode needed={on} />" in app and "api.get<{ on: boolean; screen?: string }>('/camera/status')" in app
 
 
 def test_the_screen_hears_about_camera_mode():
@@ -533,13 +535,15 @@ def test_a_tap_on_the_feed(events, clock):
     assert not _run(camera.point(JPEG, [10, 10, 40, 40]))["ok"], "only while it's on"
     _run(camera.start())
     told = _run(camera.point(JPEG, [10, 10, 40, 40]))
-    assert told["ok"] and told["name"] == "coffee mug" and told["message"] == "That's a coffee mug."
+    asked = "Is that a coffee mug at the top left? If so, I can look it up."      # 3.0: asked, where it is
+    assert told["ok"] and told["name"] == "coffee mug" and told["message"] == asked
     assert vision.calls[-1]["prompt"] == camera_mode.POINT_PROMPT
     assert _highlights(events)[-1]["items"][0]["box"] == [10.0, 10.0, 40.0, 40.0]
-    assert orchestrator.saved[-1][2] == "That's a coffee mug.", "said, and kept in the conversation"
+    assert orchestrator.saved[-1][2] == asked, "said, and kept in the conversation"
     assert camera.pending["name"] == "coffee mug", "so 'look it up' works next"
     vision.answer = "Logitech MX Master 3"
-    assert _run(camera.point(JPEG, [10, 10, 40, 40]))["message"] == "That's a Logitech MX Master 3. Say “look it up” to hear more."
+    assert _run(camera.point(JPEG, [40, 40, 60, 60]))["message"] == \
+        "Is that a Logitech MX Master 3 in the middle? If so, I can look it up."
     assert not _run(camera.point(b"nope", [10, 10, 40, 40]))["ok"]
 
 
@@ -571,6 +575,16 @@ def test_the_highlight_tool(events, clock):
     assert done.ok and done.message == "There -- the keyboard."
 
 
+def test_the_whole_picture_is_shown_not_cropped():
+    """The owner, 2026-12-23: "the camera is a bit zoomed in". The feed was cropped to fill the window; now all of
+    it shows, and outlines, taps and gestures are placed on the picture where it really is."""
+    css = _src("styles/global.css")
+    assert ".camera-view__feed { width: 100%; height: 100%; object-fit: contain; display: block; }" in css
+    view = _src("components/CameraMode.tsx")
+    assert "const scale = Math.min(box.width / vw, box.height / vh);" in view
+    assert "Math.max(box.width / vw" not in view
+
+
 def test_the_screen_draws_highlights_and_taps():
     view = _src("components/CameraMode.tsx")
     assert "addEventListener('jarvis:camera-highlight'" in view and "'/camera/point'" in view
@@ -580,3 +594,160 @@ def test_the_screen_draws_highlights_and_taps():
     assert "case 'camera.highlight':" in _src("state/store.ts")
     css = _src("styles/global.css")
     assert ".camera-view__mark {" in css and "html.reduce-motion .camera-view__mark" in css
+
+
+# -- 3.0, idea 5: camera mode is its own button again, with gestures -------------------------------------------------------
+def test_camera_mode_has_its_own_button_beside_the_desk():
+    from pathlib import Path
+
+    top = (Path(__file__).resolve().parents[1] / "frontend/src/components/TopBar.tsx").read_text(encoding="utf-8")
+    camera = top.index("onClick={() => void toggleCamera()}")
+    desk = top.index("onClick={() => void toggleDesk()}")
+    assert camera < desk and "{desk && (" in top[camera:desk + 200], "Camera always; Desk beside it on a PC"
+    assert "{desk ? (" not in top, "the desk no longer takes the camera's place"
+
+
+def test_gestures_are_the_owners_and_stay_on_the_screen():
+    from pathlib import Path
+
+    src = Path(__file__).resolve().parents[1] / "frontend/src"
+    camera = (src / "components/CameraMode.tsx").read_text(encoding="utf-8")
+    rules = (src / "lib/gestures.ts").read_text(encoding="utf-8")
+    # A held point is the same as a tap; a thumbs up says "look it up"; an open hand clears -- nothing by itself.
+    assert "if (state.firedNow === 'point' && state.at) void lookAt(state.at.x, state.at.y);" in camera
+    assert "void send('look up what I’m pointing at', 'camera');" in camera
+    assert "setMarks({});" in camera and "useStore.setState({ cameraInfo: null });" in camera
+    # The tracker runs only while camera mode and gestures are on, and lets go when either goes off.
+    assert "if (!cameraOn || !gestures) {" in camera and "hands?.close();" in camera
+    # A switch on the screen, remembered on this screen; a phone taps instead.
+    assert "rememberGestures(!gestures);" in camera and "(pointer: coarse)" in rules
+    assert "export const POINT_MS = 900;" in rules and "export const COOL_MS = 2500;" in rules
+
+
+# -- 3.0, idea 5: "Is that a mug in the middle? If so, I can look it up." -- then it listens ---------------------------
+@pytest.mark.parametrize("box, said", [
+    ([40, 40, 60, 60], "in the middle"), ([5, 40, 25, 60], "on the left"), ([75, 40, 95, 60], "on the right"),
+    ([40, 5, 60, 25], "at the top"), ([40, 75, 60, 95], "at the bottom"), ([5, 5, 25, 25], "at the top left"),
+    ([75, 75, 95, 95], "at the bottom right"),
+])
+def test_where_in_the_picture(box, said):
+    assert camera_mode.place_of(box) == said
+
+
+def test_the_question_reads_right():
+    assert camera_mode.asking_about("mug", "in the middle") == "Is that a mug in the middle? If so, I can look it up."
+    assert camera_mode.asking_about("apple", "on the left").startswith("Is that an apple on the left?")
+    assert camera_mode.asking_about("headphones", "on the right") == \
+        "Are those headphones on the right? If so, I can look them up."
+    assert camera_mode.asking_about("glass", "at the top").startswith("Is that a glass")
+    assert camera_mode.asking_about("my Keychron K2", "in the middle").startswith("Is that my Keychron K2 in")
+
+
+def test_the_answer_to_it(events, clock):
+    from backend.ai.tools.camera_tools import camera_answer
+
+    vision = _Vision("A coffee mug.")
+    camera, _ = _camera(vision)
+    _run(camera.start())
+    assert camera_answer("yes") is None, "nothing asked yet: \"yes\" is for something else"
+    told = _run(camera.point(JPEG, [40, 40, 60, 60]))
+    said = [d for kind, d in events if kind == "conversation.message"][-1]
+    assert said["text"] == told["message"] and said["speak"] and said["answer"], "said out loud, and listened after"
+    for yes in ("yes", "Yeah.", "yep, look it up", "yes please", "that's right", "go ahead", "Jarvis, yes"):
+        assert camera_answer(yes) == ("camera_learn_more", {"thing": "coffee mug"}), yes
+    assert camera_answer("no, it's a pencil cup") == ("camera_learn_more", {"thing": "pencil cup"})
+    assert camera_answer("nope, that's my travel mug") == ("camera_learn_more", {"thing": "travel mug"})
+    assert camera_answer("no thanks") == ("camera_answer", {"say": "Okay.", "then": "close"})
+    assert camera_answer("what time is it") is None and camera_answer("stop camera mode") is None
+    assert camera_answer("no") == ("camera_answer", {"say": "Okay. What is it?", "then": "what"})
+    camera.answered("what")
+    assert camera_answer("a pencil cup") == ("camera_learn_more", {"thing": "pencil cup"}), "the answer to “what is it?”"
+    assert camera_answer("stop camera mode") is None, "a command still works"
+    camera.answered("close")
+    assert camera_answer("yes") is None and camera_answer("a pencil cup") is None, "closed"
+    # Two minutes on, "yes" is about something else.
+    _run(camera.point(JPEG, [40, 40, 60, 60]))
+    camera.pending["asked"] -= camera_mode.ASK_S + 1
+    assert camera_answer("yes") is None
+
+
+def test_it_never_asks_by_itself(events, clock):
+    # 2.5.1 still stands: looking around asks nothing; only what the owner points at or taps gets the question.
+    camera, _ = _camera(_Vision(SEES))
+    _run(camera.start())
+    clock.now += 10
+    _run(camera.look(JPEG))
+    assert not [d for kind, d in events if kind == "conversation.message"], "nothing said about what it sees"
+    assert camera.pending is None and not camera.question_waiting()
+
+
+def test_the_screens_and_the_pc_listen_after_it(monkeypatch):
+    from pathlib import Path
+
+    from backend.voice import follow_up
+
+    question = "Is that a coffee mug in the middle? If so, I can look it up."
+    assert not follow_up.ends_with_question(question), "its last sentence isn't a question..."
+    follow_up.ask_for_answer(question)
+    assert follow_up.answer_wanted(question) and follow_up.answer_wanted(question.replace("?", "? "))
+    assert not follow_up.answer_wanted("Okay.") and not follow_up.answer_wanted("It's noon.")
+    monkeypatch.setattr(follow_up.time, "time", lambda: 10 ** 10)
+    assert not follow_up.answer_wanted(question), "only for a minute"
+    root = Path(__file__).resolve().parents[1]
+    routes = (root / "backend/api/ai_routes.py").read_text(encoding="utf-8")
+    assert "asked = answer_wanted(said)" in routes and "hotword.follow_up(said, asked=asked)" in routes
+    hotword = (root / "backend/voice/hotword.py").read_text(encoding="utf-8")
+    assert "if not asked and not wants_answer(spoken):" in hotword
+    bar = (root / "frontend/src/components/CommandBar.tsx").read_text(encoding="utf-8")
+    assert "(!wanted && !wantsAnswer(clean))" in bar and "(!lastInputWasSpokenRef.current && !wanted)" in bar
+    store = (root / "frontend/src/state/store.ts").read_text(encoding="utf-8")
+    assert "if (event.data.speak && event.data.answer && !via && !more) {" in store
+
+
+async def test_the_pc_listens_after_it_without_a_question_mark(monkeypatch):
+    from backend.voice.hotword import HotwordService
+
+    heard = []
+    service = HotwordService.__new__(HotwordService)
+    service.settings_store = None
+    service.reset_follow_ups = lambda: heard.append("reset")
+
+    async def listen_now(follow_up=False):
+        heard.append(("listen", follow_up))
+        return {"ok": True}
+    service.listen_now = listen_now
+    monkeypatch.setattr("backend.voice.follow_up.SETTLE_S", 0)
+    # 3.0: a question mark anywhere is listened after now; a plain reply still isn't.
+    await service.follow_up("That's a mug in the middle. It's white.", {})
+    assert heard == ["reset"], "a plain reply with no question and no offer isn't followed"
+    await service.follow_up("Is that a mug in the middle? If so, I can look it up.", {}, asked=True)
+    assert heard[-1] == ("listen", True)
+
+
+async def test_yes_goes_to_the_look_up_before_anything_else(monkeypatch, events, clock):
+    from backend.ai.orchestrator import Orchestrator
+
+    camera, _ = _camera(_Vision("A coffee mug."))
+    await camera.start()
+    await camera.point(JPEG, [40, 40, 60, 60])
+    looked = []
+
+    class Registry:
+        context = None
+
+        def get(self, name):
+            return name
+
+        async def dispatch(self, tool, arguments, conversation_id=None):
+            looked.append((tool, arguments))
+            return SimpleNamespace(ok=True, message="A coffee mug: here's what I found.", data={})
+    orch = Orchestrator.__new__(Orchestrator)
+    orch.registry = Registry()
+    orch._last_tool = {}
+    monkeypatch.setattr("backend.ai.orchestrator._keep_extras", lambda *a, **k: None)
+    assert await orch._plain_camera_answer("yes", "c1") == "A coffee mug: here's what I found."
+    assert looked == [("camera_learn_more", {"thing": "coffee mug"})]
+    await camera.point(JPEG, [40, 40, 60, 60])
+    assert await orch._plain_camera_answer("no", "c1") == "Okay. What is it?"
+    assert camera.pending.get("what_at") and await orch._plain_camera_answer("a pencil cup", "c1")
+    assert looked[-1] == ("camera_learn_more", {"thing": "pencil cup"})

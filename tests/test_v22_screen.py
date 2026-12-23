@@ -131,6 +131,6 @@ def test_only_real_actions_count_as_done():
 @pytest.mark.parametrize("path", ["backend/ai/orchestrator.py"])
 def test_both_kinds_of_reply_carry_the_done_flag(path):
     source = (ROOT / path).read_text(encoding="utf-8")
-    assert '"links": links, "done": finished_job}' in source            # said plainly
+    assert '"links": links, "done": finished_job,' in source            # said plainly (3.0: and "quiet" for "be quiet")
     assert '"links": turn_links[:3], "done": turn_acted}' in source      # worked out by the model
     assert "finished_job = acted or len(step_done) >= 2" in source       # a job of several steps

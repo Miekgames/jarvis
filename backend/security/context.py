@@ -12,6 +12,7 @@ caller passing them along.
 """
 from __future__ import annotations
 
+import re
 from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Any, Dict, Iterator, Optional
@@ -23,10 +24,32 @@ _ORIGIN: "ContextVar[Dict[str, Any]]" = ContextVar("jarvis_security_origin", def
 LOCAL_SOURCES = frozenset({"wake_word"})
 
 
-def set_origin(local: bool, device: str = "", authorized: Optional[Dict[str, Any]] = None) -> None:
+def set_origin(local: bool, device: str = "", authorized: Optional[Dict[str, Any]] = None,
+               screen: str = "") -> None:
     """Where the request physically came from (set by the route that received it), and -- for
-    another device -- what that device was authorized to do with the PC (remote/devices.py)."""
-    _ORIGIN.set({"local": bool(local), "device": device, "authorized": authorized or {}})
+    another device -- what that device was authorized to do with the PC (remote/devices.py).
+    `screen` is the JARVIS screen (one browser tab) that sent it, when one did (3.0)."""
+    _ORIGIN.set({"local": bool(local), "device": device, "authorized": authorized or {},
+                 "screen": clean_screen(screen)})
+
+
+# 3.0 (the owner, 2026-12-23: camera mode "only on the screen that asked"; "each [screen] that everyone has should
+# always be separate"): every screen makes up its own id and sends it with what it asks (X-Jarvis-Screen).
+_SCREEN = re.compile(r"^[A-Za-z0-9_-]{6,64}$")
+
+
+def clean_screen(value: Any) -> str:
+    """A screen id as a screen sent it, or "" if it isn't one."""
+    text = str(value or "").strip()
+    return text if _SCREEN.match(text) else ""
+
+
+def screen() -> str:
+    """The screen the request in hand came from, or "" (voice, Discord, a text, a schedule)."""
+    request = _REQUEST.get()
+    if request is not None and request.get("screen"):
+        return request["screen"]
+    return (_ORIGIN.get() or {}).get("screen", "")
 
 
 def may(permission: str) -> bool:
@@ -48,6 +71,7 @@ def begin(message: str, source: str = "text", conversation_id: Optional[str] = N
         "local": bool(origin.get("local")) or source in LOCAL_SOURCES,
         "device": origin.get("device", ""),
         "device_key": origin.get("device_key", ""),
+        "screen": origin.get("screen", ""),
         "authorized": origin.get("authorized") or {},
         "tainted": [],
         "ran": [],                      # (tool, ok) for every tool that ran for this request

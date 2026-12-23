@@ -643,6 +643,10 @@ class HotwordService:
         # "it didn't hear me" apart from "it heard, but not enough".
         self._near_miss = 0.0
         self._near_miss_at = 0.0
+        # 3.0 (the owner's list 39): wake word tuning hears each frame's score and loudness (services/wake_tuning.py);
+        # while it runs, the wake word is scored but never wakes JARVIS.
+        self.taps: List[Callable[[float, float], None]] = []
+        self.tuning = False
 
         # Set while a browser command session owns the microphone, so the two
         # do not compete for the device or double-handle the same utterance.
@@ -1004,11 +1008,13 @@ class HotwordService:
 
         return bool(self._last_command_at) and time.time() - self._last_command_at < HEARD_LATELY_S
 
-    async def follow_up(self, spoken: str, voice_settings: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-        """After JARVIS has said `spoken` out loud: if it ended with a question, listen for the answer."""
-        from .follow_up import SETTLE_S, ends_with_question, follow_up_on
+    async def follow_up(self, spoken: str, voice_settings: Optional[Dict[str, Any]] = None,
+                        asked: bool = False) -> Dict[str, Any]:
+        """After JARVIS has said `spoken` out loud: if it ended with a question, listen for the answer. `asked`: it
+        was a question that wants an answer however it ends (camera mode's "Is that a mug? If so, I can look it up.")."""
+        from .follow_up import SETTLE_S, follow_up_on, wants_answer
 
-        if not ends_with_question(spoken):
+        if not asked and not wants_answer(spoken):          # 3.0: a question mark anywhere, or an offer
             self.reset_follow_ups()
             return {"ok": False, "reason": "it didn't ask anything"}
         settings = voice_settings if voice_settings is not None else (
@@ -1175,6 +1181,10 @@ class HotwordService:
         # "Wake up, Jarvis" (2.4): the last few seconds, and how long until they're looked at (voice/wake_phrase.py).
         recent = deque(maxlen=int((wake_phrase.BEFORE_S + wake_phrase.AFTER_S) * SAMPLE_RATE / FRAME))
         look_in, looked_at, best, looked_best = 0, 0.0, 0.0, 0.0
+        # 3.0 (82): after two claps, "wake up, Jarvis" is listened for more readily for a few seconds.
+        from .claps import CLAP_WINDOW_S, CLAPPED_CANDIDATE, ClapDetector
+
+        claps, clapped_at = ClapDetector(SAMPLE_RATE), -1e9
         self._last_audio_at = time.time()
         self._started_at = now_iso()
         self._phase = "listening"
@@ -1208,6 +1218,12 @@ class HotwordService:
                     self._level = self._level * 0.6 + _meter(rms) * 0.4
 
                     now = time.time()
+                    try:
+                        if claps.feed(frame):
+                            clapped_at = now
+                    except Exception:
+                        pass
+                    candidate = CLAPPED_CANDIDATE if now - clapped_at <= CLAP_WINDOW_S else wake_phrase.CANDIDATE
                     if rms > SILENCE_RMS:
                         self._last_audio_at = now
                         # First real audio on this device: remember it, so a
@@ -1301,6 +1317,14 @@ class HotwordService:
                     score = float(max(scores.values())) if scores else 0.0
                     self._score = score
                     self._note_near_miss(score, self._threshold, now)
+                    for tap in list(self.taps):
+                        try:
+                            tap(score, rms)
+                        except Exception:
+                            pass
+                    if self.tuning:
+                        run = 0
+                        continue
 
                     bar = max(self._threshold, BARGE_IN_THRESHOLD) if speaking                         else self._threshold
                     run = run + 1 if score >= bar else 0
@@ -1316,7 +1340,7 @@ class HotwordService:
                                     self._called = None
                                     self._heard = list(recent) if self._quiet_on() else None
                                 self._look_for_wake_phrase(np.concatenate(list(recent)), best)
-                        elif score >= wake_phrase.CANDIDATE and now - looked_at >= wake_phrase.EVERY_S:
+                        elif score >= candidate and now - looked_at >= wake_phrase.EVERY_S:
                             look_in = int(wake_phrase.AFTER_S * SAMPLE_RATE / FRAME)
                     if run >= MIN_RUN:
                         run, look_in = 0, 0

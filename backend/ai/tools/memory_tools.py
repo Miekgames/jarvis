@@ -137,7 +137,7 @@ def register(registry: ToolRegistry) -> None:
         "timeline",
         "The owner's timeline of important events: life events they mentioned, finished goals and projects, "
         "calendar events that happened, and each day's journal highlights. 'what happened in March', "
-        "'show my timeline', 'when did I start my job', 'what did I do last week'.",
+        "'show my timeline', 'when did I start my job'. What was talked about on a day is earlier_days.",
         {"type": "object", "properties": {
             "period": {"type": "string",
                        "description": "e.g. 'March', 'last month', 'this year', '2025', 'last 30 days'; empty = all"},

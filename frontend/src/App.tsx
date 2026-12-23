@@ -10,6 +10,10 @@ import { AtmosphereFX } from './components/AtmosphereFX';
 import { DoneBurst } from './components/DoneBurst';
 import { UltronBadge } from './components/UltronBadge';
 import { ChristmasLights, ChristmasSnow } from './components/Christmas';
+import { DictationPill } from './components/DictationPill';
+import { HolidayTheme } from './components/HolidayTheme';
+import { WakeCard } from './components/WakeCard';
+import { WeeklyCard } from './components/WeeklyCard';
 import { ModeBadges } from './components/ModeBadges';
 import { HudFrame } from './components/HudFrame';
 import { HudCore } from './components/HudCore';
@@ -18,6 +22,10 @@ import { WorkCard } from './components/WorkCard';
 import { Dashboard } from './components/Dashboard';
 import { Login } from './components/Login';
 import { Moments } from './components/Moments';
+import { QuickButtons } from './components/QuickButtons';
+import { MorningCard } from './components/MorningCard';
+import { ShareCard } from './components/ShareCard';
+import { InstallPrompt } from './components/InstallPrompt';
 import { Navigation } from './components/Navigation';
 import { SetupScreen } from './components/SetupScreen';
 import { ParticleStage } from './components/ParticleStage';
@@ -29,8 +37,32 @@ import { Sidebar } from './components/Sidebar';
 import { StatusRail } from './components/StatusRail';
 import { WidgetArea } from './components/Widgets/WidgetArea';
 import { Suggestions } from './components/Suggestions';
+import { UpdatePrompt } from './components/UpdatePrompt';
+import { PcStats } from './components/PcStats';
+import { FilesCard } from './components/FilesCard';
+import { DraftsCard } from './components/DraftsCard';
+import { TranslateCard } from './components/TranslateCard';
+import { FocusPill } from './components/FocusPill';
+import { ClipboardCard } from './components/ClipboardCard';
+import { VoiceNotesCard } from './components/VoiceNotesCard';
+import { TvCard } from './components/TvCard';
+import { GodsEye } from './components/GodsEye';
+import { BrainView } from './components/BrainView';
+import { TaskBoard } from './components/TaskBoard';
+import { TeamChart } from './components/TeamChart';
+import { AddonBuilder } from './components/AddonBuilder';
+import { OutingCard } from './components/OutingCard';
+import { SongCard } from './components/SongCard';
+import { ExplainCard } from './components/ExplainCard';
+import { RoomCard } from './components/RoomCard';
+import { VideoBreakdown } from './components/VideoBreakdown';
+import { DropCard } from './components/DropCard';
+import { OfflinePill } from './components/OfflinePill';
+import { HistoryCard } from './components/HistoryCard';
+import { WakeTuneCard } from './components/WakeTuneCard';
 import { useStore } from './state/store';
 import { api } from './lib/api';
+import { forThisScreen } from './lib/screen';
 import { paceAnimations } from './lib/frames';
 import { later } from './lib/later';
 import { lookFor } from './lib/mood';
@@ -40,6 +72,7 @@ import { showing, studying } from './lib/showing';
 const Panels = later('The panels', () => import('./components/Panels').then((m) => m.Panels),
                      <aside className="panel" aria-busy="true"><div className="panel__body"><div className="empty">Opening…</div></div></aside>);
 const CameraMode = later('Camera mode', () => import('./components/CameraMode').then((m) => m.CameraMode));
+const VirtualDesk = later('The virtual desk', () => import('./components/VirtualDesk').then((m) => m.VirtualDesk));
 
 const WhatsNew = later('What’s new', () => import('./components/WhatsNew').then((m) => m.WhatsNew));
 const HowItWorks = later('How JARVIS works', () => import('./components/HowItWorks').then((m) => m.HowItWorks));
@@ -48,11 +81,17 @@ const HowItWorks = later('How JARVIS works', () => import('./components/HowItWor
 function Camera() {
   const on = useStore((s) => s.cameraOn);
   useEffect(() => {
-    api.get<{ on: boolean }>('/camera/status')
-      .then((status) => { if (status.on) useStore.setState({ cameraOn: true }); })
+    api.get<{ on: boolean; screen?: string }>('/camera/status')
+      .then((status) => { if (status.on && forThisScreen(status.screen)) useStore.setState({ cameraOn: true }); })
       .catch(() => undefined);
   }, []);
   return <CameraMode needed={on} />;
+}
+
+/** 3.0 the virtual desk, on this PC screen while it's on (it remembers, so a reload comes back watching). */
+function Desk() {
+  const on = useStore((s) => s.deskOn);
+  return <VirtualDesk needed={on} />;
 }
 
 export default function App() {
@@ -100,6 +139,14 @@ export default function App() {
     root.classList.toggle('reduce-motion', !!theme.reduced_motion);
     root.classList.toggle('look-core', theme.look !== 'classic');
   }, [settings.theme]);
+
+  // 3.0 (61): the layout the owner picked -- the core in the middle, or on the left or right.
+  useEffect(() => {
+    const layout = settings.screen_layout;
+    document.documentElement.dataset.layout = layout === 'left' || layout === 'right' ? layout : 'middle';
+    // The particle canvas changes size with the layout: it re-measures on a resize.
+    window.dispatchEvent(new Event('resize'));
+  }, [settings.screen_layout]);
 
   // Cards and panels come in more gently late at night, snappier in the morning (lib/mood.ts).
   useEffect(() => {
@@ -151,7 +198,9 @@ export default function App() {
           <AtmosphereFX />
           <ChristmasSnow />
           <ChristmasLights />
+          <HolidayTheme />
           <Camera />
+          <Desk />
           <Dashboard />
           <UltronBadge />
           <ModeBadges />
@@ -164,9 +213,38 @@ export default function App() {
           {wakeMessage && !quiet && <div className="greeting">{wakeMessage}</div>}
           <Conversation />
           <WorkCard />
+          {!quiet && <MorningCard />}
+          <ShareCard />
+          <FilesCard />
+          <DraftsCard />
+          <TranslateCard />
+          <FocusPill />
+          <OfflinePill />
+          <ClipboardCard />
+          <VoiceNotesCard />
+          <TvCard />
+          <GodsEye />
+          <BrainView />
+          <TaskBoard />
+          <TeamChart />
+          <AddonBuilder />
+          <OutingCard />
+          <SongCard />
+          <ExplainCard />
+          <RoomCard />
+          <WeeklyCard />
+          <DictationPill />
+          <VideoBreakdown />
+          <DropCard />
+          <HistoryCard />
+          <WakeTuneCard />
+          {!quiet && <InstallPrompt />}
           <TopBar />
           {!quiet && <Suggestions />}
+          {!quiet && <QuickButtons />}
           <CommandBar />
+          <UpdatePrompt />
+          <PcStats />
           <Sidebar />
           <Panels needed={panelOpen} />
           <HowItWorks needed={howOpen} />
@@ -186,6 +264,7 @@ export default function App() {
           <Shortcuts />
           <Confirmation />
           <SleepVeil />
+          <WakeCard />
           <BootSequence />
           <SetupScreen />
         </>

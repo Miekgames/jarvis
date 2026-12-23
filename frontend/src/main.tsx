@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 
 import App from './App';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { openFromNotifications } from './lib/notificationOpen';
 import { registerServiceWorker } from './lib/push';
 import './styles/global.css';
 import './styles/widgets.css';
@@ -21,3 +22,5 @@ createRoot(container).render(
 // Notifications on the phone and a quick start, where the browser allows a
 // service worker (https or this PC).
 void registerServiceWorker();
+// A tap on a phone notification opens what it's about (3.0).
+openFromNotifications();

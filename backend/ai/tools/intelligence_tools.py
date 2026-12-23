@@ -295,8 +295,9 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "start_focus_session",
-        "Start a focus session: a timer plus a stated intent, so the end-of-session summary can "
-        "reference what it was for.",
+        "Start a focus session: focus mode on (only urgent things get through), the time left on the screen, a "
+        "gentle nudge if they drift to YouTube or a game, and a wrap-up at the end. Use for 'focus for 45 "
+        "minutes on my essay', 'start a focus session', 'lock in for an hour', 'pomodoro'.",
         {"type": "object", "properties": {
             "minutes": {"type": "integer"},
             "intent": {"type": "string", "description": "What the session is for"},
@@ -304,7 +305,19 @@ def register(registry: ToolRegistry) -> None:
         permission="tasks.create",
         category="planning",
     )
-    async def start_focus_session(ctx, minutes: int = 50, intent: str = ""):
+    async def start_focus_session(ctx, minutes: int = 25, intent: str = ""):
+        guard = ctx.get("focus_guard")
+        if guard is not None:
+            from ...services.focus_guard import yours
+
+            try:
+                state = await guard.begin(max(5, min(int(minutes or 25), 180)), intent)
+            except ValueError as exc:
+                return fail(str(exc))
+            what = f" on {yours(state['goal'])}" if state.get("goal") else ""
+            return ok(state, f"Focusing for {state['minutes']} minutes{what}. Only urgent things will get "
+                             "through, and the time left is at the top of the screen. Say “stop focusing” to end "
+                             "early.")
         planning = ctx.get("planning")
         result = await planning.start_focus_session(max(5, min(minutes, 180)), intent)
         modes = ctx.get("modes")

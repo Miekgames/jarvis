@@ -83,7 +83,7 @@ const JOB: Record<string, string> = {
 };
 
 /** Every installed model: switch the two big jobs to it, or time it on this PC. */
-function SwitchModels() {
+export function SwitchModels() {
   const { view, setView, error, setError } = useSwitcher();
   const [busy, setBusy] = useState('');
   const [note, setNote] = useState('');

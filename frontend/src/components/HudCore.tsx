@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 
 import { onFrame } from '../lib/frames';
 import { HatShape, useChristmas } from './Christmas';
+import { SpeakingFace, faceShown } from './SpeakingFace';
+import { HoloSphere } from './HoloSphere';
+import { homeLook } from '../lib/holo';
 import { MoodFader, withVoice } from '../lib/mood';
 import { PACE } from '../lib/opening';
 import { corePlace, stageMode } from '../lib/stage';
@@ -72,6 +75,8 @@ export function HudCore() {
   const chipped = useStore((s) => s.chipped);
   const board = useStore((s) => s.board);
   const name = useStore((s) => s.settings.personality?.name as string | undefined);
+  const faceMode = useStore((s) => s.settings.speaking_face);
+  const look = homeLook(useStore((s) => s.settings.home_look));
   const reducedSetting = useStore((s) => !!s.settings.theme?.reduced_motion);
   const reduced = reducedSetting || prefersReducedMotion();
   const christmas = useChristmas();
@@ -238,7 +243,7 @@ export function HudCore() {
     <>
       <div ref={backRef} className="core-backdrop" aria-hidden="true" />
       <div ref={rootRef}
-           className={`core core--${place} core--${phase} core--${state} ${reduced ? 'core--still' : ''}`}
+           className={`core core--${place} core--${phase} core--${state} ${reduced ? 'core--still' : ''}${faceShown(faceMode, state) ? ' core--face' : ''}${look === 'hologram' ? ' core--holo' : ''}`}
            role="img" aria-label={`${name || 'JARVIS'}: ${word.toLowerCase()}`}>
         <div ref={bloomRef} className="core__bloom" />
         <div className="core__layer core__layer--dial">
@@ -297,6 +302,8 @@ export function HudCore() {
             </text>
           </svg>
         </div>
+        {look === 'hologram' ? <HoloSphere /> : null}
+        {faceMode === 'on' || faceMode === 'talking' ? <SpeakingFace shown={faceShown(faceMode, state)} /> : null}
         <canvas ref={dotsRef} className="core__particles" aria-hidden="true" />
         <svg className="core__brackets" viewBox="0 0 400 400" aria-hidden="true">
           <path d="M 14 46 L 14 14 L 46 14" />

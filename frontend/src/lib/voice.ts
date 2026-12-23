@@ -75,6 +75,10 @@ class VoiceController {
    *  be explainable afterwards instead of invisible. */
   trace: { at: number; event: string; detail: string; mode: string }[] = [];
 
+  /** 3.0 one voice: this page's own name when it tells JARVIS it's speaking, so the backend can let one place
+   *  speak at a time -- and tell this one to stop when another takes over. */
+  readonly speakerId = `s${Math.random().toString(36).slice(2, 10)}`;
+
   private note(event: string, detail = '') {
     this.trace.push({ at: Date.now(), event, detail, mode: this.listenMode });
     if (this.trace.length > 60) this.trace.shift();
@@ -153,7 +157,14 @@ class VoiceController {
     this.lastSpeakInterrupted = false;
 
     const engine = options.engine ?? 'edge';
-    await this.reportState('speaking_start', text);
+    // 3.0 one voice: JARVIS speaks from one place at a time. Another screen, or the PC's speakers, already saying
+    // this very line: this one stays quiet. (A different line takes over there instead.)
+    const verdict = await this.reportState('speaking_start', text);
+    if (verdict && verdict.go === false) {
+      this.note('speak-suppressed', 'being said elsewhere');
+      this.lastSpokeEndedAt = Date.now();
+      return;
+    }
     this.speaking = true;
 
     try {
@@ -579,12 +590,21 @@ class VoiceController {
   }
 
   // ======================================================================
-  private async reportState(state: string, text = '', interrupted = false) {
+  private async reportState(state: string, text = '', interrupted = false): Promise<{ go?: boolean } | null> {
     try {
-      await api.post('/voice/state', { state, text: text.slice(0, 500), interrupted });
+      return await api.post<{ go?: boolean }>('/voice/state',
+        { state, text: text.slice(0, 500), interrupted, speaker: this.speakerId });
     } catch {
       /* presence reporting is advisory — never block speech on it */
+      return null;
     }
+  }
+
+  /** 3.0 one voice: another place started speaking, and JARVIS said this page should stop. */
+  hush(speaker: string) {
+    if (speaker !== this.speakerId || !this.speaking) return;
+    this.note('hushed', 'another place is speaking');
+    this.stopSpeaking();
   }
 }
 
@@ -613,6 +633,36 @@ export function endsWithQuestion(text: string): boolean {
   const sentences = plain.split(/(?<=[.!?])\s+/).filter((s) => s.trim());
   const last = (sentences[sentences.length - 1] || '').trim().replace(/[\s"'\u201d\u2019)\]}\u00bb]+$/, '');
   return last.endsWith('?');
+}
+
+/** 3.0 (the owner: "detect if theres a question mark or if it says it can do something if i want"): listen after a
+ *  reply with a question mark anywhere in it (the full-width "？" too, not in a link), or with an offer ("I can set a
+ *  reminder for you if you want."). The same test as backend/voice/follow_up.py's wants_answer. */
+const QUESTION_MARK = /[?\uff1f\u061f]/;
+const LINKS = /https?:\/\/\S+|www\.\S+/gi;
+const OFFER = new RegExp(
+  "\\bif you(?:'d| would)? (?:like|want|wish|prefer)\\b|\\bif you(?:'re| are) (?:interested|up for it)\\b"
+  + "|\\bshould you (?:want|need|like)\\b|\\blet me know if\\b|\\bsay the word\\b|\\bjust say so\\b"
+  + "|\\bwant me to\\b|\\bshall i\\b"
+  + "|^(?:i can|i could)\\b(?!')(?=.*\\b(?:for you|if you)\\b)"
+  + "|^(?:i'd|i would) be (?:happy|glad) to\\b|^happy to\\b", 'i');
+const ANYTHING_ELSE = /\banything else\b/i;
+
+function plainSpoken(text: string): string {
+  return (text || '')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/[*_`#>~|]+/g, '')
+    .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}]+/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function wantsAnswer(text: string): boolean {
+  const plain = plainSpoken(text);
+  if (!plain) return false;
+  if (QUESTION_MARK.test(plain.replace(LINKS, ' '))) return true;
+  return plain.replace(/[\u2018\u2019]/g, "'").split(/(?<=[.!?])\s+/)
+    .some((s) => !!s.trim() && OFFER.test(s.trim()) && !ANYTHING_ELSE.test(s));
 }
 
 /** Listening for an answer by itself stops after this many in a row (backend: follow_up.MAX_IN_A_ROW). */

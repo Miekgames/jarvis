@@ -610,6 +610,19 @@ class Spotify:
         self._explain(response)
         return {"volume": level, "was": now, "device": name}
 
+    async def play_uris(self, uris: List[str], prefer: str = "active") -> Dict[str, Any]:
+        """Play these songs in this order (3.0: the DJ's set), on the device that's playing, else the phone."""
+        uris = [u for u in uris if isinstance(u, str) and u.startswith("spotify:track:")][:100]
+        if not uris:
+            raise SpotifyError("There's nothing to play.")
+        device = self._pick(await self.devices(), prefer)
+        if device is None:
+            raise SpotifyError("Spotify doesn't see a device to play on. Open the Spotify app on your phone or "
+                               "PC, then ask again.")
+        response = await self._api("PUT", f"/me/player/play?device_id={device['id']}", json={"uris": uris})
+        self._explain(response)
+        return {"device": device.get("name", ""), "type": device.get("type", ""), "count": len(uris)}
+
     async def set_shuffle(self, on: bool) -> Dict[str, Any]:
         device = (await self._player()).get("device") or {}
         response = await self._api("PUT", "/me/player/shuffle?" + urlencode(

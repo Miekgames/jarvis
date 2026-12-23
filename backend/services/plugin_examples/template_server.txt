@@ -1,0 +1,68 @@
+"""The {title} plugin for JARVIS: an MCP server on stdin and stdout, using only Python's standard library.
+
+JARVIS starts this file when the plugin is on and asks it for its tools. To add one, write a function and put it in
+TOOLS with a description and its arguments. Whatever the function returns is what JARVIS is told.
+"""
+import json
+import sys
+
+
+def hello(name="there"):
+    return f"Hello, {{name}}!"
+
+
+TOOLS = {{
+    "hello": {{
+        "run": hello,
+        "description": "Say hello to someone.",
+        "arguments": {{"name": {{"type": "string", "description": "Who to say hello to"}}}},
+    }},
+}}
+
+
+def answer(message):
+    method, ident = message.get("method"), message.get("id")
+    if method == "initialize":
+        result = {{"protocolVersion": (message.get("params") or {{}}).get("protocolVersion", "2025-03-26"),
+                   "capabilities": {{"tools": {{}}}}, "serverInfo": {{"name": "{name}", "version": "{version}"}}}}
+    elif method == "ping":
+        result = {{}}
+    elif method == "tools/list":
+        result = {{"tools": [{{"name": name, "description": tool["description"],
+                               "inputSchema": {{"type": "object", "properties": tool["arguments"]}}}}
+                              for name, tool in TOOLS.items()]}}
+    elif method == "tools/call":
+        params = message.get("params") or {{}}
+        tool = TOOLS.get(params.get("name"))
+        if tool is None:
+            result = {{"content": [{{"type": "text", "text": "There's no tool called that."}}], "isError": True}}
+        else:
+            try:
+                text = str(tool["run"](**(params.get("arguments") or {{}})))
+                result = {{"content": [{{"type": "text", "text": text}}], "isError": False}}
+            except Exception as exc:
+                result = {{"content": [{{"type": "text", "text": f"It didn't work: {{exc}}"}}], "isError": True}}
+    elif ident is None:
+        return None                      # a notification: nothing to answer
+    else:
+        return {{"jsonrpc": "2.0", "id": ident, "error": {{"code": -32601, "message": f"Unknown method {{method}}"}}}}
+    return {{"jsonrpc": "2.0", "id": ident, "result": result}}
+
+
+def main():
+    for line in sys.stdin:
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            message = json.loads(line)
+        except ValueError:
+            continue
+        reply = answer(message)
+        if reply is not None:
+            sys.stdout.write(json.dumps(reply) + "\n")
+            sys.stdout.flush()
+
+
+if __name__ == "__main__":
+    main()

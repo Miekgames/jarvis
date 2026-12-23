@@ -72,6 +72,19 @@ class MCPManager:
         self.activity = activity
         self.servers: Dict[str, _Server] = {}
         self._lock = asyncio.Lock()
+        # Servers that aren't the owner's pasted ones: plugins (3.0), kept by services.plugins, not in mcp.json.
+        self._attached: Dict[str, Dict[str, Any]] = {}
+
+    def attach(self, name: str, config: Dict[str, Any]) -> None:
+        self._attached[name] = dict(config)
+
+    async def detach(self, name: str) -> None:
+        self._attached.pop(name, None)
+        async with self._lock:
+            await self._disconnect(name)
+
+    def _config(self, name: str) -> Optional[Dict[str, Any]]:
+        return self._attached.get(name) or self._read().get(name)
 
     # -- configuration ------------------------------------------------------
     @property
@@ -153,7 +166,7 @@ class MCPManager:
 
     async def connect(self, name: str) -> Dict[str, Any]:
         async with self._lock:
-            config = self._read().get(name)
+            config = self._config(name)
             if config is None:
                 raise KeyError(name)
             await self._disconnect(name)
@@ -188,7 +201,7 @@ class MCPManager:
             return HttpTransport(config["url"], headers=headers)
         env = {k: secrets.unseal(v) for k, v in (config.get("env") or {}).items()}
         return StdioTransport(config["command"], config.get("args") or [], env=env,
-                              cwd=config.get("cwd") or None)
+                              cwd=config.get("cwd") or None, clean_env=bool(config.get("clean_env")))
 
     def _register(self, server: _Server, tools: List[Dict[str, Any]]) -> None:
         from ..ai.tools.registry import Tool, fail, ok
@@ -299,7 +312,7 @@ class MCPManager:
 
     # -- what the interface shows --------------------------------------------
     def describe(self, name: str) -> Dict[str, Any]:
-        config = self._read().get(name) or {}
+        config = self._config(name) or {}
         server = self.servers.get(name)
         return {
             "name": name,

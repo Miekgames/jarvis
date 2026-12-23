@@ -250,6 +250,19 @@ async def jarvis_update(fresh: bool = False, user: Dict[str, Any] = Depends(curr
     return state
 
 
+@router.get("/self/jarvis-update/at-start", tags=["self"])
+async def jarvis_update_at_start(user: Dict[str, Any] = Depends(current_user)):
+    """When a screen opens (3.0): "This JARVIS is an older version -- want to update?" if a newer one is out.
+    Offline or GitHub busy: nothing is shown, rather than a card that's wrong."""
+    try:
+        return await _updater().at_start()
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.info("couldn't look for a newer JARVIS at start: %s", exc)
+        return {"show": False, "problem": f"GitHub couldn't be reached ({type(exc).__name__})."}
+
+
 @router.post("/self/jarvis-update/undo", tags=["self"], dependencies=[device_may("self_edit")])
 async def jarvis_update_undo(user: Dict[str, Any] = Depends(current_user)):
     """The same as saying "undo the last update": it asks the owner first, on every screen (2.1.1)."""

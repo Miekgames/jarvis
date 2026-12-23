@@ -27,7 +27,7 @@ MAX_STEPS = 60
 MAX_DEPTH = 4
 MAX_TEXT = 2000
 
-_TRIGGERS = {"event", "schedule", "metric", "calendar_before", "mode_change", "manual"}
+_TRIGGERS = {"event", "schedule", "metric", "calendar_before", "mode_change", "manual", "phrase"}
 _STEP_KINDS = set(ACTION_KINDS)
 _NESTED = ("actions", "then", "else")
 _PRIVATE_KEYS = {"_from_device", "conversation_id", "task_id", "schedule_id", "headers"}
@@ -182,6 +182,14 @@ def check(file: Any, raw_size: int = 0) -> Dict[str, Any]:
     trigger = file.get("trigger") if isinstance(file.get("trigger"), dict) else {}
     if trigger.get("kind") not in _TRIGGERS:
         errors.append(f"Unknown trigger “{trigger.get('kind')}”.")
+    if trigger.get("kind") == "phrase":
+        # A routine (3.0): the words that run it.
+        phrases = trigger.get("phrases")
+        said = [p for p in phrases if isinstance(p, str) and p.strip()] if isinstance(phrases, list) else []
+        if not said or len(said) != len(phrases) or len(said) > 5 or any(len(p) > 80 for p in said):
+            errors.append("Say what its words are: up to 5 ways of saying it, each a few words.")
+        else:
+            trigger = {"kind": "phrase", "phrases": [" ".join(p.split()) for p in said]}
     if trigger.get("kind") == "schedule":
         from ..scheduler.cron import CronError, CronExpression
 

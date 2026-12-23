@@ -5,6 +5,12 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
+  "share_target": {
+    "action": "/share-target",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": { "title": "title", "text": "text", "url": "url", "files": [{ "name": "photo", "accept": ["image/*"] }] }
+  },
   "orientation": "portrait",
   "background_color": "#04070d",
   "theme_color": "#04070d",

@@ -140,7 +140,7 @@ async def test_rest_is_up_on_the_call_or_as_a_notification():
             return True
 
     class Notes:
-        async def create(self, title, body="", priority="normal", source="", action=None):
+        async def create(self, title, body="", priority="normal", source="", action=None, say=""):
             notified.append(body)
 
     on_call = SimpleNamespace(get=lambda key: {"discord": SimpleNamespace(calls=Calls()), "notifications": Notes()}.get(key))

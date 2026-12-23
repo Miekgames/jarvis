@@ -408,7 +408,7 @@ function WhenEditor({ draft, onChange }: { draft: Draft; onChange: (d: Draft) =>
   const appCondition = draft.conditions.findIndex((c) => c.kind === 'field' && c.field === 'app');
   const choice = trigger.kind === 'event' ? `event:${trigger.event}` : trigger.kind;
   const event = EVENTS.find((e) => `event:${e.value}` === choice);
-  const known = ['manual', 'schedule', 'metric', 'calendar_before', 'mode_change'].includes(choice) || !!event;
+  const known = ['manual', 'phrase', 'schedule', 'metric', 'calendar_before', 'mode_change'].includes(choice) || !!event;
   const parts = trigger.kind === 'schedule' ? cronParts(trigger.cron) : null;
 
   const pick = (value: string) => {
@@ -417,6 +417,7 @@ function WhenEditor({ draft, onChange }: { draft: Draft; onChange: (d: Draft) =>
     else if (value === 'schedule') onChange({ ...draft, trigger: { kind: 'schedule', cron: '0 8 * * 1-5' }, conditions });
     else if (value === 'metric') onChange({ ...draft, trigger: { kind: 'metric', metric: 'cpu', op: 'above', value: 90 }, conditions, cooldown: Math.max(draft.cooldown, 900) });
     else if (value === 'calendar_before') onChange({ ...draft, trigger: { kind: 'calendar_before', minutes: 15 }, conditions });
+    else if (value === 'phrase') onChange({ ...draft, trigger: { kind: 'phrase', phrases: [] }, conditions });
     else if (value === 'other') onChange({ ...draft, trigger: { kind: 'event', event: '' }, conditions });
     else onChange({ ...draft, trigger: { kind: value }, conditions });
   };
@@ -425,6 +426,7 @@ function WhenEditor({ draft, onChange }: { draft: Draft; onChange: (d: Draft) =>
     <div className="auto-when">
       <select className="select" value={known ? choice : 'other'} onChange={(e) => pick(e.target.value)} aria-label="When">
         <option value="manual">Only when I run it</option>
+        <option value="phrase">When I say…</option>
         <option value="schedule">At a time</option>
         {EVENTS.map((e) => <option key={e.value} value={`event:${e.value}`}>{e.label}</option>)}
         <option value="metric">The PC is working hard</option>
@@ -475,6 +477,12 @@ function WhenEditor({ draft, onChange }: { draft: Draft; onChange: (d: Draft) =>
           <input className="text-input auto-num" type="number" min={1} max={100} value={trigger.value ?? 90}
                  onChange={(e) => onChange({ ...draft, trigger: { ...trigger, value: Number(e.target.value) } })} aria-label="Percent" />%
         </span>
+      )}
+
+      {trigger.kind === 'phrase' && (
+        <input className="text-input" placeholder="What you'll say, e.g. set up for homework" aria-label="What you'll say"
+               value={(trigger.phrases ?? []).join('/')} title="More than one way to say it: separate them with /"
+               onChange={(e) => onChange({ ...draft, trigger: { kind: 'phrase', phrases: e.target.value.split('/') } })} />
       )}
 
       {trigger.kind === 'calendar_before' && (

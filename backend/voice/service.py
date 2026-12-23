@@ -26,6 +26,19 @@ from typing import Any, Dict, List, Optional
 from ..core.events import Events, bus
 from ..core.util import now_iso, truncate
 
+# 3.0 one voice: the same line asked for by a second place this soon after the first began is one line, said once.
+SAME_LINE_S = 5.0
+# A place that never said it finished (a page closed mid-line) stops counting as speaking after this long.
+FLOOR_MAX_S = 180.0
+
+
+def line_key(text: str) -> str:
+    """The start of a line, in plain lower-case words: the same reply said by the PC and by a screen compares equal
+    even though each tidies it a little differently for speaking."""
+    import re
+
+    return " ".join(re.sub(r"[^a-z0-9]+", " ", (text or "").lower()).split())[:60]
+
 logger = logging.getLogger("jarvis.voice")
 
 
@@ -64,6 +77,11 @@ class VoiceService:
         self.speaking_ended_at = 0.0
         # What is being said right now, for the barge-in check.
         self.speaking_text = ""
+        # 3.0 one voice: which place is speaking ("pc", or a screen's own id), and the line it started on.
+        self.floor_holder = ""
+        self._floor_by = ""
+        self._floor_key = ""
+        self._floor_at = 0.0
         # (tts, stt) once probed. The probe is slow and the answer
         # cannot change while the process runs.
         self._packages_checked: Optional[tuple] = None
@@ -267,14 +285,43 @@ class VoiceService:
     # ==================================================================
     # presence signalling -- drives the particle field
     # ==================================================================
-    def speaking_started(self, text: str = "") -> None:
+    # -- 3.0 one voice: JARVIS speaks from one place at a time ------------------------------
+    def take_floor(self, speaker: str, text: str = "") -> bool:
+        """`speaker` is about to say `text`. False when another place is already saying that same line (so it isn't
+        said twice, out of step); otherwise it's this place's turn, and whoever was talking is told to stop."""
+        now = time.monotonic()
+        speaker = speaker or "screen"
+        key = line_key(text)
+        held = self.floor_holder if now - self._floor_at < FLOOR_MAX_S else ""
+        if key and key == self._floor_key and self._floor_by != speaker and (
+                (held and held != speaker) or now - self._floor_at < SAME_LINE_S):
+            return False
+        if held and held != speaker:
+            bus.publish(Events.VOICE_HUSH, {"speaker": held, "by": speaker}, source="voice")
+        self.floor_holder, self._floor_by, self._floor_key, self._floor_at = speaker, speaker, key, now
+        return True
+
+    def release_floor(self, speaker: str = "") -> bool:
+        """`speaker` finished. False when another place has taken over since: JARVIS is still talking, there.
+        No speaker (the wake word stopping everything): it's free."""
+        if speaker and self.floor_holder and speaker != self.floor_holder:
+            return False
+        self.floor_holder = ""
+        return True
+
+    def speaking_started(self, text: str = "", speaker: str = "") -> bool:
         """The browser telling us it has started speaking.
 
         Tagged as browser-origin. This event is also used by automations to
         *ask* the browser to speak, and without the tag the browser cannot
         tell the two apart: it hears its own report, speaks again, reports
         again, and loops forever.
+
+        3.0: False when another place is already saying this very line -- the
+        screen then stays quiet. A different line takes over instead.
         """
+        if not self.take_floor(speaker or "screen", text):
+            return False
         self._speaking = True
         # Kept, not just broadcast. The wake-word detector needs to know what
         # is coming out of the speakers to tell "JARVIS said its own name"
@@ -282,7 +329,8 @@ class VoiceService:
         # barge-in.
         self.speaking_text = text or ""
         bus.publish(Events.SPEAKING_START,
-                    {"text": truncate(text, 400), "source": "browser"}, source="voice")
+                    {"text": truncate(text, 400), "source": "browser", "speaker": speaker}, source="voice")
+        return True
 
     def speaking_elsewhere(self, text: str) -> None:
         """JARVIS is talking somewhere else this PC may hear -- a Discord call.
@@ -300,11 +348,16 @@ class VoiceService:
         self.speaking_ended_at = time.time()       # the echo guard counts from here
         self.speaking_text = ""
 
-    def speaking_ended(self, interrupted: bool = False) -> None:
+    def speaking_ended(self, interrupted: bool = False, speaker: str = "") -> bool:
+        """Speech stopped. 3.0: a place that was told to stop because another took over changes nothing (False):
+        JARVIS is still talking, from there."""
+        if not self.release_floor(speaker):
+            return False
         self._speaking = False
         self.speaking_ended_at = time.time()
         self.speaking_text = ""
         bus.publish(Events.SPEAKING_END, {"interrupted": interrupted}, source="voice")
+        return True
 
     def listening_started(self) -> None:
         bus.publish(Events.LISTENING_START, {}, source="voice")

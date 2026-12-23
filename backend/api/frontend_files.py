@@ -13,10 +13,11 @@ import mimetypes
 from pathlib import Path
 
 from fastapi import FastAPI
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 mimetypes.add_type("application/manifest+json", ".webmanifest")
+mimetypes.add_type("application/wasm", ".wasm")         # the virtual desk's hand tracking (3.0), compiled as it loads
 NO_CACHE = {"Cache-Control": "no-cache"}
 
 
@@ -42,6 +43,12 @@ def mount_interface(app: FastAPI, dist: Path) -> None:
     assets = dist / "assets"
     if assets.exists():
         app.mount("/assets", ForeverFiles(directory=str(assets)), name="assets")
+
+    @app.post("/share-target", include_in_schema=False)
+    async def share_missed():
+        """Share to JARVIS (3.0): the phone's service worker takes shares itself (sw.js). Reaching here means it
+        didn't -- JARVIS wasn't opened from the home screen yet. Nothing is kept; the page says so."""
+        return RedirectResponse("/?open=share&missed=1", status_code=303)
 
     @app.get("/{full_path:path}", include_in_schema=False)
     async def spa(full_path: str):

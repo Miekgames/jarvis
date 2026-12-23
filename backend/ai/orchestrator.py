@@ -36,6 +36,7 @@ from .providers.anthropic_provider import AnthropicProvider
 from .providers.base import Completion, Provider, ProviderError, RateLimited
 from .providers.ollama_provider import OllamaProvider
 from .honesty import from_memory_note
+from .language_guard import RETRY as LANGUAGE_RETRY, SLIPPED, drifted, scrub
 from . import specialists
 from .prompt import build_compact_prompt, build_system_prompt
 from .telemetry import ReplyTelemetry
@@ -327,6 +328,8 @@ def _keep_extras(owner: Any, conversation_id: Optional[str], result: Any, tool: 
     links, kept = getattr(owner, "_plain_links", None), safe_links(result.meta.get("links"))
     if links is not None and kept:
         links[conversation_id or ""] = kept
+    if result.meta.get("quiet"):                         # dictation: the words were typed, nothing to say aloud
+        owner.__dict__.setdefault("_plain_quiet", set()).add(conversation_id or "")
 
 
 _CLOSE_APP = re.compile(r"^(?:(?:hey\s+)?jarvis,?\s+)?(?:please\s+|can\s+you\s+|could\s+you\s+)?(?:kill|close|quit|exit|"
@@ -365,6 +368,13 @@ def _said_words(message: str) -> set:
     """The words of a request, for telling one heard twice: no fillers, no wake word."""
     words = set(re.findall(r"[a-z0-9']+", straighten(message or "").lower()))
     return words - {"jarvis", "jar", "hey", "ok", "okay", "um", "uh", "thanks"}
+
+def _this_task() -> Optional["asyncio.Task[Any]"]:
+    try:
+        return asyncio.current_task()
+    except RuntimeError:                      # asked from outside the event loop
+        return None
+
 
 class Orchestrator:
     def __init__(self, db, settings, settings_store, registry, memory, activity, usage=None):
@@ -888,8 +898,122 @@ class Orchestrator:
         extra_context: str = "",
     ) -> AsyncIterator[Dict[str, Any]]:
         """Async generator of UI events (see _chat_turn). While one of the
-        owner's requests is being answered, background work gives way."""
-        owner = source not in ("automation", "loop")
+        owner's requests is being answered, background work gives way.
+
+        3.0: the reply runs as a job of its own, so a stop (stop_turns: the screens' Stop button, Esc, "stop" said;
+        services/stopping.py) ends it wherever it is -- waiting on the model or in the middle of a tool -- and it
+        answers "Stopped." instead. Whoever asked gets the events as before."""
+        # 3.0 (the owner's list 36): what's being answered is kept in the running mark, so a crash mid-reply can be
+        # picked up after the restart ("pick up where you left off" becomes the question it was cut off on).
+        mark = getattr(self, "crash_mark", None)
+        if mark is not None and purpose == "conversation":
+            again = mark.again(message)
+            if again is not None:
+                message = again["message"]
+                conversation_id = conversation_id or again.get("conversation_id") or None
+        # 3.0 (the owner's list 38): "do that again" becomes the last thing the owner asked (within half an hour).
+        if purpose == "conversation":
+            from ..services import command_history
+
+            if source not in command_history.NOT_OWNER and command_history.again_said(message):
+                try:
+                    last = await command_history.last_command(self.db)
+                except Exception:
+                    last = None
+                if last is not None and (last.get("text") or "").strip():
+                    message = last["text"]
+        token = mark.begin(message, conversation_id, source, purpose) if mark is not None else None
+        # 3.0 (the owner's list 37): whether this reply needed the internet while it was down (services/offline.py).
+        offline = getattr(self, "offline", None)
+        offline_note = offline.begin_turn() if offline is not None else None
+        queue: "asyncio.Queue[Any]" = asyncio.Queue()
+        end = object()
+
+        async def pump() -> None:
+            try:
+                async for event in self._chat_body(message, conversation_id, purpose, source, stream, extra_context):
+                    queue.put_nowait(event)
+            finally:
+                queue.put_nowait(end)
+
+        job = asyncio.ensure_future(pump())
+        jobs = self.__dict__.setdefault("_jobs", {})
+        info = {"source": source, "stopped": False, "conversation_id": conversation_id}
+        jobs[job] = info
+        try:
+            while True:
+                event = await queue.get()
+                if event is end:
+                    break
+                if event.get("type") == "start" and event.get("conversation_id"):
+                    info["conversation_id"] = event["conversation_id"]
+                    if token:
+                        mark.update(token, event["conversation_id"])
+                if info["stopped"] and event.get("type") == "error":
+                    continue                          # its "Cancelled." is said below as "Stopped."
+                if event.get("type") == "delta":
+                    info["said"] = info.get("said", "") + (event.get("text") or "")      # kept if it's stopped
+                yield event
+            await asyncio.wait({job})
+            if job.cancelled():
+                if not info["stopped"]:
+                    raise asyncio.CancelledError()
+                yield await self._stopped(info["conversation_id"], info.get("said", ""))
+            else:
+                job.result()                          # the reply's own failure, raised here as before
+        finally:
+            if not job.done():
+                job.cancel()                          # whoever asked went away
+            jobs.pop(job, None)
+            if token:
+                mark.end(token)
+            if offline_note is not None:
+                offline.end_turn(offline_note, message, info["conversation_id"], purpose, source)
+
+    def turns_running(self, others_only: bool = False) -> int:
+        """Replies in progress (3.0), without the one asking when `others_only`."""
+        me = _this_task()
+        return sum(1 for job in self.__dict__.get("_jobs", {}) if not job.done() and not (others_only and job is me))
+
+    def stop_turns(self) -> int:
+        """Ends every reply in progress except the one asking (3.0): how many were stopped."""
+        me = _this_task()
+        count = 0
+        for job, info in list(self.__dict__.get("_jobs", {}).items()):
+            if job is me or job.done():
+                continue
+            info["stopped"] = True
+            job.cancel()
+            count += 1
+        if count:
+            logger.info("stopped %d reply(s) in progress", count)
+        return count
+
+    async def _stopped(self, conversation_id: Optional[str], said: str = "") -> Dict[str, Any]:
+        """A stopped reply's answer, kept in the conversation so the next thing said isn't taken as its answer. 3.0
+        (the owner's list 40): what it had already shown stays, ending "— stopped." (services/stopping.py)."""
+        from ..services.stopping import kept_so_far
+
+        text = kept_so_far(said)
+        self.set_state(JarvisState.IDLE)
+        if conversation_id:
+            try:
+                await self._save_message(conversation_id, "assistant", text, [{"type": "text", "text": text}])
+            except Exception:
+                logger.debug("couldn't keep the stop in the conversation", exc_info=True)
+        return {"type": "final", "text": text, "conversation_id": conversation_id, "photos": [], "links": [],
+                "stopped": True, "quiet": True}
+
+    async def _chat_body(
+        self,
+        message: str,
+        conversation_id: Optional[str],
+        purpose: str,
+        source: str,
+        stream: bool,
+        extra_context: str,
+    ) -> AsyncIterator[Dict[str, Any]]:
+        owner = source not in ("automation", "loop", "connector")       # 3.0: an AI app is never the owner
         if owner:
             self._turns_in_flight = getattr(self, "_turns_in_flight", 0) + 1
             self._heard_lately(message, source)
@@ -1083,9 +1207,11 @@ class Orchestrator:
         what's kept and shown. `answer`: a reply already decided (a question
         back, a lesson acknowledged), given as the reply to it."""
         shown = as_said or message
-        if source not in ("automation", "loop"):
+        if source not in ("automation", "loop", "connector"):
             self.last_chat_at = time.monotonic()
-        conversation_id = await self.ensure_conversation(show_mode.conversation(self.settings_store, conversation_id))
+        # 3.0: an AI app talks in its own conversation, never in the owner's (nor in show mode's).
+        conversation_id = await self.ensure_conversation(
+            conversation_id if source == "connector" else show_mode.conversation(self.settings_store, conversation_id))
         # What the Security Guardian judges every action of this turn against.
         from ..security.context import begin as begin_request
 
@@ -1105,8 +1231,9 @@ class Orchestrator:
         # as "the Olympics", which asks for no tool by itself.
         tool_query = f"{message} {skill_tools}".strip()
         # Whatever is being talked in is what an unnamed caller -- a spoken
-        # command -- should continue.
-        self.active_conversation_id = conversation_id
+        # command -- should continue. (Not an AI app's conversation.)
+        if source != "connector":
+            self.active_conversation_id = conversation_id
         await self.title_conversation(conversation_id, shown)
         await self._record_command(shown, source, conversation_id)
 
@@ -1218,6 +1345,8 @@ class Orchestrator:
             links = self._plain_links.pop(conversation_id or "", [])
             acted = (conversation_id or "") in self._plain_acted
             self._plain_acted.discard(conversation_id or "")
+            quiet = (conversation_id or "") in self.__dict__.get("_plain_quiet", set())      # "be quiet": not said
+            self.__dict__.get("_plain_quiet", set()).discard(conversation_id or "")
             finished_job = acted or len(step_done) >= 2
             blocks = ([{"type": "text", "text": early + done}] + ([{"type": "photos", "photos": photos}] if photos else [])
                       + ([{"type": "links", "links": links}] if links else []))
@@ -1228,7 +1357,7 @@ class Orchestrator:
             self.set_state(JarvisState.IDLE)
             yield {"type": "delta", "text": done}
             yield {"type": "final", "text": early + done, "conversation_id": conversation_id, "photos": photos,
-                   "links": links, "done": finished_job}
+                   "links": links, "done": finished_job, **({"quiet": True} if quiet else {})}
             return
 
         # Learn from the command before answering it, so the very next turn can
@@ -1329,6 +1458,7 @@ class Orchestrator:
         # Whether anything was actually done this turn, to hold the reply to it.
         used_tools = False
         claim_checked = False
+        language_checked = False
         # What this reply costs to produce: tokens, timings, GPU energy.
         telemetry = ReplyTelemetry()
         meter: Optional[EnergyMeter] = EnergyMeter()
@@ -1373,6 +1503,20 @@ class Orchestrator:
                 # ---- plain answer: we're done ---------------------------
                 if not completion.wants_tools:
                     final_text = completion.text or collected
+                    # 3.0: slid into another language part-way ("Do you have any特别想知道…"): asked for once more
+                    # in the owner's language; if it slips again, the sentences that slipped are taken out.
+                    if drifted(final_text, message):
+                        if not language_checked:
+                            language_checked = True
+                            logger.warning("reply slid into another language -- asking again: %s",
+                                           truncate(final_text, 120))
+                            messages.append({"role": "assistant", "content": [{"type": "text", "text": final_text}]})
+                            messages.append({"role": "user", "content": [{"type": "text", "text": LANGUAGE_RETRY}]})
+                            yield {"type": "delta", "text": "\n"}
+                            continue
+                        logger.warning("reply slid into another language again -- the slipped part taken out")
+                        final_text = scrub(final_text) or SLIPPED
+                        completion.blocks = [{"type": "text", "text": final_text}]
                     # "I don't have real-time data. Let me search the web for
                     # you." -- and then nothing. Look it up and ask again; the
                     # screen shows the real answer when it's done.
@@ -1613,6 +1757,9 @@ class Orchestrator:
             held = self._held_note(conversation_id)
             if held:
                 measured["held"] = held                  # shown under the reply (2.1)
+            looked = self.__dict__.get("_screen_read", {}).pop(conversation_id or "", "")
+            if looked:
+                measured["screen"] = looked              # what it read from the screen, under the reply (3.0)
             await self._record_telemetry(conversation_id, measured)
             # Afterwards, and never in the way of the answer: keep anything
             # durable the owner said about themselves, and fold whatever
@@ -1932,6 +2079,7 @@ class Orchestrator:
                 extra_context="\n\n".join(b for b in (extra_context, show_mode.RULE) if b))
         memory_block = await self.memory.context_block(user_message)
         local: List[str] = [memory_block] if memory_block else []
+        remembered: List[str] = ["memories"] if memory_block else []      # 3.0 (57): lights the brain view
 
         # The intelligence layer contributes two things: what the user is doing
         # right now, and how to pitch this particular answer.
@@ -1945,6 +2093,7 @@ class Orchestrator:
                 if passages:
                     blocks.append(passages)
                     local.append(passages)
+                    remembered.append("documents")
             except Exception:
                 logger.debug("document context unavailable", exc_info=True)
 
@@ -1992,6 +2141,7 @@ class Orchestrator:
                 if elsewhere:
                     blocks.append(elsewhere)
                     local.append(elsewhere)
+                    remembered.append("earlier talks")
             except Exception:
                 logger.debug("other conversations unavailable", exc_info=True)
 
@@ -2004,6 +2154,7 @@ class Orchestrator:
                 if recalled:
                     blocks.append(recalled)
                     local.append(recalled)
+                    remembered.append("notes")
             except Exception:
                 logger.debug("brain context unavailable", exc_info=True)
 
@@ -2018,6 +2169,19 @@ class Orchestrator:
                     local.append(learned)
             except Exception:
                 logger.debug("twin context unavailable", exc_info=True)
+
+        # Earlier days (3.0): yesterday, and a day the message is about. Read from the conversations of those days,
+        # which an online model wouldn't otherwise see, so only a model on this PC is told.
+        days = self.registry.context.get("days") if self.registry else None
+        if days is not None:
+            try:
+                earlier = await days.context_block(user_message)
+                if earlier:
+                    local.append(earlier)
+                    if self._provider_order()[:1] != ["anthropic"]:
+                        blocks.append(earlier)
+            except Exception:
+                logger.debug("earlier days unavailable", exc_info=True)
 
         # What they told JARVIS about themselves. `local` only ever reaches a model on this PC; an online
         # one is given it when the owner has switched that on (the You page).
@@ -2059,6 +2223,17 @@ class Orchestrator:
             except Exception:
                 logger.debug("awareness context unavailable", exc_info=True)
 
+        # Knowing what "this" means (3.0): a question that points at the screen reads the window it's about. The
+        # text goes to the model on this PC only; an online model is told which window, not what's in it.
+        screen = await self._screen_for(user_message, conversation_id, blocks)
+        if screen:
+            from ..services import screen_sense
+
+            local.append(screen_sense.note(screen))
+            told = screen_sense.online_note(screen)
+            if told:
+                blocks.append(told)
+
         if self.reasoning is not None:
             try:
                 directives = await self.reasoning.style_directives(conversation_id, user_message)
@@ -2078,6 +2253,9 @@ class Orchestrator:
             except Exception:
                 logger.debug("resolver unavailable", exc_info=True)
 
+        if remembered:
+            # Only that something was brought back, and from where: never what (the brain view, 3.0 item 57).
+            bus.publish("brain.recalled", {"from": remembered}, source="memory")
         if local_out is not None:
             # The caller's own context first: a skill being run, a task.
             local_out.extend(([extra_context] if extra_context else []) + local)
@@ -2132,6 +2310,59 @@ class Orchestrator:
             return False
         cloud = getattr(self, "_cloud", None)
         return "anthropic" in self.providers or bool(cloud() if callable(cloud) else "")
+
+    async def _screen_for(self, user_message: str, conversation_id: Optional[str],
+                          blocks: List[str]) -> Optional[Dict[str, Any]]:
+        """What's on the screen, when the question points at it (services/screen_sense.py); None otherwise."""
+        from ..security import context as security_context
+        from ..services import screen_sense
+
+        try:
+            chosen = await self.settings_store.get("awareness", {}) or {}
+            if chosen.get("vision") is False or chosen.get("screen_this") is False:
+                return None
+            if any(block.startswith("The owner sent a photo") for block in blocks):
+                return None
+            if not screen_sense.means_screen(user_message, await self._replied_lately(conversation_id)):
+                return None
+            if not (security_context.is_local() or security_context.may("view")):
+                return None
+            apps_ui = self.registry.context.get("apps_ui") if self.registry else None
+            found = await screen_sense.read(apps_ui, self.awareness)
+        except Exception:
+            logger.debug("reading the screen failed", exc_info=True)
+            return None
+        if found.get("how") == "none":
+            return None
+        self.__dict__.setdefault("_screen_read", {})[conversation_id or ""] = screen_sense.label(found)
+        audit = self.registry.context.get("audit") if self.registry else None
+        if audit is not None:
+            try:
+                await audit.record("screen.read", subject=found.get("app") or "screen",
+                                   detail={"how": found.get("how"), "title": (found.get("title") or "")[:80],
+                                           "chars": len(found.get("text") or "")})
+            except Exception:
+                logger.debug("couldn't log the screen read", exc_info=True)
+        if found.get("how") == "selection":
+            # 3.0 (72): a small card with what was highlighted; the explanation fills it as it's said.
+            bus.publish("explain.selection", {"app": found.get("app", ""), "title": (found.get("title") or "")[:80],
+                                              "text": (found.get("text") or "")[:600],
+                                              "conversation_id": conversation_id}, source="screen")
+        return found
+
+    async def _replied_lately(self, conversation_id: Optional[str], seconds: float = 180) -> bool:
+        """Whether JARVIS answered in this conversation a moment ago."""
+        if not conversation_id:
+            return False
+        from ..core.util import since
+
+        try:
+            row = await self.db.fetch_one(
+                "SELECT created_at FROM messages WHERE conversation_id = ? AND role = 'assistant'"
+                " ORDER BY created_at DESC, rowid DESC LIMIT 1", (conversation_id,))
+        except Exception:
+            return False
+        return bool(row) and str(row["created_at"] or "") >= since(seconds)
 
     def _held_note(self, conversation_id: Optional[str]) -> str:
         """The limit's words, once per conversation a month; "" otherwise."""
@@ -2216,6 +2447,22 @@ class Orchestrator:
         if self.registry is not None and plain_undo(message):
             result = await self.registry.dispatch("undo_setting", {}, conversation_id=conversation_id)
             return for_owner(result.message) or ("Done." if result.ok else "That couldn't be undone.")
+        # 3.0 personality styles: "be my coach", "be more playful", "talk less", "what personality styles do you have?"
+        from .tools.personality_tools import style_said
+
+        style = style_said(message)
+        if style is not None and self.registry is not None:
+            kind, arg = style
+            if kind == "styles":
+                result = await self.registry.dispatch("personality_styles", {}, conversation_id=conversation_id)
+            elif kind == "style":
+                result = await self.registry.dispatch("personality_style", {"style": arg},
+                                                      conversation_id=conversation_id)
+            else:
+                knob, direction = arg.split(":", 1)
+                result = await self.registry.dispatch("personality_adjust", {"knob": knob, "direction": direction},
+                                                      conversation_id=conversation_id)
+            return for_owner(result.message) or ("Done." if result.ok else "The personality couldn't be changed.")
         # "Set your personality to calm, dry wit" -- before the settings, which would read it as a tone.
         personality = plain_personality(message)
         if personality is not None and self.registry is not None:
@@ -2224,8 +2471,10 @@ class Orchestrator:
                 current = (await self.settings_store.get("personality", {})) or {}
                 if current.get("description"):
                     return f"In your words: “{current['description']}”."
-                return (f"You haven't described one, so I'm in my usual {current.get('tone', 'composed')} "
-                        "manner. Say “set your personality to …” in your own words to change that.")
+                from ..services import personality as styles
+
+                return (f"{styles.summary(current)} Say “be my coach” (or friend, or straight to the point), "
+                        "“be more playful”, or “set your personality to …” in your own words.")
             result = await self.registry.dispatch("set_personality", {"description": words},
                                                   conversation_id=conversation_id)
             return for_owner(result.message) or ("Done." if result.ok else "The personality couldn't be changed.")
@@ -2529,7 +2778,15 @@ class Orchestrator:
 
     async def _plain_chain(self, plain: str, conversation_id: Optional[str]) -> Optional[str]:
         """Everything said one of the ways JARVIS knows, done without the model."""
-        done = await self._plain_undo(plain, conversation_id)
+        done = await self._plain_stop(plain, conversation_id)
+        if done is None:
+            done = await self._plain_routine(plain, conversation_id)
+        if done is None:
+            done = await self._plain_work(plain, conversation_id)
+        if done is None:
+            done = await self._plain_camera_answer(plain, conversation_id)
+        if done is None:
+            done = await self._plain_undo(plain, conversation_id)
         if done is None:
             done = await self._plain_anyway(plain, conversation_id)
         if done is None:
@@ -2731,12 +2988,88 @@ class Orchestrator:
                 active = False
         connected = spotify is not None and await spotify.connected()
         music = active and connected
-        found = workout_said(message, active=active, music=music, spotify=connected)
+        dj = self.registry.context.get("dj")
+        found = workout_said(message, active=active, music=music, spotify=connected,
+                             dj=getattr(dj, "session", None) is not None)
         if found is None or self.registry.get(found[0]) is None:
             return None
         tool, arguments = found
         if tool == "exercise_progress" and (workouts is None or not await workouts.known(arguments["exercise"])):
             return None                                   # "how's my savings goal going": not an exercise
+        result = await self.registry.dispatch(tool, arguments, conversation_id=conversation_id)
+        _keep_extras(self, conversation_id, result, tool)
+        return for_owner(result.message) or ("Done." if result.ok else "That couldn't be done.")
+
+    async def _plain_routine(self, message: str, conversation_id: Optional[str] = None) -> Optional[str]:
+        """3.0: one of the owner's routines ("set up for homework"), or making one ("when I say ..., ..."). First,
+        so the owner's own words win over the built-in ones."""
+        from .tools.chain_tools import chain_said
+
+        if self.registry is None or self.registry.context.get("chains") is None:
+            return None
+        found = await chain_said(message, self.registry.context)
+        if found is None or self.registry.get(found[0]) is None:
+            return None
+        tool, arguments = found
+        result = await self.registry.dispatch(tool, arguments, conversation_id=conversation_id)
+        _keep_extras(self, conversation_id, result, tool)
+        return for_owner(result.message) or ("Done." if result.ok else "That couldn't be done.")
+
+    async def _plain_work(self, message: str, conversation_id: Optional[str] = None) -> Optional[str]:
+        """3.0: "open the second one", "summarize it", "send it to my phone" -- only right after what the owner worked
+        on was listed or pulled up in this conversation, so the words aren't taken from anything else."""
+        from .tools.worked_on_tools import WORK_TOOLS, follow_up_said
+
+        if self.registry is None or self._last_tool.get(conversation_id or "", "") not in WORK_TOOLS:
+            return None
+        found = follow_up_said(message)
+        if found is None or self.registry.get(found[0]) is None:
+            return None
+        tool, arguments = found
+        result = await self.registry.dispatch(tool, arguments, conversation_id=conversation_id)
+        _keep_extras(self, conversation_id, result, tool)
+        if result.ok:
+            self._last_tool[conversation_id or ""] = "work_follow_up"     # "and send it to my phone" goes on with it
+        return for_owner(result.message) or ("Done." if result.ok else "That couldn't be done.")
+
+    async def _plain_stop(self, message: str, conversation_id: Optional[str] = None) -> Optional[str]:
+        """3.0: "stop" / "stop that" / "never mind" while something is going on ends it (services/stopping.py). With
+        nothing going on it isn't taken here, so "stop" still means what it meant before. "Stop talking" / "be quiet"
+        (the owner's list 40) always stop the voice, and what's shown for it isn't said out loud."""
+        from ..core.events import Events
+        from ..services import stopping
+
+        services = self.registry.context if self.registry is not None else {}
+        if stopping.said_quiet(message):
+            self.__dict__.setdefault("_plain_quiet", set()).add(conversation_id or "")
+            if await stopping.busy(services, self):
+                await stopping.stop_everything(services, self, how="said")
+            else:
+                bus.publish(Events.SPEAKING_STOP, {"why": "quiet"}, source="stopping")
+            return stopping.QUIETED
+        if not stopping.said_stop(message):
+            return None
+        if not await stopping.busy(services, self):
+            return None
+        return (await stopping.stop_everything(services, self, how="said"))["said"]
+
+    async def _plain_camera_answer(self, message: str, conversation_id: Optional[str] = None) -> Optional[str]:
+        """3.0: "yes" / "no, it's a stapler" -- only within two minutes of camera mode asking "Is that a mug in the
+        middle? If so, I can look it up." about something the owner pointed at, so "yes" isn't taken from anything else."""
+        from .tools.camera_tools import camera_answer
+
+        found = camera_answer(message)
+        if found is None or self.registry is None:
+            return None
+        tool, arguments = found
+        if tool == "camera_answer":
+            from ..services import camera_mode
+
+            if camera_mode.CURRENT is not None:
+                camera_mode.CURRENT.answered(arguments.get("then", "close"))
+            return arguments["say"]
+        if self.registry.get(tool) is None:
+            return None
         result = await self.registry.dispatch(tool, arguments, conversation_id=conversation_id)
         _keep_extras(self, conversation_id, result, tool)
         return for_owner(result.message) or ("Done." if result.ok else "That couldn't be done.")
@@ -2755,6 +3088,9 @@ class Orchestrator:
         tool, arguments = found
         result = await self.registry.dispatch(tool, arguments, conversation_id=conversation_id)
         _keep_extras(self, conversation_id, result, tool)
+        if result.ok and not result.message and isinstance(result.data, str) and result.data.strip():
+            # A plug-in's tool answers in its data ("4, 2 (total 6)"): that's the answer, not "Done." (3.0).
+            return for_owner(truncate(result.data.strip(), 1500))
         return for_owner(result.message) or ("Done." if result.ok else "That couldn't be done.")
 
     async def _plain_dev(self, message: str, conversation_id: Optional[str] = None) -> Optional[str]:

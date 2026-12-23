@@ -140,6 +140,26 @@ async def capture_clip():
     return await _service("clipboard").capture_once()
 
 
+@router.post("/clipboard/switch", tags=["clipboard"])
+async def switch_clipboard(payload: Dict[str, Any] = Body(default={})):
+    """3.0: the card's Turn on / Turn off (the same as saying it)."""
+    return await _service("clipboard").switch(bool(payload.get("on", False)))
+
+
+@router.post("/clipboard/{clip_id}/copy", tags=["clipboard"])
+async def copy_clip(clip_id: str):
+    """3.0: the card's Copy -- the clip back on the PC's clipboard."""
+    from ..ai.tools.clipboard_history_tools import put_back
+
+    try:
+        done = await put_back(_service("clipboard"), clip_id)
+    except LookupError as exc:
+        raise HTTPException(404, str(exc))
+    if not done.ok:
+        raise HTTPException(400, done.message)
+    return {"said": done.message}
+
+
 @router.post("/clipboard/{clip_id}/pin", tags=["clipboard"])
 async def pin_clip(clip_id: str, payload: Dict[str, Any] = Body(default={})):
     return await _call(_service("clipboard").pin(clip_id, bool(payload.get("pinned", True))))
@@ -193,6 +213,10 @@ async def focus_state():
 
 @router.post("/focus/start", tags=["focus"])
 async def start_focus(payload: Dict[str, Any] = Body(default={})):
+    guard = container.get("focus_guard")
+    if guard is not None and payload.get("kind", "focus") == "focus":
+        # 3.0: a focus session started here is the same as saying it: focus mode, the time on screen, nudges.
+        return await _call(guard.begin(int(payload.get("minutes", 25) or 25), payload.get("goal", "")))
     return await _call(_service("focus").start_session(
         payload.get("goal", ""), int(payload.get("minutes", 25) or 25),
         payload.get("kind", "focus")))
@@ -200,8 +224,18 @@ async def start_focus(payload: Dict[str, Any] = Body(default={})):
 
 @router.post("/focus/end", tags=["focus"])
 async def end_focus(payload: Dict[str, Any] = Body(default={})):
+    guard = container.get("focus_guard")
+    if guard is not None and guard.session is not None:
+        return await guard.end(payload.get("status", "ended"))
     return await _service("focus").end_session(
         payload.get("status", "completed"), payload.get("notes", ""))
+
+
+@router.get("/focus/now", tags=["focus"])
+async def focus_now():
+    """3.0: the focus session on the screen (components/FocusPill.tsx): goal, seconds left, drifts so far."""
+    guard = container.get("focus_guard")
+    return guard.state() if guard is not None else {"on": False}
 
 
 @router.post("/focus/interrupt", tags=["focus"])
@@ -226,7 +260,12 @@ async def week_review():
 
 @router.get("/habits", tags=["focus"])
 async def list_habits(include_archived: bool = False):
-    return {"habits": await _service("focus").habits(include_archived)}
+    habits = await _service("focus").habits(include_archived)
+    nudges = container.get("habit_nudges")                  # 3.0: each habit's reminder time, if it has one
+    reminders = await nudges.reminders() if nudges is not None else {}
+    for habit in habits:
+        habit["remind_at"] = (reminders.get(habit["id"]) or {}).get("at", "")
+    return {"habits": habits}
 
 
 @router.post("/habits", tags=["focus"])
@@ -240,7 +279,7 @@ async def create_habit(payload: Dict[str, Any] = Body(...)):
 @router.post("/habits/{reference}/check-in", tags=["focus"])
 async def habit_check_in(reference: str, payload: Dict[str, Any] = Body(default={})):
     return await _call(_service("focus").check_in(
-        reference, float(payload.get("value", 1) or 1),
+        reference, float(payload["value"]) if payload.get("value") is not None else 1.0,   # 0: not done after all
         payload.get("day", ""), payload.get("note", "")))
 
 

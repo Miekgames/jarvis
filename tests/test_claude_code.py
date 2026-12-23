@@ -219,7 +219,7 @@ class Recorder:
     async def _save_message(self, conversation_id, role, text, blocks, *rest):
         self.saved.append((conversation_id, text))
 
-    async def create(self, title, body="", priority="normal", source="", action=None):
+    async def create(self, title, body="", priority="normal", source="", action=None, say=""):
         self.notes.append((title, body, priority))
 
     # Stands in for away mode: a build that finishes with an app in its own folder.

@@ -345,8 +345,12 @@ async def test_waking_from_the_phone_stops_watching_for_a_key(db, settings, sett
 def test_the_real_display_and_restart_are_kept_from_the_tests():
     source = (ROOT / "backend/container.py").read_text(encoding="utf-8")
     # The screen, the restart (2), the GitHub update check (2.1), and the two loops that run by the clock (2.4:
-    # widget sets and the nightly self-check) are kept from the tests.
-    assert source.count('"PYTEST_CURRENT_TEST" not in _os.environ') == 5
+    # widget sets and the nightly self-check), 3.0's two watchers (earlier days, proactive mode) and its text
+    # checker (calls and texts), and 3.0's scheduled messages (55), which send at their time, are kept from the tests,
+    # and so are 3.0's alarm, GitHub watcher, backups and weekly report (74, 76, 77, 80), which run by the clock.
+    assert source.count('"PYTEST_CURRENT_TEST" not in _os.environ') == 10
+    assert ('if "PYTEST_CURRENT_TEST" not in _os.environ:\n'
+            '            for _loop in ("wake_routine", "github_watch", "folder_backups", "weekly_report"):') in source
     assert 'if "PYTEST_CURRENT_TEST" not in _os.environ:\n            s["jarvis_update"].start()' in source
     assert "screen=WindowsScreen() if on_this_pc else None" in source
     assert "restart=_control.restart_signed_in if on_this_pc else None" in source

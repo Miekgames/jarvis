@@ -10,12 +10,18 @@ Two rules shape this module:
   * **Capture is off by default and explicit.** Nothing polls the clipboard
     unless capture is switched on, and the poller stops the moment it is
     switched off.
+  * **Sealed on disk (3.0).** What is kept is encrypted with Windows' own per-user
+    encryption (DPAPI), so the database file is no use to anyone else. Text that a
+    password manager marks as private (the clipboard formats Windows defines for
+    that) or that is copied while a password manager is in front is never read.
 """
 from __future__ import annotations
 
 import asyncio
+import base64
 import logging
 import re
+import sys
 import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
@@ -38,6 +44,36 @@ SECRET_PATTERNS = [
      "credential assignment"),
     (re.compile(r"\b(?:\d[ -]*?){13,19}\b"), "card-like number"),
 ]
+
+
+# 3.0: apps whose copies are never kept, whatever the text looks like.
+PASSWORD_APPS = ("1password", "bitwarden", "keepass", "keepassxc", "lastpass", "dashlane", "nordpass", "enpass",
+                 "roboform", "protonpass", "proton pass", "keeper", "authy", "authenticator")
+# The clipboard formats a password manager (or any app) sets to say "don't keep this".
+_PRIVATE_FORMATS = ("ExcludeClipboardContentFromMonitorProcessing", "Clipboard Viewer Ignore")
+SEALED = "seal1:"
+
+
+def seal(text: str) -> str:
+    """Encrypted for this Windows user (DPAPI). Off Windows there is nothing built in, so it is kept as is."""
+    from ..core.secrets import _dpapi
+
+    sealed = _dpapi((text or "").encode("utf-8"), protect=True) if text else None
+    return SEALED + base64.b64encode(sealed).decode("ascii") if sealed is not None else (text or "")
+
+
+def unseal(stored: str) -> str:
+    if not stored or not stored.startswith(SEALED):
+        return stored or ""
+    from ..core.secrets import _dpapi
+
+    opened = _dpapi(base64.b64decode(stored[len(SEALED):]), protect=False)
+    return opened.decode("utf-8", "replace") if opened is not None else "(kept by another Windows user)"
+
+
+def password_app(name: str) -> bool:
+    low = (name or "").lower().replace(".exe", "")
+    return any(app in low for app in PASSWORD_APPS)
 
 
 def _now() -> str:
@@ -98,12 +134,17 @@ class ClipboardService:
         self.running = False
         self.last_error = ""
         self.skipped_secrets = 0
+        self.skipped_private = 0
+        self._sequence = None
+        self._source_app = ""
 
     # ==================================================================
     # capture
     # ==================================================================
     def _read_clipboard(self) -> Optional[str]:
         """Read the OS clipboard, or None if that is not possible here."""
+        if sys.platform == "win32":
+            return self._read_windows()
         try:
             import tkinter
         except Exception:
@@ -123,12 +164,62 @@ class ClipboardService:
                 self.last_error = message[:200]
             return None
 
+    def _read_windows(self) -> Optional[str]:
+        """3.0: the clipboard through Windows itself -- only when it changed, never what an app marked private,
+        and never while a password manager is in front. No window is made to read it."""
+        import ctypes
+        from ctypes import wintypes
+
+        user32, kernel32 = ctypes.windll.user32, ctypes.windll.kernel32
+        sequence = user32.GetClipboardSequenceNumber()
+        if sequence == self._sequence:
+            return None
+        self._sequence = sequence
+        source = _front_app()
+        self._source_app = source
+        if password_app(source) or any(
+                user32.IsClipboardFormatAvailable(user32.RegisterClipboardFormatW(name)) for name in _PRIVATE_FORMATS):
+            self.skipped_private += 1
+            return None
+        if not user32.IsClipboardFormatAvailable(13):                     # CF_UNICODETEXT
+            return None
+        user32.GetClipboardData.restype = ctypes.c_void_p
+        user32.GetClipboardData.argtypes = [wintypes.UINT]
+        kernel32.GlobalLock.restype = ctypes.c_void_p
+        kernel32.GlobalLock.argtypes = [ctypes.c_void_p]
+        kernel32.GlobalUnlock.argtypes = [ctypes.c_void_p]
+        if not user32.OpenClipboard(None):
+            return None
+        try:
+            history = user32.RegisterClipboardFormatW("CanIncludeInClipboardHistory")
+            if history and user32.IsClipboardFormatAvailable(history):
+                handle = user32.GetClipboardData(history)
+                pointer = kernel32.GlobalLock(handle) if handle else None
+                if pointer:
+                    allowed = ctypes.c_uint32.from_address(pointer).value
+                    kernel32.GlobalUnlock(handle)
+                    if allowed == 0:
+                        self.skipped_private += 1
+                        return None
+            handle = user32.GetClipboardData(13)
+            if not handle:
+                return None
+            pointer = kernel32.GlobalLock(handle)
+            if not pointer:
+                return None
+            try:
+                return ctypes.wstring_at(pointer)
+            finally:
+                kernel32.GlobalUnlock(handle)
+        finally:
+            user32.CloseClipboard()
+
     async def capture_once(self) -> Dict[str, Any]:
         """Read the clipboard now and store it if it is new and not secret."""
         text = await asyncio.get_running_loop().run_in_executor(None, self._read_clipboard)
         if text is None:
             return {"stored": False, "reason": self.last_error or "Nothing readable."}
-        return await self.add(text)
+        return await self.add(text, self._source_app)
 
     async def add(self, text: str, source_app: str = "") -> Dict[str, Any]:
         text = text or ""
@@ -138,6 +229,9 @@ class ClipboardService:
             return {"stored": False, "reason": "Unchanged."}
 
         self._last_seen = text
+        if password_app(source_app):
+            self.skipped_private += 1
+            return {"stored": False, "reason": "Copied from a password manager -- not stored.", "secret": True}
 
         reason = looks_secret(text)
         if reason:
@@ -158,9 +252,12 @@ class ClipboardService:
         await self.db.execute(
             "INSERT INTO clips (id, content, preview, kind, bytes, source_app, created_at) "
             "VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (clip_id, text, preview_of(text), classify(text),
+            (clip_id, seal(text), seal(preview_of(text)), classify(text),
              len(text.encode("utf-8", "ignore")), source_app, _now()))
         await self._trim()
+        from ..core.events import bus
+
+        bus.publish("clipboard.changed", {"id": clip_id}, source="clipboard")
         return {"stored": True, "id": clip_id, "kind": classify(text)}
 
     async def _trim(self) -> None:
@@ -172,15 +269,48 @@ class ClipboardService:
         keep = max(10, min(keep, 2000))
         await self.db.execute(
             "DELETE FROM clips WHERE pinned = 0 AND id NOT IN ("
-            "  SELECT id FROM clips WHERE pinned = 0 ORDER BY created_at DESC LIMIT ?)",
+            "  SELECT id FROM clips WHERE pinned = 0 ORDER BY created_at DESC, rowid DESC LIMIT ?)",
             (keep,))
 
-    async def start(self) -> None:
+    async def seal_old(self) -> int:
+        """3.0: clips kept before they were sealed are sealed now."""
+        rows = await self.db.fetch_all("SELECT id, content, preview FROM clips")
+        done = 0
+        for row in rows:
+            if not str(row["content"]).startswith(SEALED):
+                sealed = seal(row["content"])
+                if sealed.startswith(SEALED):
+                    await self.db.execute("UPDATE clips SET content = ?, preview = ? WHERE id = ?",
+                                          (sealed, seal(unseal(row["preview"])), row["id"]))
+                    done += 1
+        return done
+
+    async def switch(self, on: bool) -> Dict[str, Any]:
+        """3.0: "turn on clipboard history" / "turn it off" -- saved, and started or stopped now."""
+        if self.settings_store:
+            await self.settings_store.patch("clipboard", {"capture": bool(on)})
+        if on:
+            self._sequence = None
+            await self.start(force=True)
+        else:
+            await self.stop()
+        if self.activity:
+            await self.activity.record("clipboard history " + ("on" if on else "off"), source="clipboard")
+        from ..core.events import bus
+
+        bus.publish("clipboard.changed", {"capturing": self.running}, source="clipboard")
+        return {"capturing": self.running}
+
+    async def start(self, force: bool = False) -> None:
         """Begin polling, but only if capture is switched on."""
+        try:
+            await self.seal_old()
+        except Exception:
+            logger.debug("old clips not sealed", exc_info=True)
         if self.running:
             return
         enabled = True
-        if self.settings_store:
+        if self.settings_store and not force:
             settings = await self.settings_store.get("clipboard", {})
             enabled = bool(settings.get("capture", False))
         if not enabled:
@@ -218,26 +348,32 @@ class ClipboardService:
                       limit: int = 50) -> List[Dict[str, Any]]:
         clauses = []
         params: List[Any] = []
-        if query:
-            clauses.append("content LIKE ?")
-            params.append("%" + query + "%")
         if kind:
             clauses.append("kind = ?")
             params.append(kind)
         where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
-        params.append(max(1, min(int(limit), 500)))
+        # Sealed text can't be searched by the database: it is opened here and searched in Python.
+        params.append(2000 if query else max(1, min(int(limit), 500)))
         rows = await self.db.fetch_all(
-            "SELECT id, preview, kind, bytes, pinned, source_app, created_at FROM clips "
-            "{} ORDER BY pinned DESC, created_at DESC LIMIT ?".format(where), params)
+            "SELECT id, content, preview, kind, bytes, pinned, source_app, created_at FROM clips "
+            "{} ORDER BY pinned DESC, created_at DESC, rowid DESC LIMIT ?".format(where), params)
+        found = []
         for row in rows:
             row["pinned"] = bool(row["pinned"])
-        return rows
+            content = unseal(row.pop("content"))
+            row["preview"] = unseal(row["preview"])
+            if query and query.lower() not in content.lower():
+                continue
+            found.append(row)
+        return found[:max(1, min(int(limit), 500))]
 
     async def get(self, clip_id: str) -> Dict[str, Any]:
         record = await self.db.fetch_one("SELECT * FROM clips WHERE id = ?", (clip_id,))
         if not record:
             raise LookupError("No clipboard entry with id {}.".format(clip_id))
         record["pinned"] = bool(record["pinned"])
+        record["content"] = unseal(record["content"])
+        record["preview"] = unseal(record["preview"])
         return record
 
     async def pin(self, clip_id: str, pinned: bool = True) -> Dict[str, Any]:
@@ -274,6 +410,7 @@ class ClipboardService:
             "by_kind": rows,
             "capturing": self.running,
             "secrets_skipped": self.skipped_secrets,
+            "private_skipped": self.skipped_private,
             "last_error": self.last_error,
         }
 
@@ -346,3 +483,19 @@ class ClipboardService:
         record = await self.get_snippet(snippet_id)
         await self.db.execute("DELETE FROM snippets WHERE id = ?", (snippet_id,))
         return {"deleted": True, "name": record["name"]}
+
+
+def _front_app() -> str:
+    """The program in front when something was copied ("chrome.exe"), or ""."""
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        import psutil
+
+        window = ctypes.windll.user32.GetForegroundWindow()
+        pid = wintypes.DWORD()
+        ctypes.windll.user32.GetWindowThreadProcessId(window, ctypes.byref(pid))
+        return psutil.Process(pid.value).name() if pid.value else ""
+    except Exception:
+        return ""

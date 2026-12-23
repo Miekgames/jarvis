@@ -75,3 +75,13 @@ def test_a_yes_or_no_card_stays_on_top():
     everything = (FRONTEND / "src" / "styles" / "global.css").read_text(encoding="utf-8")
     confirm = re.search(r"^\.confirm-layer \{[^}]*z-index: (\d+)", everything, re.M)
     assert ours < int(confirm.group(1))
+
+
+def test_the_widgets_come_back_after_camera_mode():
+    """The owner, 2026-12-23: turning camera mode off left the widgets gone. The area leaves the screen in camera
+    mode and comes back as a new element, so the measuring must start again with it, not stay on the old one."""
+    area = (FRONTEND / "src" / "components" / "Widgets" / "WidgetArea.tsx").read_text(encoding="utf-8")
+    assert "const shown = on && !cameraOn;" in area
+    assert "if (!el || !shown) return;" in area and "}, [shown]);" in area
+    assert "{shown && (" in area and "}, [on]);" not in area
+

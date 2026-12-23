@@ -166,7 +166,7 @@ class _Notes:
     def __init__(self):
         self.made = []
 
-    async def create(self, title, body="", priority="normal", source="jarvis", action=None):
+    async def create(self, title, body="", priority="normal", source="jarvis", action=None, say=""):
         self.made.append({"title": title, "body": body, "priority": priority, "source": source})
         return {}
 

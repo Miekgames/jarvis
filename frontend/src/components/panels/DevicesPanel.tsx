@@ -76,6 +76,9 @@ export function DevicesPanel() {
   const [open, setOpen] = useState<string | null>(null);
   const [shownCode, setShownCode] = useState('');
   const [withControl, setWithControl] = useState(false);
+  const [keyName, setKeyName] = useState('Siri');
+  const [madeKey, setMadeKey] = useState<{ key: string; steps: { siri: string[]; share: string[]; android: string } } | null>(null);
+  const [widget, setWidget] = useState<{ script: string; steps: string[] } | null>(null);
   const [code, setCode] = useState('');
   const [name, setName] = useState(IN_THE_APP ? 'iPhone app' : 'My phone');
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
@@ -228,6 +231,68 @@ export function DevicesPanel() {
             })}>Show a pairing code</button>
             {shownCode && <strong className="remote__code" aria-live="polite">{shownCode}</strong>}
           </div>
+        </div>
+      )}
+
+      {atPc && (
+        <div className="panel__section">
+          <div className="panel__section-title">Siri and the share sheet</div>
+          <p className="remote__hint">
+            A key lets a Shortcut on the iPhone ask JARVIS (“Hey Siri, Ask JARVIS”) and share links or text to it.
+            It’s shown once, it’s listed under Paired devices with its own switches, and Disconnect turns it off at once.
+          </p>
+          <div className="remote__row">
+            <input className="remote__input" value={keyName} maxLength={60} onChange={(e) => setKeyName(e.target.value)}
+                   aria-label="Name for the key" />
+            <button className="btn" disabled={busy} onClick={() => void run(async () => {
+              const made = await api.post<{ key: string; steps: { siri: string[]; share: string[]; android: string } }>(
+                '/phone/shortcut-key', { name: keyName.trim() || 'Siri' });
+              setMadeKey({ key: made.key, steps: made.steps });
+            })}>Make a key</button>
+          </div>
+          {madeKey && (
+            <div className="shortcut-key">
+              <div className="shortcut-key__label">The key (shown once; copy it into the shortcut):</div>
+              <code className="shortcut-key__key" aria-label="The key">{madeKey.key}</code>
+              <div className="remote__row">
+                <button className="btn" onClick={() => void navigator.clipboard?.writeText(madeKey.key)}>Copy the key</button>
+                <button className="btn" onClick={() => setMadeKey(null)}>Done</button>
+              </div>
+              <div className="shortcut-key__label">Ask JARVIS (Siri)</div>
+              <ol className="shortcut-key__steps">{madeKey.steps.siri.map((step) => <li key={step}>{step}</li>)}</ol>
+              <div className="shortcut-key__label">Share to JARVIS (iPhone)</div>
+              <ol className="shortcut-key__steps">{madeKey.steps.share.map((step) => <li key={step}>{step}</li>)}</ol>
+              <p className="remote__hint">{madeKey.steps.android}</p>
+            </div>
+          )}
+        </div>
+      )}
+
+      {atPc && (
+        <div className="panel__section">
+          <div className="panel__section-title">Home screen widget</div>
+          <p className="remote__hint">
+            A widget on the iPhone’s home screen with the day’s few lines: weather, what’s on the calendar, today’s
+            reminders, your plate. It uses Scriptable (a free app, no account) and a widget key that can only read
+            those lines. Android has no widgets for web apps.
+          </p>
+          <div className="remote__row">
+            <button className="btn" disabled={busy} onClick={() => void run(async () => {
+              const made = await api.post<{ script: string; steps: string[] }>('/phone/widget-key', { name: 'Widget' });
+              setWidget({ script: made.script, steps: made.steps });
+            })}>Make a widget key</button>
+          </div>
+          {widget && (
+            <div className="shortcut-key">
+              <ol className="shortcut-key__steps">{widget.steps.map((step) => <li key={step}>{step}</li>)}</ol>
+              <div className="shortcut-key__label">The script (shown once; it has the key in it):</div>
+              <pre className="shortcut-key__key shortcut-key__script" aria-label="The widget script">{widget.script}</pre>
+              <div className="remote__row">
+                <button className="btn" onClick={() => void navigator.clipboard?.writeText(widget.script)}>Copy the script</button>
+                <button className="btn" onClick={() => setWidget(null)}>Done</button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 

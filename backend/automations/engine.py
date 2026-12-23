@@ -38,6 +38,7 @@ TRIGGER_KINDS = {
     "calendar_before": "N minutes before a calendar event starts",
     "mode_change": "When the active mode changes",
     "manual": "Only when run by hand",
+    "phrase": "When the owner says its words (a routine: 'set up for homework')",
 }
 
 # How a finished run is filed.
@@ -466,6 +467,9 @@ class AutomationEngine:
             when = f"{trigger.get('minutes', 15)} minutes before a calendar event"
         elif kind == "mode_change":
             when = "When the active mode changes"
+        elif kind == "phrase":
+            said = " or ".join(f"“{p}”" for p in trigger.get("phrases") or [])
+            when = f"When you say {said}" if said else "When you say its words"
         else:
             when = "Only when run manually"
 

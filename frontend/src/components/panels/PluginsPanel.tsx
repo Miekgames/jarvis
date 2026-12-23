@@ -30,6 +30,146 @@ interface Server {
   secrets: Record<string, string>;
 }
 
+/** 3.0: a plugin folder (data/plugins/<name>), off until it's looked at. */
+interface Folder {
+  name: string;
+  title: string;
+  version: string;
+  author: string;
+  description: string;
+  folder: string;
+  state: 'new' | 'on' | 'off' | 'changed' | 'broken';
+  problem: string;
+  fingerprint?: string;
+  ask: boolean;
+  needs_words: string[];
+  says: { words: string; tool: string }[];
+  running: string;
+  error: string;
+  tools: { name: string; tool: string; description: string }[];
+}
+
+const FOLDER_STATE: Record<Folder['state'], string> = {
+  new: 'new: off until you look at it', on: 'on', off: 'off',
+  changed: 'off: its files changed since you turned it on', broken: "can't be used",
+};
+
+/** The plugin folders: what each is, what it says it uses, and on or off. */
+function PluginFolders() {
+  const [folders, setFolders] = useState<Folder[]>([]);
+  const [where, setWhere] = useState('');
+  const [examples, setExamples] = useState<string[]>([]);
+  const [busy, setBusy] = useState('');
+  const [name, setName] = useState('');
+  const notify = useStore((s) => s.notify);
+
+  const load = useCallback(async () => {
+    try {
+      const got = await api.get<{ folder: string; plugins: Folder[]; examples: string[] }>('/plugin-folders');
+      setFolders(got.plugins);
+      setWhere(got.folder);
+      setExamples(got.examples);
+    } catch (exc) {
+      notify((exc as Error).message);
+    }
+  }, [notify]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const act = async (key: string, run: () => Promise<unknown>, done: string) => {
+    setBusy(key);
+    try {
+      await run();
+      notify(done);
+    } catch (exc) {
+      notify(exc instanceof ApiError ? exc.message : String(exc));
+    } finally {
+      setBusy('');
+      await load();
+    }
+  };
+
+  const turnOn = (folder: Folder) => {
+    const needs = folder.needs_words.length ? folder.needs_words.join('; ') : 'nothing beyond itself';
+    const sure = window.confirm(
+      `Turn on the ${folder.title} plugin?\n\nIt's a program on this PC (${folder.folder}). It will run when you `
+      + `ask for one of its tools. It says it ${needs}. That's its own word: only turn on plugins you trust.\n\n`
+      + 'Each use asks you first until you switch that off.');
+    if (!sure) return;
+    void act(folder.name, () => api.post(`/plugin-folders/${folder.name}/on`, { fingerprint: folder.fingerprint ?? '' }),
+             `The ${folder.title} plugin is on.`);
+  };
+
+  return (
+    <div className="panel__section">
+      <div className="control__help">
+        Plugins: new skills in their own folder, in {where || 'the plugins folder'}. Each is a small program that
+        gets only what you ask it, never JARVIS's keys or data. A new or changed plugin stays off until you look at it.
+      </div>
+      {folders.length === 0 && <p className="empty">No plugins yet.</p>}
+      {folders.map((folder) => (
+        <div className="plugin" key={folder.name}>
+          <div className="plugin__head">
+            <span className={`wake-dot wake-dot--${folder.state === 'on' && folder.running === 'connected' ? 'ok'
+              : folder.state === 'broken' || folder.state === 'changed' || folder.error ? 'bad' : 'idle'}`} />
+            <span className="plugin__name">{folder.title}</span>
+            <span className="row__meta">{[folder.version, folder.author].filter(Boolean).join(' · ')}</span>
+          </div>
+          {folder.description && <div className="control__help">{folder.description}</div>}
+          <div className={`control__help ${folder.state === 'broken' || folder.state === 'changed' ? 'control__help--bad' : ''}`}>
+            {FOLDER_STATE[folder.state]}{folder.problem ? `: ${folder.problem}` : ''}
+            {folder.error ? ` (its program: ${folder.error})` : ''}
+          </div>
+          <div className="control__help">
+            It says it {folder.needs_words.length ? folder.needs_words.join('; ') : 'uses nothing beyond itself'}.
+            {folder.says.length > 0 && <> Its words: {folder.says.map((s) => `“${s.words}”`).join(', ')}.</>}
+          </div>
+          {folder.tools.map((tool) => (
+            <div className="plugin__tool" key={tool.name}>
+              <span className="skill__name">{tool.tool}</span>
+              <span className="skill__description">{tool.description}</span>
+            </div>
+          ))}
+          <div className="plugin__switches">
+            {folder.state !== 'broken' && (folder.state === 'on' ? (
+              <button className="mini-action" disabled={busy === folder.name}
+                      onClick={() => void act(folder.name, () => api.post(`/plugin-folders/${folder.name}/off`, {}),
+                                              `The ${folder.title} plugin is off.`)}>Turn off</button>
+            ) : (
+              <button className="mini-action" disabled={busy === folder.name} onClick={() => turnOn(folder)}>
+                {busy === folder.name ? 'Starting…' : folder.state === 'changed' ? 'Look again and turn on' : 'Turn on'}
+              </button>
+            ))}
+            {folder.state === 'on' && (
+              <label className="plugin__switch" title="Off: its tools run without asking each time. Never while you are away.">
+                <button className={`switch ${folder.ask ? 'switch--on' : ''}`} role="switch" aria-checked={folder.ask}
+                        disabled={busy === folder.name}
+                        onClick={() => void act(folder.name, () => api.patch(`/plugin-folders/${folder.name}`, { ask: !folder.ask }),
+                                                folder.ask ? 'It won’t ask each time now.' : 'It asks each time again.')} />
+                <span>Ask before each use</span>
+              </label>
+            )}
+          </div>
+        </div>
+      ))}
+      <div className="control__buttons">
+        <input className="text-input" placeholder="new plugin name, e.g. weather-station" value={name}
+               aria-label="New plugin name" onChange={(e) => setName(e.target.value)} />
+        <button className="btn btn--small" disabled={!name.trim() || busy === 'new'}
+                onClick={() => void act('new', () => api.post('/plugin-folders/new', { name }), 'Made it: it has one hello tool to build on.')
+                  .then(() => setName(''))}>Start a new plugin</button>
+        {examples.filter((e) => !folders.some((f) => f.name === e)).map((example) => (
+          <button key={example} className="btn btn--small" disabled={busy === example}
+                  onClick={() => void act(example, () => api.post(`/plugin-folders/examples/${example}`, {}),
+                                          `Added the ${example} example. It's off until you turn it on.`)}>
+            Add the {example} example
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 const EXAMPLE = `{
   "mcpServers": {
     "filesystem": {
@@ -112,6 +252,7 @@ export function PluginsPanel() {
 
   return (
     <>
+      <PluginFolders />
       <div className="panel__section">
         <div className="control__help">
           Plug-ins use MCP, the common format for AI tools, so most tools built for other

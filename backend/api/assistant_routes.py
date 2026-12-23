@@ -49,7 +49,21 @@ async def check_mail(user: Dict[str, Any] = Depends(current_user)):
 
 @router.get("/assistant/packages", tags=["assistant"])
 async def packages(refresh: bool = False, user: Dict[str, Any] = Depends(current_user)):
-    return await _get("mail_watch", "Mail watching").packages(refresh=refresh)
+    found = await _get("mail_watch", "Mail watching").packages(refresh=refresh)
+    tracker = container.get("package_tracker")
+    if tracker is None:
+        return found
+    # 3.0: the tracking numbers the owner gave, and each carrier's tracking page (services/package_tracker.py).
+    return {**found, "packages": await tracker.together(found.get("packages") or [])}
+
+
+@router.delete("/assistant/packages/{number}", tags=["assistant"])
+async def untrack_package(number: str, user: Dict[str, Any] = Depends(current_user)):
+    tracker = container.get("package_tracker")
+    gone = await tracker.remove(number) if tracker is not None else None
+    if gone is None:
+        raise HTTPException(status_code=404, detail="That package isn't one you added.")
+    return {"removed": gone["tracking"]}
 
 
 @router.put("/assistant/reach-out", tags=["assistant"])

@@ -23,8 +23,16 @@ from .wallpapers import RESOLUTIONS, STYLE_DESCRIPTIONS, STYLES, Spec, render_sp
 
 logger = logging.getLogger("jarvis.business")
 
-# Rendering is CPU work, so one batch at a time.
-_MAKE_LOCK = asyncio.Lock()
+# Rendering is CPU work, so one batch at a time. Made on first use: on Python 3.9 a lock made at import time needs an
+# event loop right then, and importing this module outside one (a plain test) failed.
+_MAKE_LOCK: "asyncio.Lock | None" = None
+
+
+def _make_lock() -> asyncio.Lock:
+    global _MAKE_LOCK
+    if _MAKE_LOCK is None:
+        _MAKE_LOCK = asyncio.Lock()
+    return _MAKE_LOCK
 
 MAX_IMAGES = 6
 DEFAULT_SIZE = "desktop-1080p"
@@ -172,7 +180,7 @@ class BusinessService:
         specs = [Spec(style=mix[i % len(mix)], palette=chosen.slug, seed=(start + i * 7919) % 1_000_000,
                       width=width, height=height) for i in range(wanted)]
 
-        async with _MAKE_LOCK:
+        async with _make_lock():
             self.root.mkdir(parents=True, exist_ok=True)
             paths = await asyncio.to_thread(self._render_all, specs)
 

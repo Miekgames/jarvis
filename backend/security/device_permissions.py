@@ -59,6 +59,9 @@ GROUPS: List[Group] = [
           "Clicking, typing and closing apps on the PC for you.", frozenset({"apps.control", "apps.close"}), True),
     Group("email", "Send email", "Sending mail and replies (each one still asks you first).",
           frozenset({"email.send"}), True),
+    Group("phone", "Call and text people",
+          "Calls and texts through your phone provider (each one still asks you first). Your replies to JARVIS's "
+          "texts always work.", frozenset({"phone.send"}), False),
     Group("home_security", "Locks and cameras", "Smart-home locks, alarms and cameras.",
           frozenset({"smarthome.security"}), True),
     Group("coding", "Build and test projects",

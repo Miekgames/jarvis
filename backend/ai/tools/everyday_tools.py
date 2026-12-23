@@ -142,7 +142,7 @@ def register(registry: ToolRegistry) -> None:
     )
     async def flip_coin_roll_dice(ctx, kind: str = "", dice: str = "",
                                   choices: List[str] = None, low: int = None, high: int = None,
-                                  count: int = None, num: int = None, times: int = None):
+                                  count: int = None, num: int = None, times: int = None, plain: bool = False):
         # Small models invent their own name for "how many dice": num, times.
         how_many = next((v for v in (count, num, times) if v not in (None, "")), None)
         try:
@@ -150,4 +150,5 @@ def register(registry: ToolRegistry) -> None:
                              count=int(how_many) if how_many is not None else None)
         except (qf.QuickFactError, ValueError) as exc:
             return fail(str(exc))
-        return ok(answer, answer["text"] + " Report exactly this result.")
+        # "Report exactly this result" is for the model; said at once ("flip a coin", 3.0 fun mode) it's the answer.
+        return ok(answer, answer["text"] + ("" if plain else " Report exactly this result."))

@@ -268,6 +268,8 @@ class OllamaProvider(Provider):
         self._returning: Optional[asyncio.Task] = None
         self._answering = 0
         self.on_return: Optional[Callable[[], Awaitable[None]]] = None
+        # Gaming mode (3.0, services/gaming_mode.py): nothing is kept loaded and the chat model isn't brought back.
+        self.stepped_aside = False
 
     def _options(self, temperature: float, max_tokens: int) -> Dict[str, Any]:
         """Generation options, including how much context to actually use."""
@@ -298,7 +300,7 @@ class OllamaProvider(Provider):
                 "model": target,
                 "messages": [{"role": "user", "content": "."}],
                 "stream": False,
-                "keep_alive": self.keep_alive,
+                "keep_alive": self.BACKGROUND_KEEP_ALIVE if self.stepped_aside else self.keep_alive,
                 "options": self._options(0.0, 1),
             })
             response.raise_for_status()
@@ -539,7 +541,31 @@ class OllamaProvider(Provider):
         return {self._tagged(n) for n in names if n}
 
     def _keep_alive_for(self, model: str):
+        if self.stepped_aside:
+            return self.BACKGROUND_KEEP_ALIVE              # gaming mode: every model goes two minutes after use
         return self.keep_alive if self._tagged(model) in self._pinned() else self.BACKGROUND_KEEP_ALIVE
+
+    async def step_aside(self) -> Dict[str, Any]:
+        """Gaming mode (3.0): give the graphics card to the game. Every local model is let go now; until
+        step_back_in(), none is kept after an answer and the chat model isn't brought back by itself."""
+        self.stepped_aside = True
+        if self._returning is not None and not self._returning.done():
+            self._returning.cancel()
+        self._returning = None
+        let_go, freed = [], 0.0
+        for model in await self.loaded():
+            name = model.get("model") or ""
+            if name and await self.unload(name):
+                let_go.append(name)
+                freed += float(model.get("vram_gb") or 0)
+        return {"let_go": let_go, "freed_gb": round(freed, 1)}
+
+    def step_back_in(self) -> None:
+        """Gaming mode is over: the chat model loads again, and stays, as before."""
+        if not self.stepped_aside:
+            return
+        self.stepped_aside = False
+        self.come_back(after=0.0)
 
     async def _make_room(self, model: str) -> None:
         loaded = [m.get("model") or "" for m in await self.loaded()]
@@ -557,8 +583,8 @@ class OllamaProvider(Provider):
 
     def come_back(self, after: Optional[float] = None) -> None:
         """Load the chat model again once nothing else has been asked of another model for `after` seconds."""
-        if self.keep_alive == 0:
-            return                                         # set to let go of it after every answer
+        if self.keep_alive == 0 or self.stepped_aside:
+            return                                         # let go after every answer, or gaming mode
         if self._returning is not None and not self._returning.done():
             self._returning.cancel()
         try:

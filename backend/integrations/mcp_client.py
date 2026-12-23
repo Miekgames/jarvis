@@ -65,11 +65,13 @@ def _result(message: Dict[str, Any]) -> Any:
 # ---------------------------------------------------------------------------
 class StdioTransport:
     def __init__(self, command: str, args: List[str], env: Optional[Dict[str, str]] = None,
-                 cwd: Optional[str] = None) -> None:
+                 cwd: Optional[str] = None, clean_env: bool = False) -> None:
         self.command = command
         self.args = list(args or [])
         self.env = env or {}
         self.cwd = cwd
+        # A plugin (3.0) gets a bare environment: none of JARVIS's keys, tokens or settings.
+        self.clean_env = clean_env
         self._process: Optional[asyncio.subprocess.Process] = None
         self._pending: Dict[Any, asyncio.Future] = {}
         self._reader: Optional[asyncio.Task] = None
@@ -80,7 +82,12 @@ class StdioTransport:
     async def start(self) -> None:
         from ..core.proc import exec_async
 
-        environment = dict(os.environ)
+        if self.clean_env:
+            keep = ("SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "PATH", "PATHEXT", "COMSPEC", "TEMP", "TMP", "LANG")
+            environment = {k: v for k, v in os.environ.items() if k.upper() in keep}
+            environment.update({"PYTHONIOENCODING": "utf-8", "PYTHONDONTWRITEBYTECODE": "1"})
+        else:
+            environment = dict(os.environ)
         environment.update({k: str(v) for k, v in self.env.items()})
         program = self.command
         # On Windows, "npx" and friends are .cmd files that the process API

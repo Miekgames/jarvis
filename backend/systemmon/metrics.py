@@ -160,6 +160,9 @@ class MetricsService:
             "net_down": round(net_down, 1),
             "gpu": gpu.get("load"),
             "gpu_mem": gpu.get("memory"),
+            # 3.0: video memory in GB too, for the PC stats panel
+            "gpu_mem_used_gb": round(gpu["memory_used_mb"] / 1024, 1) if gpu.get("memory_used_mb") is not None else None,
+            "gpu_mem_total_gb": round(gpu["memory_total_mb"] / 1024, 1) if gpu.get("memory_total_mb") else None,
             "gpu_temp": gpu.get("temperature"),
             "gpu_name": gpu.get("name"),
             "battery": battery_percent,
@@ -200,6 +203,7 @@ class MetricsService:
                 "load": float(load),
                 "memory": round(float(used) / float(total) * 100, 1) if float(total) else None,
                 "memory_used_mb": float(used),
+                "memory_total_mb": float(total),
                 "temperature": float(temperature),
             }
         except Exception:
@@ -303,6 +307,7 @@ class MetricsService:
             "machine": platform.machine(),
             "hostname": platform.node(),
             "python": platform.python_version(),
+            "jarvis_version": _jarvis_version(),
         }
         if psutil is None:
             return info
@@ -359,3 +364,9 @@ def _safe(fn, default=None):
         return fn()
     except Exception:
         return default
+
+
+def _jarvis_version() -> str:
+    from .. import __version__
+
+    return __version__

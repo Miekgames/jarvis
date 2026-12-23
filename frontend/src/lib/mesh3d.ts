@@ -167,3 +167,100 @@ export function fitDistance(min: number[], max: number[], fovY: number, aspect: 
   const fov = Math.min(fovY, 2 * Math.atan(Math.tan(fovY / 2) * aspect));
   return (radius / Math.sin(fov / 2)) * 1.08;
 }
+
+// -- 3.0 (the owner's list 66): any STL, OBJ or GLB from the PC, read here in the browser ------------------------
+
+/** The colour a file with no colours of its own is drawn in. */
+export const FILE_COLOUR: [number, number, number] = [0.62, 0.8, 0.93];
+/** Files bigger than this aren't opened: the browser would run out of room drawing them. */
+export const MOST_BYTES = 150 * 1024 * 1024;
+
+function bounds(positions: Float32Array): { min: [number, number, number]; max: [number, number, number] } {
+  const min: [number, number, number] = [Infinity, Infinity, Infinity];
+  const max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < positions.length; i += 3) {
+    for (let k = 0; k < 3; k += 1) {
+      if (positions[i + k] < min[k]) min[k] = positions[i + k];
+      if (positions[i + k] > max[k]) max[k] = positions[i + k];
+    }
+  }
+  return { min, max };
+}
+
+/** Flat normals from the triangles themselves (files' own normals are often missing or wrong). */
+function faceNormals(positions: Float32Array): Float32Array {
+  const normals = new Float32Array(positions.length);
+  for (let i = 0; i < positions.length; i += 9) {
+    const ax = positions[i + 3] - positions[i], ay = positions[i + 4] - positions[i + 1], az = positions[i + 5] - positions[i + 2];
+    const bx = positions[i + 6] - positions[i], by = positions[i + 7] - positions[i + 1], bz = positions[i + 8] - positions[i + 2];
+    let nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
+    const length = Math.hypot(nx, ny, nz) || 1;
+    nx /= length; ny /= length; nz /= length;
+    for (let v = 0; v < 3; v += 1) normals.set([nx, ny, nz], i + v * 3);
+  }
+  return normals;
+}
+
+function asMesh(positions: Float32Array): Mesh {
+  if (!positions.length) throw new Error('That file has no triangles in it.');
+  const { min, max } = bounds(positions);
+  return { parts: [{ colour: FILE_COLOUR, positions, normals: faceNormals(positions) }], min, max,
+           triangles: positions.length / 9 };
+}
+
+/** An STL file, binary or text. STL stands Z up in millimetres; this turns it Y up, in metres like the viewer. */
+export function readStl(buffer: ArrayBuffer): Mesh {
+  const view = new DataView(buffer);
+  const count = buffer.byteLength >= 84 ? view.getUint32(80, true) : -1;
+  const binary = count >= 0 && 84 + count * 50 === buffer.byteLength;
+  const out: number[] = [];
+  const put = (x: number, y: number, z: number) => out.push(x / 1000, z / 1000, -y / 1000);
+  if (binary) {
+    for (let t = 0; t < count; t += 1) {
+      const at = 84 + t * 50 + 12;
+      for (let v = 0; v < 3; v += 1) {
+        put(view.getFloat32(at + v * 12, true), view.getFloat32(at + v * 12 + 4, true), view.getFloat32(at + v * 12 + 8, true));
+      }
+    }
+  } else {
+    const text = new TextDecoder().decode(new Uint8Array(buffer));
+    if (!/^\s*solid\b/i.test(text) || !/\bvertex\b/i.test(text)) throw new Error('That isn’t an STL file JARVIS can read.');
+    const vertex = /vertex\s+(\S+)\s+(\S+)\s+(\S+)/gi;
+    let found: RegExpExecArray | null;
+    while ((found = vertex.exec(text))) put(Number(found[1]), Number(found[2]), Number(found[3]));
+    if (out.some((n) => !Number.isFinite(n))) throw new Error('That STL file has numbers JARVIS can’t read.');
+    out.length -= out.length % 9;
+  }
+  return asMesh(new Float32Array(out));
+}
+
+/** An OBJ file's faces (any size of polygon, cut into triangles), as written: OBJ is usually Y up already. */
+export function readObj(text: string): Mesh {
+  const points: number[][] = [];
+  const out: number[] = [];
+  for (const line of text.split(/\r?\n/)) {
+    const words = line.trim().split(/\s+/);
+    if (words[0] === 'v' && words.length >= 4) {
+      points.push([Number(words[1]), Number(words[2]), Number(words[3])]);
+    } else if (words[0] === 'f' && words.length >= 4) {
+      const corners = words.slice(1).map((w) => {
+        const index = parseInt(w.split('/')[0], 10);
+        return points[index < 0 ? points.length + index : index - 1];
+      });
+      if (corners.some((c) => !c)) throw new Error('That OBJ file points at corners it doesn’t have.');
+      for (let k = 1; k + 1 < corners.length; k += 1) out.push(...corners[0], ...corners[k], ...corners[k + 1]);
+    }
+  }
+  if (out.some((n) => !Number.isFinite(n))) throw new Error('That OBJ file has numbers JARVIS can’t read.');
+  return asMesh(new Float32Array(out));
+}
+
+/** A 3D file by its name: .stl, .obj or .glb. */
+export function readModelFile(name: string, buffer: ArrayBuffer): Mesh {
+  if (buffer.byteLength > MOST_BYTES) throw new Error('That file is too big to show here (over 150 MB).');
+  const kind = name.toLowerCase().split('.').pop();
+  if (kind === 'stl') return readStl(buffer);
+  if (kind === 'obj') return readObj(new TextDecoder().decode(new Uint8Array(buffer)));
+  if (kind === 'glb') return readGlb(buffer);
+  throw new Error('JARVIS can show STL, OBJ and GLB files.');
+}

@@ -512,6 +512,72 @@ class AppControl:
         return {"pasted": len(text), "into": (control.label() if control else "the focused field"),
                 **window.describe()}
 
+    def _type_here(self, window: Window, text: str) -> Dict[str, Any]:
+        """Typed where the cursor already is in the window -- whatever box has the focus there -- without moving
+        it (3.0, dictation: the owner's list 71). Never into a password field, and never anywhere but that
+        window: if it can't be brought to the front, nothing is typed."""
+        if not self._focus(window):
+            raise LookupError(f"I couldn't bring {window.title or 'that window'} to the front, so I didn't type.")
+        into = "the box you were in"
+        try:
+            focused = self._automation().GetFocusedElement()
+        except Exception:
+            focused = None
+        if focused is not None:
+            try:
+                password = bool(focused.CurrentIsPassword)
+            except Exception:
+                password = False
+            if password:
+                raise PermissionError("That's a password field. JARVIS never types passwords.")
+            try:
+                into = focused.CurrentName or into
+            except Exception:
+                pass
+        # Lines become spaces: a new line is Enter, and Enter sends a chat message.
+        send_text(text.replace("\r", " ").replace("\n", " "))
+        return {"typed": len(text), "into": into, **window.describe()}
+
+    def _highlighted(self, window: Window) -> str:
+        """The text highlighted in the window, read through UI Automation (3.0, "explain this": the owner's list
+        72). Only looks: no keys are pressed and the clipboard isn't touched, so apps that don't share their
+        selection this way give "" and the whole window is read instead."""
+        U = self._automation() and self._module
+        candidates = []
+        try:
+            focused = self._uia.GetFocusedElement()
+            if focused is not None:
+                candidates.append(focused)
+        except Exception:
+            pass
+        for control in self._controls(window):
+            if control.kind in (50030, 50004) and control.element is not None and not control.password:
+                candidates.append(control.element)
+        for element in candidates[:12]:
+            try:
+                if element.CurrentIsPassword:
+                    continue
+            except Exception:
+                pass
+            pattern = self._pattern(element, U.UIA_TextPatternId, U.IUIAutomationTextPattern)
+            if pattern is None:
+                continue
+            try:
+                ranges = pattern.GetSelection()
+                parts = [ranges.GetElement(i).GetText(4000) for i in range(min(ranges.Length, 8))]
+            except Exception:
+                continue
+            text = "\n".join(part for part in parts if part and part.strip())
+            if text.strip():
+                return text[:4000]
+        return ""
+
+    async def type_here(self, window: Window, text: str) -> Dict[str, Any]:
+        return await self._run(self._type_here, window, text)
+
+    async def highlighted(self, window: Window) -> str:
+        return await self._run(self._highlighted, window)
+
     async def click(self, window: Window, target: str) -> Dict[str, Any]:
         return await self._run(self._click, window, target)
 
@@ -526,6 +592,13 @@ class AppControl:
 
     async def paste(self, window: Window, text: str, target: str = "") -> Dict[str, Any]:
         return await self._run(self._paste, window, text, target)
+
+    async def screen_text(self, window: Window, limit: int = 4000) -> str:
+        """A window's readable text the way a screen reader says it, in order (services/screen_sense.py, 3.0).
+        Only looks: nothing is pressed or typed, and password fields are skipped."""
+        from ..services.screen_sense import screen_lines
+
+        return screen_lines(await self._run(self._controls, window), limit)
 
     async def text_of(self, window: Window) -> str:
         """All the readable text in a window, documents first."""

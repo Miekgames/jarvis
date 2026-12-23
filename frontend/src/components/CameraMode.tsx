@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 
 import { api } from '../lib/api';
+import type { Landmark } from '../lib/desk';
+import { GESTURE_START, gestureStep, gesturesWanted, rememberGestures, type GestureState } from '../lib/gestures';
+import type { Hands } from '../lib/hands';
 import { CAMERA_SOURCE_KEY, chosenCamera } from './TopBar';
 import { useStore } from '../state/store';
 
@@ -17,6 +20,12 @@ import { useStore } from '../state/store';
  * after a few seconds. Several can show at once, each its own colour (all red in
  * Ultron mode). A dashed outline is a rough one, from where the model said the
  * thing is rather than a box it gave.
+ *
+ * Gestures (3.0, idea 5), on a PC: point at something and hold still, and it's
+ * the same as tapping there; a thumbs up is "look it up"; an open hand clears
+ * the outlines and the side panel (lib/gestures.ts). The hand is found by the
+ * same tracker as the virtual desk, here in the browser (lib/hands.ts): no
+ * hand position leaves the screen. The button by the sign switches them off.
  *
  * The camera is held only while the mode is on: turning it off, sleep, or
  * leaving the page stops every track.
@@ -40,15 +49,18 @@ interface Seen {
 }
 
 const COLOURS = ['#5ad2ff', '#ffb23f', '#7dff8a', '#ff6bd6'];
+const GESTURE_EVERY_MS = 100;    // ten looks a second is plenty for a held hand
+const PRETEND_MS = 400;
 const ULTRON_RED = '#ff3b30';
 const FADE_MS = 700;
 
-/** Where the picture really is inside the full-screen video (object-fit: cover crops it). */
+/** Where the picture really is inside the full-screen video: object-fit: contain shows all of it, so it may have
+ *  black bars beside or above it. Outlines, taps and gestures are all placed by this. */
 function pictureRect(video: HTMLVideoElement) {
   const box = video.getBoundingClientRect();
   const vw = video.videoWidth || box.width;
   const vh = video.videoHeight || box.height;
-  const scale = Math.max(box.width / vw, box.height / vh);
+  const scale = Math.min(box.width / vw, box.height / vh);
   const w = vw * scale;
   const h = vh * scale;
   return { x: box.left + (box.width - w) / 2, y: box.top + (box.height - h) / 2, w, h };
@@ -59,6 +71,7 @@ export function CameraMode() {
   const info = useStore((s) => s.cameraInfo);
   const notify = useStore((s) => s.notify);
   const ultron = useStore((s) => !!s.settings.ultron?.on);
+  const send = useStore((s) => s.send);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -71,6 +84,10 @@ export function CameraMode() {
   const [marks, setMarks] = useState<Record<string, Mark>>({});
   const [, setTick] = useState(0);
   const [railBottom, setRailBottom] = useState(0);
+  const [gestures, setGestures] = useState(gesturesWanted);
+  const [gesture, setGesture] = useState<GestureState>(GESTURE_START);
+  const [gestureProblem, setGestureProblem] = useState('');
+  const pretendRef = useRef<{ hand: Landmark[] | null; until: number } | null>(null);
 
   // What JARVIS sees sits just under the top-left status rail, however many lines it shows.
   useEffect(() => {
@@ -240,14 +257,11 @@ export function CameraMode() {
     return () => window.clearInterval(timer);
   }, [cameraOn, everyMs, stop]);
 
-  // A tap on the feed: the part of the picture round it goes to JARVIS, which outlines it and says what it is.
-  const pointAt = useCallback(async (event: ReactMouseEvent<HTMLVideoElement>) => {
+  // A tap on the feed (or a held point): the part of the picture round it goes to JARVIS, which outlines it and
+  // says what it is.
+  const lookAt = useCallback(async (px: number, py: number) => {
     const video = videoRef.current;
-    if (!video || !video.videoWidth) return;
-    const rect = pictureRect(video);
-    const px = (event.clientX - rect.x) / rect.w;
-    const py = (event.clientY - rect.y) / rect.h;
-    if (px < 0 || px > 1 || py < 0 || py > 1) return;
+    if (!video || !video.videoWidth || px < 0 || px > 1 || py < 0 || py > 1) return;
     const side = Math.min(video.videoWidth, video.videoHeight) * 0.36;
     const sx = Math.max(0, Math.min(video.videoWidth - side, px * video.videoWidth - side / 2));
     const sy = Math.max(0, Math.min(video.videoHeight - side, py * video.videoHeight - side / 2));
@@ -268,6 +282,83 @@ export function CameraMode() {
       setMarks((current) => { const next = { ...current }; delete next.tap; return next; });
     }
   }, [addMarks]);
+
+  const pointAt = useCallback((event: ReactMouseEvent<HTMLVideoElement>) => {
+    const video = videoRef.current;
+    if (!video) return;
+    const rect = pictureRect(video);
+    void lookAt((event.clientX - rect.x) / rect.w, (event.clientY - rect.y) / rect.h);
+  }, [lookAt]);
+
+  // Gestures: the hand tracker looks at the same feed while gestures are on, and only then.
+  const actRef = useRef<(state: GestureState) => void>(() => undefined);
+  actRef.current = (state: GestureState) => {
+    if (state.firedNow === 'point' && state.at) void lookAt(state.at.x, state.at.y);
+    else if (state.firedNow === 'thumbs') void send('look up what I’m pointing at', 'camera');
+    else if (state.firedNow === 'open') {
+      setMarks({});
+      useStore.setState({ cameraInfo: null });
+    }
+  };
+  useEffect(() => {
+    const pretendHand = (event: Event) => {
+      pretendRef.current = { hand: (event as CustomEvent).detail?.hand ?? null, until: performance.now() + PRETEND_MS };
+    };
+    window.addEventListener('jarvis:camera-hand', pretendHand);
+    return () => window.removeEventListener('jarvis:camera-hand', pretendHand);
+  }, []);
+  useEffect(() => {
+    if (!cameraOn || !gestures) {
+      setGesture(GESTURE_START);
+      return;
+    }
+    let stopped = false;
+    let hands: Hands | null = null;
+    let frame = 0;
+    let last = 0;
+    let state = GESTURE_START;
+    setGestureProblem('');
+    const look = () => {
+      if (stopped) return;
+      frame = requestAnimationFrame(look);
+      const now = performance.now();
+      if (now - last < GESTURE_EVERY_MS || document.hidden) return;
+      last = now;
+      const video = videoRef.current;
+      let hand: Landmark[] | null = null;
+      const fake = pretendRef.current;
+      if (fake && now < fake.until) hand = fake.hand;
+      else if (hands && video && video.readyState >= 2) {
+        try {
+          hand = hands.detectForVideo(video, now).landmarks?.[0] ?? null;
+        } catch {
+          hand = null;
+        }
+      } else return;                                    // the tracker is still loading
+      const before = state;
+      state = gestureStep(state, hand, now);
+      if (state.firedNow !== 'none') actRef.current(state);
+      if (state.pose !== before.pose || state.pose !== 'none' || before.held > 0) setGesture(state);
+    };
+    frame = requestAnimationFrame(look);
+    import('../lib/hands')
+      .then(({ handTracker }) => handTracker())
+      .then((found) => {
+        if (stopped) { found.close(); return; }
+        hands = found;
+      })
+      .catch((error: Error) => { if (!stopped) setGestureProblem(error?.message || 'the hand tracker didn’t load'); });
+    return () => {
+      stopped = true;
+      cancelAnimationFrame(frame);
+      try { hands?.close(); } catch { /* already gone */ }
+    };
+  }, [cameraOn, gestures]);
+
+  const toggleGestures = () => {
+    rememberGestures(!gestures);
+    setGestures(!gestures);
+  };
 
   // Leaving the page never leaves the camera on.
   useEffect(() => () => { streamRef.current?.getTracks().forEach((track) => track.stop()); }, []);
@@ -298,13 +389,32 @@ export function CameraMode() {
           ))}
         </div>
       )}
-      <div className="camera-view__badge" role="status"><span className="camera-view__dot" /> Camera on</div>
+      {gestures && rect && gesture.pose === 'point' && gesture.at && (
+        <div className="camera-view__aim" aria-hidden="true"
+             style={{ left: rect.x + gesture.at.x * rect.w, top: rect.y + gesture.at.y * rect.h,
+                      ['--held' as string]: `${Math.round(gesture.held * 360)}deg` }} />
+      )}
+      <div className="camera-view__badge" role="status">
+        <span className="camera-view__dot" /> Camera on
+        {gestures && <span className="camera-view__hint">
+          {gesture.pose === 'thumbs' ? '👍 Hold to look it up…' : gesture.pose === 'open' ? '✋ Hold to clear…'
+            : gesture.pose === 'point' ? '☝ Hold still to point it out…'
+            : 'Point and hold · 👍 look it up · ✋ clear'}
+        </span>}
+        {!window.matchMedia?.('(pointer: coarse)').matches && (
+          <button className="camera-view__gestures" onClick={toggleGestures}
+                  title={gestures ? 'Stop watching for hand gestures (tapping still works)' : 'Watch for hand gestures'}>
+            {gestures ? 'Gestures on' : 'Gestures off'}
+          </button>
+        )}
+      </div>
       <button className="btn camera-view__close" onClick={() => void stop()} title="Stop camera mode (the camera is released)">
         ✕ Stop camera mode
       </button>
       <div className="camera-view__seen">
         {problem ? <span className="camera-view__problem">{problem}</span>
           : inView.length ? <>I can see: {inView.join(', ')}</> : <>Looking…</>}
+        {gestures && gestureProblem && <div className="camera-view__problem">Gestures couldn’t start: {gestureProblem}</div>}
       </div>
       {info && (
         <aside className="camera-view__info" aria-label={`About ${info.thing}`}>

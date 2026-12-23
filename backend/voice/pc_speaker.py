@@ -19,7 +19,7 @@ import asyncio
 import logging
 import threading
 import time
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 from ..core.events import Events, bus
 
@@ -157,13 +157,21 @@ class PcSpeaker:
             logger.warning("couldn't make the reply into speech: %s", exc)
             return False
         pcm = _louder(pcm, float(settings.get("volume", 1.0) if settings.get("volume") is not None else 1.0))
+        # 3.0 one voice: the PC's speakers take their turn -- a screen saying something else stops; a screen
+        # already saying this same line is left to say it (it's being said, so True).
+        take = getattr(self.voice, "take_floor", None)
+        if take is not None and not take("pc", spoken):
+            return True
+        still = (lambda: getattr(self.voice, "floor_holder", "pc") == "pc") if take is not None else None
         # What's coming out of the speakers, so the wake word can tell JARVIS
         # saying its own name apart from being talked over.
         self.voice.speaking_elsewhere(spoken)
         try:
-            return await asyncio.get_event_loop().run_in_executor(None, self._play, pcm, True)
+            return await asyncio.get_event_loop().run_in_executor(None, self._play, pcm, True, still)
         finally:
-            self.voice.done_speaking_elsewhere()
+            release = getattr(self.voice, "release_floor", None)
+            if release is None or release("pc"):
+                self.voice.done_speaking_elsewhere()       # (not when a screen took over: that one is talking now)
 
     def stop(self) -> None:
         self._stop.set()
@@ -174,8 +182,9 @@ class PcSpeaker:
             self.stop()
 
     # -- playback -------------------------------------------------------------------------
-    def _play(self, pcm: bytes, is_speech: bool) -> bool:
-        """Blocking: plays 48 kHz 16-bit stereo PCM, stopping early on stop()."""
+    def _play(self, pcm: bytes, is_speech: bool, still: Optional[Callable[[], bool]] = None) -> bool:
+        """Blocking: plays 48 kHz 16-bit stereo PCM, stopping early on stop() -- or, for a reply, as soon as `still`
+        says another place started speaking (3.0 one voice)."""
         import numpy as np
         import sounddevice as sd
 
@@ -187,7 +196,7 @@ class PcSpeaker:
             try:
                 with sd.OutputStream(samplerate=RATE, channels=CHANNELS, dtype="int16") as stream:
                     for start in range(0, len(samples), step):
-                        if self._stop.is_set():
+                        if self._stop.is_set() or (still is not None and not still()):
                             return False
                         stream.write(samples[start:start + step])
                 return True

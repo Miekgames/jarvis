@@ -91,6 +91,18 @@ _SAID = [
         rf"\s+(?:my\s+|new\s+|important\s+)*(?P<what2>{_MAILWORD}|meetings?|calendar(?:\s+events)?|events?|things)(?:\s+again)?"
         rf"|(?:tell\s+me|say)\s+(?:out\s+loud\s+)?when\s+(?:an?\s+)?(?:important\s+|new\s+)*(?P<what3>{_MAILWORD}|meetings?)"
         r"\s+(?:comes?\s+in|arrives?|starts?|is\s+about\s+to\s+start)(?:\s+out\s+loud)?", re.I)),
+    # Proactive mode (3.0): the whole of speaking up, by its new name.
+    ("proactive", re.compile(
+        r"(?P<on>(?:turn|switch)\s+on\s+(?:the\s+)?proactive\s+mode|(?:turn|switch)\s+(?:the\s+)?proactive\s+mode\s+on"
+        r"|proactive\s+mode\s+on|(?:start|use|go\s+into)\s+proactive\s+mode|be\s+proactive(?:\s+again)?)"
+        r"|(?P<off>(?:turn|switch)\s+off\s+(?:the\s+)?proactive\s+mode|(?:turn|switch)\s+(?:the\s+)?proactive\s+mode\s+off"
+        r"|proactive\s+mode\s+off|(?:stop|end|leave|exit)\s+proactive\s+mode|stop\s+being\s+proactive)"
+        r"|(?P<ask>is\s+proactive\s+mode\s+on|what(?:'s|\s+is|\s+does)\s+proactive\s+mode(?:\s+do)?|proactive\s+mode)", re.I)),
+    ("announce_kind", re.compile(
+        r"(?P<off>stop|don'?t|do\s+not|no\s+more)\s+(?:tell(?:ing)?\s+me|saying|announcing|speaking\s+up)\s+(?:out\s+loud\s+)?"
+        r"(?:when|about|that|if)\s+(?P<what>.{3,70}?)(?:\s+out\s+loud|\s+any\s*more)?"
+        r"|(?:(?:tell\s+me|say(?:\s+out\s+loud)?)\s+(?:again\s+)?(?:when|if)|speak\s+up\s+(?:again\s+)?(?:when|about|if))"
+        r"\s+(?P<what2>.{3,70}?)(?:\s+again)?", re.I)),
     ("announce_all", re.compile(
         r"(?P<off>stop|don'?t|do\s+not)\s+(?:speak(?:ing)?|talk(?:ing)?)\s+(?:up\s+)?(?:unless|until|when)\s+i\s+(?:ask|say\s+so|haven'?t\s+asked)"
         r"|(?P<off2>stop|don'?t)\s+(?:speaking|talking)\s+up(?:\s+(?:by\s+yourself|on\s+your\s+own|any\s*more))?"
@@ -148,10 +160,10 @@ def _hours(span: str) -> int:
 def announcements_said(state: Dict[str, Any], changes: Optional[Dict[str, Any]] = None) -> str:
     """How speaking up is set, in a sentence or two, leading with what just changed."""
     changes = changes or {}
-    from ...services.announcer import KINDS
+    from ...services.announcer import KINDS, WHEN
     said = [name for kind, name in KINDS.items() if state.get(kind)]
     if not state.get("on") or not said:
-        head = "I won't speak up by myself: new important emails and meetings still show up as notifications."
+        head = "Proactive mode is off: I won't speak up by myself. Things still show up as notifications."
         if changes.get("on") is False or any(v is False for k, v in changes.items() if k in KINDS):
             return head + " Say \u201cyou can speak up again\u201d to turn it back on."
         return head
@@ -164,10 +176,33 @@ def announcements_said(state: Dict[str, Any], changes: Optional[Dict[str, Any]] 
     elif any(k in changes for k in KINDS) or "on" in changes:
         off = [name for kind, name in KINDS.items() if kind in changes and not changes[kind]]
         lead = (f"I'll stop saying {off[0]} out loud. " if off else "")
-    return (lead + "I say out loud when " + " and ".join(
-        {"mail": "an important email comes in", "calendar": "a meeting is 15 minutes away"}[k] for k in KINDS if state.get(k))
+    on = [WHEN[k] for k in KINDS if state.get(k)]
+    lead = lead or "Proactive mode is on. "
+    return (lead + "I say out loud when " + (", ".join(on[:-1]) + " and " + on[-1] if len(on) > 1 else on[0])
             + f": from the PC's speakers when you're at it, otherwise the JARVIS app on your phone if it's open. "
               f"Not in calls, games, focus, or between {state['quiet_from']} and {state['quiet_to']}.")
+
+
+_KIND_WORDS = (
+    ("work", re.compile(r"\b(?:tasks?|research|projects?|agents?|work|builds?|jobs?)\b.*\b(?:finish(?:es|ed)?|done|ready|"
+                        r"ends?|ended|fail(?:s|ed)?|stops?)\b|\b(?:finished|failed|done)\s+(?:tasks?|work|research|projects?|jobs?)\b", re.I)),
+    ("waiting", re.compile(r"\b(?:you'?re|you\s+are)\s+waiting\s+(?:for|on)\s+(?:me|my)|\b(?:approvals?|ok(?:ay)?s?)\b.*\bwaiting\b"
+                           r"|\byou\s+need\s+my\s+(?:ok(?:ay)?|approval|yes)\b", re.I)),
+    ("due", re.compile(r"\b(?:homework|assignments?|essays?)\b|\b(?:things|stuff|work)\s+(?:that'?s\s+|is\s+)?due\b|\bdue\s+tomorrow\b", re.I)),
+    ("pc", re.compile(r"\b(?:pc|computer|disk|drive|hard\s*drive|ssd|storage|space)\b.*\b(?:running\s+out|full|low)\b"
+                      r"|\brunning\s+out\s+of\s+(?:space|storage|room)\b|\b(?:low\s+)?(?:disk|drive)\s+space\b", re.I)),
+    ("security", re.compile(r"\bsecurity(?:\s+(?:warnings?|alerts?|things?))?\b|\bdangerous\b|\b(?:stop|block)(?:s|ped)?\s+something\b", re.I)),
+    ("weather", re.compile(r"\bweather\b|\b(?:storm|tornado|flood)\s+(?:warnings?|watch(?:es)?|alerts?)\b", re.I)),
+    ("dj", re.compile(r"\bdj\b|\bbetween\s+songs\b|\b(?:the\s+)?songs?\s+(?:that'?s|is)\s+on\b", re.I)),
+)
+
+
+def announce_kind(what: str) -> str:
+    """Which kind of speaking up these words are about ("my research is done": work), or ""."""
+    for kind, words in _KIND_WORDS:
+        if words.search(what or ""):
+            return kind
+    return ""
 
 
 def personal_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
@@ -202,6 +237,18 @@ def personal_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
         if action == "announce":
             what = (g.get("what") or g.get("what2") or g.get("what3") or "").lower()
             kind = "mail" if re.match(r"e-?mail|mail|inbox", what) else "calendar" if re.match(r"meeting|calendar|event", what) else "all"
+            return "announcements", {"what": kind, "on": not g.get("off")}
+        if action == "proactive":
+            if g.get("on") or g.get("off"):
+                return "announcements", {"what": "all", "on": bool(g.get("on"))}
+            return "announcements", {}
+        if action == "announce_kind":
+            kind = announce_kind(g.get("what") or g.get("what2") or "")
+            if not kind:
+                continue
+            # "Tell me when my homework is due" asks when it is; "tell me when homework is due tomorrow" asks to be told.
+            if kind == "due" and g.get("what2") and "tomorrow" not in said.lower() and not re.match(r"speak\s+up", said, re.I):
+                return "due_soon", {"days": 7}
             return "announcements", {"what": kind, "on": not g.get("off")}
         if action == "announce_all":
             return "announcements", {"what": "all", "on": not (g.get("off") or g.get("off2"))}
@@ -281,26 +328,42 @@ def register(registry: ToolRegistry) -> None:
     # -- packages ----------------------------------------------------------------------------
     @registry.add(
         "packages",
-        "Packages on their way, from the owner's shipping emails of the last three weeks: shop, carrier, "
-        "tracking number, status and expected day. No carrier websites are checked. Use for 'where are my "
-        "packages', 'anything arriving today?'.",
+        "Packages on their way, from the owner's shipping emails of the last three weeks and the tracking numbers "
+        "they gave (track_package): shop, carrier, tracking number, status and expected day, with a link to each "
+        "carrier's own tracking page. Carrier websites aren't read. Use for 'where are my packages', 'anything "
+        "arriving today?'.",
         {"type": "object", "properties": {"refresh": {"type": "boolean"}}},
         permission="email.read",
         category="packages parcels deliveries delivery tracking orders shipping arriving",
     )
     async def packages(ctx, refresh: bool = True):
+        # 3.0 (the owner's list 41): the tracking numbers the owner gave are in the list too, each package with its
+        # carrier's own tracking page (services/package_tracker.py).
+        from ...services.package_tracker import line as own_line
+
+        tracker = ctx.get("package_tracker")
         try:
             found = await _mail(ctx).packages(refresh=bool(refresh))
         except RuntimeError as exc:
-            return fail(str(exc))
+            if tracker is None:
+                return fail(str(exc))
+            found = {"connected": False, "packages": [], "why": str(exc)}
+        rows = await tracker.together(found.get("packages") or []) if tracker is not None else (found.get("packages") or [])
+        links = [{"label": f"Track {truncate(p.get('label') or p.get('shop') or p.get('carrier'), 30)}", "url": p["link"]}
+                 for p in rows if p.get("link")][:3]
+        found = {**found, "packages": rows}
         if not found.get("connected"):
-            return fail(NOT_CONNECTED)
-        rows = found.get("packages") or []
+            if not rows:
+                return fail(NOT_CONNECTED)
+            return ok(found, "Email isn't connected, so these are only the tracking numbers you gave me:\n"
+                      + "\n".join(own_line(p) for p in rows[:12]), links=links)
         if not rows:
             why = found.get("why")
             return ok(found, why or "No packages in your shipping emails from the last three weeks.")
-        return ok(found, f"{len(rows)} package{'s' if len(rows) != 1 else ''} (from your shipping emails; "
-                         "carriers' sites aren't checked):\n" + "\n".join(package_line(p) for p in rows[:12]))
+        return ok(found, f"{len(rows)} package{'s' if len(rows) != 1 else ''} (from your shipping emails and the "
+                         "numbers you gave me; the carriers' pages have the latest):\n"
+                         + "\n".join(own_line(p) if p.get("own") or p.get("label") else package_line(p) for p in rows[:12]),
+                  links=links)
 
     @registry.add(
         "due_soon",
@@ -451,14 +514,18 @@ def register(registry: ToolRegistry) -> None:
     @registry.add(
         "announcements",
         "JARVIS speaking up by itself, without being asked: it says out loud when an important email comes in "
-        "or a meeting is about to start (from the PC's speakers when the owner's there, else the JARVIS app on "
-        "their phone). Quiet in calls, games, focus and quiet hours. what: mail, calendar or all, with on; "
+        "or a meeting is about to start, and in proactive mode when work they asked for is done (work), JARVIS is "
+        "waiting for their OK (waiting), homework is due tomorrow (due), the PC is running out of space (pc), or "
+        "something dangerous was stopped (security). From the PC's speakers when the owner's there, else the JARVIS "
+        "app on their phone. Quiet in calls, games, focus and quiet hours. what: one of those or all, with on; "
         "details false says only 'you've got an important email' (not who from); quiet_from/quiet_to as HH:MM. "
         "With nothing set, says how it's set up.",
-        {"type": "object", "properties": {"what": {"type": "string", "enum": ["mail", "calendar", "all"]},
+        {"type": "object", "properties": {"what": {"type": "string", "enum": ["mail", "calendar", "work", "waiting",
+                                                                         "due", "pc", "security", "weather", "dj", "all"]},
                                           "on": {"type": "boolean"}, "details": {"type": "boolean"},
                                           "quiet_from": {"type": "string"}, "quiet_to": {"type": "string"}}},
-        category="announce announcements speak up out loud say email arrives meeting starts quiet hours",
+        category="announce announcements speak up out loud say email arrives meeting starts quiet hours proactive mode "
+                 "needs me finished done waiting homework due disk space security",
     )
     async def announcements(ctx, what: str = "", on: Optional[bool] = None, details: Optional[bool] = None,
                             quiet_from: str = "", quiet_to: str = ""):

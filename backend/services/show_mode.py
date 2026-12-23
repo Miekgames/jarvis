@@ -27,6 +27,8 @@ SAFE_WIDGETS = ("clock", "weather", "music", "timers", "stats", "santa")
 # Commands that would put private things on the screen or say them. Adding a note or sending a mail isn't here:
 # those show only what was just said.
 READS = frozenset((
+    # 3.0: what the owner asked (the command history), the prices they watch
+    "command_history", "price_watches",
     # email
     "check_email", "read_email", "search_email", "important_emails", "summarise_inbox", "packages", "email_watch",
     "check_assistant_mail", "mail_replies_waiting", "redraft_mail_reply",
@@ -120,6 +122,10 @@ async def turn(services: Dict[str, Any], on: bool) -> Dict[str, Any]:
             fresh = await orchestrator.ensure_conversation(None)
             orchestrator.active_conversation_id = fresh
         await store.set(SETTING, {"on": True, "since": now_iso(), "conversation": fresh, "before": before}, actor="owner")
+        if fresh:
+            # Other people's questions never go into JARVIS's write-up of the day (3.0, services/days.py).
+            kept = [c for c in (await store.get("show_mode_chats", []) or []) if c != fresh]
+            await store.set("show_mode_chats", [*kept, fresh][-200:], actor="jarvis")
     else:
         if orchestrator is not None:
             orchestrator.active_conversation_id = was.get("before")

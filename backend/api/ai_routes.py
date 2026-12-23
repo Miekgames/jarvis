@@ -114,9 +114,13 @@ async def chat(payload: ChatRequest, request: Request = None, user: Dict[str, An
         token = request.headers.get("x-jarvis-device") or request.cookies.get(COOKIE)
         authorized = await devices.by_token(token) if token else None
 
+    # 3.0: which screen asked (camera mode opens on that one only).
+    asking_screen = request.headers.get("x-jarvis-screen", "") if request is not None else ""
+
     async def run_turn() -> None:
         final: Optional[Dict[str, Any]] = None
-        set_origin(local=at_the_pc, device=(authorized or {}).get("id", client_ip), authorized=authorized)
+        set_origin(local=at_the_pc, device=(authorized or {}).get("id", client_ip), authorized=authorized,
+                   screen=asking_screen)
         try:
             async for event in orchestrator.chat(
                 payload.message,
@@ -156,6 +160,15 @@ async def chat(payload: ChatRequest, request: Request = None, user: Dict[str, An
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no", "Connection": "keep-alive"},
     )
+
+
+@router.post("/ai/stop", tags=["ai"])
+async def stop_now(user: Dict[str, Any] = Depends(current_user)):
+    """The Stop button and Esc (3.0): ends the replies in progress wherever they are, the talking, and the tasks,
+    routines and agents going on now (services/stopping.py). Anyone signed in may stop JARVIS."""
+    from ..services.stopping import stop_everything
+
+    return await stop_everything(container.services, container.get("orchestrator"), how="button")
 
 
 @router.post("/ai/ask", tags=["ai"])
@@ -240,8 +253,12 @@ async def conversation(conversation_id: str, user: Dict[str, Any] = Depends(curr
 @router.delete("/ai/conversations/{conversation_id}", tags=["ai"])
 async def delete_conversation(conversation_id: str, user: Dict[str, Any] = Depends(current_user)):
     db = container.get("db")
+    days = container.get("days")
+    had = await days.days_of(conversation_id) if days is not None else []
     await db.execute("DELETE FROM messages WHERE conversation_id = ?", (conversation_id,))
     deleted = await db.execute("DELETE FROM conversations WHERE id = ?", (conversation_id,))
+    if days is not None:
+        await days.redo(had)
     await container.get("audit").record(
         "data.deleted", subject="conversation", detail={"id": conversation_id}
     )
@@ -382,10 +399,17 @@ async def commands(
     limit: int = Query(50, le=500),
     favourites_only: bool = False,
     search: Optional[str] = None,
+    mine: bool = False,
     user: Dict[str, Any] = Depends(current_user),
 ):
     sql = "SELECT * FROM commands WHERE 1=1"
     params: List[Any] = []
+    if mine:
+        # 3.0: only what the owner asked -- not AI apps, automations or people texting (services/command_history.py).
+        from ..services.command_history import NOT_OWNER
+
+        sql += " AND source NOT IN (" + ",".join("?" * len(NOT_OWNER)) + ")"
+        params += list(NOT_OWNER)
     if favourites_only:
         sql += " AND (favorite = 1 OR pinned = 1)"
     if search:
@@ -484,6 +508,7 @@ class VoiceStateRequest(BaseModel):
     state: str
     text: str = ""
     interrupted: bool = False
+    speaker: str = ""        # 3.0 one voice: which screen (its own id for this page)
 
 
 @router.post("/voice/state", tags=["voice"])
@@ -499,17 +524,26 @@ async def voice_state(payload: VoiceStateRequest, user: Dict[str, Any] = Depends
     # command the user is in the middle of giving.
     hotword = container.get("hotword")
 
+    speaker = (payload.speaker or "")[:40]
     if payload.state == "speaking_start":
-        voice.speaking_started(payload.text)
+        # 3.0 one voice: another place already saying this very line -- this screen stays quiet ("go": false).
+        if voice.speaking_started(payload.text, speaker) is False:
+            return {"ok": True, "go": False, "state": orchestrator.state}
         orchestrator.set_state("speaking")
     elif payload.state == "speaking_end":
         said = getattr(voice, "speaking_text", "") or ""
-        voice.speaking_ended(payload.interrupted)
+        if voice.speaking_ended(payload.interrupted, speaker) is False:
+            return {"ok": True, "state": orchestrator.state}     # stopped because another place took over
         orchestrator.set_state("idle")
         # A page read out the answer to a spoken command, and it ended with a question: the PC's
         # microphone listens for the answer (2.1). Not after being talked over.
-        if hotword is not None and said and not payload.interrupted and hotword.heard_lately():
-            asyncio.create_task(hotword.follow_up(said))
+        # 3.0: camera mode's question about what was pointed at wants an answer too, though nothing was said to it.
+        if hotword is not None and said and not payload.interrupted:
+            from ..voice.follow_up import answer_wanted
+
+            asked = answer_wanted(said)
+            if asked or hotword.heard_lately():
+                asyncio.create_task(hotword.follow_up(said, asked=asked))
     elif payload.state == "listening_start":
         voice.listening_started()
         orchestrator.set_state("listening")

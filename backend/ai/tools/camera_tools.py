@@ -28,7 +28,55 @@ _LOOKUP = re.compile(r"(?:look\s+up|search\s+for|tell\s+me\s+(?:more\s+)?about|s
 _HIGHLIGHT = re.compile(r"(?:can\s+you\s+|could\s+you\s+|please\s+)?(?:highlight|outline|circle|mark|point\s+(?:at|to|out))"
                         r"\s+(?P<thing>[\w' .+-]{1,60}?)(?:\s+(?:for\s+me|please|on\s+the\s+(?:screen|feed|camera)))?",
                         re.I)
+_POINTED = re.compile(r"look\s+up\s+what\s+(?:i'?m|i\s+am|i\s+was)\s+pointing\s+at|"
+                      r"look\s+up\s+what\s+i\s+(?:pointed\s+at|tapped)", re.I)
 _MINE = re.compile(r"(?:it'?s|it\s+is|that'?s|that\s+is|this\s+is)\s+(?:my|our)\s+(?P<thing>[\w' .+-]{2,60})", re.I)
+
+
+# 3.0: the answer to "Is that a mug in the middle? If so, I can look it up."
+_YES_WORD = (r"(?:yes|yeah|yep|yup|ya|it\s+is|sure|correct|right|exactly|that'?s\s+(?:right|it|correct|the\s+one)|"
+             r"uh[\s-]?huh|please(?:\s+do)?|go\s+ahead|do\s+it|look\s+it\s+up|look\s+that\s+up|ok(?:ay)?)")
+_YES = re.compile(_YES_WORD + r"(?:[\s,.!]+(?:" + _YES_WORD + r"|jarvis))*", re.I)
+_NO = re.compile(r"(?:no|nope|nah|not\s+quite|wrong|no\s+it'?s\s+not|no\s+it\s+isn'?t|it'?s\s+not|it\s+isn'?t|"
+                 r"no\s+that'?s\s+not\s+it)(?:[\s,.!]+jarvis)?", re.I)
+_NO_THANKS = re.compile(r"(?:(?:no|nope|nah)[\s,.!]+)?(?:thanks|thank\s+you|no\s+thanks|no\s+need|don'?t(?:\s+(?:look\s+it\s+up|bother))?|"
+                        r"that'?s\s+(?:ok|okay|fine|all)|never\s*mind|leave\s+it|not\s+now)", re.I)
+_CORRECTED = re.compile(r"(?:no|nope|nah|not\s+quite|actually)[\s,.!]+(?:(?:it'?s|it\s+is|that'?s|that\s+is|this\s+is|those\s+are)\s+)?"
+                        r"(?:just\s+)?(?:(?:a|an|my|the|our|some)\s+)?(?P<thing>[\w' .+-]{2,60})", re.I)
+_JUST_THING = re.compile(r"(?:(?:it'?s|it\s+is|that'?s|that\s+is|this\s+is|those\s+are)\s+)?(?:just\s+)?"
+                         r"(?:(?:a|an|my|the|our|some)\s+)?(?P<thing>[\w' .+-]{2,60})", re.I)
+
+
+def camera_answer(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
+    """3.0: right after camera mode asked about something the owner pointed at -- "Is that a mug in the middle? If so,
+    I can look it up." -- "yes" looks it up, "no, it's a stapler" looks that up, "no" asks what it is (and the next
+    few words are taken as the answer), "no thanks" closes it. ("camera_answer", {"say": ..., "then": ...}) is a
+    reply with no command."""
+    from ...services import camera_mode
+
+    camera = None if camera_mode.ASIDE.get() else camera_mode.CURRENT
+    if camera is None or not callable(getattr(camera, "question_waiting", None)) or not camera.question_waiting():
+        return None
+    said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
+    said = re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+", "", said, flags=re.I)
+    pending = camera.pending or {}
+    if pending.get("what_at"):                          # "No." -- "What is it?" -- "A stapler."
+        if _NO_THANKS.fullmatch(said):
+            return "camera_answer", {"say": "Okay.", "then": "close"}
+        if camera_said(message) is not None or len(said.split()) > 6:
+            return None
+        found = _JUST_THING.fullmatch(said)
+        return ("camera_learn_more", {"thing": found.group("thing").strip()}) if found else None
+    if _YES.fullmatch(said):
+        return "camera_learn_more", {"thing": pending.get("name", "")}
+    if _NO_THANKS.fullmatch(said):
+        return "camera_answer", {"say": "Okay.", "then": "close"}
+    if _NO.fullmatch(said):
+        return "camera_answer", {"say": "Okay. What is it?", "then": "what"}
+    found = _CORRECTED.fullmatch(said)
+    if found:
+        return "camera_learn_more", {"thing": found.group("thing").strip()}
+    return None
 
 
 def camera_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
@@ -57,6 +105,9 @@ def camera_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     if camera is not None and camera.on:
         if _MORE.fullmatch(said) and getattr(camera, "talked_about", ""):      # "highlight the mug", then "look it up"
             return "camera_learn_more", {"thing": camera.talked_about}
+        if _POINTED.fullmatch(said):       # a thumbs up (3.0): what was last pointed at, else JARVIS says how
+            fresh = pending and time.time() - pending.get("at", 0) < 300
+            return "camera_learn_more", {"thing": pending["name"] if fresh else getattr(camera, "talked_about", "")}
         found = _LOOKUP.fullmatch(said) or _MINE.fullmatch(said)
         if found:
             return "camera_learn_more", {"thing": found.group("thing").strip()}

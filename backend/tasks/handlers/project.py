@@ -417,4 +417,5 @@ async def _deliver(ctx: TaskContext, task: str, message: str) -> None:
     notifications = services.get("notifications")
     if notifications is not None:
         await notifications.create(title=f"Project: {truncate(task, 70)}", body=message[:900],
-                                   priority="high", source="project", action={"panel": "tasks"})
+                                   priority="high", source="project", action={"panel": "tasks"},
+                                   say=f"The work on {truncate(task, 60)} has finished. The report is in the chat.")

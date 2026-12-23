@@ -312,22 +312,43 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "draft_message",
-        "Draft an email or message to a contact and save it for the user to review. This never sends "
-        "anything -- to send an email, use send_email, which asks the owner to approve it first.",
+        "Draft an email or message to a contact and save it for the owner to check. This never sends "
+        "anything: an email draft waits on the screen with Send and Discard (send_draft sends it after the "
+        "owner's yes). Use for 'draft a reply to Sam saying ...', 'write an email to the landlord for me to look "
+        "at'. When it answers an email, pass that email as reply_to.",
         {"type": "object", "properties": {
             "to": {"type": "string", "description": "Contact name, email address or phone number"},
             "channel": {"type": "string", "enum": ["email", "sms", "note"]},
             "subject": {"type": "string"},
             "body": {"type": "string"},
+            "reply_to": {"type": "string", "description": "When it answers an email: that email (id, number or "
+                                                          "words from its sender/subject)"},
         }, "required": ["to", "body"]},
         permission="contacts.read",
         category="communication",
     )
-    async def draft_message(ctx, to: str, body: str, channel: str = "email", subject: str = ""):
+    async def draft_message(ctx, to: str, body: str, channel: str = "email", subject: str = "",
+                            reply_to: str = ""):
         db = ctx.get("db")
         contact = await db.fetch_one(
             "SELECT * FROM contacts WHERE name LIKE ? OR email = ? OR phone = ?", (f"%{to}%", to, to)
         )
+        drafts = ctx.get("drafts")
+        if channel == "email" and drafts is not None:
+            # 3.0 (the owner's list 24): on the screen with Send and Discard; nothing goes until they say so.
+            from ...services.drafts import DraftError
+
+            try:
+                item = await drafts.save_email(to, body, subject, reply_to, contact)
+            except DraftError as exc:
+                return fail(str(exc))
+            email = ctx.get("email")
+            where = (f"Send sends it from {email.address}" if email is not None and email.connected
+                     else "it can be sent once email is connected (Email in JARVIS's menu)")
+            return ok({"draft_id": item["id"], "to": item["to"], "channel": "email", "subject": subject,
+                       "body": body, "to_address": item["to_address"]},
+                      f"Drafted an email to {contact['name'] if contact else to}, not sent. It's on the screen with "
+                      f"Send and Discard; {where}. Say “send it” when it's right.")
         draft_id = new_id("cmm")
         await db.execute(
             "INSERT INTO communications (id, ts, contact_id, channel, direction, subject, body, status, meta)"
@@ -342,11 +363,13 @@ def register(registry: ToolRegistry) -> None:
                        f"{email.address} -- they'll see it and approve it first.")
         elif channel == "email":
             sending = ("I can't send it until email is connected (Email in JARVIS's menu).")
+        elif channel == "sms" and (ctx.get("phone_line") is not None and ctx.get("phone_line").status()["on"]):
+            sending = "If they want it sent, text_someone can send it -- they'll see it and approve it first."
         else:
-            sending = "There's no SMS connection, so it can't be sent from here."
+            sending = ("Texts can't be sent until Calls and texts is set up (Settings)." if channel == "sms"
+                       else "It can't be sent from here.")
         return ok(
             {"draft_id": draft_id, "to": recipient, "channel": channel, "subject": subject,
              "body": body, "to_address": contact["email"] if contact else ""},
-            f"Drafted a {channel} to {recipient}. It's saved as a draft -- review it in the "
-            f"Communications panel. {sending}",
+            f"Drafted a {channel} to {recipient}. It's saved as a draft. {sending}",
         )

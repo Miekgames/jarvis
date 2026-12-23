@@ -142,6 +142,7 @@ class Events:
     SPEAKING_START = "jarvis.speaking.start"
     SPEAKING_END = "jarvis.speaking.end"
     SPEAKING_STOP = "jarvis.speaking.stop"   # stop talking, now
+    VOICE_HUSH = "jarvis.voice.hush"         # 3.0 one voice: {"speaker"} -- another place took over, stop
     LISTENING_START = "jarvis.listening.start"
     LISTENING_END = "jarvis.listening.end"
     SLEEP = "jarvis.sleep"

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { api, ApiError } from '../../lib/api';
 import { onFrame } from '../../lib/frames';
-import { fitDistance, lookAt, Mesh, multiply, orbitEye, perspective, readGlb } from '../../lib/mesh3d';
+import { fitDistance, lookAt, Mesh, multiply, orbitEye, perspective, readGlb, readModelFile } from '../../lib/mesh3d';
 import { useStore } from '../../state/store';
 
 /**
@@ -458,6 +458,7 @@ export function Models3DPanel() {
   // -- the list -------------------------------------------------------------------------------
   return (
     <>
+      <FileOnThisPc />
       <div className="panel__section">
         <div className="control__help">
           Ask for a toy, a word or a thing and JARVIS builds it, ready to 3D print. Toys look like toys, not like
@@ -608,7 +609,11 @@ const FOV = 0.75;
 
 type Look = 'round' | 'front' | 'down';
 
-function Viewer({ id, updated, title, look }: { id: string; updated: string; title: string; look: Look }) {
+function Viewer({ id, updated, title, look, source }: {
+  id: string; updated: string; title: string; look: Look;
+  /** 3.0 (66): a file from this PC, read in the browser, instead of one of JARVIS's own models. */
+  source?: () => Promise<Mesh>;
+}) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [trouble, setTrouble] = useState('');
 
@@ -790,9 +795,14 @@ function Viewer({ id, updated, title, look }: { id: string; updated: string; tit
     // -- the model's own GLB ----------------------------------------------------------------------
     void (async () => {
       try {
-        const response = await api.raw(`/models3d/${id}/file.glb?inline=true`);
-        if (!response.ok) throw new Error(`The model file didn’t come (${response.status}).`);
-        const loaded = readGlb(await response.arrayBuffer());
+        let loaded: Mesh;
+        if (source) {
+          loaded = await source();
+        } else {
+          const response = await api.raw(`/models3d/${id}/file.glb?inline=true`);
+          if (!response.ok) throw new Error(`The model file didn’t come (${response.status}).`);
+          loaded = readGlb(await response.arrayBuffer());
+        }
         if (gone) return;
         for (const part of loaded.parts) {
           drawn.push({ colour: part.colour, position: upload(part.positions), normal: upload(part.normals),
@@ -811,7 +821,7 @@ function Viewer({ id, updated, title, look }: { id: string; updated: string; tit
         mesh = loaded;
         redraw();
       } catch (error) {
-        if (!gone) setTrouble(`${(error as Error).message} Here's a picture of it instead.`);
+        if (!gone) setTrouble(source ? (error as Error).message : `${(error as Error).message} Here's a picture of it instead.`);
       }
     })();
 
@@ -831,6 +841,7 @@ function Viewer({ id, updated, title, look }: { id: string; updated: string; tit
     };
   }, [id, updated, look]);
 
+  if (trouble && source) return <div className="control__help control__help--bad" role="status">{trouble}</div>;
   if (trouble) {
     return (
       <>
@@ -842,4 +853,53 @@ function Viewer({ id, updated, title, look }: { id: string; updated: string; tit
   }
   return <canvas ref={canvas} className="model3d__view" role="img"
                  aria-label={`The 3D model ${title}: drag to turn it, pinch or scroll to zoom`} />;
+}
+
+// -- 3.0 (the owner's list 66): any 3D file from this PC ------------------------------------------------------------
+
+/** Pick or drop an STL, OBJ or GLB file and turn it round in the same viewer. The file is read here in the
+ *  browser: it isn't sent to JARVIS or anywhere else, and nothing is saved. */
+function FileOnThisPc() {
+  const [file, setFile] = useState<File | null>(null);
+  const [facts, setFacts] = useState('');
+  const [over, setOver] = useState(false);
+  const pick = (chosen: File | undefined | null) => {
+    if (!chosen) return;
+    setFacts('');
+    setFile(chosen);
+  };
+  const source = useCallback(async () => {
+    if (!file) throw new Error('No file.');
+    const mesh = readModelFile(file.name, await file.arrayBuffer());
+    const mm = (k: number) => Math.round((mesh.max[k] - mesh.min[k]) * 1000);
+    const stl = file.name.toLowerCase().endsWith('.stl');
+    setFacts(`${mesh.triangles.toLocaleString()} triangles` + (stl
+      ? ` · ${mm(0)} × ${mm(1)} × ${mm(2)} mm (wide × tall × deep, taking the file as millimetres)`
+      : ` · ${(mesh.max[0] - mesh.min[0]).toPrecision(3)} × ${(mesh.max[1] - mesh.min[1]).toPrecision(3)} × `
+        + `${(mesh.max[2] - mesh.min[2]).toPrecision(3)} in the file’s own units`));
+    return mesh;
+  }, [file]);
+  return (
+    <div className={`panel__section model3d__drop${over ? ' is-over' : ''}`}
+         onDragOver={(event) => { event.preventDefault(); setOver(true); }}
+         onDragLeave={() => setOver(false)}
+         onDrop={(event) => { event.preventDefault(); setOver(false); pick(event.dataTransfer.files?.[0]); }}>
+      <div className="panel__section-title">Look at a 3D file</div>
+      <div className="control__help">
+        Drop an STL, OBJ or GLB file here, or pick one. It&rsquo;s read here on this screen and isn&rsquo;t sent anywhere.
+      </div>
+      <label className="mini-action model3d__pick">
+        Pick a file…
+        <input type="file" accept=".stl,.obj,.glb" hidden onChange={(event) => pick(event.target.files?.[0])} />
+      </label>
+      {file && (
+        <>
+          <div className="checklist__head"><span className="checklist__title">{file.name}</span></div>
+          <Viewer id={`file:${file.name}:${file.size}:${file.lastModified}`} updated={String(file.lastModified)}
+                  title={file.name} look="round" source={source} />
+          {facts && <div className="control__help">{facts}. Drag to turn it, pinch or scroll to zoom.</div>}
+        </>
+      )}
+    </div>
+  );
 }

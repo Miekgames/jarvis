@@ -56,26 +56,26 @@ export function StatusRail() {
         </div>
         {connected && <ModelSwitch />}
         {mode !== 'normal' && (
-          <div className="rail__line">
+          <div className="rail__line rail__line--extra">
             <span className="rail__label">MODE</span>
             <span className="rail__value rail__value--accent">{mode.toUpperCase()}</span>
           </div>
         )}
         {focus?.active_app && !shown && (
-          <div className="rail__line" title={focus.window_title}>
+          <div className="rail__line rail__line--extra rail__line--seeing" title={focus.window_title}>
             <span className="rail__label">SEEING</span>
             <span className="rail__value">{truncate(focus.active_app, 26)}</span>
           </div>
         )}
         {screenWatch && (
           // Watching the screen is something you should always be able to see.
-          <div className="rail__line" title="JARVIS is noting what changes on screen (kept on this PC for two hours). Say “stop watching my screen”.">
+          <div className="rail__line rail__line--extra" title="JARVIS is noting what changes on screen (kept on this PC for two hours). Say “stop watching my screen”.">
             <span className="pulse-dot pulse-dot--live" />
             <span className="rail__value rail__value--accent">WATCHING SCREEN</span>
           </div>
         )}
         {!connected && (
-          <div className="rail__line">
+          <div className="rail__line rail__line--extra">
             <span className="rail__value rail__value--danger">LINK LOST — RECONNECTING</span>
           </div>
         )}

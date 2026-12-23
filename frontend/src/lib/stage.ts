@@ -167,6 +167,28 @@ export function reduceWork(works: WorkItem[], event: StageEvent, now: number): W
       return known ? upsert(works, id, now, (w) => ({
         ...w, state: 'failed', endedAt: now, updatedAt: now, step: data.error ? `Failed: ${data.error}` : 'Failed',
       })) : works;
+    // 3.0 routines ("set up for homework"): one card, its step as each starts, its share of steps done.
+    case 'chain.started':
+      return upsert(works, id, now, (w) => ({
+        ...w, kind: 'ROUTINE', title: data.name || w.title, step: data.step || 'Starting', progress: 0,
+        state: 'active', endedAt: null, updatedAt: now,
+      }));
+    case 'chain.progress':
+      if (!known) return works;
+      return upsert(works, id, now, (w) => ({
+        ...w, step: data.step || w.step, progress: typeof data.progress === 'number' ? data.progress : w.progress,
+        updatedAt: now,
+      }));
+    case 'chain.finished': {
+      if (!known) return works;
+      const worked = data.status === 'fired' || data.status === 'partial';
+      const step = data.status === 'fired' ? 'Done' : data.status === 'partial' ? "Done, but not every step worked"
+        : data.status === 'stopped' ? 'Stopped' : data.status === 'not_approved' ? 'Stopped: not approved' : 'Failed';
+      return upsert(works, id, now, (w) => ({
+        ...w, state: worked ? 'done' : 'failed', progress: data.status === 'fired' ? 1 : w.progress, step,
+        endedAt: now, updatedAt: now,
+      }));
+    }
     default:
       return works;
   }

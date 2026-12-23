@@ -13,16 +13,19 @@ export class ApiError extends Error {
   }
 }
 
+import { SCREEN_ID } from './screen';
+
 const BASE = '/api';
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch(`${BASE}${path}`, {
     credentials: 'include',
+    ...init,
     headers: {
       ...(init.body && !(init.body instanceof Blob) ? { 'Content-Type': 'application/json' } : {}),
       ...(init.headers ?? {}),
+      'X-Jarvis-Screen': SCREEN_ID,       // 3.0: which screen asked (camera mode opens on that one)
     },
-    ...init,
   });
 
   if (!response.ok) {
@@ -50,8 +53,11 @@ export const api = {
   patch: <T,>(path: string, body?: unknown) =>
     request<T>(path, { method: 'PATCH', body: JSON.stringify(body) }),
   del: <T,>(path: string) => request<T>(path, { method: 'DELETE' }),
-  raw: (path: string, init: RequestInit = {}) =>
-    fetch(`${BASE}${path}`, { credentials: 'include', ...init }),
+  raw: (path: string, init: RequestInit = {}) => {
+    const headers = new Headers(init.headers);
+    headers.set('X-Jarvis-Screen', SCREEN_ID);
+    return fetch(`${BASE}${path}`, { credentials: 'include', ...init, headers });
+  },
 };
 
 // ---------------------------------------------------------------------------
@@ -85,6 +91,9 @@ export interface ChatEvent {
   telemetry?: Telemetry;
   /** With `final`: something got done (made, set, sent), or a job of several steps finished -- the "done" animation. */
   done?: boolean;
+  /** With `final` (3.0): shown, not said out loud -- a stopped reply, or the "Okay." for "be quiet". */
+  quiet?: boolean;
+  stopped?: boolean;
 }
 
 /** What one reply cost to produce, as measured. */
@@ -106,6 +115,7 @@ export interface Telemetry {
   cost_usd?: number | null;
   /** Said once in a conversation when this month's AI spending limit kept the cloud from answering. */
   held?: string;
+  screen?: string;
 }
 
 export async function streamChat(
@@ -118,7 +128,7 @@ export async function streamChat(
   const response = await fetch(`${BASE}/ai/chat`, {
     method: 'POST',
     credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'X-Jarvis-Screen': SCREEN_ID },
     body: JSON.stringify({ message, conversation_id: conversationId, stream: true, source }),
     signal,
   });
@@ -175,7 +185,7 @@ class EventStream {
     this.closed = false;
 
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const url = `${protocol}//${window.location.host}${BASE}/ws`;
+    const url = `${protocol}//${window.location.host}${BASE}/ws?screen=${encodeURIComponent(SCREEN_ID)}`;
     const socket = new WebSocket(url);
     this.socket = socket;
 

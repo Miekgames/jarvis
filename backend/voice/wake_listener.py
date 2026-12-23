@@ -25,6 +25,7 @@ from collections import deque
 from pathlib import Path
 from typing import Any, Callable, Dict, Optional
 
+from .claps import CLAP_LOOK_AFTER_S, CLAP_WINDOW_S, CLAPPED_CANDIDATE, ClapDetector
 from .wake_phrase import AFTER_S, BEFORE_S, CANDIDATE, EVERY_S, is_wake_phrase
 
 logger = logging.getLogger("jarvis.wake_listener")
@@ -217,6 +218,9 @@ class Listener:
         recent: deque = deque(maxlen=int((BEFORE_S + AFTER_S) * SAMPLE_RATE / FRAME))
         tail = int(AFTER_S * SAMPLE_RATE / FRAME)
         left, checked_at, best = 0, 0.0, 0.0
+        # 3.0 (82): two claps first make the name easier to hear for a few seconds, and the words are looked at
+        # once even if it scored low. With "only after two claps", nothing else opens JARVIS.
+        claps, clapped_at, clap_looked, clap_best = ClapDetector(SAMPLE_RATE), -1e9, True, 0.0
         try:
             with ears.microphone() as stream:
                 watcher.start()
@@ -227,13 +231,29 @@ class Listener:
                     frame = np.asarray(data).reshape(-1)
                     recent.append(frame)
                     score = ears.score(frame)
+                    now = time.time()
+                    if claps.feed(frame):
+                        clapped_at, clap_looked, clap_best = now, False, 0.0
+                        logger.info("two claps")
+                    armed = now - clapped_at <= CLAP_WINDOW_S
+                    clap_best = max(clap_best, score) if armed else 0.0
+                    if self.config.get("clap_only") and not armed and left == 0:
+                        continue
                     best = max(best, score) if left else score
-                    if left == 0 and score >= CANDIDATE and time.time() - checked_at >= EVERY_S:
+                    if left == 0 and not clap_looked and now - clapped_at >= CLAP_LOOK_AFTER_S:
+                        clap_looked, checked_at = True, now
+                        if is_wake_phrase(ears.words(np.concatenate(list(recent))), clap_best):
+                            return "heard"
+                        ears.forget()
+                    elif left == 0 and score >= (CLAPPED_CANDIDATE if armed else CANDIDATE) \
+                            and now - checked_at >= EVERY_S:
                         left = tail                       # "Jarvis, …": the rest of it, then look closer
                     elif left > 0:
                         left -= 1
                         if left == 0:
                             checked_at = time.time()
+                            # A look this late after the claps is the one they were owed.
+                            clap_looked = clap_looked or (armed and checked_at - clapped_at >= CLAP_LOOK_AFTER_S)
                             if is_wake_phrase(ears.words(np.concatenate(list(recent))), best):
                                 return "heard"
                             # What was said isn't written down anywhere, only that it wasn't the phrase.

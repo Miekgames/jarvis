@@ -26,7 +26,7 @@ def test_the_backend_and_the_screen_say_the_same_version():
 def test_whats_new_has_a_list_for_this_version():
     new = whats_new(ROOT, __version__)
     assert new.startswith("New in JARVIS " + ".".join(__version__.split(".")[:2]) + ":")
-    assert "Show people how JARVIS works" in new and "Show mode" in new and "Study mode" in new
+    assert "Memory across days" in new and "Room memory" in new and "The look" in new        # 3.0
 
 
 class _Chromium:

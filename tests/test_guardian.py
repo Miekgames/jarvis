@@ -54,7 +54,7 @@ class _Notes:
     def __init__(self):
         self.sent = []
 
-    async def create(self, title, body="", priority="normal", source="", action=None):
+    async def create(self, title, body="", priority="normal", source="", action=None, say=""):
         self.sent.append((title, body, priority))
 
 

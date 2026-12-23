@@ -282,6 +282,8 @@ async def websocket_endpoint(websocket: WebSocket):
         await websocket.close(code=4401)
         return
 
+    from ..security.context import clean_screen
     from .security_routes import at_the_pc
 
-    await hub.serve(websocket, user_id=user["id"], here=at_the_pc(websocket))
+    await hub.serve(websocket, user_id=user["id"], here=at_the_pc(websocket),
+                    screen=clean_screen(websocket.query_params.get("screen")))

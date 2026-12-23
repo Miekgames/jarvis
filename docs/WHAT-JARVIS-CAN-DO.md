@@ -4,6 +4,29 @@ JARVIS runs on your PC and you use it in the browser (on the PC, or on your phon
 
 Say **“help”** in the app for this list, or **“help <area>”** (“help email”) for one part of it. **Ctrl+K** opens the command palette (go to any screen, search everything). **Ctrl+Shift+J** opens the Command Center.
 
+## New in 3.0
+
+This is a test build, 3.0.0-alpha1: everything below is in it, and some of it may still change before 3.0.0.
+
+- **Memory across days**: “what did we talk about yesterday?” and “what was I working on yesterday?” look back over earlier days. “Pick up where I left off” opens the last thing you worked on.
+- **Proactive mode**: “turn on proactive mode” and JARVIS speaks up by itself when something needs you, like work it finished or something waiting for your OK.
+- **Routines**: teach a few steps under one phrase (“when I say set up for homework, open Google Classroom and start study mode for 45 minutes”), then say the phrase to run them. “What routines do I have?” lists them.
+- **Plugins**: “what plugins do I have?” lists new skills put in the plugins folder. Each stays off until you've seen what it does and said yes.
+- **Camera mode and the virtual desk**: “activate camera mode” shows the whole camera picture, only on the screen you asked from. Point and hold at something to ask about it, thumbs up to look it up. “Turn on the virtual desk” opens a circle menu when you pinch.
+- **Room memory**: “turn on room memory” keeps a picture now and then while camera mode is on, on this PC only, so “where are my keys?” can show where it last saw them.
+- **Personality**: “be my coach” or “be more playful” change how JARVIS talks, a step at a time, with one voice everywhere.
+- **On your phone**: the JARVIS look, a home screen widget, quick buttons, a morning card, sharing to JARVIS and Siri. You choose which notifications reach the phone and when it stays quiet, and screenshots and files go between the PC and the phone.
+- **Calls and texts**: optional, through a phone service you set up yourself. It's off until you do.
+- **AI apps and going online**: AI apps like Claude can use JARVIS as a connector once you say yes (“which AI apps are connected?”). “Is JARVIS online?” says who can reach it.
+- **Shopping, inside limits**: orders from shops you trust, on its own only inside the limits you set. “Cancel that order” stops one that's still in its undo window.
+- **Everyday helpers**: a file finder that goes by how you describe a file, email and calendar drafts you approve, a two-way translator, focus mode, clipboard history, voice notes, dictation, quick math, and packages and prices it keeps an eye on.
+- **Your PC**: PC health with live stats in a side panel, gaming mode that gives the graphics card to the game, a game launcher, window layouts, device batteries, crash recovery and an offline mode.
+- **Mornings and nights**: “wake me up at 7 on weekdays” brings an alarm with the weather, your day and a song. “Goodnight” saves open work, sets the alarm and dims the screen, and there's a nightly recap, a weekly report and weather warnings for your city.
+- **Music, news and fun**: Spotify DJ, a song finder, live TV, video breakdowns, the news when you ask (“what's the news?”), habit streaks, fun mode and holiday themes.
+- **The look**: a hologram home screen (“switch to the hologram home screen”), a speaking face, a view of JARVIS's brain, a God's eye view and a task board for the helpers on a job.
+- **Talking to it**: stop JARVIS part-way through a reply or a task. It listens again after it asks something or offers to do something, answers in the language you wrote in, and two claps before its name help it hear you.
+- **For makers**: send work to Claude Code, a GitHub watcher, backups, 3D files and an add-on builder.
+
 ## New in 2.5
 
 - **Show people how JARVIS works**: “show me how you work” opens a simple diagram made for people who have never used it. It shows the six steps from asking to being answered, what stays on this PC and what uses the internet. Tap a part to read about it, or pick a request and follow it all the way through. It says how your own JARVIS is set up, with nothing personal in it, and “Save as a picture” makes one to send.
@@ -46,7 +69,7 @@ Say **“help”** in the app for this list, or **“help <area>”** (“help e
 - **Understands everyday talk better**: “I had a rough day” is talk, not a command. “What time is it”, timers (cancelling one really cancels it), “what's on my to-do list”, “how many ounces in a cup” and “research 3D printers quickly” all do what you'd expect, and JARVIS no longer makes up appointments or says it did something it didn't.
 - **Gets things done**: “plan my evening” (or “plan my day”, “plan tomorrow”) checks your calendar, the weather, reminders and to-dos, sets the reminders that help and says what it set. Jobs of several steps end with a short summary of what was done.
 - **Talks like a friend**: replies sound like a person, not a form; it remembers things you mention (a quiz, an interview) and asks how they went, once, afterwards, and the greeting says what's next. “What are you going to ask me about?” lists them; “stop following up” turns it off.
-- **Camera mode**: “activate camera mode”: the camera fills the screen and JARVIS looks too. Tap something, or say what it is and it looks it up, with videos. “Highlight it” (or “highlight the keyboard”) outlines things on the feed, and you can tap the feed to point. It uses a local vision model and frames are never saved, and it has its own permission (off until you turn it on).
+- **Camera mode**: “activate camera mode”: the camera fills the screen and JARVIS looks too. Tap something, or say what it is and it looks it up, with videos. “Highlight it” (or “highlight the keyboard”) outlines things on the feed, and you can tap the feed to point. Tap something and it asks “Is that a mug in the middle? If so, I can look it up.” and listens for your answer: say yes, or what it really is. On a PC it watches for gestures too: point at something and hold still (the same as a tap), a thumbs up looks it up, an open hand clears the outlines (“Gestures on” by the sign turns them off). It uses a local vision model and frames are never saved, and it has its own permission (off until you turn it on).
 - **Ultron mode**: “activate Ultron mode” asks “are you sure?” first; then the screen fades to red and replies get raw, blunt and over the top. Only the tone and effort change: permissions, confirmations and the Security Guardian work the same. “Back to JARVIS” (or the button) ends it.
 - **Sleep mode by voice**: “activate sleep mode”, “sleep mode on” or “go to sleep” now turn the screen off just like the button; any key or mouse move wakes it.
 - **Images and a tidier screen**: the image maker replaces the wallpaper workshop, the sidebar is in six folding groups, finished jobs get a small “done” animation, and Reduce motion calms the whole screen.
@@ -220,7 +243,7 @@ What just happened on your screen, and pictures found by what they look like.
 - “find the screenshot with the blue error box” — finds pictures by what they look like
 - “make me a blue aurora for my phone” — the image maker: 1-6 original abstract images, made on this PC
 - “show my images” — what the image maker has made, on screen
-- “activate camera mode” — the camera fills the screen and JARVIS looks too. Tap something, or say what it is and it looks it up, with videos; "stop camera mode" ends it
+- “activate camera mode” — the camera fills the screen and JARVIS looks too. Tap something and it asks "Is that a mug in the middle? If so, I can look it up." and listens: say yes, or what it really is. On a PC, gestures too: point at something and hold still (the same as a tap), thumbs up (looks it up), open hand (clears the outlines); "stop camera mode" ends it
 - “highlight it” — in camera mode: outlines what you were just talking about on the feed (or "highlight the keyboard"); tap the feed to point at something yourself
 - “send those images to my phone” — the newest ones, over Tailscale (asks first)
 

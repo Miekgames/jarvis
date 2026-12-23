@@ -54,6 +54,7 @@ from pathlib import Path
 from typing import Any, Awaitable, Callable, Dict, Iterable, List, Optional, Tuple
 
 from .. import __version__
+from ..core import versions
 from ..core.events import bus
 from ..core.proc import no_window
 from ..core.util import now_iso
@@ -97,9 +98,10 @@ SECRET_SHAPES = [
 ]
 _SECRET_ENV = re.compile(r"KEY|TOKEN|SECRET|PASSWORD|PASSWD|CLIENT_ID|WEBHOOK|PRIVATE|COOKIE", re.I)
 
-_VERSION_PY = re.compile(r'^(__version__\s*=\s*")(\d+\.\d+\.\d+)(")', re.M)
-_VERSION_JSON = re.compile(r'("version"\s*:\s*")(\d+\.\d+\.\d+)(")')
-_SEMVER = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)$")
+# 3.0: a test build has a stage after it: 3.0.0-alpha1, -beta2, -rc1 (core/versions.py).
+_VERSION_PY = re.compile(r'^(__version__\s*=\s*")(\d+\.\d+\.\d+(?:-[A-Za-z0-9.]+)?)(")', re.M)
+_VERSION_JSON = re.compile(r'("version"\s*:\s*")(\d+\.\d+\.\d+(?:-[A-Za-z0-9.]+)?)(")')
+_SEMVER = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)(?:-(?:alpha|beta|rc)\.?\d+)?$", re.I)
 
 NOTES_SYSTEM = (
     "You write the release notes for JARVIS, an open-source personal AI assistant for Windows. Plain, "
@@ -117,19 +119,17 @@ class ReleaseError(RuntimeError):
 
 
 def bump(version: str) -> str:
-    m = _SEMVER.match(version or "")
-    if not m:
+    """The next release: 2.0.1 -> 2.0.2; after a test build, the release it was for (3.0.0-alpha1 -> 3.0.0)."""
+    found = versions.parse(version)
+    if not found:
         return "0.0.1"
-    major, minor, patch = (int(x) for x in m.groups())
-    return f"{major}.{minor}.{patch + 1}"
+    major, minor, patch, stage, _ = found
+    return f"{major}.{minor}.{patch}" if stage != versions.RELEASED else f"{major}.{minor}.{patch + 1}"
 
 
 def newer(a: str, b: str) -> bool:
-    """Is version a newer than b?"""
-    ma, mb = _SEMVER.match(a or ""), _SEMVER.match(b or "")
-    if not ma or not mb:
-        return False
-    return tuple(int(x) for x in ma.groups()) > tuple(int(x) for x in mb.groups())
+    """Is version a newer than b? (A test build comes before its release.)"""
+    return versions.newer(a, b)
 
 
 def merge(base: str, new: str, theirs: str) -> Optional[str]:
@@ -457,7 +457,9 @@ class SelfRelease:
         if repo is None:
             return ""
         tags = await self._git(repo, "tag", "--list", "v*", "--sort=-v:refname")
-        return next((t.strip() for t in tags.splitlines() if _SEMVER.match(t.strip())), "")
+        # The newest by version, test builds included ("v3-alpha1" is 3.0.0-alpha1, before 3.0.0).
+        found = [t.strip() for t in tags.splitlines() if versions.parse(t.strip())]
+        return max(found, key=versions.parse, default="")
 
     # ==================================================================
     # the port: the owner's copy -> the public copy

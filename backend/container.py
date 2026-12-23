@@ -158,6 +158,10 @@ class Container:
         await db.connect()
         self.services["db"] = db
         self.services["settings"] = self.settings
+        # 3.0 (the owner's list 36): whether the last run stopped cleanly (services/crash_recovery.py).
+        from .services.crash_recovery import CrashRecovery
+        self.services["crash_recovery"] = CrashRecovery(self.settings.DATA_DIR)
+        self.services["crash_recovery"].begin_run()
 
         settings_store = SettingsStore(db)
         await settings_store.bootstrap()
@@ -217,6 +221,7 @@ class Container:
 
         orchestrator = Orchestrator(db, self.settings, settings_store, registry, memory, activity)
         self.services["orchestrator"] = orchestrator
+        orchestrator.crash_mark = self.services.get("crash_recovery")
         # This month's AI spending and the optional monthly limit (ai/spending.py).
         from .ai.spending import Spending
 
@@ -254,6 +259,13 @@ class Container:
                     if hasattr(provider, "set_override"):
                         for purpose, chosen in (await settings_store.get("local_routing", {}) or {}).items():
                             provider.set_override(purpose, chosen)
+                    if (await settings_store.get("active_mode", "normal") == "gaming"
+                            and ((await settings_store.get("gaming", {})) or {}).get("free_gpu", True) is not False
+                            and hasattr(provider, "step_aside")):
+                        provider.stepped_aside = True        # started in gaming mode (3.0): the card stays the game's
+                        provider.on_return = orchestrator.get_ready
+                        logger.info("model warmup skipped: gaming mode is on")
+                        return
                     target = ""
                     if hasattr(provider, "resolve_for"):
                         target = await provider.resolve_for("conversation") or ""
@@ -356,6 +368,11 @@ class Container:
         watchers = WatcherService(db, self.settings, settings_store, activity, files, metrics)
         self.services["watchers"] = watchers
         await watchers.start()
+        # 3.0 (the owner's list 37): offline mode (services/offline.py).
+        from .services.offline import Offline
+        self.services["offline"] = Offline(self.services)
+        self.services["offline"].start()
+        orchestrator.offline = self.services["offline"]
 
         gaming = GamingService(db, settings_store, activity, awareness, metrics, modes,
                                notifications, orchestrator)
@@ -448,6 +465,8 @@ class Container:
         hotword.on_wake_phrase = wake_up.show
         hotword.hears_quiet = lambda: (settings_store.get_cached("voice", {}) or {}).get("wake_quiet", True) is not False
         self.services["hotword"] = hotword
+        from .services.wake_tuning import WakeTuning
+        self.services["wake_tuning"] = WakeTuning(self.services)      # 3.0: tune the wake word, test the mic
         try:
             self._wire_pc_speaker(hotword)
         except Exception:
@@ -525,6 +544,13 @@ class Container:
         self.services["mcp"] = mcp
         asyncio.create_task(mcp.start(), name="mcp-start")
 
+        # Plugins (3.0): folders in data/plugins, each off until the owner looks at it and turns it on.
+        from .services.plugins import Plugins
+        plugins = Plugins(Path(self.settings.DATA_DIR) / "plugins", mcp, settings_store, audit,
+                          self.services.get("notifications"), registry)
+        self.services["plugins"] = plugins
+        asyncio.create_task(plugins.start(), name="plugins-start")
+
         # Discord: the owner's own bot, if they set one up. Connects in the
         # background; only paired accounts get JARVIS (see discord_bridge).
         from .integrations.discord_bridge import DiscordBridge
@@ -569,10 +595,25 @@ class Container:
         focus = FocusService(db, activity, notifications)
         self.services["focus"] = focus
         awareness.focus = focus
+        from .services.focus_guard import FocusGuard
+        self.services["focus_guard"] = FocusGuard(self.services)    # 3.0: focus mode with the time on the screen
+        from .services.weather_alerts import WeatherAlerts
+        weather_alerts = WeatherAlerts(self.services)                # 3.0: weather alerts, told once each
+        self.services["weather_alerts"] = weather_alerts
+        if (await weather_alerts.config()).get("on", True):
+            weather_alerts.start()
 
         fileops = FileOpsService(db, self.settings, activity, confirmations)
         fileops.files = self.services.get("files")
         self.services["fileops"] = fileops
+        from .services.translate import Translator
+        self.services["translator"] = Translator(self.services)        # 3.0: live translation
+        from .services.voice_notes import VoiceNotes
+        self.services["voice_notes"] = VoiceNotes(self.services)       # 3.0: voice notes
+        from .services.drafts import Drafts
+        self.services["drafts"] = Drafts(db, self.services)            # 3.0: drafts you approve
+        from .services.file_finder import FileFinder
+        self.services["file_finder"] = FileFinder(self.services.get("files"))   # 3.0: finding a file as described
 
         from .services.updates import Updates
         self.services["updates"] = Updates(audit)          # winget: checked weekly, installed when asked
@@ -697,6 +738,7 @@ class Container:
         # ---- done -----------------------------------------------------
         elapsed = time.monotonic() - self._boot_started
         self.started = True
+        await self._crash_notice()
         summary = {
             "steps": self.boot_log,
             "elapsed_seconds": round(elapsed, 2),
@@ -858,7 +900,24 @@ class Container:
         if agents is not None:
             agents.guardian = guardian                    # shown with the agents it watches
 
-        for hook in (stop_tasks, stop_away_work, hang_up, stop_agents, stop_automations):
+        async def close_link(why: str):
+            online = self.get("online")                   # 3.0: a lockdown takes JARVIS offline
+            return await online.lockdown(why) if online is not None else ""
+
+        async def stop_ordering(why: str):
+            shopping = self.get("shopping")               # 3.0: a lockdown cancels waiting orders, stops ordering
+            return await shopping.lockdown(why) if shopping is not None else ""
+
+        async def disconnect_apps(why: str):
+            apps = self.get("ai_apps")                    # 3.0: a lockdown disconnects every AI app
+            return await apps.lockdown(why) if apps is not None else ""
+
+        async def phone_off(why: str):
+            line = self.get("phone_line")                 # 3.0: a lockdown ends calls and turns texting off
+            return await line.lockdown(why) if line is not None else ""
+
+        for hook in (stop_tasks, stop_away_work, hang_up, stop_agents, stop_automations, close_link, stop_ordering,
+                     disconnect_apps, phone_off):
             guardian.on_lockdown(hook)
         self.services["guardian"] = guardian
 
@@ -906,7 +965,8 @@ class Container:
         async for event in orchestrator.chat(
                 text, conversation_id=conversation_id, source="wake_word"):
             if event.get("type") == "final":
-                reply = event.get("text", "")
+                # 3.0: a stopped reply, or "be quiet", isn't said out loud (the owner's list 40).
+                reply = "" if event.get("quiet") else event.get("text", "")
             elif event.get("type") == "error" and not reply:
                 reply = "Sorry, something went wrong with that."
         # The PC heard it, so the PC answers out loud -- not a browser tab
@@ -983,17 +1043,63 @@ class Container:
         data_dir = Path(self.settings.DATA_DIR)
         apps_ui = AppControl()
         s["apps_ui"] = apps_ui if apps_ui.available()["ok"] else None
+        from .services.window_layouts import WindowLayouts
+        s["window_layouts"] = WindowLayouts(s) if s["apps_ui"] is not None else None    # 3.0: window layouts
         s["attention"] = lambda: attention(self.services)
         if s.get("notifications") is not None:
             s["notifications"].attention = s["attention"]
         # Notifications on the phone (web push), for devices that turned them on.
         from .integrations.web_push import WebPush
         s["web_push"] = WebPush(s["settings_store"])
+        from .services.phone_drop import PhoneDrop
+        s["phone_drop"] = PhoneDrop(s)                               # 3.0: screenshots and files to and from the phone
+        from .services.package_tracker import PackageTracker
+        s["package_tracker"] = PackageTracker(s["settings_store"])   # 3.0: tracking numbers the owner gives
+        from .services.price_watch import PriceWatch
+        s["price_watch"] = PriceWatch(s)                             # 3.0: prices watched twice a day
+        s["price_watch"].start()
+        from .services.game_library import GameLibrary
+        s["game_library"] = GameLibrary()                            # 3.0: the Steam and Epic games installed
+        from .services.device_batteries import DeviceBatteries
+        s["device_batteries"] = DeviceBatteries(s)                   # 3.0: headphones, controllers ... low-battery heads-ups
+        s["device_batteries"].start()
+        from .services.claude_handoff import ClaudeHandoff
+        s["claude_handoff"] = ClaudeHandoff(s)                       # 3.0: "send this to Claude Code"
+        from .services.addon_builder import AddonBuilder
+        s["addon_builder"] = _addon_builder(self.settings, s)        # 3.0 (67): Claude Code builds add-ons
+        from .services import directions as _outing_map
+        from .services.outings import Outings
+        s["outings"] = Outings(_outing_map.shared(), s.get("weather"))  # 3.0 (68): "plan a night out in Leeds"
+        from .core.events import bus as _video_bus
+        from .services.video_breakdown import VideoBreakdown
+        s["video_breakdown"] = VideoBreakdown(s, publish=lambda kind, data: _video_bus.publish(kind, data, source="video"))
+        from .services.habit_nudges import HabitNudges
+        s["habit_nudges"] = HabitNudges(s)                           # 3.0: a habit's reminder, if it isn't done
+        s["habit_nudges"].start()
+        from .services.fun import Fun
+        s["fun"] = Fun(s)                                            # 3.0: fun mode, rock paper scissors, trivia
         if s.get("notifications") is not None:
             async def to_phone(record):
-                if await s["web_push"].devices():
-                    await s["web_push"].send(record.get("title", ""), record.get("body", ""),
-                                             urgent=record.get("priority") in ("high", "critical"))
+                if not await s["web_push"].devices():
+                    return
+                # Which kinds, quiet hours, only while away (3.0): services/phone_push.py.
+                from datetime import datetime
+
+                from .services import phone_push
+
+                away = None
+                if record.get("priority") != "critical":
+                    try:
+                        away = bool((await s["attention"]()).get("away"))
+                    except Exception:
+                        away = None
+                send, why = phone_push.decide(record, await s["settings_store"].get(phone_push.SETTING, {}),
+                                              datetime.now(), away)
+                if not send:
+                    logger.info("notification '%s' not sent to the phone: %s", record.get("title", ""), why)
+                    return
+                await s["web_push"].send(record.get("title", ""), record.get("body", ""), url=phone_push.opens(record),
+                                         urgent=record.get("priority") in ("high", "critical"))
             s["notifications"].push = to_phone
         s["screen_watch"] = ScreenWatch(s["db"], self.settings, s["settings_store"], s["activity"],
                                         s.get("vision"), s.get("apps_ui"), s.get("gaming"))
@@ -1013,12 +1119,40 @@ class Container:
                            s.get("graph"), services=s)
         from .services.camera_mode import CameraMode
         s["camera"] = CameraMode(s)                       # 2.2: camera mode (looks, asks, learns more)
+        from .services.room_memory import RoomMemory      # 3.0 (81): where things were last seen, on this PC
+        s["room_memory"] = RoomMemory(s["settings_store"], Path(self.settings.DATA_DIR) / "room")
+        from .services.desk import Desk
+        s["desk"] = Desk(s)                               # 3.0: the virtual desk's menu, on and off
+        from .services.online import Online
+        s["online"] = Online(s, self.settings)            # 3.0: how JARVIS is reached; the public link (off)
+        await s["online"].boot()
+        from .services.shopping import Shopping
+        s["shopping"] = Shopping(s, self.settings)        # 3.0: ordering from trusted shops, inside the limits
+        from .services.ai_apps import AiApps
+        from .online import connector as _connector
+        s["ai_apps"] = AiApps(s)                          # 3.0: JARVIS as a connector for AI apps; a cloud brain
+        s["online"].door.add("the AI app connector", lambda door_app: _connector.attach(door_app, s["ai_apps"]))
+        from .services.phone_line import PhoneLine
+        s["phone_line"] = PhoneLine(s, self.settings)     # 3.0: calls and texts, off until the owner adds a key
+        from .services.scheduled_messages import ScheduledMessages, senders_for
+        s["scheduled_messages"] = ScheduledMessages(      # 3.0: emails and texts that go later, asked first
+            s["settings_store"], senders_for(s), s.get("notifications"), s.get("audit"))
+        from .services.live_tv import LiveTv, tmdb_fetch
+        s["live_tv"] = LiveTv(s["settings_store"], fetch=tmdb_fetch, audit=s.get("audit"))  # 3.0: live TV, films
+        from .services.gods_eye import GodsEye
+        s["gods_eye"] = GodsEye(s["settings_store"])        # 3.0: the globe of flights, satellites and ships
+        from .services.gaming_mode import GamingMode
+        s["gaming_mode"] = GamingMode(s)                  # 3.0: gaming mode gives the graphics card to the game
         from .services.life_goals import LifeGoals
         s["life_goals"] = LifeGoals(s["db"], s.get("orchestrator"))
         from .services.workouts import Workouts
         s["workouts"] = Workouts(s["db"], s.get("checklists"))
         from .integrations.spotify import Spotify
         s["spotify"] = Spotify(s["settings_store"], getattr(self.settings, "PORT", 8000))
+        from .services.song_finder import SongFinder
+        s["song_finder"] = SongFinder(s.get("web"), s["spotify"])     # 3.0 (69): "what's the song that goes …"
+        from .services.dj import DJ
+        s["dj"] = DJ(s)                                    # 3.0: the DJ
         # Times in replies follow the clock setting (12- or 24-hour, else Windows'), now and when it changes (2.1.1).
         try:
             from .core.events import bus as _bus
@@ -1078,6 +1212,12 @@ class Container:
         from .services.announcer import Announcer
         s["announcer"] = Announcer(s, s["settings_store"], s["attention"])
         s["announcer"].start()
+        # Proactive mode (3.0): an OK it's waiting for, homework due tomorrow, the PC running out of space.
+        from .services.needs_you import NeedsYou
+        s["needs_you"] = NeedsYou(s, s["settings_store"], s["announcer"])
+        import os as _os
+        if "PYTEST_CURRENT_TEST" not in _os.environ:
+            s["needs_you"].watch()
         # Restarting the PC once a night, and starting asleep again if it was asleep (services/night_restart.py).
         import os as _os
         from datetime import datetime as _datetime
@@ -1113,6 +1253,28 @@ class Container:
             logger.exception("couldn't read what the last update did")
         if "PYTEST_CURRENT_TEST" not in _os.environ:
             s["jarvis_update"].start()
+        # 3.0 (the owner's list 71-80): dictation, clips, the alarm and goodnight, GitHub, backups, holidays, the week.
+        from .services.dictation import Dictation
+        from .services.folder_backups import FolderBackups
+        from .services.game_clips import GameClips
+        from .services.github_watch import GitHubWatch
+        from .services.goodnight import Goodnight
+        from .services.holidays import Holidays
+        from .services.wake_routine import WakeRoutine
+        from .services.weekly_report import WeeklyReport
+
+        s["dictation"] = Dictation(s.get("apps_ui"), s.get("awareness"))
+        s["game_clips"] = GameClips() if on_this_pc else None
+        s["wake_routine"] = WakeRoutine(s["settings_store"], s)
+        s["goodnight"] = Goodnight(s, power=_control.power if on_this_pc else None)
+        s["github_watch"] = GitHubWatch(s["settings_store"], s.get("notifications"),
+                                        token_file=Path(self.settings.DATA_DIR) / "vault" / "github-watch.token")
+        s["folder_backups"] = FolderBackups(s["settings_store"], s.get("notifications"))
+        s["holidays"] = Holidays(s["settings_store"])
+        s["weekly_report"] = WeeklyReport(s["db"], s["settings_store"], s.get("notifications"))
+        if "PYTEST_CURRENT_TEST" not in _os.environ:
+            for _loop in ("wake_routine", "github_watch", "folder_backups", "weekly_report"):
+                s[_loop].start()
         try:
             await s["spending"].refresh()
         except Exception:
@@ -1178,6 +1340,17 @@ class Container:
         s["study"] = Study(s)
         s["study"].watch()
 
+        # Earlier days (3.0): each day that's over is written up at the next quiet moment.
+        from .services.days import Days
+        s["days"] = Days(s["db"], s["settings_store"], s.get("memory"), s.get("orchestrator"))
+        s["days"].fileops = s.get("fileops")      # where the things worked on are, for "pick up where I left off"
+        if "PYTEST_CURRENT_TEST" not in _os.environ:
+            s["days"].watch()
+
+        # Routines (3.0): "set up for homework" runs the steps the owner saved for it.
+        from .services.chains import Chains
+        s["chains"] = Chains(s)
+
         # Sets of widgets that come up by themselves at a time of day; and what 2.4.0's JARVIS.exe left on the PC.
         from .services.wake_up import tidy_240
         from .services.widgets import mood_loop
@@ -1188,6 +1361,34 @@ class Container:
             from .services import christmas as _christmas
             self._assist_tasks.append(asyncio.create_task(_christmas.santa_at_start(
                 {"widgets": s["widgets"], "settings_store": s["settings_store"]}), name="santa-tracker"))
+
+        # Gaming mode (3.0): starting or leaving it lets go of the graphics card or takes it back.
+        try:
+            from .core.events import Events as _Events, bus as _mode_bus
+            _mode_bus.subscribe(_Events.MODE_CHANGED, s["gaming_mode"].on_mode)
+        except Exception:
+            logger.exception("gaming mode couldn't follow mode changes")
+
+        # Focus mode (3.0): it watches what is in front (for nudges) and ends if focus mode is switched off.
+        try:
+            from .core.events import Events as _Events, bus as _focus_bus
+            _focus_bus.subscribe("awareness.focus", s["focus_guard"].on_window)
+            _focus_bus.subscribe("awareness.title", s["focus_guard"].on_window)
+            _focus_bus.subscribe(_Events.MODE_CHANGED, s["focus_guard"].on_mode)
+        except Exception:
+            logger.exception("focus mode couldn't follow the window in front")
+
+        # Calls and texts (3.0): if the owner turned them on, new texts are checked every minute.
+        if s.get("phone_line") is not None and "PYTEST_CURRENT_TEST" not in _os.environ:
+            try:
+                if s["phone_line"].status()["on"]:
+                    s["phone_line"].start()
+            except Exception:
+                logger.exception("calls and texts didn't start")
+
+        # Emails and texts the owner scheduled: each goes at its time (services/scheduled_messages.py).
+        if "PYTEST_CURRENT_TEST" not in _os.environ:
+            self._assist_tasks.append(asyncio.create_task(s["scheduled_messages"].loop(), name="scheduled-messages"))
 
         # Each night: do the everyday phrases still reach their commands (services/self_check.py)?
         from .services import self_check
@@ -1229,10 +1430,26 @@ class Container:
                    "app control " + ("ready" if s["apps_ui"] else "unavailable")
                    + f", screen watching {'on' if await s['screen_watch'].is_on() else 'off'}")
 
+    async def _crash_notice(self) -> None:
+        """Said once at start when the last run didn't stop cleanly (services/crash_recovery.py)."""
+        crash = self.services.get("crash_recovery")
+        if crash is None:
+            return
+        await crash.start()
+        notice = crash.notice()
+        notes = self.services.get("notifications")
+        if notice and notes is not None:
+            try:
+                await notes.create(notice["title"], notice["body"], priority="high", source="jarvis")
+            except Exception:
+                logger.exception("couldn't say JARVIS restarted")
+
     async def stop(self) -> None:
         if not self.started:
             return
         logger.info("shutting down...")
+        if self.get("crash_recovery") is not None:
+            self.get("crash_recovery").clean_stop()          # a clean stop: nothing to tell next time
         bus.publish(Events.SHUTDOWN, {"at": now_iso()}, source="system")
         from .services import stage_board
 
@@ -1241,7 +1458,11 @@ class Container:
         for task in getattr(self, "_assist_tasks", []):
             task.cancel()
         for name, how in (("screen_watch", "stop"), ("pictures", "halt"), ("doctor", "stop"),
-                          ("own_browser", "close"), ("assistant_mail", "stop"), ("study", "close")):
+                          ("own_browser", "close"), ("assistant_mail", "stop"), ("study", "close"), ("days", "close"), ("needs_you", "close"),
+                          ("chains", "close"), ("online", "close"),
+                          ("shopping", "close"), ("phone_line", "close"), ("weather_alerts", "stop"),
+                          ("dj", "stop_watching"), ("offline", "stop"), ("price_watch", "stop"),
+                          ("device_batteries", "stop"), ("habit_nudges", "stop")):
             service = self.get(name)
             if service is not None:
                 try:
@@ -1347,3 +1568,22 @@ class Container:
 
 
 container = Container()
+
+def _addon_builder(settings, services):
+    """The self-upgrade builder (67): Claude Code found the same way projects find it, looked up each time."""
+    from .ai.tools.assist_phrases import assist_said
+    from .core.events import bus
+    from .services.addon_builder import AddonBuilder
+
+    def find():
+        from .autonomy import claude_code
+        return claude_code.find_claude()
+
+    async def said(words):
+        registry = services.get("tool_registry") or services.get("registry")
+        context = getattr(registry, "context", None) if registry is not None else None
+        return await assist_said(words, context if context is not None else services)
+
+    return AddonBuilder(Path(settings.DATA_DIR), services.get("plugins"), said=said,
+                        notifications=services.get("notifications"), audit=services.get("audit"),
+                        publish=lambda kind, data: bus.publish(kind, data, source="addons"), find_claude=find)

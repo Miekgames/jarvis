@@ -51,8 +51,8 @@ class ToolContext:
 # Tools that always ask the owner, whatever the confirmation settings: they
 # send email in the owner's name or from JARVIS's own mailbox, put all of
 # JARVIS's data back as an older backup had it, publish JARVIS itself, or install a new version of it.
-ALWAYS_ASK = {"send_email", "send_mail_reply", "restore_backup", "publish_update", "update_jarvis",
-              "undo_jarvis_update"}
+ALWAYS_ASK = {"send_email", "send_mail_reply", "send_draft", "restore_backup", "publish_update", "update_jarvis",
+              "undo_jarvis_update", "text_someone", "call_someone", "schedule_email", "schedule_text"}
 # Tools that always ask for some arguments only: turning Ultron mode on ("Are you sure?"), never turning it off.
 ASK_WHEN: Dict[str, Callable[[Dict[str, Any]], bool]] = {
     "ultron_mode": lambda arguments: bool(arguments.get("on", True)),
@@ -327,6 +327,53 @@ class ToolRegistry:
             wanted.append("away_work_report")
         if _HEAVY.search(query or ""):
             wanted += ["list_processes", "system_status"]
+        if _PC_HEALTH.search(query or ""):
+            wanted += ["pc_health", "system_status"]
+        if _PC_STATS.search(query or ""):
+            wanted.append("pc_stats_panel")
+        if _FUN.search(query or ""):
+            wanted += ["fun_mode", "rock_paper_scissors", "trivia", "flip_coin_roll_dice"]
+        if _HABITS.search(query or ""):
+            wanted += ["habits"]
+        if _TO_CLAUDE_CODE.search(query or ""):
+            wanted += ["send_to_claude_code"]
+        if _BATTERIES.search(query or ""):
+            wanted += ["device_batteries"]
+        if _GAMES.search(query or ""):
+            wanted += ["play_game", "list_games"]
+        if _PRICE_WATCH.search(query or ""):
+            wanted += ["watch_price", "price_watches"]
+        if _TRACK_NUMBER.search(query or ""):
+            wanted += ["track_package", "packages"]
+        if _TUNE.search(query or ""):
+            wanted.append("tune_wake_word")
+        if _ASKED_BEFORE.search(query or ""):
+            wanted.append("command_history")
+        if _OFFLINE.search(query or ""):
+            wanted.append("offline_status")
+        if _CRASH.search(query or ""):
+            wanted.append("restart_info")
+        if _DROP.search(query or ""):
+            wanted += ["screenshot_to_phone", "file_to_phone", "phone_drop"]
+        if _LAYOUT.search(query or ""):
+            wanted += ["snap_window", "side_by_side", "window_layout", "windows_put_back"]
+        if _DJ.search(query or ""):
+            wanted.append("dj")
+        if _NEWS.search(query or ""):
+            wanted.append("news_now")
+        if _WEATHER_ALERT.search(query or ""):
+            wanted.append("weather_alerts")
+        if _VOICE_NOTE.search(query or ""):
+            wanted.append("voice_notes")
+        if _CLIPBOARD.search(query or ""):
+            wanted += ["clipboard_history", "copy_clip_again", "clear_clipboard_history"]
+        if _FOCUS.search(query or ""):
+            wanted += ["start_focus_session", "end_focus", "focus_left"]
+        if _TRANSLATE.search(query or ""):
+            wanted += ["translate_text", "live_translate"]
+        if _DRAFTS.search(query or ""):
+            wanted += ["drafts_waiting", "send_draft", "add_draft_event", "discard_draft", "draft_event",
+                       "draft_message"]
         if _DEVICE_RULES.search(query or ""):
             wanted += ["devices", "device_permission", "disconnect_device"]
         if re.search(r"\bautomations?\b|\bworkflows?\b", query or "", re.I):
@@ -573,6 +620,14 @@ class ToolRegistry:
                         f"Add its credentials in Settings -> Integrations and I'll be able to do this."
                     )
 
+            # 2a. offline (3.0): what needs the internet says so plainly while it's down, and the question waits
+            # to be answered when it's back (services/offline.py).
+            offline = self.context.get("offline")
+            if offline is not None and tool.permission:
+                refused = offline.refuses(name, tool.permission)
+                if refused:
+                    return fail(refused)
+
             # 2b. preparation: settle what the owner will be asked about --
             # and what will run -- before asking them anything.
             if tool.prepare is not None:
@@ -647,6 +702,7 @@ class ToolRegistry:
             from ...security.context import note_ran
 
             note_ran(name, result.ok)
+            self._tally(name, result.ok, task_id)
             if result.ok and name in MOMENTS:
                 bus.publish("screen.moment", {"kind": MOMENTS[name]}, source="tools")
 
@@ -668,11 +724,13 @@ class ToolRegistry:
             return fail(str(exc))
         except asyncio.TimeoutError:
             logger.warning("tool %s timed out after %ss", name, tool.timeout)
+            self._tally(name, False, task_id)
             return fail(f"'{name}' timed out after {int(tool.timeout)}s and was stopped.")
         except asyncio.CancelledError:
             raise
         except Exception as exc:
             logger.exception("tool %s failed", name)
+            self._tally(name, False, task_id)
             return fail(f"{type(exc).__name__}: {exc}")
         finally:
             bus.publish(
@@ -686,6 +744,15 @@ class ToolRegistry:
                 source="tools",
             )
 
+
+    def _tally(self, name: str, worked: bool, task_id: Optional[str]) -> None:
+        """The weekly report's count (services/weekly_report.py): owner requests only, counts only."""
+        try:
+            from ...services.weekly_report import count
+
+            count(self.context, name, worked, task_id)
+        except Exception:
+            logger.debug("couldn't count %s", name, exc_info=True)
 
     async def _screen(self, name: str, result: ToolResult,
                       conversation_id: Optional[str], audit: Any) -> None:
@@ -806,6 +873,63 @@ _COUNTDOWN = re.compile(r"\bcount(?:ing)?\s?-?down", re.I)
 _HEAVY = re.compile(r"\b(?:ram|memory|cpu|gpu|vram)\b.*\b(?:us(?:e|es|ed|ing|age)|hog\w*|heav\w*|intensive|eat\w*|"
                     r"most|hungry)\b|\b(?:us(?:e|es|ing)|hog\w*|heav\w*|eat\w*|hungry|intensive)\b.*\b(?:ram|memory|"
                     r"cpu|gpu|vram)\b|\bmemory[\s-]+(?:intensive|hungry|heavy)\b", re.I)
+# 3.0: "how's my PC's health?", "is my computer ok?", "why is my PC so slow?", "check my PC".
+_PC_HEALTH = re.compile(r"\b(?:pc|computer|laptop|system)(?:'s|s)?\s+health\b|\bhealth\s*check\b|"
+                        r"\bis\s+my\s+(?:pc|computer|laptop)\s+(?:ok|okay|alright|all right|healthy|fine)\b|"
+                        r"\bwhy\s+is\s+my\s+(?:pc|computer|laptop)\s+(?:so\s+)?slow\b|"
+                        r"\bcheck\s+(?:up\s+on\s+)?my\s+(?:pc|computer|laptop)\b", re.I)
+# 3.0: "translate for me into Spanish", "how do you say ... in French", "what does merci mean".
+# 3.0: focus mode -- "focus for 45 minutes", "stop focusing", "lock in", "pomodoro".
+# 3.0: clipboard history -- "what did I copy", "copy that again", "clipboard history".
+# 3.0: voice notes -- "take a voice note", "my voice memos".
+# 3.0: wake word tuning -- "tune the wake word", "test my mic".
+_TUNE = re.compile(r"\bwake\s*word\b|\b(?:mic|microphone)\b", re.I)
+# 3.0: fun mode -- "can we play a game", "I'm bored, quiz me on something".
+_FUN = re.compile(r"\bfun\s+mode\b|\btrivia\b|\bquiz\b|\brock[\s,]+paper\b|\bplay\s+a\s+game\b", re.I)
+# 3.0: habit streaks -- "I kept my reading going", "my streak".
+_HABITS = re.compile(r"\bhabits?\b|\bstreaks?\b|\bdays?\s+in\s+a\s+row\b", re.I)
+# 3.0: send to Claude Code -- "could Claude Code look at this?".
+_TO_CLAUDE_CODE = re.compile(r"\bclaude[\s-]*code\b", re.I)
+# 3.0: device batteries -- "how's my controller's battery", "are my earbuds charged".
+_BATTERIES = re.compile(r"\bbatter(?:y|ies)\b|\b(?:charged|charge\s+left)\b", re.I)
+# 3.0: game launcher -- "launch the game ...", "what games do I have".
+_GAMES = re.compile(r"\b(?:play|launch|start|open|run)\b.*\b(?:game|steam|epic)\b|\b(?:what|which)\s+games\b"
+                    r"|\bmy\s+games\b", re.I)
+# 3.0: price tracker -- "watch the price of https://...", "tell me when it's under $250".
+_PRICE_WATCH = re.compile(r"\bprices?\b.*\b(?:watch|track|drop|under|below|watching)|\b(?:watch|track)\w*\s+(?:the\s+)?prices?\b"
+                          r"|\bprice\s+(?:watch|drop|alert)", re.I)
+# 3.0: package tracker -- "track 1Z999AA10123456784", "stop tracking the keyboard package".
+_TRACK_NUMBER = re.compile(r"\btrack(?:ing)?\b.*\d{6}|\btracking\s+number\b|\bstop\s+tracking\b.*\b(?:package|parcel)\b", re.I)
+# 3.0: command history -- "show my command history", "what did I ask you yesterday?".
+_ASKED_BEFORE = re.compile(r"\bcommand\s+history\b|\bmy\s+history\b|\bwhat\s+(?:did|have)\s+i\s+(?:ask(?:ed)?|said\s+to|told)\s+you\b", re.I)
+# 3.0: offline mode -- "is the internet down?".
+_OFFLINE = re.compile(r"\b(?:offline|internet|wi-?fi)\b", re.I)
+# 3.0: crash recovery -- "did you crash?", "why did you restart?".
+_CRASH = re.compile(r"\bcrash(?:ed|ing)?\b|\b(?:did|why\s+did)\s+you\s+(?:just\s+)?restart\b|\bwere\s+you\s+(?:down|offline)\b", re.I)
+# 3.0: the phone drop -- "send a screenshot to my phone", "send that file to my phone".
+_DROP = re.compile(r"\b(?:to|on)\s+(?:my\s+|the\s+)?phone\b|\bphone\s+drop\b|\bfrom\s+my\s+phone\b"
+                   r"|\bto\s+(?:my\s+|the\s+)?(?:pc|computer)\b", re.I)
+# 3.0: window layouts -- "put Chrome on the left", "save this layout as coding".
+_LAYOUT = re.compile(r"\blayouts?\b|\bside\s+by\s+side\b|\bsplit\s+(?:the\s+|my\s+)?screen\b|\b(?:left|right|top|bottom)\s+half\b"
+                     r"|\bsnap\b|\b(?:other|second)\s+(?:screen|monitor)\b|\bwindows?\b.*\b(?:left|right|corner|back)\b", re.I)
+# 3.0: the DJ -- "be my DJ", "play something chill".
+_DJ = re.compile(r"\bdj\b|\bplay\s+(?:me\s+)?something\b|\bmusic\s+for\b|\bmore\s+like\s+this\b|\bchange\s+it\s+up\b", re.I)
+# 3.0: news on request -- "what's the news?", "headlines about the election".
+_NEWS = re.compile(r"\b(?:news|headlines?)\b", re.I)
+# 3.0: weather alerts -- "any weather alerts?", "is there a tornado warning?".
+_WEATHER_ALERT = re.compile(r"\bweather\s+(?:alerts?|warnings?)\b|\b(?:storm|tornado|flood|severe\s+weather)\s+"
+                            r"(?:warnings?|watch(?:es)?|alerts?)\b", re.I)
+_VOICE_NOTE = re.compile(r"\b(?:voice|audio)\s+(?:notes?|memos?)\b", re.I)
+_CLIPBOARD = re.compile(r"\bclipboard\b|\bcop(?:y|ied)\b.{0,30}\b(?:again|earlier|before|today|yesterday)\b|"
+                        r"\bwhat\s+(?:did|have)\s+i\s+(?:just\s+)?cop(?:y|ied)\b", re.I)
+_FOCUS = re.compile(r"\bfocus(?:ing|ed)?\b|\bpomodoro\b|\block\s+in\b", re.I)
+_TRANSLATE = re.compile(r"\btranslat|\binterpret|\bhow\s+do\s+(?:you|i)\s+say\b|\bwhat\s+does\s+.{1,60}\s+mean\b|"
+                        r"\bin\s+(?:spanish|french|german|italian|portuguese|japanese|chinese|mandarin|korean|polish|"
+                        r"russian|arabic|hindi|dutch|turkish|greek|swedish|ukrainian)\b", re.I)
+# 3.0: drafts you approve -- "show my drafts", "send it", "pencil in dinner Friday", "draft a reply to Sam".
+_DRAFTS = re.compile(r"\bdrafts?\b|\bpencil\s+(?:in|it)\b|\b(?:send|add)\s+it\b", re.I)
+# "Show my PC stats", "open the stats panel", "hide the stats".
+_PC_STATS = re.compile(r"\b(?:show|open|bring\s+up|hide|close)\b.{0,20}\bstats\b|\bstats\s+panel\b", re.I)
 # "Stop my phone from deleting files", "let Discord use the terminal", "what can my iPhone do?",
 # "disconnect my tablet": the per-device switches (2.0 stage 8).
 _DEVICE_WORD = r"(?:phone|iphone|ipad|tablet|laptop|discord|devices?|the\s+app|iphone\s+app)"

@@ -228,16 +228,19 @@ class ActionRunner:
         if not text:
             return {"status": "error", "message": "No command to run."}
         conversation = await orchestrator.ensure_conversation(action.get("conversation_id"))
-        reply = ""
+        reply, failed = "", False
         async for event in orchestrator.chat(text, conversation_id=conversation, source="automation"):
             if event.get("type") == "final":
                 reply = event.get("text") or reply
             elif event.get("type") == "error":
-                reply = f"That didn't work: {event.get('error')}"
+                reply, failed = f"That didn't work: {event.get('error')}", True
         notifications = self.services.get("notifications")
         if notifications is not None and reply and action.get("notify", True):
             await notifications.create(title=truncate(action.get("title") or text, 80), body=reply[:900],
                                        priority=action.get("priority", "normal"), source="automation")
+        if failed:
+            # Never "ran" when it didn't: the run's history and a routine's report say it failed (3.0).
+            return {"status": "error", "ran": text, "reply": truncate(reply, 1500), "message": truncate(reply, 500)}
         return {"ran": text, "reply": truncate(reply, 1500)}
 
     async def _do_run_tool(self, action: Dict[str, Any], context: Dict[str, Any]) -> Dict[str, Any]:
@@ -381,6 +384,8 @@ def describe_action(action: Dict[str, Any]) -> str:
     if kind == "create_task":
         return f"Start a background '{action.get('type', 'agent')}' task: {action.get('name', '')}"
     if kind == "command":
+        if action.get("chain") or action.get("notify") is False:
+            return f"do “{action.get('text', '')}”"           # a routine's step: its answer comes at the end
         return f"do “{action.get('text', '')}” and tell you the answer"
     if kind == "run_tool" and action.get("tool") == "open_site":
         return f"Open {str((action.get('arguments') or {}).get('address', '?')).replace('https://', '')}"

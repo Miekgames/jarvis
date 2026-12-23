@@ -52,7 +52,7 @@ DEFAULTS: Dict[str, Any] = {
     "personality": {
         "name": "JARVIS",
         "address_user_as": "",
-        "tone": "composed",         # composed | warm | terse | playful
+        "tone": "composed",         # composed | warm | terse | playful | encouraging (3.0)
         "formality": "formal",
         "humour": 0.2,
         "response_length": "concise",
@@ -167,9 +167,16 @@ DEFAULTS: Dict[str, Any] = {
     "christmas": {"on": False, "music": "auto", "playing": "", "context": "", "since": ""},
     # The time-of-day mood (services/mood.py): auto, off, or one held ("night").
     "mood": {"mode": "auto"},
+    # Clipboard history: off until the owner turns it on (3.0: by voice or on its card); how many are kept.
+    "clipboard": {"capture": False, "keep": 200},
+    "weather_alerts": {"on": True, "every_min": 15},
+    "dj": {"talk": True, "talk_every": 3},
+    # 3.0 focus mode: a nudge after a minute on something distracting; these words never count as distracting.
+    "focus_guard": {"nudge": True, "nudge_after_s": 60, "allowed": ["spotify", "music"]},
     "gaming": {
         "enabled": True,
         "auto_mode": False,          # switch to gaming mode when a game starts
+        "free_gpu": True,            # 3.0: in gaming mode the local AI lets go of the graphics card
         "heuristic_detection": True,  # spot unlisted games by resource profile
         "known_games": [],
         "ignore": [],

@@ -753,4 +753,4 @@ def test_the_api_says_the_real_version():
     source = (ROOT / "backend/app.py").read_text(encoding="utf-8")
     status = (ROOT / "backend/container.py").read_text(encoding="utf-8")
     assert '"version": __version__' in status and '"1.0.0"' not in status
-    assert "version=__version__" in source and re.match(r"\d+\.\d+\.\d+$", __version__)
+    assert "version=__version__" in source and re.match(r"\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\d+)?$", __version__)
