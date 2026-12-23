@@ -190,7 +190,7 @@ async def test_only_the_safe_widgets_and_no_earlier_messages(page):
     await show_mode.turn(page.services, True)
     got = (await page.client.get("/api/widgets")).json()
     assert {x["kind"] for x in got["widgets"]} == {"clock", "weather"} and got["removed"] == []
-    assert {k["kind"] for k in got["kinds"]} == set(show_mode.SAFE_WIDGETS)
+    assert {k["kind"] for k in got["kinds"]} == set(show_mode.SAFE_WIDGETS) & set(w.offered())
     said = (await page.client.get("/api/ai/timeline")).json()
     assert said == {"messages": [], "more": False, "current": "conv_show1"}
     await show_mode.turn(page.services, False)

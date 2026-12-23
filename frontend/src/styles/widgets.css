@@ -170,6 +170,12 @@ body:has(.widget-sheet) .sidebar-toggle { visibility: hidden; }   /* the list's 
 .widget__listed-tools { display: flex; gap: 0.9rem; }
 
 /* -- inside the cards ------------------------------------------------------------------------------------ */
+/* The Santa tracker: Google's page fills the card. While the cards are arranged, the card moves, not the map. */
+.widget--santa .widget__body { padding: 0.15rem; text-shadow: none; }
+.w-santa { flex: 1; min-height: 0; display: flex; border-radius: 12px; overflow: hidden; }
+.w-santa iframe { flex: 1; display: block; width: 100%; height: 100%; border: 0; }
+.widgets--editing .w-santa iframe { pointer-events: none; }
+.widget--listed .w-santa { flex: none; height: 260px; }
 .w-empty { font-size: 0.76rem; line-height: 1.4; color: rgba(var(--ice-rgb), 0.62); overflow: auto; overflow-wrap: anywhere; scrollbar-width: none; }
 .w-problem { font-size: 0.74rem; line-height: 1.4; color: var(--danger); }
 .w-link { padding: 0.1rem 0; font-size: inherit; color: rgb(var(--core-rgb)); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }

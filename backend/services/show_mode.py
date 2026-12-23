@@ -22,7 +22,7 @@ logger = logging.getLogger("jarvis.show_mode")
 
 SETTING = "show_mode"                # {"on", "since", "conversation": this one's, "before": the one that waits}
 WHY = "showing JARVIS to someone"    # why a notification waits, as it's said afterwards
-SAFE_WIDGETS = ("clock", "weather", "music", "timers", "stats")
+SAFE_WIDGETS = ("clock", "weather", "music", "timers", "stats", "santa")
 
 # Commands that would put private things on the screen or say them. Adding a note or sending a mail isn't here:
 # those show only what was just said.

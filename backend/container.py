@@ -1184,6 +1184,10 @@ class Container:
         if "PYTEST_CURRENT_TEST" not in _os.environ:
             self._assist_tasks.append(asyncio.create_task(asyncio.to_thread(tidy_240), name="tidy-240"))
             self._assist_tasks.append(asyncio.create_task(mood_loop(s["widgets"], s["settings_store"]), name="widget-moods"))
+            # Christmas mode on from before there was a Santa tracker: it goes up (services/christmas.py).
+            from .services import christmas as _christmas
+            self._assist_tasks.append(asyncio.create_task(_christmas.santa_at_start(
+                {"widgets": s["widgets"], "settings_store": s["settings_store"]}), name="santa-tracker"))
 
         # Each night: do the everyday phrases still reach their commands (services/self_check.py)?
         from .services import self_check

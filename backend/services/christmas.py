@@ -15,6 +15,8 @@ animation".
   can't play, iHeart's Christmas Pop station in the browser.
 * **Permissions:** Spotify needs "Control media" and opening iHeart needs "Launch applications". Without
   them it says so, and the hat and snow still come.
+* **The Santa tracker:** from 1 December to 6 January, turning it on also puts Google's Santa Tracker on the
+  screen as a widget (services/widgets.py), back where it was if it's been up before; off takes it down again.
 * **Off:** the hat and snow go. If the mode started Spotify and Christmas music is still what's on, it's
   paused (something else the owner put on since is left alone). If it opened iHeart, JARVIS says to close
   that tab: it can't close a browser tab.
@@ -136,6 +138,51 @@ async def _stop_music(services: Dict[str, Any], was: Dict[str, Any]) -> str:
     return "Paused the Christmas music."
 
 
+async def _santa(services: Dict[str, Any], up: bool) -> str:
+    """The Santa tracker widget comes with Christmas mode (at Christmas) and goes with it: ", Santa tracker up",
+    why it didn't go up, or nothing."""
+    shelf = services.get("widgets")
+    if shelf is None:
+        return ""
+    from . import widgets as w
+
+    try:
+        shown = [s for s in await shelf.all() if s["kind"] == "santa"]
+        if not up:
+            for widget in shown:
+                await shelf.remove(widget["id"])
+            return ", Santa tracker down" if shown else ""
+        if shown or not w.in_season("santa"):
+            return ""
+        before = [s for s in await shelf.all(hidden=True) if s["kind"] == "santa"]
+        if before:
+            await shelf.bring_back(before[-1]["id"])
+        else:
+            await shelf.add("santa")
+        return ", Santa tracker up"
+    except w.WidgetError as exc:
+        why = str(exc)
+        return ". No Santa tracker: " + why[:1].lower() + why[1:].rstrip(".")
+    except Exception:                                    # the hat and snow still come
+        logger.exception("the Santa tracker widget")
+        return ""
+
+
+async def santa_at_start(services: Dict[str, Any]) -> None:
+    """Christmas mode on as JARVIS starts, and never a Santa tracker yet (it was turned on before there was one):
+    it goes up, once. One the owner took down stays down."""
+    shelf = services.get("widgets")
+    if shelf is None or not is_on(services.get("settings_store")):
+        return
+    try:
+        if any(s["kind"] == "santa" for s in await shelf.all() + await shelf.all(hidden=True)):
+            return
+    except Exception:
+        logger.exception("looking for the Santa tracker")
+        return
+    await _santa(services, True)
+
+
 async def switch(services: Dict[str, Any], on: bool, music: str = "ask",
                  open_page: Optional[OpenPage] = None, now: Optional[dt.datetime] = None) -> Dict[str, Any]:
     """Turn Christmas mode on (asking about music, or with the music asked for) or off."""
@@ -150,7 +197,9 @@ async def switch(services: Dict[str, Any], on: bool, music: str = "ask",
         since = was["since"] if was["on"] else now.isoformat(timespec="seconds")
         await store.set(SETTING, {**was, "on": True, "since": since, "offered": now.isoformat(timespec="seconds")},
                         actor="christmas")
-        lead = "Christmas mode is on: Santa hat on, lights up, snow falling." if not was["on"] else "Christmas mode is already on."
+        santa = await _santa(services, True)                 # said again while on: back up if it isn't
+        lead = (f"Christmas mode is on: Santa hat on, lights up, snow falling{santa}." if not was["on"]
+                else f"Christmas mode is already on{santa}.")
         return {"ok": True, "on": True, "playing": "", "asked": True, "message": f"{lead} Want some Christmas music?"}
     if on:
         playing, context, said = await start_music(services, music, open_page)
@@ -159,14 +208,16 @@ async def switch(services: Dict[str, Any], on: bool, music: str = "ask",
             playing, context = was["playing"], was["context"]
         await store.set(SETTING, {"on": True, "music": music, "playing": playing, "context": context,
                                   "since": since, "offered": ""}, actor="christmas")
-        lead = "Christmas mode is on: Santa hat on, lights up, snow falling." if not was["on"] else "Christmas music:"
+        santa = await _santa(services, True) if not was["on"] else ""
+        lead = f"Christmas mode is on: Santa hat on, lights up, snow falling{santa}." if not was["on"] else "Christmas music:"
         return {"ok": True, "on": True, "playing": playing, "message": f"{lead} {said}".strip()}
     if not was["on"]:
         return {"ok": True, "on": False, "playing": "", "message": "Christmas mode wasn't on."}
     stopped = await _stop_music(services, was)
+    santa = await _santa(services, False)
     await store.set(SETTING, {**DEFAULT, "music": was.get("music", "auto")}, actor="christmas")
     return {"ok": True, "on": False, "playing": "",
-            "message": f"Christmas mode is off: hat off, lights down, snow gone. {stopped}".strip()}
+            "message": f"Christmas mode is off: hat off, lights down, snow gone{santa}. {stopped}".strip()}
 
 
 async def answer(services: Dict[str, Any], play: bool, music: str = "auto",

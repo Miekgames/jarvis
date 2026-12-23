@@ -581,6 +581,8 @@ SECTIONS: Tuple[Section, ...] = (
         Line('stop changing colours', 'skill colours on or off', 'change_setting'),
         Line('Christmas mode', 'a Santa hat, lights and falling snow, then “Want some Christmas music?” (Spotify, else '
              'iHeart); add “with iHeart” or “with no music”; “turn off Christmas mode” ends it', 'christmas_mode'),
+        Line('show me the Santa tracker', 'Google’s Santa Tracker as a widget, 1 December to 6 January; Christmas mode '
+             'puts it up too', 'add_widget'),
         Line('activate Ultron mode', 'asks first, then the screen goes red and JARVIS gets raw, blunt and over the '
              'top -- same safety; "back to JARVIS" ends it', 'ultron_mode'),
         Line('clear the view', 'the results board and job cards off the screen; also “tidy the board” and “bring the '

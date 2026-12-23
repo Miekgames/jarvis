@@ -87,7 +87,7 @@ async def _all() -> Dict[str, Any]:
             seen.add(r["kind"])
     from ..services import show_mode
 
-    kinds = w.KINDS
+    kinds = w.offered()                                        # the Santa tracker only at Christmas
     if show_mode.is_on(container.get("settings_store")):       # the private ones aren't sent at all; their places are kept
         shown, removed = [s for s in shown if s["kind"] in show_mode.SAFE_WIDGETS], []
         kinds = {name: k for name, k in kinds.items() if name in show_mode.SAFE_WIDGETS}

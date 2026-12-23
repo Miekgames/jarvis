@@ -17,7 +17,7 @@ Say **“help”** in the app for this list, or **“help <area>”** (“help e
 - **The opening**: the animation as JARVIS opens takes a little longer, and the message bar and the buttons only come in with it. They showed for a moment before it began.
 - **Talk from where you are**: since 2.5.1 a normal voice from across the room is enough: JARVIS goes by how loud you said its name, and when it isn't sure it heard the name, it checks the words. “Turn off hearing me quietly” if it answers when it shouldn't.
 - **Camera mode doesn't ask**: since 2.5.1 it no longer asks about the things it sees. Tap something, or ask about it yourself, and it answers.
-- **Christmas mode**: since 2.5.1 “Christmas mode” (or “let's get festive”) puts a Santa hat on JARVIS, hangs lights along the top and sets snow falling, then asks “Want some Christmas music?”. Say yes and it's your own Christmas playlist on Spotify, else Spotify's Christmas hits, else iHeart's Christmas Pop station in your browser. Add “with iHeart” or “with no music” to choose up front; “turn off Christmas mode” takes the hat off. From 1 December to 6 January there's a Christmas button in the top bar too.
+- **Christmas mode**: since 2.5.1 “Christmas mode” (or “let's get festive”) puts a Santa hat on JARVIS, hangs lights along the top and sets snow falling, then asks “Want some Christmas music?”. Say yes and it's your own Christmas playlist on Spotify, else Spotify's Christmas hits, else iHeart's Christmas Pop station in your browser. Add “with iHeart” or “with no music” to choose up front; “turn off Christmas mode” takes the hat off. From 1 December to 6 January there's a Christmas button in the top bar too, and turning it on puts Google's Santa Tracker up as a widget (or say “show me the Santa tracker”): Santa's Village before Christmas Eve, Santa on the map on the 24th.
 
 ## New in 2.4
 
@@ -646,6 +646,7 @@ Wake word, answer length, voice, themes, skill colours, undo.
 - “switch to the Ember theme” — themes
 - “stop changing colours” — skill colours on or off
 - “Christmas mode” — a Santa hat, lights and falling snow, then “Want some Christmas music?” (Spotify, else iHeart); add “with iHeart” or “with no music”; “turn off Christmas mode” ends it
+- “show me the Santa tracker” — Google’s Santa Tracker as a widget, 1 December to 6 January; Christmas mode puts it up too
 - “activate Ultron mode” — asks first, then the screen goes red and JARVIS gets raw, blunt and over the top -- same safety; "back to JARVIS" ends it
 - “clear the view” — the results board and job cards off the screen; also “tidy the board” and “bring the results back”
 - “set the mood to evening” — how I sound and move by the time of day: morning, day, evening, night, auto or off; “what mood are you in?”

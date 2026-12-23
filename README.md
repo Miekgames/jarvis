@@ -273,7 +273,8 @@ off in Permissions says which switch turns it on.
 - **Christmas mode (2.5.1):** "Christmas mode" puts a Santa hat on JARVIS, hangs
   lights along the top, sets snow falling and asks whether you'd like Christmas music (your Spotify, else
   iHeart's Christmas station in the browser; "with no music" to skip the question). "Turn off Christmas
-  mode" ends it.
+  mode" ends it. Since 2.5.2 it also puts up Google's Santa Tracker as a widget (or say "show me the Santa
+  tracker"), from 1 December to 6 January.
 - **A second brain:**
   - "note: the spare key is under the blue pot", "idea: …" and "brain dump:
     …" save things in one breath. They're tagged and linked to the people

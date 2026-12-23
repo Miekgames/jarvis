@@ -20,7 +20,7 @@ import logging
 import re
 from dataclasses import dataclass
 from difflib import SequenceMatcher
-from typing import Any, Dict, Iterable, List, Optional, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
 from ..core.events import bus
 from ..core.util import new_id, now_iso
@@ -64,10 +64,36 @@ KINDS: Dict[str, Kind] = {
     "counter": Kind("Counter", 2, 2, 2, 2, "a number you tap to add to", "(?:tally )?counters?|tally", many=True),
     "stats": Kind("This PC", 3, 2, 2, 1, "how busy the processor and memory are",
                   "(?:system|pc|computer) ?(?:stats|status|monitor|usage)?|cpu|ram|memory|processor|stats"),
+    # Only at Christmas (SEASONS below): Google's Santa Tracker, in a frame (frontend/src/components/Widgets/kinds/Santa.tsx).
+    "santa": Kind("Santa tracker", 4, 6, 3, 3, "Google's Santa Tracker, at Christmas only",
+                  "(?:google'?s?\\s+)?santa(?:'?s)?(?:\\s+claus)?(?:\\s+(?:tracker|tracking|map|village))?"
+                  "|track(?:ing)?\\s+santa|where(?:'?s|\\s+is)\\s+santa(?:\\s+(?:right\\s+)?now)?|norad(?:\\s+santa)?(?:\\s+tracker)?"),
     "page": Kind("Your page", 3, 4, 2, 2, "one of your own pages", "pages?|tracker", many=True),
 }
 # Kinds drawn from one of the owner's pages.
 PAGED = ("counter", "page")
+
+
+# Kinds there only part of the year. Out of it one can't be added or brought back, and one on the screen comes off
+# (kept, so it's back where it was next year). The owner, 2026-12-23: "a widget exclusive to christmas where it shows
+# me googles santa tracker".
+def _christmas() -> bool:
+    from . import christmas
+
+    return christmas.in_season()
+
+
+SEASONS: Dict[str, Callable[[], bool]] = {"santa": _christmas}
+OUT_OF_SEASON = {"santa": "The Santa tracker is only at Christmas, from 1 December to 6 January."}
+
+
+def in_season(kind: str) -> bool:
+    return kind not in SEASONS or SEASONS[kind]()
+
+
+def offered() -> Dict[str, Kind]:
+    """The kinds there are today: the Santa tracker only at Christmas."""
+    return {name: kind for name, kind in KINDS.items() if in_season(name)}
 
 
 class WidgetError(ValueError):
@@ -170,7 +196,11 @@ class Widgets:
 
     async def all(self, hidden: bool = False) -> List[Dict[str, Any]]:
         rows = await self.db.fetch_all("SELECT * FROM widgets WHERE hidden = ? ORDER BY created_at, id", (1 if hidden else 0,))
-        return [self._out(r) for r in rows if r["kind"] in KINDS]
+        over = {r["id"] for r in rows if r["kind"] in KINDS and not in_season(r["kind"])}
+        if not hidden:
+            for widget_id in over:                               # Christmas is over: the Santa tracker comes off
+                await self._save(widget_id, hidden=1)
+        return [self._out(r) for r in rows if r["kind"] in KINDS and r["id"] not in over]
 
     async def get(self, widget_id: str) -> Dict[str, Any]:
         row = await self.db.fetch_one("SELECT * FROM widgets WHERE id = ?", (widget_id,))
@@ -206,7 +236,9 @@ class Widgets:
     async def add(self, kind: str, title: str = "", settings: Optional[Dict[str, Any]] = None, where: str = "",
                   w: Optional[int] = None, h: Optional[int] = None) -> Dict[str, Any]:
         if kind not in KINDS:
-            raise WidgetError(f"There's no “{kind}” widget. There's " + ", ".join(k.label.lower() for k in KINDS.values()) + ".")
+            raise WidgetError(f"There's no “{kind}” widget. There's " + ", ".join(k.label.lower() for k in offered().values()) + ".")
+        if not in_season(kind):
+            raise WidgetError(OUT_OF_SEASON[kind])
         shown = await self.all()
         if not KINDS[kind].many and any(s["kind"] == kind for s in shown):
             raise WidgetError(f"The {KINDS[kind].label.lower()} widget is already on your screen.")
@@ -309,6 +341,8 @@ class Widgets:
 
     async def bring_back(self, widget_id: str) -> Dict[str, Any]:
         widget = await self.get(widget_id)
+        if not in_season(widget["kind"]):
+            raise WidgetError(OUT_OF_SEASON[widget["kind"]])
         if not widget["hidden"]:
             return widget
         shown = await self.all()

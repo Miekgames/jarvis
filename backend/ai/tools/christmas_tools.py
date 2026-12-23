@@ -87,7 +87,7 @@ def register(registry: ToolRegistry) -> None:
     async def christmas_mode(ctx, on: bool = True, music: str = "ask"):
         from ...services import christmas
 
-        services = {key: ctx.get(key) for key in ("settings_store", "spotify", "permissions")}
+        services = {key: ctx.get(key) for key in ("settings_store", "spotify", "permissions", "widgets")}
         if services["settings_store"] is None:
             return fail("Settings are not available, so Christmas mode can't be switched.")
         result = await christmas.switch(services, bool(on), music or "ask", open_page)
@@ -106,7 +106,7 @@ def register(registry: ToolRegistry) -> None:
     async def christmas_music(ctx, play: bool = True, music: str = "auto"):
         from ...services import christmas
 
-        services = {key: ctx.get(key) for key in ("settings_store", "spotify", "permissions")}
+        services = {key: ctx.get(key) for key in ("settings_store", "spotify", "permissions", "widgets")}
         if services["settings_store"] is None:
             return fail("Settings are not available.")
         result = await christmas.answer(services, bool(play), music or "auto", open_page)

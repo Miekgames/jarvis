@@ -61,7 +61,7 @@ async def test_none_to_start_with_and_every_kind_to_choose_from(page):
     got = (await page.client.get("/api/widgets")).json()
     assert got["widgets"] == [] and got["removed"] == [] and got["presets"] == []
     kinds = {k["kind"]: k for k in got["kinds"]}
-    assert set(kinds) == set(w.KINDS)
+    assert set(kinds) == set(w.offered())                         # the Santa tracker only at Christmas
     for name, kind in kinds.items():
         assert kind["min_w"] <= kind["w"] <= w.MAX_W and kind["min_h"] <= kind["h"] <= w.MAX_H, name
         assert kind["label"] and kind["about"]
