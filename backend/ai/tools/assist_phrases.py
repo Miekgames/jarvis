@@ -364,6 +364,12 @@ async def _assist_said_whole(message: str, context) -> Optional[Tuple[str, Dict[
     christmas = christmas_said(message, context.get("settings_store") if context is not None else None)
     if christmas is not None:
         return christmas
+    # "Where's Santa?": said from Google's Santa Tracker ("show me the Santa tracker" is the widget, below).
+    from .christmas_tools import santa_said
+
+    santa = santa_said(message)
+    if santa is not None:
+        return santa
 
     # 3.0 (51, 55, 56): live TV's channels, scheduled messages, and God's eye view.
     from .globe_tools import globe_said

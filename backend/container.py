@@ -1154,6 +1154,8 @@ class Container:
         from .services.gods_eye import GodsEye
         s["gods_eye"] = GodsEye(s["settings_store"],        # 3.0: the globe of flights, satellites and ships
                                 keep=data_dir / "globe-orbits.json")
+        from .services.santa import Santa
+        s["santa"] = Santa()                              # "where's Santa?", from Google's Santa Tracker
         from .services.gaming_mode import GamingMode
         s["gaming_mode"] = GamingMode(s)                  # 3.0: gaming mode gives the graphics card to the game
         from .services.life_goals import LifeGoals

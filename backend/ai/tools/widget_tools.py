@@ -111,10 +111,12 @@ _DROP_SET = re.compile(r"(?:delete|remove|forget|get\s+rid\s+of)\s+(?:my|the)\s+
                        r"(?:preset|layout|set(?:\s+of\s+widgets)?)", re.I)
 _SETS = re.compile(r"(?:what|which)\s+(?:widget\s+(?:presets|sets|layouts)|sets\s+of\s+widgets)\s+(?:do\s+i\s+have|are\s+there|have\s+i\s+saved)"
                    r"|(?:list|show)\s+(?:me\s+)?my\s+widget\s+(?:presets|sets|layouts)", re.I)
-# "Show me the Santa tracker", "where's Santa?": Google's Santa Tracker widget, at Christmas (services/widgets.py).
+# "Show me the Santa tracker", "track Santa": Google's Santa Tracker widget, at Christmas (services/widgets.py).
+# "Where's Santa?" is said instead, from the tracker (christmas_tools.santa_said); "show me where Santa is" is this.
 _SANTA = re.compile(r"(?:(?:show|open|pull\s+up|bring\s+up|put\s+up|turn\s+on|start)\s+(?:me\s+)?)?"
                     r"(?:google'?s\s+|the\s+)?santa\s+track(?:er|ing)(?:\s+(?:widget|on\s+(?:my|the)\s+screen))?"
-                    r"|track\s+santa|where(?:'s|\s+is)\s+santa(?:\s+(?:right\s+)?now)?", re.I)
+                    r"|track\s+santa|show\s+me\s+where\s+santa\s+is(?:\s+(?:right\s+)?now)?(?:\s+on\s+(?:the|a)\s+map)?",
+                    re.I)
 _WHEN_WORDS = {"morning": "in the morning", "day": "during the day", "evening": "in the evening", "night": "at night"}
 
 

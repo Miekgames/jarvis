@@ -132,7 +132,7 @@ async def test_without_widgets_christmas_mode_is_as_before(settings_store, seaso
 
 
 @pytest.mark.parametrize("said", ["show me the Santa tracker", "Show me Google's Santa tracker", "open the Santa tracker",
-                                  "where's Santa?", "where is Santa right now", "track Santa", "santa tracker",
+                                  "show me where Santa is", "track Santa", "santa tracker",
                                   "Jarvis, pull up the Santa tracker please"])
 async def test_asking_for_it(jarvis, said):
     registry, _services = jarvis
@@ -168,6 +168,22 @@ def test_the_screen_shows_googles_page_and_nothing_more():
     assert "santa: SantaWidget" in index
     css = (ROOT / "frontend/src/styles/widgets.css").read_text(encoding="utf-8")
     assert ".widgets--editing .w-santa iframe { pointer-events: none; }" in css
+
+
+def test_on_christmas_eve_only_the_clear_map_is_seen():
+    """The owner, 24 Dec 2026: "the thing that says where santas going next is blocking the tracker". While Santa's
+    out, Google's page is drawn wide (its stop card goes beside Santa, not over him) and only the map above its cards
+    is seen, scaled to the widget's height."""
+    santa = (ROOT / "frontend/src/components/Widgets/kinds/Santa.tsx").read_text(encoding="utf-8")
+    clear, page_w, page_h = (int(re.search(rf"const {name} = (\d+);", santa).group(1)) for name in ("CLEAR", "PAGE_W", "PAGE_H"))
+    assert clear < 500 and page_w >= 1000 and page_h > clear      # Google's cards start at about 490px down
+    assert "const scale = Math.max(0.1, boxH / CLEAR);" in santa
+    assert "const width = Math.max(PAGE_W, boxW / scale);" in santa
+    assert "left: (boxW - width * scale) / 2" in santa             # the middle of the map, where Santa is
+    assert "now.getMonth() === 11 && (now.getDate() === 24 || now.getDate() === 25)" in santa
+    assert santa.count("<iframe") == 1                              # one frame: resizing doesn't reload Google's page
+    css = (ROOT / "frontend/src/styles/widgets.css").read_text(encoding="utf-8")
+    assert ".w-santa { position: relative;" in css and ".w-santa--map iframe { position: absolute; top: 0;" in css
 
 
 def test_it_is_in_the_help_and_the_guide():

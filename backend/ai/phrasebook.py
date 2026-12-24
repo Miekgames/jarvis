@@ -117,6 +117,8 @@ AT_ONCE: Tuple[Tuple[str, str], ...] = (
     ("set up my coding layout", "window_layout"), ("put the windows back", "windows_put_back"),
     ("Christmas mode", "christmas_mode"), ("let's get festive", "christmas_mode"), ("put on your Santa hat", "christmas_mode"),
     ("turn off Christmas mode", "christmas_mode"), ("Christmas is over", "christmas_mode"),
+    ("where's Santa?", "santa_where"), ("has Santa left yet?", "santa_where"),
+    ("how many presents has Santa delivered?", "santa_where"), ("show me the Santa tracker", "add_widget"),
 )
 
 NOT: Tuple[Tuple[str, str], ...] = (

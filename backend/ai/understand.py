@@ -317,6 +317,8 @@ _ASKS_FOR["make_3d_model"] += _MAKES_3D
 _ASKS_FOR["make_3d_gift"] += _MAKES_3D + r"|\b(?:gifts?|presents?)\b"
 _ASKS_FOR["make_3d_word"] += _MAKES_3D + r"|\b(?:make|create|design|print|build)\b.*\b(?:words?|letters?|names?|says?|spells?)\b"
 _ASKS_FOR["only_my_colours"] += r"|\bmy\s+colou?rs?\b"
+# Google's Santa Tracker only when Santa is asked about.
+_ASKS_FOR["santa_where"] = r"\b(?:santa|father\s+christmas|saint\s+nick|st\.?\s+nick|north\s+pole|sleigh)\b"
 _ASKS_FOR = {tool: re.compile(pattern, re.I) for tool, pattern in _ASKS_FOR.items()}
 
 

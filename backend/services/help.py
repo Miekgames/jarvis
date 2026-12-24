@@ -635,6 +635,8 @@ SECTIONS: Tuple[Section, ...] = (
              'iHeart); add “with iHeart” or “with no music”; “turn off Christmas mode” ends it', 'christmas_mode'),
         Line('show me the Santa tracker', 'Google’s Santa Tracker as a widget, 1 December to 6 January; Christmas mode '
              'puts it up too', 'add_widget'),
+        Line('where’s Santa?', 'asks Google’s Santa Tracker and says where he is, where he’s flying next and how many '
+             'presents he’s delivered; before Christmas Eve, when he takes off', 'santa_where'),
         Line('activate Ultron mode', 'asks first, then the screen goes red and JARVIS gets raw, blunt and over the '
              'top -- same safety; "back to JARVIS" ends it', 'ultron_mode'),
         Line('clear the view', 'the results board and job cards off the screen; also “tidy the board” and “bring the '
