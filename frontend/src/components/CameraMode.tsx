@@ -2,8 +2,9 @@ import { useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouse
 
 import { api } from '../lib/api';
 import type { Landmark } from '../lib/desk';
-import { GESTURE_START, gestureStep, gesturesWanted, rememberGestures, type GestureState } from '../lib/gestures';
+import { GESTURE_START, gestureStep, gesturesWanted, pickHand, rememberGestures, type GestureState } from '../lib/gestures';
 import type { Hands } from '../lib/hands';
+import { lightUp } from '../lib/light';
 import { CAMERA_SOURCE_KEY, chosenCamera } from './TopBar';
 import { useStore } from '../state/store';
 
@@ -49,7 +50,7 @@ interface Seen {
 }
 
 const COLOURS = ['#5ad2ff', '#ffb23f', '#7dff8a', '#ff6bd6'];
-const GESTURE_EVERY_MS = 100;    // ten looks a second is plenty for a held hand
+const GESTURE_EVERY_MS = 50;     // up to twenty looks a second: the tracker follows a hand better between close looks
 const PRETEND_MS = 400;
 const ULTRON_RED = '#ff3b30';
 const FADE_MS = 700;
@@ -316,33 +317,43 @@ export function CameraMode() {
     let hands: Hands | null = null;
     let frame = 0;
     let last = 0;
+    let every = GESTURE_EVERY_MS;
     let state = GESTURE_START;
+    const light = lightUp();                            // a brightened copy for the tracker when the room is dim
     setGestureProblem('');
     const look = () => {
       if (stopped) return;
       frame = requestAnimationFrame(look);
       const now = performance.now();
-      if (now - last < GESTURE_EVERY_MS || document.hidden) return;
+      if (now - last < every || document.hidden) return;
       last = now;
       const video = videoRef.current;
       let hand: Landmark[] | null = null;
+      let world: Landmark[] | null = null;
       const fake = pretendRef.current;
       if (fake && now < fake.until) hand = fake.hand;
       else if (hands && video && video.readyState >= 2) {
         try {
-          hand = hands.detectForVideo(video, now).landmarks?.[0] ?? null;
+          const started = performance.now();
+          const found = hands.detectForVideo(light(video, now), now);
+          every = Math.max(GESTURE_EVERY_MS, (performance.now() - started) * 3);   // a slow PC looks less often
+          const which = pickHand(found.landmarks, found.worldLandmarks, state.pose);
+          hand = which >= 0 ? found.landmarks?.[which] ?? null : null;
+          world = which >= 0 ? found.worldLandmarks?.[which] ?? null : null;
         } catch {
           hand = null;
         }
       } else return;                                    // the tracker is still loading
       const before = state;
-      state = gestureStep(state, hand, now);
+      state = gestureStep(state, hand, now, world);
       if (state.firedNow !== 'none') actRef.current(state);
-      if (state.pose !== before.pose || state.pose !== 'none' || before.held > 0) setGesture(state);
+      if (state.pose !== before.pose || state.pose !== 'none' || before.held > 0 || state.seen !== before.seen) {
+        setGesture(state);
+      }
     };
     frame = requestAnimationFrame(look);
     import('../lib/hands')
-      .then(({ handTracker }) => handTracker())
+      .then(({ handTracker }) => handTracker(2))       // two, so the hand making the gesture is the one followed
       .then((found) => {
         if (stopped) { found.close(); return; }
         hands = found;
@@ -399,6 +410,7 @@ export function CameraMode() {
         {gestures && <span className="camera-view__hint">
           {gesture.pose === 'thumbs' ? '👍 Hold to look it up…' : gesture.pose === 'open' ? '✋ Hold to clear…'
             : gesture.pose === 'point' ? '☝ Hold still to point it out…'
+            : gesture.seen ? 'I see your hand · point and hold · 👍 look it up · ✋ clear'
             : 'Point and hold · 👍 look it up · ✋ clear'}
         </span>}
         {!window.matchMedia?.('(pointer: coarse)').matches && (

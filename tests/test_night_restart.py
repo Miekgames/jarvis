@@ -347,10 +347,13 @@ def test_the_real_display_and_restart_are_kept_from_the_tests():
     # The screen, the restart (2), the GitHub update check (2.1), and the two loops that run by the clock (2.4:
     # widget sets and the nightly self-check), 3.0's two watchers (earlier days, proactive mode) and its text
     # checker (calls and texts), and 3.0's scheduled messages (55), which send at their time, are kept from the tests,
-    # and so are 3.0's alarm, GitHub watcher, backups and weekly report (74, 76, 77, 80), which run by the clock.
-    assert source.count('"PYTEST_CURRENT_TEST" not in _os.environ') == 10
+    # and so are 3.0's alarm, GitHub watcher, backups and weekly report (74, 76, 77, 80), which run by the clock,
+    # the weekly Downloads clean-up (88), the smart plug timers, and phone alerts (87), which start the notification reader.
+    assert source.count('"PYTEST_CURRENT_TEST" not in _os.environ') == 11
     assert ('if "PYTEST_CURRENT_TEST" not in _os.environ:\n'
-            '            for _loop in ("wake_routine", "github_watch", "folder_backups", "weekly_report"):') in source
+            '            for _loop in ("wake_routine", "github_watch", "folder_backups", "weekly_report", "downloads_tidy",\n'
+            '                          "smart_plugs"):') in source
+    assert 'if "PYTEST_CURRENT_TEST" not in _os.environ:\n            await s["phone_alerts"].start()' in source
     assert 'if "PYTEST_CURRENT_TEST" not in _os.environ:\n            s["jarvis_update"].start()' in source
     assert "screen=WindowsScreen() if on_this_pc else None" in source
     assert "restart=_control.restart_signed_in if on_this_pc else None" in source
@@ -369,3 +372,92 @@ def test_the_restart_signs_back_in_and_can_be_cancelled(monkeypatch):
     result = control.restart_signed_in(120, "note")
     assert result["ok"] and ran == [["shutdown", "/g", "/t", "120", "/c", "note"]]
     assert "PostMessageW" in inspect.getsource(control.display_off)       # posted, never waited on
+
+
+async def test_said_out_loud_the_monitor_waits_for_the_goodbye(db, settings, settings_store, activity, quick):
+    """"Activate sleep mode" by voice: the reply is said before the monitor goes off. The sound can come out of the
+    monitor's own speakers, and the goodbye was cut off (tonight's log: "There is no driver installed")."""
+    screen = Screen()
+    presence = PresenceService(db, settings, settings_store, activity, screen=screen)
+    presence.hold()                              # the spoken command's reply is being made
+    await presence.sleep(reason="voice")
+    presence._watch.cancel()
+    presence.dark_soon(0)
+    await asyncio.sleep(0.6)
+    assert screen.offs == 0                      # still saying goodbye
+    presence.release()
+    assert await _until(lambda: screen.offs == 1)
+    presence._watch.cancel()
+
+
+async def test_the_monitor_never_waits_long_for_a_reply(db, settings, settings_store, activity, quick, monkeypatch):
+    monkeypatch.setattr(presence_module, "HOLD_MAX_SECONDS", 0.3)
+    screen = Screen()
+    presence = PresenceService(db, settings, settings_store, activity, screen=screen)
+    presence.hold()                              # a reply that never finishes
+    await presence.sleep()
+    presence._watch.cancel()
+    presence.dark_soon(0)
+    assert await _until(lambda: screen.offs == 1, seconds=3.0)
+    presence._watch.cancel()
+    presence.release()
+    presence.release()                           # (one too many is harmless)
+    assert presence._holds == 0
+
+
+# -- skipping just tonight (the owner, 2026-12-23: "cancel the reset tonight") ----------------------
+async def test_skip_tonight_skips_only_the_next_restart(settings_store, activity, audit):
+    restarts = Restarts()
+    service = night(settings_store, activity, audit, restart=restarts)
+    await settings_store.patch(nr.SETTING, {"on": True, "at": "00:00"})
+    evening = MIDNIGHT - timedelta(hours=2)
+    assert await service.skip_next(now=evening) == MIDNIGHT
+    assert (await service.status(evening))["skipped"] is True
+    # The evening's own check marks last night (long gone): the skip isn't overwritten the way "last" would be.
+    assert await service.tick(evening) == "too late"
+    assert await service.tick(MIDNIGHT + timedelta(seconds=20)) == "skipped"
+    assert await service.tick(MIDNIGHT + timedelta(hours=1)) == "done"
+    assert restarts.calls == []
+    assert any("Skipped tonight's restart" in e["message"] for e in await activity.recent(limit=10))
+    # The night after is as it was.
+    assert (await service.status(MIDNIGHT + timedelta(hours=12)))["skipped"] is False
+    assert await service.tick(MIDNIGHT + timedelta(days=1, seconds=20)) == "restarting"
+    assert len(restarts.calls) == 1
+    assert (await service.settings())["on"] is True
+
+
+async def test_unskipping_puts_tonights_back(settings_store):
+    restarts = Restarts()
+    service = night(settings_store, restart=restarts)
+    await settings_store.patch(nr.SETTING, {"on": True, "at": "00:00"})
+    evening = MIDNIGHT - timedelta(hours=2)
+    await service.skip_next(now=evening)
+    await service.skip_next(skip=False, now=evening)
+    assert (await service.status(evening))["skipped"] is False
+    assert await service.tick(MIDNIGHT + timedelta(seconds=20)) == "restarting"
+
+
+@pytest.mark.parametrize("said, action", [
+    ("skip tonight's restart", "skip"), ("cancel the reset tonight", "skip"), ("Cancel the restart on my pc tonight", "skip"),
+    ("don't restart my pc tonight", "skip"), ("skip the nightly restart", "skip"),
+    ("restart my pc tonight after all", "unskip"), ("don't skip tonight's restart", "unskip"),
+    ("cancel the nightly restart", "off"), ("stop the nightly restart", "off"),
+])
+def test_skipping_tonight_is_heard_and_cancelling_the_nightly_one_still_turns_it_off(said, action):
+    assert night_said(said) == ("night_restart", {"action": action})
+
+
+async def test_skipping_doesnt_ask_and_says_the_nights_after_are_as_usual(registry, settings_store, everything_granted):
+    night_tools.register(registry)
+    tool = registry.get("night_restart")
+    assert tool.risk_for(None, {"action": "skip"}) is None and tool.risk == Risk.LOW
+    service = night(settings_store)
+    registry.context._services["night_restart"] = service
+    result = await registry.dispatch("night_restart", {"action": "skip"})
+    assert result.ok and "nothing to skip" in result.message                  # it's off
+    await service.change(on=True)
+    result = await registry.dispatch("night_restart", {"action": "skip"})
+    assert result.ok and "skip the restart" in result.message and "nights after are as usual" in result.message
+    assert (await service.status())["skipped"] is True and (await service.settings())["on"] is True
+    result = await registry.dispatch("night_restart", {"action": "unskip"})
+    assert result.ok and "back on" in result.message and (await service.status())["skipped"] is False

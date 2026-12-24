@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "JARVIS",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Lets your own JARVIS (on this PC) read the tab you're on, your selection, open tabs, bookmarks, history and downloads when you ask it to, open tabs and add bookmarks for you, and warn you about look-alike sites. Works in Chrome and Edge.",
   "permissions": [
     "tabs",
@@ -10,7 +10,8 @@
     "alarms",
     "bookmarks",
     "history",
-    "downloads"
+    "downloads",
+    "sessions"
   ],
   "host_permissions": [
     "<all_urls>"

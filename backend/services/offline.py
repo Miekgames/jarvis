@@ -19,6 +19,9 @@ logger = logging.getLogger("jarvis.offline")
 MOST_WAITING = 5
 WAIT_S = 6 * 3600
 WEB_PERMISSIONS = ("web.search", "web.fetch")
+# Opened anyway while the internet's down, with a note: the globe shows what it has (the satellites from the last
+# orbits saved on the PC). From the tester's hand-test of 3.0.0-alpha1.
+OPENS_OFFLINE = ("gods_eye_view",)
 STILL_WORKS = "the local AI, timers, reminders, notes, your files and apps, and music on the PC"
 
 # The reply in progress: whether something in it needed the internet (set by the tool registry).
@@ -93,7 +96,7 @@ class Offline:
 
     def refuses(self, tool_name: str, permission: str) -> Optional[str]:
         """The tool registry asks before running a tool: why it can't run now, or None."""
-        if permission not in WEB_PERMISSIONS or self.online():
+        if permission not in WEB_PERMISSIONS or self.online() or tool_name in OPENS_OFFLINE:
             return None
         note = _turn.get()
         if note is not None:

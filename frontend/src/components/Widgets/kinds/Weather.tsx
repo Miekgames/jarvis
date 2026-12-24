@@ -35,7 +35,7 @@ export function WeatherWidget({ widget }: KindProps) {
   return (
     <div className="w-weather">
       <div className="w-weather__now">
-        <span className="w-weather__temp">{Math.round(weather.temperature)}°</span>
+        <span className="w-weather__temp">{Math.round(weather.temperature)}{weather.unit || '°'}</span>
         <span className="w-weather__what">
           {weather.conditions}
           <small>

@@ -102,6 +102,13 @@ class Goodnight:
             except Exception:
                 logger.debug("couldn't save %s", window.title, exc_info=True)
                 not_saved.append(_name(window.title))
+        plugs_said = ""
+        plugs = self._get("smart_plugs")
+        if plugs is not None:
+            try:
+                plugs_said = (await plugs.run_routine("goodnight")).get("said", "")
+            except Exception as exc:
+                plugs_said = f"I couldn't reach your smart plugs ({str(exc)[:80]})"
         alarm_said = plan.get("alarm_line", "")
         wake = self._get("wake_routine")
         if plan["alarm_time"] and wake is not None:
@@ -111,7 +118,7 @@ class Goodnight:
         result: Dict[str, Any] = {"saved": saved, "not_saved": not_saved,
                                   "unnamed": [_name(w.title) for w in plan["unnamed"]],
                                   "office": sorted({_OFFICE[w.process.lower()] for w in plan["office"]}),
-                                  "alarm": alarm_said, "shutdown": False, "dimmed": False}
+                                  "alarm": alarm_said, "shutdown": False, "dimmed": False, "plugs": plugs_said}
         if plan["shutdown"]:
             if self.power is not None:
                 done = self.power("shutdown", SHUTDOWN_DELAY_S)
@@ -139,6 +146,8 @@ class Goodnight:
                          + " no file name yet, so I left " + ("it" if len(result["unnamed"]) == 1 else "them") + " open.")
         if result["office"]:
             lines.append(" and ".join(result["office"]) + " is open: save it yourself if it isn't on AutoSave.")
+        if result.get("plugs"):
+            lines.append(result["plugs"][0].upper() + result["plugs"][1:].rstrip(".") + ".")
         if result["alarm"]:
             lines.append(result["alarm"])
         if result["shutdown"]:

@@ -119,6 +119,11 @@ def clock(moment: Any, seconds: bool = False) -> str:
     return clock_hm(moment.hour, moment.minute, moment.second if seconds else None)
 
 
+def day_clock(moment: Any) -> str:
+    """"Wed, Dec 23, 2:30 PM" (or "14:30" with the 24-hour clock)."""
+    return f"{moment:%a}, {moment:%b} {moment.day}, {clock(moment)}"
+
+
 def clock_span(start: Any, end: Any) -> str:
     """From one time to another: "3-4 PM", "9:15-9:30 AM", "11 AM-1 PM", "14:00-15:00"."""
     first, last = clock(start), clock(end)

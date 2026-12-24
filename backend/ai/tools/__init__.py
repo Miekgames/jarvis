@@ -133,6 +133,12 @@ def build_registry(services: Dict[str, Any]) -> ToolRegistry:
         outing_tools,
         song_finder_tools,
         video_tools,
+        quick_search_tools,
+        phone_alert_tools,
+        downloads_tidy_tools,
+        read_aloud_tools,
+        screen_record_tools,
+        smart_plug_tools,
         quick_math_tools,
         dictation_tools,
         clip_tools,
@@ -162,7 +168,7 @@ def build_registry(services: Dict[str, Any]) -> ToolRegistry:
                    focus_guard_tools, clipboard_history_tools, voice_note_tools, weather_alert_tools, news_tools,
                    dj_tools, window_layout_tools, phone_drop_tools, crash_tools, offline_tools,
                    command_history_tools, wake_tuning_tools, package_tools, price_watch_tools, game_tools,
-                   battery_tools, claude_handoff_tools, habit_tools, fun_tools, scheduled_message_tools, live_tv_tools, globe_tools, brain_view_tools, face_tools, home_look_tools, layout_tools, task_board_tools, addon_tools, outing_tools, song_finder_tools, video_tools,
+                   battery_tools, claude_handoff_tools, habit_tools, fun_tools, scheduled_message_tools, live_tv_tools, globe_tools, brain_view_tools, face_tools, home_look_tools, layout_tools, task_board_tools, addon_tools, outing_tools, song_finder_tools, video_tools, quick_search_tools, phone_alert_tools, downloads_tidy_tools, read_aloud_tools, screen_record_tools, smart_plug_tools,
                    quick_math_tools, dictation_tools, clip_tools, routine_tools, upkeep_tools, room_tools):
         module.register(registry)
     return registry

@@ -45,7 +45,9 @@ faster-whisper>=1.0.0      # speech-to-text (better recognition)
 # engine: it uploads audio, returns "Travis" for "Jarvis", and stops itself
 # after a minute. These three run a pretrained spotter on 80 ms frames
 # entirely offline, at roughly 2.6% of one core.
-openwakeword>=0.6.0        # pretrained "hey jarvis" keyword model
+# On Linux it needs tflite-runtime, which has no wheels past Python 3.11: there the spotter is left out and the
+# wake word says it isn't available (the tester's hand-test of 3.0.0-alpha1, Python 3.13).
+openwakeword>=0.6.0; platform_system != "Linux" or python_version < "3.12"   # pretrained "hey jarvis" keyword model
 onnxruntime>=1.15.0        # runs it
 sounddevice>=0.4.6         # microphone capture
 

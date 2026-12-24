@@ -95,7 +95,9 @@ def _until_said(iso: str) -> str:
     except ValueError:
         return ""
     same_day = when.date() == datetime.now().astimezone().date()
-    return when.strftime("%H:%M") if same_day else when.strftime("%a %H:%M")
+    from ...core.util import clock
+
+    return clock(when) if same_day else f"{when:%a} {clock(when)}"
 
 
 async def _which(ctx, said: str) -> Optional[Dict[str, Any]]:

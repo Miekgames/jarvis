@@ -18,6 +18,12 @@ _HIDE = re.compile(r"^(?:hide|close|put\s+away|take\s+away)\s+(?:my\s+|the\s+)?(
 _HEALTH = re.compile(r"^(?:how(?:'s|\s+is)\s+" + _PC + r"\s+health|(?:check|run\s+a\s+health\s+check\s+on)\s+"
                      + _PC + r"(?:\s+health)?|" + _PC + r"\s+health(?:\s+check)?|is\s+" + _PC
                      + r"\s+(?:ok|okay|alright|all\s+right|healthy|fine))$")
+# "why is my pc going so slow right now?" (the owner, 2026-12-20; it went to the model): troubleshoot, which reads
+# what's heavy, frozen or crashing -- the same as the help list's "why is my PC slow?".
+_SLOW = re.compile(r"^(?:why\s+is|why'?s|how\s+come)\s+" + _PC + r"(?:\s+is)?\s+(?:(?:going|running|being|getting|so|this|really|"
+                   r"super)\s+)*(?:slow|sluggish|laggy|lagging|slow\s+today)(?:\s+right(?:\s+now)?|\s+now|\s+today|\s+lately)?$|"
+                   r"^" + _PC + r"\s+is\s+(?:(?:going|running|being|so|really|super)\s+)*(?:slow|sluggish|laggy|lagging)"
+                   r"(?:\s+right(?:\s+now)?|\s+now|\s+today|\s+lately)?$")
 
 
 def pc_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
@@ -31,6 +37,8 @@ def pc_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
         return "pc_stats_panel", {"on": False}
     if _HEALTH.match(said):
         return "pc_health", {}
+    if _SLOW.match(said):          # what's heavy, frozen or crashing right now (the help list's "why is my PC slow?")
+        return "troubleshoot", {}
     return None
 
 

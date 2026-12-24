@@ -1459,6 +1459,7 @@ class Orchestrator:
         used_tools = False
         claim_checked = False
         language_checked = False
+        asked_again_empty = False
         # What this reply costs to produce: tokens, timings, GPU energy.
         telemetry = ReplyTelemetry()
         meter: Optional[EnergyMeter] = EnergyMeter()
@@ -1503,6 +1504,15 @@ class Orchestrator:
                 # ---- plain answer: we're done ---------------------------
                 if not completion.wants_tools:
                     final_text = completion.text or collected
+                    # Nothing at all back, straight after Ollama loaded the model (the camera's model and the chat
+                    # model take turns, 30-100 s each): the live log had these in pairs, each right after "loaded
+                    # qwen2.5". Asked once more -- the model's loaded now -- before saying no answer came.
+                    if not (final_text or "").strip() and not used_tools and not asked_again_empty \
+                            and iteration < max_iterations - 1:
+                        asked_again_empty = True
+                        logger.warning("empty completion on the first try -- asking once more (conversation %s)",
+                                       conversation_id)
+                        continue
                     # 3.0: slid into another language part-way ("Do you have any特别想知道…"): asked for once more
                     # in the owner's language; if it slips again, the sentences that slipped are taken out.
                     if drifted(final_text, message):
@@ -2824,7 +2834,29 @@ class Orchestrator:
             done = await self._plain_dev(plain, conversation_id)
         if done is None:
             done = await self._plain_project(plain, conversation_id)
+        if done is None:
+            done = await self._plain_nothing_to_stop(plain)
         return done
+
+    async def _plain_nothing_to_stop(self, message: str) -> Optional[str]:
+        """"Cancel", "never mind", "forget it" that nothing above took: the voice stops and that's all -- not the
+        model (the tester's hand-test of 3.0.0-alpha1). The wake-up alarm ringing: "stop" turns it off. A bare
+        "stop" otherwise still goes to the model, as before: it may mean the music, and what's playing isn't known
+        here (a media key would start music that wasn't playing)."""
+        from ..core.events import Events
+        from ..services import stopping
+
+        if not stopping.said_stop(message):
+            return None
+        services = self.registry.context if getattr(self, "registry", None) is not None else {}
+        wake = services.get("wake_routine") if services is not None else None
+        if wake is not None and getattr(wake, "ringing", None) is not None:
+            await wake.stop("said")
+            return "Alarm off."
+        if re.match(r"^\W*(?:(?:hey|ok|okay)\s+)?(?:jarvis[,!.\s]+)?(?:please\s+)?stop\b", message or "", re.I):
+            return None
+        bus.publish(Events.SPEAKING_STOP, {"why": "stop"}, source="stopping")
+        return stopping.QUIETED
 
     async def _understood(self, plain: str, conversation_id: Optional[str],
                           source: str) -> Optional[Tuple[str, str]]:

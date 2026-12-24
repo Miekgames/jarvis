@@ -190,8 +190,49 @@ async def _switches(services: Dict[str, Any], prefs: Dict[str, Any]) -> Optional
                  "Switch on only what you'll use.", panel="settings", button="Open Settings")
 
 
+# -- 3.0's own needs (the tester's hand-test of 3.0.0-alpha1) ------------------------------------------------------
+async def _seeing(services: Dict[str, Any], prefs: Dict[str, Any]) -> Optional[Item]:
+    """Camera mode, "what do you see" and highlights need a vision model on this PC."""
+    orchestrator = services.get("orchestrator")
+    ollama = (getattr(orchestrator, "providers", {}) or {}).get("ollama") if orchestrator is not None else None
+    if ollama is None or not hasattr(ollama, "vision_model"):
+        return None
+    model = await ollama.vision_model()
+    if model:
+        return _item("seeing", "Seeing", "ok", f"Camera mode and “what do you see” use {model.split(':')[0]}.")
+    return _item("seeing", "Seeing", "off", "There's no vision model, so camera mode can't tell what it sees.",
+                 "Get one by typing “ollama pull qwen2.5vl” in a command window (a few GB); it runs on this PC.",
+                 panel="models", button="Open AI and models")
+
+
+async def _claude_code(services: Dict[str, Any], prefs: Dict[str, Any]) -> Optional[Item]:
+    """Add-ons and Claude Duet are built by Claude Code. Whether it's signed in can't be told without running it,
+    so that's said, not claimed."""
+    if services.get("addon_builder") is None:
+        return None
+    from ..autonomy.claude_code import find_claude
+
+    if find_claude() is None:
+        return _item("claude_code", "Claude Code", "off", "Claude Code isn't on this PC, so add-ons can't be built.",
+                     "Install it (see code.claude.com), then sign in to it once yourself in a command window. "
+                     "JARVIS never signs in for you.")
+    return _item("claude_code", "Claude Code", "ok", "Claude Code is on this PC. Add-ons work once you've signed in to "
+                 "it yourself (type “claude” in a command window).")
+
+
+async def _ships(services: Dict[str, Any], prefs: Dict[str, Any]) -> Optional[Item]:
+    eye = services.get("gods_eye")
+    if eye is None:
+        return None
+    if await eye.has_ship_key():
+        return _item("ships", "Ships on the globe", "ok", "The globe shows ships with your aisstream.io key.")
+    return _item("ships", "Ships on the globe", "off", "The globe shows planes and satellites, but no ships yet.",
+                 "Ships need your own free key from aisstream.io (JARVIS never signs up for you): add it on the globe.")
+
+
 CHECKS: List[Callable[[Dict[str, Any], Dict[str, Any]], Awaitable[Optional[Item]]]] = [
-    _the_ai, _speaking, _hearing, _weather, _email, _music, _phone, _notifications, _starting, _switches]
+    _the_ai, _speaking, _hearing, _weather, _email, _music, _phone, _notifications, _starting, _switches,
+    _seeing, _claude_code, _ships]
 _ORDER = {"problem": 0, "off": 1, "ok": 2}
 
 

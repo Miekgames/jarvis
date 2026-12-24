@@ -22,7 +22,7 @@ import re
 from datetime import timedelta
 from typing import Any, Dict, List, Optional
 
-from ..core.util import humanize_duration, iso, now_iso, parse_iso, since, truncate, utcnow
+from ..core.util import clock, humanize_duration, iso, now_iso, parse_iso, since, truncate, utcnow
 
 logger = logging.getLogger("jarvis.resolver")
 
@@ -308,7 +308,7 @@ class ContextResolver:
             events = await self.calendar.upcoming(limit=4, hours=36)
             for event in events:
                 start = parse_iso(event["start_at"])
-                when = start.astimezone().strftime("%H:%M on %a") if start else "soon"
+                when = f"{clock(start.astimezone())} on {start.astimezone():%a}" if start else "soon"
                 out.append({"type": "event", "label": f"'{event['title']}' at {when}",
                             "reference": event["id"], "score": 5, "why": "upcoming event"})
 

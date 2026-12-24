@@ -360,6 +360,8 @@ def _when(iso: Optional[str]) -> str:
     from ...core.util import parse_iso
 
     try:
-        return parse_iso(iso).astimezone().strftime("%a %d %b %H:%M") if iso else "not scheduled"
+        from ...core.util import day_clock
+
+        return day_clock(parse_iso(iso).astimezone()) if iso else "not scheduled"
     except Exception:
         return str(iso)

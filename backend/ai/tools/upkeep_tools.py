@@ -31,18 +31,26 @@ _GH_LIST = re.compile(r"(?:what|which)\s+repos?(?:itories)?\s+are\s+you\s+watchi
 _PATH = r"(?P<path>[A-Za-z]:\\[^\n]{0,240}?|\\\\[^\n]{2,240}?)"
 _BK_ADD = re.compile(r"(?:back\s*up|backup)\s+" + _PATH + r"(?:\s+(?:every\s+night|nightly|each\s+night))", re.I)
 _BK_TO = re.compile(r"(?:put|save|keep|store)\s+(?:my\s+|the\s+)?backups\s+(?:in|on|to|at)\s+" + _PATH, re.I)
+_BK_NAMED = re.compile(r"(?:back\s*up|backup)\s+(?:my\s+|the\s+)?(?P<name>jarvis|documents|desktop|pictures|photos|music|"
+                       r"videos|downloads)(?:\s+folder)?(?:\s+(?:every\s+night|nightly|each\s+night))", re.I)
 _BK_DROP = re.compile(r"(?:stop\s+backing\s+up|don'?t\s+back\s*up)\s+" + _PATH, re.I)
 _BK_NOW = re.compile(r"(?:back\s*up|backup)\s+(?:my\s+|the\s+)?(?:folders|backups?)\s+now|run\s+(?:my\s+|the\s+)?backups?(?:\s+now)?|"
                      r"(?:do|start)\s+(?:a|the|my)\s+backup(?:\s+now)?", re.I)
 _BK_HOW = re.compile(r"did\s+(?:my\s+|the\s+|last\s+night'?s\s+)?backups?\s+(?:work|run|go\s+ok(?:ay)?|fail)|"
-                     r"how\s+did\s+(?:my\s+|the\s+)?backups?\s+go|(?:show|what\s+are)\s+my\s+backups", re.I)
+                     r"how\s+did\s+(?:my\s+|the\s+)?backups?\s+go|(?:show|what\s+are)\s+my\s+backups|"
+                     r"what\s+backups\s+(?:do\s+i\s+have|are\s+there|have\s+i\s+got)|(?:list|show)\s+(?:me\s+)?(?:my|the)\s+backups|"
+                     r"what\s+(?:folders\s+)?(?:do\s+you|are\s+you)\s+back(?:ing)?\s*up|"
+                     r"which\s+folders\s+(?:do\s+you\s+back\s*up|are\s+(?:being\s+)?backed\s+up)", re.I)
 _HOL_WHAT = re.compile(r"(?:what|which)\s+(?:holiday\s+)?theme\s+is\s+(?:on|it)(?:\s+today)?|is\s+there\s+a\s+holiday\s+theme(?:\s+today)?|"
                        r"what'?s\s+the\s+next\s+holiday\s+theme", re.I)
 _HOL_OFF = re.compile(r"(?:turn|switch)\s+off\s+(?:the\s+)?holiday\s+themes?|(?:no|stop\s+the)\s+holiday\s+themes?|"
                       r"disable\s+(?:the\s+)?holiday\s+themes?", re.I)
 _HOL_ON = re.compile(r"(?:turn|switch)\s+on\s+(?:the\s+)?holiday\s+themes?|enable\s+(?:the\s+)?holiday\s+themes?|"
                      r"bring\s+back\s+(?:the\s+)?holiday\s+themes?", re.I)
-_HOL_SHOW = re.compile(r"(?:show\s+me|preview|try)\s+(?:the\s+|what\s+)?(?P<name>[\w' ]{3,30}?)\s+theme(?:\s+looks\s+like)?", re.I)
+_HOL_SHOW = re.compile(r"(?:(?:show\s+me|preview|try|switch\s+to|change\s+to|turn\s+on|put\s+on|use|start)\s+)?"
+                       r"(?:the\s+|what\s+)?(?P<name>[\w' ]{3,30}?)\s+theme(?:\s+looks\s+like)?", re.I)
+_HOL_OFF_ONE = re.compile(r"(?:turn|switch)\s+off\s+(?:the\s+)?(?P<name>[\w' ]{3,30}?)\s+theme|"
+                          r"(?:stop|end|hide)\s+(?:the\s+)?(?P<other>[\w' ]{3,30}?)\s+theme", re.I)
 _HOL_STOP = re.compile(r"stop\s+(?:the\s+)?(?:theme\s+)?preview|(?:hide|end)\s+(?:the\s+)?(?:theme\s+)?preview", re.I)
 _BDAY = re.compile(r"(?:set\s+(?:my|the)\s+birthday\s+theme\s+(?:for|to|on)|(?:my|the)\s+birthday\s+theme\s+(?:is|goes)\s+"
                    r"(?:on\s+)?|put\s+(?:my|the)\s+birthday\s+theme\s+on)\s+(?:on\s+)?(?P<day>[\w/ -]{3,24})", re.I)
@@ -57,6 +65,17 @@ def _said(message: str) -> str:
     said = " ".join((message or "").replace("’", "'").split()).strip().rstrip("?!").strip()
     said = said.rstrip(".") if not re.search(r"\\\.?$", said) else said
     return _TAIL.sub("", _LEAD.sub("", said, count=1)).strip(" ,")
+
+
+def _at(hhmm: str) -> str:
+    """"02:00" -> "2 AM" (or "02:00" with the 24-hour clock)."""
+    from ...core.util import clock_hm
+
+    try:
+        hour, minute = (int(x) for x in (hhmm or "").split(":")[:2])
+    except ValueError:
+        return hhmm
+    return clock_hm(hour, minute)
 
 
 def upkeep_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
@@ -75,6 +94,9 @@ def upkeep_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
         found = pattern.fullmatch(said)
         if found:
             return "folder_backups", {"action": action, "path": found.group("path").strip().strip('"')}
+    found = _BK_NAMED.fullmatch(said)
+    if found:
+        return "folder_backups", {"action": "add", "path": f"{found.group('name')} folder"}
     if _BK_NOW.fullmatch(said):
         return "folder_backups", {"action": "now"}
     if _BK_HOW.fullmatch(said):
@@ -87,6 +109,12 @@ def upkeep_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
         return "holiday_theme", {"action": "on"}
     if _HOL_STOP.fullmatch(said):
         return "holiday_theme", {"action": "preview", "name": ""}
+    found = _HOL_OFF_ONE.fullmatch(said)
+    if found:
+        from ...services.holidays import theme_said
+
+        if theme_said(found.group("name") or found.group("other")):
+            return "holiday_theme", {"action": "preview", "name": ""}     # "turn off the Halloween theme"
     found = _HOL_SHOW.fullmatch(said)
     if found:
         from ...services.holidays import theme_said
@@ -179,7 +207,7 @@ def register(registry: ToolRegistry) -> None:
             if action == "add":
                 config = await backups.add(path)
                 where = config["to"] or "nowhere yet: say “put my backups in” and a folder, ideally on another drive"
-                return ok(config, f"I'll back up {path} every night at {config['time']}, to {where}.")
+                return ok(config, f"I'll back up {config.get('added') or path} every night at {_at(config['time'])}, to {where}.")
             if action == "remove":
                 return ok(await backups.remove(path), f"I won't back up {path} any more. Old backups are kept.")
             if action == "destination":
@@ -189,10 +217,15 @@ def register(registry: ToolRegistry) -> None:
                 last = await backups.run_now(why="asked")
                 return ok(last, FolderBackups.say(last)) if last["ok"] else fail(FolderBackups.say(last), last)
             config = await backups.config()
+            if not config["folders"]:
+                return ok(config, "No folders are backed up yet: say “back up” and a folder “every night”, like “back up "
+                                  "my JARVIS folder every night”.")
+            which = ", ".join(config["folders"])
+            plan = (f"I back up {which} every night at {_at(config['time'])}, to {config['to'] or 'nowhere yet (say “put my backups in” and a folder)'}"
+                    f", keeping the last {config['keep']} of each.")
             if not config["last"]:
-                return ok(config, "No backup has run yet." + ("" if config["folders"] else
-                              " No folders are picked: say “back up” and a folder “every night”."))
-            return ok(config, f"Last backup ({config['last']['at'][:16].replace('T', ' ')}): "
+                return ok(config, plan + " None has run yet.")
+            return ok(config, plan + f" Last backup ({config['last']['at'][:16].replace('T', ' ')}): "
                               + FolderBackups.say(config["last"]))
         except BackupError as exc:
             return fail(str(exc))

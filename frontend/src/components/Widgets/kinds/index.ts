@@ -9,7 +9,9 @@ import { EventWidget } from './Event';
 import { MusicWidget } from './Music';
 import { NoteWidget } from './Note';
 import { CounterWidget, PageWidget } from './Page';
+import { PlugsWidget } from './Plugs';
 import { SantaWidget } from './Santa';
+import { ScoresWidget } from './Scores';
 import { StatsWidget } from './Stats';
 import { TimersWidget } from './Timers';
 import { WeatherWidget } from './Weather';
@@ -21,5 +23,5 @@ export const KINDS: Record<string, ComponentType<KindProps>> = {
   clock: ClockWidget, timers: TimersWidget, countdowns: CountdownWidget, weather: WeatherWidget, event: EventWidget,
   due: DueWidget,
   music: MusicWidget, note: NoteWidget, checklist: ChecklistWidget, counter: CounterWidget, stats: StatsWidget, page: PageWidget,
-  santa: SantaWidget,
+  santa: SantaWidget, scores: ScoresWidget, plugs: PlugsWidget,
 };

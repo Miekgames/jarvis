@@ -10,6 +10,9 @@ import { canRecord, endsTalk, isHandheld, listenOnce, releaseMicrophone, secureO
 import { matchWakeWord } from '../lib/wakeword';
 import { holdRecoveryCode, recoveryCodeIn } from '../lib/recovery';
 
+// 3.0 (85): the line that starts a reading out loud (read_aloud_tools.py); it's never spoken itself.
+const isReadingNote = (text: string) => /^📖 Reading /u.test(text.trim());
+
 /**
  * The command interface: text, voice, push-to-talk and wake word, in a shell
  * that sits inside the particle environment rather than looking like a form.
@@ -250,8 +253,42 @@ export function CommandBar() {
     spokenRef.current.add(last.id);
     // "Tell me more" brought the long answer to read: it's never spoken.
     if (!lastInputWasSpokenRef.current || last.quiet) return;
+    // 3.0 (85): "Reading X out loud" -- the reading itself is the answer; saying this line would cut it off.
+    if (isReadingNote(last.text)) return;
     say(last.text, true);
   }, [utterances, say]);
+
+  // -- "read it to me" (3.0, 85): a page read out in parts, so it starts at once ------------------------------
+  //
+  // Each part is its own short request to the voice. Pressing stop, Esc, or saying "Jarvis" stops the part
+  // being said, and the rest isn't read. A newer reading replaces this one.
+  const readingRef = useRef(0);
+  useEffect(() => {
+    const onRead = (event: Event) => {
+      const parts = ((event as CustomEvent<{ parts?: string[] }>).detail?.parts ?? [])
+        .map((part) => speakable(String(part))).filter((part) => part.trim());
+      if (!parts.length) return;
+      if (!voiceEnabled) {
+        useStore.getState().notify('Voice replies are off on this screen, so I can\'t read it out loud. Turn them on in Settings → Voice.');
+        return;
+      }
+      if (sleeping || !speakerLease.shouldSpeak) return;
+      const mine = ++readingRef.current;
+      void (async () => {
+        for (const part of parts) {
+          if (mine !== readingRef.current) return;
+          await voice.speak(part, {
+            engine: voiceSettings.tts_engine === 'browser' ? 'browser' : 'edge',
+            voice: voiceSettings.voice,
+            rate: voiceSettings.rate ?? 1,
+          });
+          if (voice.lastSpeakInterrupted) return;
+        }
+      })();
+    };
+    window.addEventListener('jarvis:read-aloud', onRead);
+    return () => window.removeEventListener('jarvis:read-aloud', onRead);
+  }, [voiceEnabled, sleeping, voiceSettings.tts_engine, voiceSettings.voice, voiceSettings.rate]);
 
   // -- automations, schedules, and replies the backend produced -------------
   //
@@ -266,7 +303,7 @@ export function CommandBar() {
     const onReply = (event: Event) => {
       if (!lastInputWasSpokenRef.current) return;
       const detail = (event as CustomEvent<string>).detail;
-      if (detail) say(detail, true);
+      if (detail && !isReadingNote(detail)) say(detail, true);
     };
     window.addEventListener('jarvis:speak', onAutomation);
     // Speaking up unasked: away from the PC only a phone says it, not a JARVIS page left open on the desk.

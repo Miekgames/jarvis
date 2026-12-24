@@ -14,8 +14,10 @@ from .registry import ToolRegistry, fail, ok
 _START = re.compile(r"(?:(?:please\s+)?(?:activate|start|turn\s+on|switch\s+on|enable|open|go\s+(?:in)?to|enter|"
                     r"put\s+on)\s+)?(?:the\s+)?camera\s+mode(?:\s+on)?(?:\s+please)?|"
                     r"(?:look|see)\s+through\s+(?:my|the)\s+camera", re.I)
-_STOP = re.compile(r"(?:stop|end|exit|leave|close|quit|turn\s+off|switch\s+off|disable|cancel)\s+(?:the\s+)?"
-                   r"camera(?:\s+mode)?(?:\s+please)?|camera\s+mode\s+off|camera\s+off", re.I)
+# "deactivate" too, and "delete camera mode" (how the wake word heard "deactivate camera mode", 2026-12-23).
+_STOP = re.compile(r"(?:(?:please\s+)?(?:stop|end|exit|leave|close|quit|turn\s+off|switch\s+off|shut\s+off|disable|"
+                   r"cancel|deactivate|de-activate|delete|kill)\s+(?:the\s+)?camera(?:\s+mode)?(?:\s+please)?|"
+                   r"(?:turn|switch|shut)\s+(?:the\s+)?camera(?:\s+mode)?\s+off|camera\s+mode\s+off|camera\s+off)", re.I)
 _MORE = re.compile(r"(?:look\s+it\s+up|tell\s+me\s+(?:more\s+)?about\s+(?:it|that)|what\s+is\s+(?:it|that)\s+exactly|"
                    r"find\s+out\s+more|look\s+that\s+up)", re.I)
 _IT_IS = re.compile(r"(?:it'?s|it\s+is|that'?s|that\s+is|this\s+is|those\s+are|they'?re)\s+"
@@ -31,6 +33,17 @@ _HIGHLIGHT = re.compile(r"(?:can\s+you\s+|could\s+you\s+|please\s+)?(?:highlight
 _POINTED = re.compile(r"look\s+up\s+what\s+(?:i'?m|i\s+am|i\s+was)\s+pointing\s+at|"
                       r"look\s+up\s+what\s+i\s+(?:pointed\s+at|tapped)", re.I)
 _MINE = re.compile(r"(?:it'?s|it\s+is|that'?s|that\s+is|this\s+is)\s+(?:my|our)\s+(?P<thing>[\w' .+-]{2,60})", re.I)
+# 3.0, while camera mode is on: a question about what's in front of it, answered from the newest still by the vision
+# model ("what kind of laptop am I holding up?", "what am I pointing at?" -- both went to the chat model, 2026-12-23).
+_ASK = re.compile(r"(?:(?:can|could)\s+you\s+tell\s+me\s+|do\s+you\s+know\s+|tell\s+me\s+)?(?:"
+                  r"what\s+(?:(?:do|can)\s+)?you\s+(?:can\s+)?see(?:\s+(?:now|right\s+now|in\s+front\s+of\s+(?:you|me|the\s+camera)))?|"
+                  r"what(?:'s|\s+is)?(?:\s+[\w'-]+){0,4}\s+(?:am\s+i|i'?m|i\s+am)\s+(?:holding(?:\s+up)?|pointing\s+(?:at|to)|"
+                  r"showing\s+you|wearing|sitting\s+on)(?:\s+(?:right\s+)?now)?|"
+                  r"what(?:'s|\s+is)\s+in\s+my\s+hands?|"
+                  r"how\s+many\s+fingers\s+(?:am\s+i|i'?m)\s+holding\s+up|"
+                  r"can\s+you\s+see\s+(?:me|this|that|my\s+[\w' -]{2,40}|the\s+[\w' -]{2,40})|"
+                  r"what\s+colou?r\s+(?:is|are)\s+(?:this|that|these|those|my\s+[\w' -]{2,40})|"
+                  r"what\s+does\s+(?:this|that|it)\s+say)", re.I)
 
 
 # 3.0: the answer to "Is that a mug in the middle? If so, I can look it up."
@@ -111,6 +124,8 @@ def camera_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
         found = _LOOKUP.fullmatch(said) or _MINE.fullmatch(said)
         if found:
             return "camera_learn_more", {"thing": found.group("thing").strip()}
+        if _ASK.fullmatch(said):
+            return "camera_ask", {"question": said}
     return None
 
 
@@ -173,3 +188,20 @@ def register(registry: ToolRegistry) -> None:
             return fail("Camera mode isn't available in this copy.")
         result = await camera.highlight(thing)
         return ok({"items": result.get("items", [])}, result["message"]) if result.get("ok") else fail(result["message"])
+
+    @registry.add(
+        "camera_ask",
+        "In camera mode: answer the owner's question about what's in front of the camera right now, from the newest "
+        "picture. Use for 'what am I holding?', 'what kind of laptop am I holding up?', 'what am I pointing at?', "
+        "'what do you see?', 'how many fingers am I holding up?'. Only when they ask; never to remark on what's there.",
+        {"type": "object", "properties": {"question": {"type": "string", "description": "Their question, as asked"}},
+         "required": ["question"]},
+        permission="camera.view",
+        category="camera",
+    )
+    async def camera_ask(ctx, question: str = ""):
+        camera = ctx.get("camera")
+        if camera is None:
+            return fail("Camera mode isn't available in this copy.")
+        result = await camera.ask(question)
+        return ok({}, result["message"]) if result.get("ok") else fail(result["message"])

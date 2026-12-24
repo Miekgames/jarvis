@@ -751,3 +751,89 @@ async def test_yes_goes_to_the_look_up_before_anything_else(monkeypatch, events,
     assert await orch._plain_camera_answer("no", "c1") == "Okay. What is it?"
     assert camera.pending.get("what_at") and await orch._plain_camera_answer("a pencil cup", "c1")
     assert looked[-1] == ("camera_learn_more", {"thing": "pencil cup"})
+
+
+# -- 3.0: questions about what's in front of the camera (the owner's, 2026-12-23) ----------------------------------------
+def test_a_question_is_answered_by_the_vision_model_from_the_newest_still(events, clock):
+    vision = _Vision()
+    camera, _ = _camera(vision)
+    assert _run(camera.ask("what am I holding?"))["message"].startswith("Camera mode isn't on")
+    _run(camera.start())
+    assert "haven't had a picture" in _run(camera.ask("what am I holding?"))["message"]
+    _run(camera.look(JPEG))
+    vision.answer = "  A silver Dell XPS laptop,\n with a black keyboard. "
+    clock.now += 1
+    done = _run(camera.ask("what kind of laptop am I holding up?"))
+    assert done == {"ok": True, "message": "A silver Dell XPS laptop, with a black keyboard."}
+    asked = vision.calls[-1]
+    assert "what kind of laptop am I holding up?" in asked["prompt"] and "Don't describe the rest" in asked["prompt"]
+    assert asked["allow_cloud"] is False                       # local unless the owner let a cloud model see
+    clock.now += camera_mode.STILL_FRESH_S + 1
+    assert "haven't had a picture" in _run(camera.ask("and now?"))["message"]       # an old still isn't used
+    _run(camera.stop())
+    assert camera._still == b""                                # kept in memory only while camera mode is on
+
+
+def test_a_still_skipped_for_looking_is_still_the_one_a_question_uses(events, clock):
+    vision = _Vision()
+    camera, _ = _camera(vision)
+    _run(camera.start())
+    _run(camera.look(JPEG))
+    newer = b"\x89PNG\r\n\x1a\n" + b"\x01" * 50
+    clock.now += 0.5                                           # too soon to look at again
+    assert _run(camera.look(newer)).get("skipped")
+    _run(camera.ask("what am I pointing at?"))
+    assert vision.calls[-1]["bytes"] == len(newer) and vision.calls[-1]["media_type"] == "image/png"
+
+
+def test_a_question_says_why_when_it_cant_look(events, clock):
+    camera, _ = _camera(_Vision())
+    _run(camera.start())
+    _run(camera.look(JPEG))
+    camera.services["vision"] = _Vision(fail="Ollama is busy")
+    assert _run(camera.ask("what do you see?")) == {"ok": False, "message": "I couldn't look just now: Ollama is busy"}
+    camera.services["vision"] = _Vision(answer="   ")
+    assert "couldn't make it out" in _run(camera.ask("what do you see?"))["message"]
+    camera.services["permissions"] = _Permissions(camera=False)
+    assert _run(camera.ask("what do you see?"))["message"] == "The Camera mode permission is off." and not camera.on
+
+
+@pytest.mark.parametrize("said", ["what am i pointing at?", "what kind of laptop am i holding up?", "what do you see?",
+                                  "what am I holding", "what's this thing I'm holding", "what is in my hand",
+                                  "how many fingers am I holding up?", "can you see my mug?", "what colour is this",
+                                  "what does this say?", "Jarvis, what am I wearing right now?", "can you tell me what you see"])
+def test_questions_about_the_picture_go_to_the_camera_while_its_on(said, events, monkeypatch):
+    from backend.ai.tools.camera_tools import camera_said
+
+    camera, _ = _camera()
+    monkeypatch.setattr(camera_mode, "CURRENT", camera)
+    assert camera_said(said) is None                           # off: not the camera's
+    _run(camera.start())
+    tool, arguments = camera_said(said)
+    assert tool == "camera_ask" and arguments["question"]
+
+
+@pytest.mark.parametrize("said", ["what am I doing tomorrow", "where are my keys", "what's the weather", "what's this",
+                                  "read it to me", "what time is it"])
+def test_other_questions_arent_the_cameras(said, events, monkeypatch):
+    from backend.ai.tools.camera_tools import camera_said
+
+    camera, _ = _camera()
+    monkeypatch.setattr(camera_mode, "CURRENT", camera)
+    _run(camera.start())
+    assert camera_said(said) is None
+
+
+@pytest.mark.parametrize("said", ["deactivate camera mode", "delete camera mode.", "de-activate the camera mode",
+                                  "turn camera mode off", "shut off the camera", "please stop camera mode"])
+def test_more_ways_to_turn_camera_mode_off(said):
+    from backend.ai.tools.camera_tools import camera_said
+
+    assert camera_said(said) == ("camera_mode", {"on": False})
+
+
+def test_the_camera_question_tool_needs_the_camera_permission():
+    from backend.ai.tools import build_registry
+
+    tool = build_registry({}).get("camera_ask")
+    assert tool is not None and tool.permission == "camera.view"

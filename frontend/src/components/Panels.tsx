@@ -39,6 +39,7 @@ import { YourPagesPanel } from './panels/YourPagesPanel';
 import { SelfPanel } from './panels/SelfPanel';
 import { ImagesPanel } from './panels/ImagesPanel';
 import { GitHubToken } from './panels/GitHubToken';
+import { SmartPlugs } from './panels/SmartPlugs';
 import { YourAppsPanel } from './panels/YourApps';
 import { YouPanel } from './panels/YouPanel';
 import { Reliability } from './panels/Reliability';
@@ -1239,6 +1240,8 @@ function IntegrationsPanel() {
           {busy ? 'Checking…' : 'Re-check all'}
         </button>
       </div>
+
+      <SmartPlugs />
 
       {integrations.map((integration) => (
         <div className="row" key={integration.key}>

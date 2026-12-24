@@ -4,7 +4,8 @@ From the owner (2026-12-20): "add a christmas mode for a bit, when you activate 
 christmas or spotify christmas songs (both are fine) and it gives jarvis a santa hat, and a snow falling
 animation".
 
-* **On:** the hat and the snow are the screen's (components/Christmas.tsx, HudCore.tsx), following the
+* **On:** the hat and the snow (and fireworks on New Year's Eve) are the screen's (components/Christmas.tsx,
+  HudCore.tsx), following the
   `christmas` setting below, so they come back after a restart. Then JARVIS asks "Want some Christmas
   music?" (the owner, 2026-12-23: it should ask) and plays only on a yes in the next two minutes ("yes",
   "sure", "with iHeart"; "no thanks" closes it). Said with the music ("Christmas mode with Spotify", "with

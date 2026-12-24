@@ -70,7 +70,7 @@ async def test_close_matches_are_said_to_be_close_and_nothing_is_said_plainly(tm
     assert close["close"] and said_about(close).startswith("Nothing matched every word; the closest are:")
     assert close["items"][1]["name"] == "Math_HW_week3.docx"           # "homework" (HW), not "english"; newest
     none = await finder.find("tax return from 1999")
-    assert none["items"] == [] and said_about(none).startswith("I couldn't find a file matching")
+    assert none["items"] == [] and said_about(none).startswith("I couldn't find a file called")
 
 
 async def test_the_index_answers_first_and_its_query_stays_inside_the_allowed_folders(tmp_path):

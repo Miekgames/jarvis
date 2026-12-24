@@ -58,7 +58,7 @@ const PANELS: { key: Exclude<Panel, null>; label: string; keywords?: string }[] 
   { key: 'integrations', label: 'Integrations', keywords: 'connections github weather' },
   { key: 'history', label: 'Conversation history', keywords: 'past chats' },
   { key: 'selfedit', label: 'Self-editing', keywords: 'code change itself' },
-  { key: 'settings', label: 'Settings', keywords: 'preferences options config voice virtual desk menu pinch hands' },
+  { key: 'settings', label: 'Settings', keywords: 'preferences options config voice virtual desk menu close hand fist hands' },
   { key: 'brain', label: 'Second brain', keywords: 'notes ideas to-dos plate journal timeline' },
   { key: 'checklists', label: 'Checklists', keywords: 'lists grocery shopping workout tick off' },
   { key: 'apps', label: 'Your apps', keywords: 'projects games exe install deploy built' },

@@ -2,14 +2,16 @@ import { useEffect, useState } from 'react';
 
 import { api, ApiError } from '../../lib/api';
 import { deskCan, type DeskItem } from '../../lib/desk';
+import { forThisScreen } from '../../lib/screen';
 import { useStore } from '../../state/store';
 
 /**
- * 3.0 the virtual desk's menu, in Settings: the choices that open round your hand when you pinch. Each is a short
+ * 3.0 the virtual desk's menu, in Settings: the choices that open round your hand when you close it. Each is a short
  * label and the words it says (anything JARVIS understands, routines too). Saved on the PC, so every screen's desk
  * has the same menu; JARVIS checks it the same way it checks "add … to my desk menu".
  */
-interface DeskInfo { menu: DeskItem[]; usual: DeskItem[]; max: number; label_max: number; say_max: number }
+interface DeskInfo { menu: DeskItem[]; usual: DeskItem[]; max: number; label_max: number; say_max: number;
+  everywhere?: boolean; everywhere_screen?: string }
 
 export function DeskSettings() {
   const deskOn = useStore((s) => s.deskOn);
@@ -18,10 +20,13 @@ export function DeskSettings() {
   const [items, setItems] = useState<DeskItem[]>([]);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState('');
+  const everywhere = useStore((s) => s.deskEverywhere);
+  const [switching, setSwitching] = useState(false);
 
   useEffect(() => {
     api.get<DeskInfo>('/desk')
-      .then((found) => { setInfo(found); setItems(found.menu); })
+      .then((found) => { setInfo(found); setItems(found.menu); useStore.setState({ deskEverywhere: !!found.everywhere && forThisScreen(found.everywhere_screen) });
+      })
       .catch((error) => setProblem(error instanceof ApiError ? error.message : 'The desk menu didn’t load.'));
   }, []);
 
@@ -41,6 +46,21 @@ export function DeskSettings() {
     }
   };
 
+  // 3.0: the hand as the PC's real mouse, in every app.
+  const setEverywhere = async (on: boolean) => {
+    setSwitching(true);
+    try {
+      const done = await api.post<{ everywhere: boolean; message: string }>('/desk/everywhere', { on });
+      useStore.setState({ deskEverywhere: !!done.everywhere });
+      notify(done.message);
+      setProblem('');
+    } catch (error) {
+      setProblem(error instanceof ApiError ? error.message : 'That didn’t change.');
+    } finally {
+      setSwitching(false);
+    }
+  };
+
   const change = (i: number, field: keyof DeskItem, value: string) =>
     setItems((now) => now.map((item, j) => (j === i ? { ...item, [field]: value } : item)));
   const changed = !!info && JSON.stringify(items) !== JSON.stringify(info.menu);
@@ -52,10 +72,18 @@ export function DeskSettings() {
     <div className="panel__section">
       <div className="panel__section-title">Virtual desk</div>
       <p style={{ fontSize: '0.76rem', color: 'var(--ink-soft)', marginBottom: '0.6rem' }}>
-        With the desk on, the PC’s camera watches for a pinch. Pinch, and these choices open in a circle round your
+        With the desk on, the PC’s camera watches your hand. Close it, and these choices open in a circle round your
         hand; move onto one and hold still to pick it. It’s the same as saying its words, so anything that asks first
-        still asks. What the camera sees stays on this PC. {here}
+        still asks. Over a button, closing your hand clicks it instead. What the camera sees stays on this PC. {here}
       </p>
+      {deskCan() && (
+        <label style={{ display: 'flex', gap: '0.5rem', alignItems: 'flex-start', fontSize: '0.76rem', margin: '0 0 0.7rem' }}>
+          <input type="checkbox" checked={everywhere} disabled={switching}
+                 onChange={(e) => void setEverywhere(e.target.checked)} />
+          <span>Use my hand as the mouse in every app: hold up an open hand to start, move it to move the pointer,
+            close it to click. Touching the real mouse takes it back. Needs “Remote control” in Permissions.</span>
+        </label>
+      )}
       {info === null && !problem && <div className="empty">Loading…</div>}
       {items.map((item, i) => (
         <div key={i} style={{ display: 'flex', gap: '0.4rem', marginBottom: '0.4rem', alignItems: 'center' }}>

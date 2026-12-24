@@ -51,13 +51,15 @@ def _when(iso: str) -> str:
         return ""
     today = datetime.now().astimezone().date()
     days = (today - moment.date()).days
+    from ...core.util import clock
+
     if days == 0:
-        return moment.strftime("today %H:%M")
+        return f"today {clock(moment)}"
     if days == 1:
-        return moment.strftime("yesterday %H:%M")
+        return f"yesterday {clock(moment)}"
     if 0 < days < 7:
-        return moment.strftime("%A %H:%M")
-    return moment.strftime("%d %b %Y")
+        return f"{moment:%A} {clock(moment)}"
+    return f"{moment:%b} {moment.day}, {moment.year}"
 
 
 def _rows(messages: List[Dict[str, Any]]) -> List[Dict[str, Any]]:

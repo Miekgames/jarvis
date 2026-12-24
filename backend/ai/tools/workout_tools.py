@@ -49,7 +49,12 @@ _PLAYLIST = re.compile(r"(?:my\s+)?workout\s+(?:playlist|music)\s+is\s+(?P<name>
 _CONNECT = re.compile(r"(?:connect|set\s+up|link|hook\s+up)\s+(?:my\s+)?spotify(?:\s+account)?", re.I)
 _CLIENT_ID = re.compile(r"(?:my\s+)?spotify\s+(?:app\s+)?client\s*id\s+is\s+(?P<id>[A-Za-z0-9]{16,64})", re.I)
 _PLAY = re.compile(r"play\s+my\s+workout\s+(?:playlist|music)(?:\s+on\s+spotify)?"
-                   r"|play\s+(?:my\s+|the\s+)?(?P<name>.+?)\s+(?:playlist\s+)?on\s+spotify", re.I)
+                   r"|play\s+(?:my\s+|the\s+)?(?P<name>.+?)\s+(?:playlist\s+)?on\s+spotify"
+                   # "Play my Spotify playlist, called IDK.", "turn on my … playlist" (the owner, 2026-12-20/23)
+                   r"|(?:play|put\s+on|turn\s+on|start)\s+(?:my\s+|the\s+)?(?:spotify\s+)?playlist,?\s+(?:called|named|titled)\s+"
+                   r"(?P<name2>.+?)(?:\s+on\s+spotify)?"
+                   r"|(?:play|put\s+on|turn\s+on|start)\s+my\s+(?P<name3>(?!spotify\b)[\w'&-]+(?:\s+[\w'&-]+){0,4}?)\s+playlist"
+                   r"(?:\s+on\s+spotify)?", re.I)
 _PROGRESS = re.compile(r"how'?s\s+my\s+(?P<ex>.+?)\s+(?:going|coming\s+along|progressing|looking)"
                        r"|(?:show\s+me\s+|what'?s\s+)?my\s+(?P<ex2>.+?)\s+progress"
                        r"|how\s+(?:am\s+i|have\s+i\s+been)\s+doing\s+(?:on|with)\s+(?:the\s+|my\s+)?(?P<ex3>.+)", re.I)
@@ -122,7 +127,7 @@ def workout_said(message: str, active: bool = False, music: bool = False,
             return found
     m = _PLAY.fullmatch(said)
     if m:
-        return "spotify_play", {"playlist": (m.group("name") or "").strip()}
+        return "spotify_play", {"playlist": (m.group("name") or m.group("name2") or m.group("name3") or "").strip(" ,'\"“”")}
     m = _HISTORY.fullmatch(said)
     if m:
         return "workout_history", {"exercise": (m.group("ex") or "").strip()}

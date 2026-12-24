@@ -17,7 +17,7 @@ import { inSeason, useChristmas } from './Christmas';
  *   WIDGETS      the handles to add, move, resize and take off widgets (components/Widgets)
  *   CAMERA       camera mode on or off (it has its own permission; the reason is shown when it can't start); on a
  *                PC it watches for gestures too (3.0, idea 5: point and hold, thumbs up, open hand)
- *   DESK         the virtual desk on or off, on a PC (3.0, idea 53: a pinch opens your menu round your hand)
+ *   DESK         the virtual desk on or off, on a PC (3.0, idea 53: closing your hand opens your menu round it)
  *   CAMERA SOURCE  which camera camera mode and the desk use, from this device's own list
  *   SCREEN       screen watching on or off (also behind its own permission)
  *   CHRISTMAS    Christmas mode on or off (1 December to 6 January, and whenever it's on)
@@ -230,7 +230,7 @@ export function TopBar() {
         <button className={`pill ${deskOn ? 'pill--on' : ''}`} onClick={() => void toggleDesk()}
                 disabled={busy === 'desk'} aria-pressed={deskOn}
                 title={deskOn ? 'Stop the virtual desk (the camera turns off)'
-                  : 'The virtual desk: the camera watches for a pinch, which opens your menu round your hand'}>Desk</button>
+                  : 'The virtual desk: close your hand in front of the camera to open your menu round it'}>Desk</button>
       )}
       <label className="topbar__label" htmlFor="topbar-camera">Camera source</label>
       <select id="topbar-camera" className="pill pill--select" value={source} aria-label="Camera source"

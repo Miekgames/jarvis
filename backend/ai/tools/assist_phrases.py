@@ -27,7 +27,41 @@ _ASKED = (
 )
 
 
+# 3.0 (the owner, 2026-12-23: "Never mind, just turn on camera mode.", "what are you doing? Activate the virtual desk.",
+# "No, but activate ultra mode." went to the model): when the whole isn't a command, the last part may be -- after a
+# short lead-in that doesn't change what it means. Not after "when I leave, …", "if …", "don't …", "tomorrow …".
+_SPLIT = re.compile(r"[.?!]+\s+|,\s+")
+_CHANGES_IT = re.compile(r"\b(?:don'?t|do\s+not|not|never(?!\s*mind)|if|when|whenever|unless|after|before|until|once|"
+                         r"tomorrow|tonight|later|at|in|on|every|each|while|then)\b", re.I)
+_FILLER = re.compile(r"^(?:(?:but|just|now|instead|please|so|and|okay|ok|alright|jarvis)[,\s]+)+", re.I)
+
+
+def last_command_part(message: str) -> str:
+    """The part after a short lead-in, to try on its own; "" when there's none to try."""
+    text = " ".join((message or "").split())
+    if not text or len(text.split()) > 20:
+        return ""
+    cuts = [m.end() for m in _SPLIT.finditer(text) if m.end() < len(text)]
+    for cut in cuts:                                   # the longest remainder first
+        lead, rest = text[:cut], _FILLER.sub("", text[cut:]).strip()
+        if len(lead.split()) > 7 or _CHANGES_IT.search(lead) or len(rest.split()) < 2:
+            continue
+        return rest
+    return ""
+
+
 async def assist_said(message: str, context) -> Optional[Tuple[str, Dict[str, Any]]]:
+    found = await _assist_said_whole(message, context)
+    if found is not None:
+        return found
+    rest = last_command_part(message)
+    if rest and not (context is not None and context.get("dictation") is not None
+                     and getattr(context.get("dictation"), "on", False)):
+        return await _assist_said_whole(rest, context)
+    return None
+
+
+async def _assist_said_whole(message: str, context) -> Optional[Tuple[str, Dict[str, Any]]]:
     from .app_tools import app_said
     from .browser_tools import browser_said
     from .builder_tools import automation_said
@@ -541,9 +575,30 @@ async def assist_said(message: str, context) -> Optional[Tuple[str, Dict[str, An
     if calendar is not None:
         return calendar
 
-    from .email_tools import email_search_said
+    # 3.0 (83): "switch to my Beats" -- the sound moves there (only when it's a speaker the PC has or a paired one).
+    from .sound_words import sound_match
 
-    for matcher in (night_said, update_said, report_said, spending_said, recovery_said, email_search_said, about_said, leave_said, model_said, loop_said, document_said, mail_assistant_said, photo_said, image_said, doer_said, brain_said, screen_said, knowledge_said, automation_said, file_check_said, site_said, page_said, self_said, browser_said, personal_said, voice_said, research_said, search_said, restore_said, privacy_said, device_said, system_said):
+    sound = await sound_match(message)
+    if sound is not None:
+        return sound
+
+    # Smart plugs (Smart Life / Tuya): "turn off the desk lamp" -- only the owner's own plugs by name.
+    from .smart_plug_tools import plug_match
+
+    plugged = await plug_match(message, context.get("smart_plugs") if context is not None else None)
+    if plugged is not None:
+        return plugged
+
+    from .email_tools import email_search_said
+    from .everyday_phrases import everyday_said       # 3.0 (the tester's list): timers, the weather, ... last
+    from .quick_search_tools import quick_search_said  # 3.0 (89): "search YouTube for X" opens the results
+    from .phone_alert_tools import phone_alert_said    # 3.0 (87): phone notifications on the screen
+    from .downloads_tidy_tools import tidy_said        # 3.0 (88): the Downloads cleaner
+    from .read_aloud_tools import read_said            # 3.0 (85): "read it to me"
+    from .tab_words import tab_said                    # 3.0 (86): "close my YouTube tabs", "reopen what I closed"
+    from .screen_record_tools import record_said       # 3.0 (84): "record my screen" ... "stop recording"
+
+    for matcher in (night_said, update_said, report_said, spending_said, recovery_said, email_search_said, about_said, leave_said, model_said, tidy_said, loop_said, document_said, mail_assistant_said, photo_said, image_said, doer_said, brain_said, screen_said, knowledge_said, automation_said, file_check_said, quick_search_said, phone_alert_said, read_said, tab_said, record_said, site_said, page_said, self_said, browser_said, personal_said, voice_said, research_said, search_said, restore_said, privacy_said, device_said, system_said, everyday_said):
         found = matcher(message)
         if found is not None:
             return found

@@ -162,6 +162,13 @@ class Holidays:
         upcoming = next(((today + timedelta(days=n)), holiday_on(today + timedelta(days=n), config["birthday"]))
                         for n in range(1, 400) if holiday_on(today + timedelta(days=n), config["birthday"]))
         nxt = f" Next: {NAMES[upcoming[1]]}, {upcoming[0].strftime('%B')} {upcoming[0].day}."
+        preview = config.get("preview") or {}
+        if theme and preview.get("name") == theme and preview.get("until", "") > self.clock().isoformat():
+            left = max(1, round((datetime.fromisoformat(preview["until"]) - self.clock()).total_seconds() / 60))
+            own = holiday_on(today, config["birthday"]) if config["on"] else None
+            return (f"You're previewing the {NAMES[theme]} theme, for about {left} more minute{'s' if left != 1 else ''}. "
+                    + (f"Today's own theme is {NAMES[own]}." if own else "There's no holiday theme today.")
+                    + ("" if config["on"] else " Holiday themes are off."))
         if not config["on"]:
             return "Holiday themes are off. Say “turn on holiday themes” to have them back."
         if theme == "birthday":

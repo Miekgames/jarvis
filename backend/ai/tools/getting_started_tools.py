@@ -39,6 +39,15 @@ _PLACE = re.compile(
     r"(?P<place>[^\d?!.]{2,60}?)(?:\s+(?P<as>(?:for|as)\s+(?:my|the)\s+(?:weather|city|town|weather\s+(?:place|city|location))))?", re.I)
 
 
+# "use fahrenheit", "show the weather in celsius", "switch to fahrenheit" (the owner, 2026-12-23).
+_UNITS = re.compile(r"(?:use|switch\s+to|change\s+to|go\s+to|show\s+(?:me\s+)?(?:the\s+)?(?:weather|temperatures?)\s+in|"
+                    # "Set the weather from Celsius to Fahrenheit." (the owner, 2026-12-21)
+                    r"(?:make|put|set|change|switch)\s+(?:the\s+)?(?:weather|temperatures?|weather\s+widget)\s+"
+                    r"(?:from\s+(?:fahrenheit|farenheit|celsius|celcius|centigrade)\s+)?(?:in|to|into)?\s*)\s*"
+                    r"(?P<u>fahrenheit|farenheit|celsius|celcius|centigrade)(?:\s+(?:for\s+the\s+)?(?:weather|temperatures?))?",
+                    re.I)
+
+
 def started_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
     said = re.sub(r"^(?:(?:hey|ok|okay|so)[,\s]+)?(?:jarvis[,:]?\s+)?", "", said, flags=re.I)
@@ -49,6 +58,9 @@ def started_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
         return "whats_new", {"version": version.group(0)} if version else {}
     if _SETUP.fullmatch(said):
         return "check_setup", {}
+    units = _UNITS.fullmatch(said)
+    if units:
+        return "weather_units", {"units": units.group("u").lower()}
     place = _PLACE.fullmatch(said)
     if place and (place.group("as") or not re.match(r"use\b", said, re.I)):
         return "weather_place", {"place": place.group("place").strip()}
@@ -112,6 +124,24 @@ def register(registry: ToolRegistry) -> None:
         return ok({"on_screen": True, "states": states}, looked["said"] + " It's all on the screen.")
 
     @registry.add(
+        "weather_units",
+        "Show the weather (the widget and what's said) in Fahrenheit or Celsius: 'use Fahrenheit', 'show the weather "
+        "in Celsius'. 'auto' goes by the city again (°F in the US).",
+        {"type": "object", "properties": {"units": {"type": "string", "enum": ["fahrenheit", "celsius", "auto"]}},
+         "required": ["units"]},
+        category="weather temperature fahrenheit celsius units degrees",
+    )
+    async def weather_units(ctx, units: str):
+        service = ctx.get("weather")
+        if service is None or not hasattr(service, "set_units"):
+            return fail("The weather isn't available here.")
+        units = "fahrenheit" if units.lower().startswith("f") else "celsius" if units.lower().startswith("c") else ""
+        chosen = await service.set_units(units)
+        bus.publish("weather.place", {}, source="weather")      # the weather widget looks again
+        return ok({"units": chosen or "auto"}, f"Done: the weather is in {chosen.title()} now." if chosen else
+                  "Done: the weather goes by your city again (Fahrenheit in the US).")
+
+    @registry.add(
         "weather_place",
         "Remember which city the owner's weather is for, so 'what's the weather' needs no place. For the weather somewhere "
         "once, use the weather tool with a location instead.",
@@ -128,6 +158,8 @@ def register(registry: ToolRegistry) -> None:
         if service is None:
             return fail("The weather isn't available here.")
         found = await service.set_place(place)
+        if found is None and getattr(service, "geocode_failed", False):
+            return fail("I couldn't reach the place search just now, so your city isn't changed. Try again in a minute.")
         if found is None:
             return fail(f"I couldn't find “{place}”. Try it with the state or country: “my city is Portland, Oregon”.")
         bus.publish("weather.place", {}, source="weather")           # a weather widget for home looks again

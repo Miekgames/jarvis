@@ -15,6 +15,7 @@ from typing import Any, Dict, Optional, Tuple
 
 from .registry import Risk, ToolRegistry, fail, ok
 
+ASK_FOR_S = 10 * 60            # the build question (a long card to read) waits ten minutes for an answer
 READY_FOR_S = 30 * 60          # "yep" means install for half an hour after the card came up
 _tickets: Dict[str, float] = {}
 
@@ -96,9 +97,15 @@ def register(registry: ToolRegistry) -> None:
         question = (f"Have Claude Code {what}?\n\nIt works in a folder of its own ({folder}), with Python's standard "
                     "library only and nothing installed, and JARVIS tests it. You'll see what it built, what it can "
                     "reach and the words to say before anything is installed.")
-        if confirmations is None or not await confirmations.request(
-                tool="build_addon", risk=Risk.HIGH, always=True, summary=question, detail={"ask": ask, "change": change}):
+        if confirmations is None:
             return fail("You didn't OK it, so nothing was built.")
+        asked_at = time.monotonic()
+        if not await confirmations.request(tool="build_addon", risk=Risk.HIGH, always=True, summary=question,
+                                           detail={"ask": ask, "change": change}, timeout=ASK_FOR_S):
+            if time.monotonic() - asked_at >= ASK_FOR_S - 1:
+                return fail(f"The question waited {ASK_FOR_S // 60} minutes without an answer, so nothing was built. "
+                            "Ask again when you're ready.")
+            return fail("You said no, so nothing was built.")
         try:
             view = await builder.build(ask, anyway=anyway, change=change)
         except (ValueError, KeyError) as exc:
@@ -114,6 +121,7 @@ def register(registry: ToolRegistry) -> None:
         {"type": "object", "properties": {"ask": {"type": "string"}, "anyway": {"type": "boolean"}}, "required": ["ask"]},
         permission="code.delegate",
         category="add-on addon plugin self-upgrade upgrade yourself teach yourself new skill build claude code",
+        timeout=ASK_FOR_S + 60.0,            # the question waits up to ten minutes (not the usual 120 s)
     )
     async def build_addon(ctx, ask: str = "", anyway: bool = False):
         return await _start(ctx, ask, anyway)
@@ -125,6 +133,7 @@ def register(registry: ToolRegistry) -> None:
          "required": ["name", "ask"]},
         permission="code.delegate",
         category="add-on addon plugin change update",
+        timeout=ASK_FOR_S + 60.0,            # the question waits up to ten minutes (not the usual 120 s)
     )
     async def change_addon(ctx, name: str = "", ask: str = ""):
         return await _start(ctx, ask, False, change=_slug(name))

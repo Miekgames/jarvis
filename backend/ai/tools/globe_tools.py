@@ -20,7 +20,8 @@ def _said(message: str) -> str:
 
 # 3.0 (the owner, 2026-12-23: "activate the globe view" did nothing -- "activate" wasn't one of the words, so it went
 # to the model, which only answered in words): the words camera mode knows, to open it and to close it.
-_NAME = (r"(?:the\s+|a\s+|my\s+)?(?:god'?s?\s+eye(?:\s+(?:view|mode|screen))?|"
+# "activate God's view" (the owner, 2026-12-23) is the same view.
+_NAME = (r"(?:the\s+|a\s+|my\s+)?(?:god'?s?\s+eye(?:\s+(?:view|mode|screen))?|god'?s\s+(?:view|screen)|"
          r"(?:3d\s+|live\s+)?globe(?:\s+(?:view|mode|screen))?)")
 _GLOBE = re.compile(r"(?:(?:open(?:\s+up)?|show(?:\s+me)?|go\s+(?:in)?to|switch\s+to|activate|start|turn\s+on|"
                     r"switch\s+on|enable|launch|bring\s+up|pull\s+up|put\s+up|display|enter|load)\s+)?"
@@ -37,7 +38,7 @@ def globe_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     """"god's eye view", "show me the planes", "where's the space station?" -- none of them need the model."""
     said = _said(message)
     if _CLOSE.fullmatch(said):
-        return "gods_eye_view", {"on": False}
+        return "close_gods_eye_view", {}             # needs no internet: closing works offline too
     if _GLOBE.fullmatch(said):
         return "gods_eye_view", {"show": "everything"}
     shown = _SHOW.fullmatch(said)
@@ -93,9 +94,24 @@ def register(registry: ToolRegistry) -> None:
         except Exception:
             home = {}
         bus.publish("globe.open", {"show": show, **home, **_screen(ctx)}, source="gods_eye")
-        return ok({"opened": True, "show": show},
+        note = ""
+        offline = ctx.get("offline")
+        if offline is not None and not offline.online():         # opened anyway (services/offline.py OPENS_OFFLINE)
+            note = (" The internet is down, so the map and the live flights and ships won't come until it's back; "
+                    "the satellites are worked out from the last orbits saved on this PC, if there are any.")
+        return ok({"opened": True, "show": show, "offline": bool(note)},
                   "God's eye view is on the screen: drag to turn the globe, scroll to zoom, click a plane, "
-                  "satellite or ship for its details.")
+                  "satellite or ship for its details." + note)
+
+    @registry.add(
+        "close_gods_eye_view",
+        "Close God's eye view (the globe) on the screen: 'close the globe', 'exit god's eye view'. Works offline.",
+        {"type": "object", "properties": {}},
+        category=CATEGORY,
+    )
+    async def close_gods_eye_view(ctx):
+        bus.publish("globe.close", {}, source="gods_eye")
+        return ok({"opened": False}, "God's eye view is closed.")
 
     @registry.add(
         "where_is_satellite",

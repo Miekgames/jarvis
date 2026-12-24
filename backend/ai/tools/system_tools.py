@@ -195,6 +195,8 @@ def register(registry: ToolRegistry) -> None:
         }, "required": ["action"]},
         permission="system.power",
         risk=Risk.CRITICAL,
+        # Calling off a restart or shutdown is the safe way: it doesn't ask first.
+        risk_for=lambda ctx, a: Risk.LOW if a.get("action") == "cancel" else None,
         confirm_summary=lambda a: {
             "lock": "Lock this computer now?",
             "sleep": "Put this computer to sleep now?",
@@ -210,6 +212,18 @@ def register(registry: ToolRegistry) -> None:
         result = await asyncio.get_event_loop().run_in_executor(
             None, control.power, action, max(0, delay_seconds)
         )
+        if action == "cancel" and not result["ok"] and result["message"].startswith("There was no pending"):
+            # "Cancel the restart" with none waiting: maybe tonight's nightly one is meant -- say how, change nothing.
+            night = ctx.get("night_restart")
+            try:
+                status = await night.status() if night is not None else {}
+            except Exception:
+                status = {}
+            if status.get("on"):
+                return ok(None, "No restart or shutdown is waiting right now. The nightly restart is still on at "
+                                f"{status.get('say', '12 AM')}: say “skip tonight's restart” for just tonight, or "
+                                "“turn off the nightly restart” to stop it.")
+            return ok(None, "No restart or shutdown is waiting right now.")
         return ok(result, result["message"]) if result["ok"] else fail(result["message"])
 
     # ==================================================================

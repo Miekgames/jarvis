@@ -28,7 +28,7 @@ from ..core.util import clock as say_clock
 logger = logging.getLogger("jarvis.night_restart")
 
 SETTING = "night_restart"
-STATE = "night_restart_state"          # {"last": the night's date, "restarted_at": ISO}
+STATE = "night_restart_state"          # {"last": the night's date, "restarted_at": ISO, "skip": a night's date}
 DEFAULTS: Dict[str, Any] = {"on": False, "at": "00:00"}
 IDLE_NEEDED = 10 * 60
 GIVE_UP_AFTER = timedelta(hours=3)
@@ -167,6 +167,28 @@ class NightRestart:
     async def _state(self) -> Dict[str, Any]:
         return dict(await self.settings_store.get(STATE, {}) or {})
 
+    def _upcoming(self, at: str, state: Dict[str, Any], now: datetime) -> datetime:
+        """The next restart that hasn't happened (or been given up on) yet."""
+        due = night_of(at, now)
+        done = state.get("last") == due.date().isoformat() or now - due >= GIVE_UP_AFTER
+        return due + timedelta(days=1) if done else due
+
+    async def skip_next(self, skip: bool = True, now: Optional[datetime] = None) -> datetime:
+        """3.0 (the owner, 2026-12-23: "cancel the reset tonight"): skip only the next one; later nights are as
+        set. Kept apart from "last", which tick() rewrites. Returns the night skipped (or not any more)."""
+        now = now or datetime.now()
+        state = await self._state()
+        upcoming = self._upcoming((await self.settings())["at"], state, now)
+        if skip:
+            state["skip"] = upcoming.date().isoformat()
+        elif state.get("skip") == upcoming.date().isoformat():
+            state.pop("skip", None)
+        await self.settings_store.set(STATE, state, actor="user")
+        if self.audit is not None:
+            await self.audit.record("night_restart.skip" if skip else "night_restart.unskip", subject="night restart",
+                                    detail={"night": upcoming.date().isoformat()})
+        return upcoming
+
     async def _mark(self, night: str, restarted_at: str = "", keep_restarted: bool = False) -> None:
         state = await self._state()
         state["last"] = night
@@ -184,9 +206,17 @@ class NightRestart:
             return "off"
         due = night_of(settings["at"], now)
         night = due.date().isoformat()
-        if (await self._state()).get("last") == night:
+        state = await self._state()
+        if state.get("last") == night:
             self.waiting = ""
             return "done"
+        if state.get("skip") == night:                       # "skip tonight's restart": this night only
+            await self._mark(night)
+            self.waiting = ""
+            if self.activity is not None:
+                await self.activity.record("Skipped tonight's restart, as you asked. Tomorrow night's is as set.",
+                                           source="night_restart")
+            return "skipped"
         if now - due >= GIVE_UP_AFTER:
             await self._mark(night)
             self.waiting = ""
@@ -264,14 +294,13 @@ class NightRestart:
         now = now or datetime.now()
         settings = await self.settings()
         state = await self._state()
-        due = night_of(settings["at"], now)
-        done = state.get("last") == due.date().isoformat() or now - due >= GIVE_UP_AFTER
-        upcoming = due + timedelta(days=1) if done else due
+        upcoming = self._upcoming(settings["at"], state, now)
+        skipped = state.get("skip") == upcoming.date().isoformat()
         signs_in = None
         if self.signs_in is not None:
             signs_in = await asyncio.get_running_loop().run_in_executor(None, self.signs_in)
         return {**settings, "say": say_time(settings["at"]), "next": upcoming.isoformat(timespec="minutes"),
-                "waiting": self.waiting if settings["on"] else "", "signs_in": signs_in,
+                "waiting": self.waiting if settings["on"] else "", "signs_in": signs_in, "skipped": skipped,
                 "back_at": state.get("back_at", ""), "turn_on_sign_in": TURN_ON_SIGN_IN}
 
     async def describe(self) -> str:
@@ -279,6 +308,8 @@ class NightRestart:
         if not status["on"]:
             return "The nightly restart is off."
         line = f"Your PC restarts every night at {status['say']}, once nobody's used it for 10 minutes."
+        if status.get("skipped"):
+            line += " The next one is skipped, as you asked; the night after is as usual."
         if status["waiting"]:
             line += f" Tonight's is waiting: {status['waiting']}."
         if status["signs_in"] is False:

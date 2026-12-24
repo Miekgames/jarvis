@@ -331,7 +331,9 @@ class NotesService:
 
     async def journal_append(self, text: str, day: str = "") -> Dict[str, Any]:
         note = await self.journal(day)
-        stamp = datetime.now().strftime("%H:%M")
+        from ..core.util import clock
+
+        stamp = clock(datetime.now())
         return await self.append(note["id"], "- {} {}".format(stamp, text))
 
     # ==================================================================

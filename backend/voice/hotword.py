@@ -767,7 +767,10 @@ class HotwordService:
         if self._held_until == UNTIL_TOLD:
             self._detail = "Paused until you say “start listening again”. The microphone is off."
         else:
-            at = time.strftime("%H:%M", time.localtime(self._held_until))
+            from ..core.util import clock_hm
+
+            held = time.localtime(self._held_until)
+            at = clock_hm(held.tm_hour, held.tm_min)
             self._detail = f"Paused until {at}. The microphone is off."
 
     def _schedule_release(self) -> None:

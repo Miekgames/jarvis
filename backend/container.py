@@ -962,18 +962,30 @@ class Container:
             return
         conversation_id = await orchestrator.current_conversation()
         reply = ""
-        async for event in orchestrator.chat(
-                text, conversation_id=conversation_id, source="wake_word"):
-            if event.get("type") == "final":
-                # 3.0: a stopped reply, or "be quiet", isn't said out loud (the owner's list 40).
-                reply = "" if event.get("quiet") else event.get("text", "")
-            elif event.get("type") == "error" and not reply:
-                reply = "Sorry, something went wrong with that."
-        # The PC heard it, so the PC answers out loud -- not a browser tab
-        # that may be closed, muted by the browser, or on the phone.
+        # "Activate sleep mode": the monitor goes off once this is answered out loud, not halfway through -- the
+        # sound can come from the monitor's speakers (services/presence.py).
+        presence = self.get("presence")
+        holding = presence is not None and hasattr(presence, "hold")
+        if holding:
+            presence.hold()
+        spoke = False
         speaker = self.get("pc_speaker")
+        try:
+            async for event in orchestrator.chat(
+                    text, conversation_id=conversation_id, source="wake_word"):
+                if event.get("type") == "final":
+                    # 3.0: a stopped reply, or "be quiet", isn't said out loud (the owner's list 40).
+                    reply = "" if event.get("quiet") else event.get("text", "")
+                elif event.get("type") == "error" and not reply:
+                    reply = "Sorry, something went wrong with that."
+            # The PC heard it, so the PC answers out loud -- not a browser tab
+            # that may be closed, muted by the browser, or on the phone.
+            if speaker is not None and reply:
+                spoke = await speaker.say(reply)
+        finally:
+            if holding:
+                presence.release()
         if speaker is not None and reply:
-            spoke = await speaker.say(reply)
             # "Want me to add it?": listen for the answer without the wake word (voice/follow_up.py). Only
             # when the whole reply was said -- not cut off, not talked over.
             hotword = self.get("hotword")
@@ -1140,7 +1152,8 @@ class Container:
         from .services.live_tv import LiveTv, tmdb_fetch
         s["live_tv"] = LiveTv(s["settings_store"], fetch=tmdb_fetch, audit=s.get("audit"))  # 3.0: live TV, films
         from .services.gods_eye import GodsEye
-        s["gods_eye"] = GodsEye(s["settings_store"])        # 3.0: the globe of flights, satellites and ships
+        s["gods_eye"] = GodsEye(s["settings_store"],        # 3.0: the globe of flights, satellites and ships
+                                keep=data_dir / "globe-orbits.json")
         from .services.gaming_mode import GamingMode
         s["gaming_mode"] = GamingMode(s)                  # 3.0: gaming mode gives the graphics card to the game
         from .services.life_goals import LifeGoals
@@ -1241,6 +1254,12 @@ class Container:
             restart=_control.restart_signed_in if on_this_pc else None, idle=_idle_seconds,
             signs_in=_control.signs_back_in if on_this_pc else None, booted=_booted)
         s["night_restart"].start()
+        # 3.0 (87): the phone's notifications popping up on the JARVIS screen (services/phone_alerts.py), off
+        # until the owner turns it on; the notification reader's own permission still rules.
+        from .services.phone_alerts import PhoneAlerts
+        s["phone_alerts"] = PhoneAlerts(s["settings_store"], s.get("desktop_notifications"))
+        if "PYTEST_CURRENT_TEST" not in _os.environ:
+            await s["phone_alerts"].start()
         # A downloaded copy updating itself (services/jarvis_update.py): told once when a new version is out,
         # "update JARVIS" installs it. What the last update did is said once, now.
         from .config import ROOT as _jarvis_root
@@ -1270,10 +1289,21 @@ class Container:
         s["github_watch"] = GitHubWatch(s["settings_store"], s.get("notifications"),
                                         token_file=Path(self.settings.DATA_DIR) / "vault" / "github-watch.token")
         s["folder_backups"] = FolderBackups(s["settings_store"], s.get("notifications"))
+        from .services.downloads_tidy import DownloadsTidy             # 3.0 (88): Downloads sorted by type weekly
+        s["downloads_tidy"] = DownloadsTidy(s["settings_store"], s.get("notifications"), s.get("audit"),
+                                            keep=Path(self.settings.DATA_DIR) / "downloads-tidy-last.json")
+        from .services.screen_recorder import ScreenRecorder              # 3.0 (84): "record my screen"
+        from .services.smart_plugs import SmartPlugs                      # Smart Life / Tuya plugs (Aoycocr ...)
+        s["smart_plugs"] = SmartPlugs(s["settings_store"], s.get("audit"), permissions=s.get("permissions"),
+                                      notifications=s.get("notifications"))
+        if s.get("leaving") is not None:
+            s["leaving"].smart_plugs = s["smart_plugs"]           # "turn off the lamp when I leave"
+        s["screen_recorder"] = ScreenRecorder(audit=s.get("audit")) if _os.name == "nt" else None
         s["holidays"] = Holidays(s["settings_store"])
         s["weekly_report"] = WeeklyReport(s["db"], s["settings_store"], s.get("notifications"))
         if "PYTEST_CURRENT_TEST" not in _os.environ:
-            for _loop in ("wake_routine", "github_watch", "folder_backups", "weekly_report"):
+            for _loop in ("wake_routine", "github_watch", "folder_backups", "weekly_report", "downloads_tidy",
+                          "smart_plugs"):
                 s[_loop].start()
         try:
             await s["spending"].refresh()
@@ -1474,6 +1504,17 @@ class Container:
             self.get("announcer").stop()
         if self.get("night_restart") is not None:
             await self.get("night_restart").stop()
+        if self.get("phone_alerts") is not None:
+            await self.get("phone_alerts").stop()
+        if self.get("downloads_tidy") is not None:
+            await self.get("downloads_tidy").stop()
+        if self.get("smart_plugs") is not None:
+            await self.get("smart_plugs").stop()
+        if self.get("screen_recorder") is not None and self.get("screen_recorder").recording():
+            try:
+                await self.get("screen_recorder").stop()                   # the clip so far is saved
+            except Exception:
+                logger.exception("error stopping the screen recording")
         if self.get("jarvis_update") is not None:
             await self.get("jarvis_update").stop()
         if self.get("calendar_feeds") is not None:

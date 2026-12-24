@@ -302,3 +302,46 @@ def test_the_page_hears_offers_like_the_pc(tmp_path):
     assert ran.returncode == 0, ran.stdout + ran.stderr
     import json
     assert json.loads(ran.stdout.strip().splitlines()[-1]) == [fu.wants_answer(c) for c in cases]
+
+
+class _Presence:
+    def __init__(self):
+        self.holds, self.seen = 0, []
+
+    def hold(self):
+        self.holds += 1
+
+    def release(self):
+        self.holds -= 1
+
+
+async def test_a_spoken_reply_keeps_the_monitor_on_until_its_said():
+    from backend.container import Container
+
+    presence = _Presence()
+
+    class Speaker(_Speaker):
+        async def say(self, text):
+            presence.seen.append(presence.holds)      # still held while it's being said
+            return await super().say(text)
+
+    parts = {"orchestrator": _Orchestrator("Going to sleep."), "pc_speaker": Speaker(), "hotword": _Hotword(),
+             "presence": presence}
+    await Container._run_spoken_command(SimpleNamespace(get=lambda name, default=None: parts.get(name, default)), "sleep")
+    assert presence.seen == [1] and presence.holds == 0
+
+
+async def test_the_monitor_is_let_go_even_when_the_reply_fails():
+    from backend.container import Container
+
+    presence = _Presence()
+
+    class Broken(_Orchestrator):
+        async def chat(self, text, conversation_id=None, source=""):
+            raise RuntimeError("the AI fell over")
+            yield {}
+
+    parts = {"orchestrator": Broken(""), "pc_speaker": _Speaker(), "hotword": _Hotword(), "presence": presence}
+    with pytest.raises(RuntimeError):
+        await Container._run_spoken_command(SimpleNamespace(get=lambda name, default=None: parts.get(name, default)), "x")
+    assert presence.holds == 0

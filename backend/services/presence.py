@@ -29,6 +29,10 @@ logger = logging.getLogger("jarvis.presence")
 
 GRACE_SECONDS = 3.0        # after the monitor goes off, before a key counts (the one that asked for sleep)
 POLL_SECONDS = 1.0
+# "Activate sleep mode" said out loud: the monitor waits for JARVIS to answer. The sound can come out of the
+# monitor's own speakers, and turning it off took them away mid-reply ("There is no driver installed" in the log
+# while it said goodbye). Never longer than this.
+HOLD_MAX_SECONDS = 40.0
 
 
 class WindowsScreen:
@@ -58,6 +62,7 @@ class PresenceService:
         # Turns the monitor off and reads idle time (WindowsScreen); None leaves the display alone.
         self.screen = screen
         self._watch: Optional[asyncio.Task] = None
+        self._holds = 0                            # spoken replies being made or said: the monitor waits for them
 
     # ==================================================================
     async def is_sleeping(self) -> bool:
@@ -150,6 +155,22 @@ class PresenceService:
             self.orchestrator.set_state("sleep")
 
     # ==================================================================
+    def hold(self) -> None:
+        """A reply to something said out loud is on its way: the monitor stays on until release()."""
+        self._holds += 1
+
+    def release(self) -> None:
+        self._holds = max(0, self._holds - 1)
+
+    async def _let_it_be_said(self) -> None:
+        waited = 0.0
+        while self._holds and waited < HOLD_MAX_SECONDS:
+            await asyncio.sleep(0.25)
+            waited += 0.25
+        if waited:
+            await asyncio.sleep(0.5)               # the last word out of the speakers
+
+    # ==================================================================
     def dark_soon(self, after: float = 2.0) -> None:
         """Turn the monitor off in a moment, then wake at the next key press or mouse move."""
         if self.screen is None:
@@ -162,6 +183,7 @@ class PresenceService:
         loop = asyncio.get_running_loop()
         try:
             await asyncio.sleep(after)            # the click or key that asked for sleep is over
+            await self._let_it_be_said()
             if not await self.is_sleeping():
                 return
             result = await loop.run_in_executor(None, self.screen.off)

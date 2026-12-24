@@ -223,6 +223,12 @@ body:has(.widget-sheet) .sidebar-toggle { visibility: hidden; }   /* the list's 
 .w-weather__what { min-width: 0; font-size: 0.82rem; line-height: 1.25; }
 .w-weather__what::first-letter { text-transform: uppercase; }
 .w-weather__what small { display: block; font-size: 0.66rem; color: rgba(var(--ice-rgb), 0.5); }
+/* 3.0 (90): scores -- one line a team; a game that's on now in the theme's own colour (never red). */
+.w-scores { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.45rem; font-size: 0.74rem; }
+.w-scores li { display: grid; gap: 0.1rem; }
+.w-scores b { font-weight: 500; font-size: 0.68rem; color: rgba(var(--ice-rgb), 0.6); }
+.w-scores span { font-variant-numeric: tabular-nums; line-height: 1.3; }
+.w-scores__live span { color: rgb(var(--ice-rgb)); text-shadow: 0 0 8px rgba(var(--ice-rgb), 0.45); }
 .w-weather__days { display: flex; justify-content: space-between; gap: 0.4rem; font-size: 0.72rem; font-variant-numeric: tabular-nums; }
 .w-weather__days b { display: block; font-weight: 500; font-size: 0.6rem; color: rgba(var(--ice-rgb), 0.5); }
 .w-weather__days i { font-style: normal; color: rgba(var(--ice-rgb), 0.45); }
@@ -360,3 +366,14 @@ html.widgets-editing .timer-strip { opacity: 0.3; pointer-events: none; }
 }
 @media (prefers-reduced-motion: reduce) { .widget, .widgets, .timer-strip, .widget-ghost, .widget-sheet { animation: none !important; transition: none !important; } }
 html.reduce-motion :is(.widget, .widgets, .timer-strip, .widget-ghost, .widget-sheet) { animation: none !important; transition: none !important; }
+
+/* Smart plugs -- one line a plug with its switch; an "on" switch in the theme's own colour (never red). */
+.w-plugs { display: grid; gap: 0.4rem; font-size: 0.74rem; }
+.w-plugs ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
+.w-plugs li { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.w-plugs small { color: rgba(var(--ice-rgb), 0.55); font-size: 0.64rem; }
+.w-plugs__switch { min-width: 2.8rem; padding: 0.15rem 0.5rem; border-radius: 999px; font: inherit; font-size: 0.66rem; cursor: pointer;
+  background: transparent; color: rgba(var(--ice-rgb), 0.6); border: 1px solid rgba(var(--ice-rgb), 0.3); }
+.w-plugs__switch--on { color: rgb(var(--ice-rgb)); border-color: rgba(var(--ice-rgb), 0.8); box-shadow: 0 0 8px rgba(var(--ice-rgb), 0.35); }
+.w-plugs__switch:disabled { opacity: 0.6; cursor: default; }
+.w-plugs__next, .w-plugs__problem { display: block; line-height: 1.3; }

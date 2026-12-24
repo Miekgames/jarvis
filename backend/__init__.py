@@ -24,4 +24,4 @@ import os
 # everything, including `python -m backend`.
 os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
 
-__version__ = "3.0.0-alpha1"
+__version__ = "3.0.0-alpha2"

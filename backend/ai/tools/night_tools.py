@@ -25,6 +25,17 @@ _OFF = re.compile(
     rf"(?:turn|switch)\s+off\s+{_NIGHT_RESTART}|(?:cancel|disable|remove|stop)\s+{_NIGHT_RESTART}"
     rf"|(?:stop|quit)\s+(?:restarting|rebooting)\s+{_PC}(?:\s+(?:{_NIGHTLY}|at\s+night))?"
     rf"|(?:don'?t|do\s+not|no\s+more)\s+(?:restart|reboot)(?:ing)?\s+{_PC}\s+(?:{_NIGHTLY}|at\s+night)(?:\s+any\s*more)?", re.I)
+# "skip tonight's restart", "don't restart my pc tonight", "cancel the restart tonight" (the owner, 2026-12-23: "cancel
+# the reset tonight"): only the next one. "Restart tonight after all" undoes it.
+_TONIGHT = r"(?:tonight|this\s+(?:night|evening)|for\s+tonight|just\s+(?:for\s+)?tonight|(?:just\s+)?this\s+once)"
+_SKIP = re.compile(
+    rf"(?:skip|cancel|stop|don'?t\s+do|hold\s+off\s+on|no)\s+(?:tonight'?s|the|my|this)\s+(?:nightly\s+|night\s+)?(?:restart|reset|reboot)"
+    rf"(?:\s+(?:on\s+)?{_PC})?(?:\s+{_TONIGHT})?"
+    rf"|(?:skip|cancel)\s+(?:the\s+)?(?:restart|reset|reboot)\s+{_TONIGHT}"
+    rf"|(?:don'?t|do\s+not)\s+(?:restart|reset|reboot)\s+(?:{_PC}\s+)?{_TONIGHT}", re.I)
+_UNSKIP = re.compile(
+    rf"(?:restart|reboot)\s+(?:{_PC}\s+)?tonight\s+after\s+all|(?:don'?t|do\s+not)\s+skip\s+(?:tonight'?s|the)\s+"
+    rf"(?:nightly\s+)?(?:restart|reset|reboot)(?:\s+tonight)?|(?:undo|cancel)\s+(?:the\s+)?skip", re.I)
 _ON = re.compile(
     rf"(?:(?:restart|reboot)\s+{_PC}(?P<rest>.*)"
     rf"|(?:set|schedule|turn\s+on|switch\s+on|change|move|make|put)\s+{_NIGHT_RESTART}(?P<rest2>.*))", re.I)
@@ -34,6 +45,11 @@ def night_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
     said = re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+", "", said, flags=re.I)
     said = re.sub(r"^(?:please\s+|can\s+you\s+|could\s+you\s+|i\s+want\s+you\s+to\s+)", "", said, flags=re.I)
+    if _UNSKIP.fullmatch(said):
+        return "night_restart", {"action": "unskip"}
+    if _SKIP.fullmatch(said) and (re.search(r"\btonight|\bthis\s+(?:once|night|evening)\b", said, re.I)
+                                   or said.lower().startswith("skip")):  # "cancel the nightly restart" stays "off"
+        return "night_restart", {"action": "skip"}
     if not re.search(r"\b(?:restart|reboot)", said, re.I):
         return None
     if _STATUS.fullmatch(said):
@@ -66,9 +82,10 @@ def register(registry: ToolRegistry) -> None:
         "night_restart",
         "Restart the PC once every night at a set time (12 AM unless asked), when nobody's using it, so it gets "
         "a fresh start; sleep mode comes back on afterwards. 'restart my pc every night at 1 am', "
-        "'turn off the nightly restart', 'when does my pc restart?'.",
+        "'turn off the nightly restart', 'when does my pc restart?', 'skip tonight's restart' (only tonight).",
         {"type": "object", "properties": {
-            "action": {"type": "string", "enum": ["on", "off", "status"]},
+            "action": {"type": "string", "enum": ["on", "off", "status", "skip", "unskip"],
+                       "description": "skip: only the next one (tonight's), later nights as set; unskip undoes it"},
             "at": {"type": "string", "description": "the time, e.g. '12 am', '1:30 am'; empty keeps the one set"},
         }, "required": ["action"]},
         permission="system.power",
@@ -86,6 +103,19 @@ def register(registry: ToolRegistry) -> None:
         if action == "off":
             await service.change(on=False)
             return ok(await service.status(), "The nightly restart is off.")
+        if action in ("skip", "unskip"):
+            if not (await service.settings())["on"]:
+                return ok(await service.status(), "The nightly restart is off, so there's nothing to skip.")
+            from datetime import datetime, timedelta
+
+            from ...core.util import clock as say_clock
+
+            night = await service.skip_next(skip=action == "skip")
+            day = "tonight" if night - datetime.now() <= timedelta(hours=24) else night.strftime("%A")
+            when = f"{day} at {say_clock(night)}"
+            if action == "skip":
+                return ok(await service.status(), f"OK, I'll skip the restart {when}. The nights after are as usual.")
+            return ok(await service.status(), f"OK, the restart {when} is back on.")
         try:
             await service.change(on=True, at=at or None)
         except ValueError as exc:

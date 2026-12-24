@@ -19,6 +19,8 @@ from .registry import ToolRegistry, fail, ok
 # asleep and the screen stayed on. These go straight to sleep_mode -- the same presence.sleep() as the button.
 _SLEEP = re.compile(r"(?:please\s+)?(?:(?:activate|start|turn\s+on|switch\s+on|enable|enter|engage|go\s+(?:in)?to|"
                     r"switch\s+to|put\s+(?:yourself|jarvis)\s+in(?:to)?)\s+)?(?:the\s+)?sleep\s+mode(?:\s+on)?"
+                    # "activate sleep." (the owner, 2026-12-23)
+                    r"(?:\s+(?:now|please))?|(?:activate|enable|engage)\s+sleep"
                     r"(?:\s+(?:now|please))?|(?:you\s+can\s+)?(?:go\s+(?:to\s+)?)?sleep(?:\s+(?:now|please))?|"
                     r"time\s+(?:to|for\s+you\s+to)\s+sleep|(?:go\s+)?night\s+night", re.I)
 _WAKE = re.compile(r"(?:please\s+)?(?:wake\s+up|wake|(?:turn\s+off|switch\s+off|stop|end|exit|leave|quit|"

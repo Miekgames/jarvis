@@ -227,7 +227,34 @@ def register(registry: ToolRegistry) -> None:
                 muted = await p.mic_mute(mic_mute == "mute")
                 return ok({"muted": muted}, "🎙️ Microphone " + ("muted." if muted else "on."))
             if device:
-                done = await p.set_sound_device(device, kind)
+                try:
+                    done = await p.set_sound_device(device, kind)
+                except LookupError as missing:
+                    # 3.0 (83): "switch to my Beats" with the Beats paired but not connected: connect them, then
+                    # switch (Windows adds their speaker once they're connected).
+                    import asyncio
+
+                    if kind != "output":
+                        raise
+                    try:
+                        joined = await p.bluetooth_connect(device, True)
+                    except RuntimeError as off:                  # Bluetooth is off
+                        return fail(str(off))
+                    except Exception:
+                        joined = {}
+                    if not joined.get("connected"):
+                        raise missing
+                    done = None
+                    for _ in range(8):                           # up to ~4 s for Windows to add the speaker
+                        await asyncio.sleep(0.5)
+                        try:
+                            done = await p.set_sound_device(device, kind)
+                            break
+                        except LookupError:
+                            continue
+                    if done is None:
+                        return fail(f"{joined['device']} connected, but Windows hasn't added it as a speaker yet. "
+                                    "Say it again in a moment.")
                 if not done["switched"]:
                     return fail(f"I asked Windows to use {done['device']}, but it's still on the old one.")
                 return ok(done, f"🔊 Now {'playing through' if kind == 'output' else 'listening with'} "
@@ -572,6 +599,31 @@ def register(registry: ToolRegistry) -> None:
         return ok(done, f"Closed {len(hits)} tab{'s' if len(hits) != 1 else ''}: "
                         + ", ".join(truncate(t.get("title") or t.get("url"), 40) for t in hits[:5]) + ".")
 
+    @registry.add(
+        "chrome_reopen_tab",
+        "Reopen the tab(s) the owner closed last in Chrome or Edge, newest first: 'reopen what I closed', 'bring "
+        "back the last 3 tabs'.",
+        {"type": "object", "properties": {"count": {"type": "integer", "description": "How many (default 1)"}}},
+        permission="browser.extension",
+        category="chrome tab reopen closed restore bring back undo close extension browser",
+    )
+    async def chrome_reopen_tab(ctx, count: int = 1):
+        extension = ctx.get("browser_extension")
+        if extension is None:
+            return fail("The browser extension connection isn't available here.")
+        try:
+            done = await extension.ask("reopen", count=max(1, min(int(count or 1), 10)))
+        except (ConnectionError, RuntimeError) as exc:
+            if "unknown request" in str(exc).lower() or "sessions" in str(exc).lower():
+                return fail("The JARVIS extension needs updating to reopen tabs: reload it in chrome://extensions "
+                            "(edge://extensions in Edge) and allow it.")
+            return fail(str(exc))
+        tabs = (done or {}).get("tabs") or []
+        if not tabs:
+            return ok(done, "There's nothing closed recently to reopen.")
+        names = ", ".join(f"“{truncate(t.get('title') or t.get('url') or 'a tab', 50)}”" for t in tabs[:5])
+        return ok(done, f"Reopened {names}.")
+
     def _downloads() -> Path:
         try:
             import winreg
@@ -584,9 +636,8 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "downloads",
-        "The owner's Downloads folder: the latest downloads, or tidying loose files into folders by type "
-        "(Images, Documents, Installers...). Tidying shows the plan first; moving needs the owner's OK. "
-        "Nothing is ever deleted.",
+        "The owner's latest downloads ('what did I just download?'). Tidying Downloads into folders by type -- "
+        "now, every week, or undoing it -- is tidy_downloads.",
         {"type": "object", "properties": {
             "action": {"type": "string", "enum": ["latest", "plan_tidy", "tidy"]},
             "count": {"type": "integer"},

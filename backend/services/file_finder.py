@@ -422,7 +422,8 @@ class FileFinder:
                  for i, f in enumerate(ranked)]
         self.last, self.last_said = items, said
         self.last_at = __import__("time").time()                # "send that to my phone" only just after (3.0)
-        return {"asked": said, "items": items, "close": close, "how": how, "partial": partial,
+        return {"asked": said, "words": list(asked.words), "items": items, "close": close, "how": how,
+                "partial": partial,
                 "total": len([f for f in found if f["missing"] == 0]) if not close else len(items),
                 "kind": asked.kind_word, "when": asked.when_said, "folder": asked.folder}
 
@@ -471,16 +472,21 @@ def said_about(result: Dict[str, Any]) -> str:
     kind = result.get("kind") or ""
     kind = {"pdf": "PDFs", "zip": "zip files", "excel": "Excel files", "word": "Word documents",
             "powerpoint": "PowerPoints"}.get(kind, f"{kind}s" if kind else "")
-    described = " ".join(x for x in (kind, result.get("when"),
-                                     result.get("folder") and f"in {result['folder']}") if x)
+    when = result.get("when") or ""
+    when = when if not when or when.startswith("in the last") else f"from {when}"
+    described = " ".join(x for x in (kind, when, result.get("folder") and f"in {result['folder']}") if x)
     if not items:
         why = result.get("why")
         if why:
             return f"I couldn't look: {why}."
         stopped = " (I stopped looking after 15 seconds; Windows search indexing would make it faster.)" \
             if result.get("partial") else ""
-        return f"I couldn't find a file matching “{result.get('asked')}”{(' ' + described) if described else ''}." \
-               + stopped
+        named = " ".join(result.get("words") or [])        # the name words, not the whole sentence
+        if named:
+            return f"I couldn't find a file called “{named}”{(' (' + described + ')') if described else ''}." + stopped
+        if described:
+            return f"I couldn't find any {described if kind else 'files ' + described}." + stopped
+        return f"I couldn't find a file matching “{result.get('asked')}”." + stopped
     first = items[0]
     if result.get("close"):
         head = f"Nothing matched every word; the closest {'is' if len(items) == 1 else 'are'}:"

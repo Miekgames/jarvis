@@ -144,6 +144,7 @@ class WebService:
         self.settings = settings
         self._client = None
         self._cache: Dict[str, Any] = {}
+        self.last_search: Optional[bool] = None     # how the last real search went (None: none yet)
 
     def _http(self):
         if self._client is None:
@@ -196,7 +197,9 @@ class WebService:
             results = await asyncio.get_event_loop().run_in_executor(None, _run)
         except Exception as exc:
             logger.warning("web search failed: %s", exc)
+            self.last_search = False
             raise RuntimeError(f"Web search failed: {exc}")
+        self.last_search = True
 
         # The library picks an engine at random, and now and then one answers a different question ("best budget 3D
         # printers" -> Best Buy, Merriam-Webster). Mostly off the point: the others are asked too, once.

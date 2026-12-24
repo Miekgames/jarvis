@@ -153,7 +153,7 @@ async def _finish(builder, most=60.0):
 
 def test_the_brief_and_what_claude_code_may_do():
     assert name_for("tells me the moon phase") == "moon-phase"
-    assert name_for("an add-on that converts recipes to metric") == "converts-recipes-metric"
+    assert name_for("an add-on that converts recipes to metric") == "recipes-metric"      # no verb (alpha1 test)
     assert name_for("!!!") == "my-add-on"
     said = brief("tells me the moon phase")
     for words in ("moon phase", "standard library", "plugin.json", "test_addon.py", "PLAN.md", "stay in this folder",

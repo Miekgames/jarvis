@@ -62,6 +62,11 @@ KINDS: Dict[str, Kind] = {
     "note": Kind("Note", 3, 3, 2, 2, "a note you can type in", "(?:sticky )?notes?|scratch\\s*pad|memo", many=True),
     "checklist": Kind("Checklist", 3, 4, 2, 2, "one of your checklists, to tick off", "check\\s*lists?|to\\s*-?\\s*do(?: list)?s?|list", many=True),
     "counter": Kind("Counter", 2, 2, 2, 2, "a number you tap to add to", "(?:tally )?counters?|tally", many=True),
+    # 3.0 (90): the followed teams' live scores and next games (services/sports.py, /api/sports).
+    "scores": Kind("Scores", 3, 3, 2, 2, "live scores and game times for your teams",
+                   "(?:live\\s+)?(?:sports\\s+)?scores?|scoreboard|sports|my\\s+teams?(?:'?\\s*scores?)?|games?\\s+scores?"),
+    "plugs": Kind("Smart plugs", 3, 3, 2, 2, "your smart plugs, each with a switch",
+                  "(?:smart\\s+)?plugs?|plug\\s+switch(?:es)?|outlets?|smart\\s+outlets?"),
     "stats": Kind("This PC", 3, 2, 2, 1, "how busy the processor and memory are",
                   "(?:system|pc|computer) ?(?:stats|status|monitor|usage)?|cpu|ram|memory|processor|stats"),
     # Only at Christmas (SEASONS below): Google's Santa Tracker, in a frame (frontend/src/components/Widgets/kinds/Santa.tsx).

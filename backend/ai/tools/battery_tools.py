@@ -9,7 +9,8 @@ from .registry import ToolRegistry, fail, ok
 
 _ALL = re.compile(r"(?:what(?:'s|\s+are|\s+is)\s+)?(?:my\s+|the\s+)?(?:device\s+)?batter(?:y|ies)(?:\s+levels?)?"
                   r"|check\s+(?:my\s+|the\s+)?(?:device\s+)?batter(?:y|ies)(?:\s+levels?)?|how\s+are\s+my\s+batteries"
-                  r"|(?:show|list)\s+(?:me\s+)?(?:my\s+|the\s+)?batter(?:y|ies)(?:\s+levels?)?"
+                  r"|(?:show|list)\s+(?:me\s+)?(?:my\s+|the\s+|all\s+(?:my\s+)?)?(?:devices?'?\s+)?batter(?:y|ies)(?:\s+levels?)?"
+                  r"|how'?s\s+(?:my\s+|the\s+)?batter(?:y|ies)(?:\s+doing)?"   # the tester's list (3.0.0-alpha1)
                   r"|how\s+much\s+battery\s+(?:do\s+i\s+have|is\s+left)(?:\s+left)?", re.I)
 _ONE = re.compile(r"how\s+much\s+(?:battery|charge)\s+(?:do|does|is\s+(?:left\s+)?(?:in|on))\s+(?:my|the)\s+(?P<a>.+?)"
                   r"(?:\s+(?:have|got))?(?:\s+left)?"

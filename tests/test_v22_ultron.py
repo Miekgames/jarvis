@@ -97,7 +97,8 @@ def test_the_ask_cant_be_skipped():
 def test_saying_it(said, on):
     from backend.ai.tools.ultron_tools import ultron_said
 
-    assert ultron_said(said) == ("ultron_mode", {"on": on})
+    tool, args = ultron_said(said)
+    assert tool == "ultron_mode" and args["on"] is on     # "back to normal" also says normal: True (the alpha1 test)
 
 
 @pytest.mark.parametrize("said", ["who is ultron?", "watch Age of Ultron tonight", "is jarvis better than ultron"])

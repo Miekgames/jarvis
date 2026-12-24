@@ -20,8 +20,10 @@ import json
 import logging
 import math
 import re
+import os
 import time
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple
 
 from ..security.vault import protect, reveal
@@ -37,6 +39,7 @@ AGENT = "JARVIS home assistant (a personal, non-commercial globe)"
 MOST_RADIUS_NM = 250
 FLIGHTS_EVERY_S = 10            # one ask for the same area at most this often
 SATELLITES_EVERY_S = 2 * 3600   # CelesTrak: no more than once every two hours
+RETRY_S = 300                   # CelesTrak down or the internet out: the saved orbits, and another try in 5 minutes
 SHIPS_LISTEN_S = 6.0
 MOST_SHIPS = 300
 ATTRIBUTION = ("Map © OpenStreetMap contributors · flights: adsb.lol (ODbL) · satellites: CelesTrak · "
@@ -97,8 +100,11 @@ def _rough(value: float) -> float:
 
 class GodsEye:
     def __init__(self, settings_store: Any, fetch: Optional[Fetch] = None, listen: Optional[Callable[..., Awaitable[
-            List[Dict[str, Any]]]]] = None, clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc)) -> None:
+            List[Dict[str, Any]]]]] = None, clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
+                 keep: Optional[Path] = None) -> None:
         self.store = settings_store
+        self.keep = keep                # the last orbits fetched, kept for when CelesTrak can't be reached
+        self.saved_at = ""              # when the orbits in use were saved, if they're the kept ones
         self.fetch = fetch or _fetch_json
         self.listen = listen or _listen_ais
         self.clock = clock
@@ -169,9 +175,38 @@ class GodsEye:
                     found[number] = gp
             if found:
                 self._orbits, self._orbits_at = list(found.values()), time.monotonic()
-            elif failed and not self._orbits:
-                raise GodsEyeError("CelesTrak didn't answer, so there are no satellites right now.")
+                self.saved_at = ""
+                self._save_orbits()
+            elif failed:
+                if not self._orbits:
+                    saved = self._saved_orbits()
+                    if not saved:
+                        raise GodsEyeError("CelesTrak didn't answer, so there are no satellites right now.")
+                    self._orbits = saved
+                self._orbits_at = time.monotonic() - SATELLITES_EVERY_S + RETRY_S     # tried again in a few minutes
             return self._orbits
+
+    def _save_orbits(self) -> None:
+        if self.keep is None:
+            return
+        try:
+            self.keep.parent.mkdir(parents=True, exist_ok=True)
+            part = self.keep.with_suffix(".part")
+            part.write_text(json.dumps({"saved_at": self.clock().isoformat(), "orbits": self._orbits}), encoding="utf-8")
+            os.replace(part, self.keep)
+        except (OSError, TypeError, ValueError):
+            logger.info("couldn't keep the satellite orbits", exc_info=True)
+
+    def _saved_orbits(self) -> List[Dict[str, Any]]:
+        if self.keep is None or not self.keep.is_file():
+            return []
+        try:
+            data = json.loads(self.keep.read_text(encoding="utf-8"))
+            orbits = [gp for gp in data.get("orbits") or [] if isinstance(gp, dict)]
+        except (OSError, ValueError, AttributeError):
+            return []
+        self.saved_at = str(data.get("saved_at") or "")[:16]
+        return orbits
 
     async def satellites(self) -> Dict[str, Any]:
         now = self.clock()
@@ -184,8 +219,11 @@ class GodsEye:
             shown.append({"id": str(gp["NORAD_CAT_ID"]), "kind": "satellite", "name": str(gp["OBJECT_NAME"]).strip(),
                           "launch": str(gp.get("OBJECT_ID") or ""), "orbit_from": str(gp.get("EPOCH") or "")[:16],
                           **where})
-        return {"satellites": shown, "about": "Worked out from CelesTrak's published orbits: about right, not exact.",
-                "source": "CelesTrak"}
+        about = "Worked out from CelesTrak's published orbits: about right, not exact."
+        if self.saved_at:
+            about = (f"Worked out from the orbits saved on this PC on {self.saved_at.replace('T', ' at ')}: the newest "
+                     "couldn't be fetched, so these are rougher than usual.")
+        return {"satellites": shown, "about": about, "source": "CelesTrak", "saved_at": self.saved_at}
 
     async def path(self, norad: str, minutes: int = 95, every: int = 3) -> List[List[float]]:
         """Where one satellite goes next (its ground track), for drawing."""

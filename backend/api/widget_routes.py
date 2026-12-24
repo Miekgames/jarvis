@@ -159,6 +159,9 @@ async def weather(place: str = Query("", max_length=60), user: Dict[str, Any] = 
         return {"ok": False, "message": "The weather isn't available."}
     if not key and hasattr(service, "place"):
         key = f"home: {await service.place()}"              # another city set as home is another answer
+    store = container.get("settings_store")
+    if store is not None:
+        key += f" | {await store.get('weather_units', '') or 'by place'}"     # °F / °C chosen: another answer
     kept = _weather.get(key)
     if kept is not None and time.monotonic() - kept[0] < WEATHER_KEPT_S:
         return kept[1]

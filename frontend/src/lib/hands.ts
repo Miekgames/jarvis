@@ -10,7 +10,9 @@ import type { Landmark } from './desk';
  * reports to Google are switched off (vite.config.ts, and keepLocal below).
  */
 export interface Hands {
-  detectForVideo(video: HTMLVideoElement, now: number): { landmarks?: Landmark[][] };
+  /** `landmarks`: 0..1 of the picture; `worldLandmarks`: the same points as a real-size 3D hand, for its shape. */
+  detectForVideo(video: HTMLVideoElement | HTMLCanvasElement, now: number):
+    { landmarks?: Landmark[][]; worldLandmarks?: Landmark[][] };
   close(): void;
 }
 
@@ -29,17 +31,24 @@ export function keepLocal() {
   };
 }
 
-export async function handTracker(): Promise<Hands> {
+/** How sure the tracker must be. 3.0 (the owner, 2026-12-23: "the hand tracking didnt really detect my hand that
+ *  well"): lower than MediaPipe's own 0.5, so a hand in a dim room, further off or side on is still found and kept.
+ *  A wrong find does no harm: a gesture, or a closed hand on the desk, has to be held before anything happens. */
+export const FIND = 0.4;           // a new hand in the picture
+export const KEEP = 0.4;           // still a hand
+export const FOLLOW = 0.4;         // follow it on from the last look, rather than searching the whole picture again
+
+export async function handTracker(most = 1): Promise<Hands> {
   keepLocal();
   const vision = await import('@mediapipe/tasks-vision');
   const files = { wasmLoaderPath, wasmBinaryPath };
   const options = (delegate: 'GPU' | 'CPU') => ({
     baseOptions: { modelAssetPath: modelPath, delegate },
     runningMode: 'VIDEO' as const,
-    numHands: 1,
-    minHandDetectionConfidence: 0.6,
-    minHandPresenceConfidence: 0.6,
-    minTrackingConfidence: 0.5,
+    numHands: most,
+    minHandDetectionConfidence: FIND,
+    minHandPresenceConfidence: KEEP,
+    minTrackingConfidence: FOLLOW,
   });
   try {
     return await vision.HandLandmarker.createFromOptions(files, options('GPU'));

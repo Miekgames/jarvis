@@ -69,7 +69,7 @@ _SAID: List[Tuple[str, "re.Pattern[str]"]] = [
                                    rf"(?:my|the)\s+(?P<name>.+?)(?:\s*{_LIST})?(?:\s+by\s+itself|\s+automatically)?", re.I)),
     ("auto_reset_show", re.compile(rf"when\s+(?:does|will)\s+(?:my|the)\s+(?P<name>.+?)(?:\s*{_LIST})?\s+reset(?:\s+itself)?", re.I)),
     ("show_all", re.compile(r"(?:show|open|pull\s+up|bring\s+up|see)\s+(?:me\s+)?(?:all\s+)?(?:of\s+)?(?:my|the)\s+"
-                            r"(?:check\s*lists|lists)|(?:my\s+)?check\s*lists|what\s+(?:check\s*lists|lists)\s+do\s+i\s+have", re.I)),
+                            r"(?:check\s*lists?|lists)|(?:my\s+)?check\s*lists|what\s+(?:check\s*lists|lists)\s+do\s+i\s+have", re.I)),
     ("show", re.compile(rf"(?:show|open|pull\s+up|bring\s+up|read)\s+(?:me\s+)?(?:my|the)\s+(?P<name>.+?)\s+{_LIST}"
                         rf"|what'?s\s+on\s+(?:my|the)\s+(?P<name2>.+?)\s+{_LIST}", re.I)),
     ("make", re.compile(rf"(?:make|create|start|new)\s+(?:me\s+)?(?:a\s+|an\s+|my\s+)?(?:new\s+)?(?P<name>[\w' -]*?)\s*(?P<kind>{_LIST})"
@@ -109,6 +109,7 @@ def checklist_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     said = " ".join((message or "").strip().strip("?!.").replace("’", "'").split())
     said = re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+", "", said, flags=re.I)
     said = re.sub(r"^(?:please\s+|can\s+you\s+|could\s+you\s+)", "", said, flags=re.I)
+    said = re.sub(r"^(?:and\s+)?(?:also\s+)", "", said, flags=re.I)     # "can you also check off chest press?"
     said = re.sub(r",?\s+(?:please|for me|jarvis)$", "", said, flags=re.I)
     # "…from my checklist named Workout" is "…from my Workout checklist".
     said = re.sub(r"\b(my|the)\s+(check\s*list|list)\s+(?:named|called|titled)\s+[\"“']?(.+?)[\"”']?$",
@@ -159,7 +160,9 @@ def checklist_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
                 said_off = m.group(0).lower().startswith(("check off", "cross off", "tick off", "scratch off",
                                                           "strike off", "knock off", "mark"))
                 x_off = (group.get("verb3") or "").lower() in ("cross", "tick", "scratch", "strike")
-                if not (said_off or x_off) or item.lower() in PRONOUNS:
+                # "check pull-downs off my checklist" names the list word itself (the owner, 2026-12-23).
+                off_a_list = bool(group.get("verb3")) and re.search(rf"\boff\s+(?:of\s+)?(?:my|the)\s+{_LIST}$", m.group(0), re.I)
+                if not (said_off or x_off or off_a_list) or item.lower() in PRONOUNS:
                     return None
             return "check_off", {"item": item, "checklist": name, "done": action == "check"}
         if action == "remove":

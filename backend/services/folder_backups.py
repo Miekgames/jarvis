@@ -28,6 +28,18 @@ from typing import Any, Callable, Dict, List, Optional
 logger = logging.getLogger("jarvis.folder_backups")
 
 SETTING = "folder_backups"
+# Folders by name ("back up my JARVIS folder every night"): JARVIS's own, and the usual ones in the owner's home.
+NAMED = {"jarvis": "", "documents": "Documents", "desktop": "Desktop", "pictures": "Pictures",
+         "photos": "Pictures", "music": "Music", "videos": "Videos", "downloads": "Downloads"}
+
+
+def named_folder(words: str) -> Optional[Path]:
+    """"my JARVIS folder" -> this JARVIS's folder; "documents folder" -> ~/Documents; anything else None."""
+    key = re.sub(r"^(?:my|the)\s+|\s+folder$", "", " ".join((words or "").lower().split()))
+    key = re.sub(r"\s+folder$", "", key)
+    if key not in NAMED:
+        return None
+    return Path(__file__).resolve().parents[2] if key == "jarvis" else Path.home() / NAMED[key]
 DEFAULT_TIME = "01:30"
 DEFAULT_KEEP = 7
 SKIP_DIRS = {"node_modules", "__pycache__", ".venv", "venv", "env", ".mypy_cache", ".pytest_cache", ".ruff_cache",
@@ -85,7 +97,7 @@ class FolderBackups:
         return config
 
     async def add(self, path: str) -> Dict[str, Any]:
-        folder = Path(os.path.expandvars(os.path.expanduser((path or "").strip().strip('"'))))
+        folder = named_folder(path) or Path(os.path.expandvars(os.path.expanduser((path or "").strip().strip('"'))))
         if not folder.is_absolute() or not folder.is_dir():
             raise BackupError(f"There's no folder at {path}.")
         config = await self.config()
@@ -94,7 +106,7 @@ class FolderBackups:
         if str(folder) not in config["folders"]:
             config["folders"].append(str(folder))
         await self._save(config)
-        return config
+        return {**config, "added": str(folder)}
 
     async def remove(self, path: str) -> Dict[str, Any]:
         config = await self.config()

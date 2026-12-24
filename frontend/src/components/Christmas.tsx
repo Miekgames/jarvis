@@ -12,6 +12,10 @@ import { useStore } from '../state/store';
  * Kept light: one canvas on the shared frame clock (lib/frames.ts), 24 to 110 flakes by screen size, drawn at no
  * more than 1.5 pixels per screen pixel. Not shown while the camera is up. With reduced motion the snow is
  * drawn once and stays still.
+ *
+ * On New Year's Eve (31 December) fireworks go off over the snow on the same canvas (the tester's idea, 3.0):
+ * a burst every two or three seconds, at most three at once, in gold, cyan, green, violet and white -- never red,
+ * which is Ultron mode's. None with reduced motion.
  */
 
 export function inSeason(today: Date = new Date()): boolean {
@@ -29,6 +33,36 @@ export function useChristmas(): boolean {
 
 function prefersReducedMotion(): boolean {
   return typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+}
+
+export function newYearsEve(today: Date = new Date()): boolean {
+  return today.getMonth() === 11 && today.getDate() === 31;
+}
+
+export const FIREWORK_COLOURS = ['#ffd35a', '#5ad2ff', '#7dffb0', '#b58cff', '#ffffff'];
+
+export interface Spark { x: number; y: number; vx: number; vy: number; life: number; colour: string }
+
+/** One burst: sparks flying out from (x, y), each living about a second and a half. */
+export function burst(x: number, y: number, colour: string, count = 36): Spark[] {
+  return Array.from({ length: count }, (_, i) => {
+    const angle = (i / count) * Math.PI * 2 + Math.random() * 0.2;
+    const speed = 60 + Math.random() * 90;
+    return { x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, life: 1.2 + Math.random() * 0.6, colour };
+  });
+}
+
+/** Move the sparks on (they slow and fall) and drop the burnt-out ones. */
+export function stepSparks(sparks: Spark[], dt: number): Spark[] {
+  const drag = Math.max(0, 1 - 1.4 * dt);
+  return sparks.filter((spark) => {
+    spark.life -= dt;
+    spark.vx *= drag;
+    spark.vy = spark.vy * drag + 45 * dt;
+    spark.x += spark.vx * dt;
+    spark.y += spark.vy * dt;
+    return spark.life > 0;
+  });
 }
 
 interface Flake { x: number; y: number; r: number; speed: number; drift: number; sway: number; phase: number; alpha: number }
@@ -61,6 +95,10 @@ export function ChristmasSnow() {
     let height = 0;
     let ratio = 1;
     let last = 0;
+    let sparks: Spark[] = [];
+    let nextBurst = 0;
+    let eve = newYearsEve();
+    let checked = 0;
 
     const paint = (now: number) => {
       const dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
@@ -80,6 +118,25 @@ export function ChristmasSnow() {
         ctx.beginPath();
         ctx.arc(flake.x, flake.y, flake.r, 0, Math.PI * 2);
         ctx.fill();
+      }
+      if (!still) {
+        if (now - checked > 60000) { eve = newYearsEve(); checked = now; }      // midnight comes while it's up
+        if (eve && now >= nextBurst && sparks.length < 36 * 3) {
+          const colour = FIREWORK_COLOURS[Math.floor(Math.random() * FIREWORK_COLOURS.length)];
+          sparks = sparks.concat(burst(width * (0.15 + Math.random() * 0.7), height * (0.12 + Math.random() * 0.33), colour));
+          nextBurst = now + 1800 + Math.random() * 1400;
+        }
+        if (sparks.length) {
+          sparks = stepSparks(sparks, dt);
+          for (const spark of sparks) {
+            ctx.globalAlpha = Math.min(1, spark.life);
+            ctx.fillStyle = spark.colour;
+            ctx.beginPath();
+            ctx.arc(spark.x, spark.y, 1.6, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.fillStyle = '#ffffff';
+        }
       }
       ctx.globalAlpha = 1;
     };
@@ -103,7 +160,8 @@ export function ChristmasSnow() {
   }, [shown, reducedSetting]);
 
   if (!shown) return null;
-  return <canvas ref={ref} className="snow" aria-hidden="true" data-flakes="snow" />;
+  return <canvas ref={ref} className="snow" aria-hidden="true" data-flakes="snow"
+                 data-fireworks={newYearsEve() ? 'on' : 'off'} />;
 }
 
 /** How many bulbs on a string this wide: one every 40 or so pixels, 10 to 48. */

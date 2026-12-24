@@ -93,6 +93,11 @@ THEMES: Dict[str, Dict[str, Any]] = {
 }
 
 DEFAULT_THEME = "arc_reactor"
+# Said colours that mean a theme (the tester: "cyan" is the Arc Reactor).
+ALIASES = {"cyan": "arc_reactor", "blue": "arc_reactor", "default": "arc_reactor", "usual": "arc_reactor",
+           "orange": "ember", "amber": "ember", "green": "verdant", "purple": "nebula", "violet": "nebula",
+           "grey": "monochrome", "gray": "monochrome", "black and white": "monochrome", "yellow": "solar",
+           "gold": "solar"}
 
 # Keys a preset controls. Anything else in the `theme` setting (density,
 # reduced_motion, font_scale, high_contrast) is a user preference and is

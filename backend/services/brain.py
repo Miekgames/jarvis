@@ -298,7 +298,7 @@ class Brain:
     # -- the daily rhythm ------------------------------------------------------------
     async def morning(self) -> str:
         now = datetime.now().astimezone()
-        parts = [f"☀️ **Good morning. {now.strftime('%A %d %B')}**"]
+        parts = [f"☀️ **Good morning. {_long_day(now)}**"]
         weather = self.services.get("weather")
         if weather is not None:
             try:
@@ -382,7 +382,7 @@ class Brain:
         now = datetime.now().astimezone()
         last = (await self.settings_store.get(LAST_EVENING, {}) or {}) if changes_only else {}
         start = now.replace(hour=0, minute=0, second=0, microsecond=0)
-        parts = [f"🌙 **Your day, {now.strftime('%A %d %B')}**"]
+        parts = [f"🌙 **Your day, {_long_day(now)}**"]
         asked = await self.db.fetch_all(
             "SELECT text FROM messages WHERE role = 'user' AND text != '' AND created_at >= ? ORDER BY created_at",
             (start.astimezone(timezone.utc).isoformat(),))
@@ -495,7 +495,7 @@ class Brain:
             lines += [f"🧠 {truncate(n, 80)}" for n in noted[:3]]
             if not lines:
                 return
-            await timeline.add(f"Your day, {now.strftime('%A %d %B')}", day, "\n".join(lines), kind="journal",
+            await timeline.add(f"Your day, {_long_day(now)}", day, "\n".join(lines), kind="journal",
                                source="journal", ref=day)
         except Exception:
             logger.debug("journal highlights not added to the timeline", exc_info=True)
@@ -511,7 +511,7 @@ class Brain:
         still = await self.open_loops(100)
         stale = [l for l in still if (parse_iso(l["created_at"]) or now) < now - timedelta(days=7)]
         ideas = [n for n in noted if n["kind"] == "idea"]
-        parts = [f"🗓️ **Your week, to {now.strftime('%A %d %B')}**",
+        parts = [f"🗓️ **Your week, to {_long_day(now)}**",
                  f"🧠 {len(noted)} thing{'s' if len(noted) != 1 else ''} noted"
                  + (f", {len(ideas)} of them ideas: " + "; ".join(truncate(i['title'], 50) for i in ideas[:5]) if ideas else ""),
                  f"✅ {int(done or 0)} to-do{'s' if int(done or 0) != 1 else ''} done, {int(opened or 0)} new, {len(still)} still open"]
@@ -790,9 +790,17 @@ def _recency(when: str) -> float:
     return 0.3 / (1 + days / 7)
 
 
+def _long_day(moment: datetime) -> str:
+    """"Wednesday, December 23" (the tester: "Wednesday 23 December" read oddly)."""
+    return f"{moment:%A}, {moment:%B} {moment.day}"
+
+
 def _day(when: str) -> str:
     moment = parse_iso(when or "")
-    return moment.astimezone().strftime("%a %d %b") if moment else "some time"
+    if not moment:
+        return "some time"
+    moment = moment.astimezone()
+    return f"{moment:%a}, {moment:%b} {moment.day}"
 
 
 def _when(when: str) -> str:

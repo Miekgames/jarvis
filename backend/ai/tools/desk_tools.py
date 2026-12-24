@@ -16,6 +16,14 @@ _ON = re.compile(r"(?:(?:please\s+)?(?:turn\s+on|switch\s+on|start|activate|open
                  r"|" + _DESK + r"\s+on|watch\s+(?:for\s+)?my\s+hands?)(?:\s+please)?", re.I)
 _OFF = re.compile(r"(?:(?:please\s+)?(?:turn\s+off|switch\s+off|stop|close|end|exit|disable)\s+" + _DESK +
                   r"|" + _DESK + r"\s+off|stop\s+watching\s+(?:for\s+)?my\s+hands?)(?:\s+please)?", re.I)
+# 3.0: the hand as the PC's real mouse, in every app.
+_MOUSE_ON = re.compile(r"(?:use|make)\s+my\s+hands?\s+(?:as\s+)?(?:the|a|my)\s+mouse(?:\s+(?:everywhere|in\s+every\s+app))?"
+                       r"|(?:turn\s+on|switch\s+on|start|enable)\s+(?:the\s+)?hand\s+mouse|hand\s+mouse\s+on"
+                       r"|(?:let\s+me\s+)?control\s+(?:my|the)\s+(?:pc|computer|mouse)\s+with\s+my\s+hands?"
+                       r"|control\s+(?:everything|all\s+my\s+apps|my\s+apps)\s+with\s+my\s+hands?", re.I)
+_MOUSE_OFF = re.compile(r"stop\s+using\s+my\s+hands?\s+as\s+(?:the|a|my)\s+mouse"
+                        r"|(?:turn\s+off|switch\s+off|stop|disable)\s+(?:the\s+)?hand\s+mouse|hand\s+mouse\s+off"
+                        r"|stop\s+controlling\s+(?:my|the)\s+(?:pc|computer|mouse)\s+with\s+my\s+hands?", re.I)
 _MENU = r"(?:virtual\s+)?desk\s+menu"
 _LIST = re.compile(r"(?:what(?:'s|\s+is|\s+are)\s+(?:in|on)\s+my\s+" + _MENU + r"|show\s+(?:me\s+)?my\s+" + _MENU +
                    r"|(?:my\s+)?" + _MENU + r")", re.I)
@@ -30,6 +38,10 @@ _RESET = re.compile(r"(?:reset|put\s+back)\s+my\s+" + _MENU + r"|put\s+(?:back\s
 def desk_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
     said = re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+", "", said, flags=re.I)
+    if _MOUSE_OFF.fullmatch(said):
+        return "desk_mode", {"on": False, "everywhere": False}
+    if _MOUSE_ON.fullmatch(said):
+        return "desk_mode", {"on": True, "everywhere": True}
     if _OFF.fullmatch(said):
         return "desk_mode", {"on": False}
     if _ON.fullmatch(said):
@@ -50,6 +62,15 @@ def desk_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     return None
 
 
+def _asking_screen(ctx) -> str:
+    """The screen that asked (said out loud: the newest one on this PC), so only that one becomes the mouse."""
+    from ...security import context as security_context
+
+    asked = security_context.screen()
+    pick = getattr(ctx.get("hub"), "pick_screen", None)
+    return (pick(asked) or "") if callable(pick) else asked
+
+
 def _menu_words(menu) -> str:
     return "; ".join(f"**{item['label']}** (“{item['say']}”)" for item in menu)
 
@@ -58,13 +79,19 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "desk_mode",
-        "Turn the virtual desk on or off on the PC's screen: the camera watches for a pinch, which opens a circle "
-        "menu of the owner's choices round the hand. Use for 'turn on the virtual desk', 'stop watching my hands'.",
-        {"type": "object", "properties": {"on": {"type": "boolean"}}, "required": ["on"]},
+        "Turn the virtual desk on or off on the PC's screen: the camera watches for a closed hand, which opens a circle "
+        "menu of the owner's choices round the hand. Use for 'turn on the virtual desk', 'stop watching my hands'. With "
+        "everywhere, the hand is the PC's real mouse in every app: 'use my hand as the mouse', 'stop using my hand as the "
+        "mouse'.",
+        {"type": "object", "properties": {
+            "on": {"type": "boolean"},
+            "everywhere": {"type": "boolean", "description": "true: the hand is the PC's real mouse in every app; "
+                                                            "false: back to the JARVIS screen only"},
+        }, "required": ["on"]},
         permission="camera.view",
         category="camera",
     )
-    async def desk_mode(ctx, on: bool = True):
+    async def desk_mode(ctx, on: bool = True, everywhere: Optional[bool] = None):
         desk = ctx.get("desk")
         if desk is None:
             return fail("The virtual desk isn't available in this copy.")
@@ -74,8 +101,12 @@ def register(registry: ToolRegistry) -> None:
             hub = ctx.get("hub")
             if hub is not None and _screens(hub) == 0:
                 return fail("The virtual desk needs the JARVIS screen open on the PC: the camera is the screen's.")
-        result = await desk.turn(on, via="said")
-        return ok({"on": result.get("on")}, result["message"]) if result.get("ok") else fail(result["message"])
+        if everywhere is not None:
+            result = await desk.set_everywhere(bool(on and everywhere), via="said", screen=_asking_screen(ctx))
+        else:
+            result = await desk.turn(on, via="said")
+        return ok({"on": result.get("on"), "everywhere": result.get("everywhere")}, result["message"]) \
+            if result.get("ok") else fail(result["message"])
 
     @registry.add(
         "desk_menu",

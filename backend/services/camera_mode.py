@@ -73,6 +73,13 @@ SETTING = "camera"                  # {"cloud": False}
 LOOK_EVERY_S = 5                    # how often the screen sends a still
 MIN_LOOK_GAP_S = 2.5                # a still sooner than this is skipped (the model is still looking)
 STALE_S = 120                       # no still for this long: the mode ends
+STILL_FRESH_S = 20                  # a question is answered from a still at most this old
+# 3.0: a question the owner asks about what's in front of the camera ("what kind of laptop am I holding up?"),
+# answered by the vision model from the newest still. The chat model only has the list of names, so it guessed --
+# or, after a model swap, said nothing (the live log, 2026-12-23).
+ASK_PROMPT = ("This is a picture from the owner's camera. Answer their question about it in one or two short "
+              "sentences, plainly, as if you can see it. If you can't tell, say what you can see instead. "
+              "Don't describe the rest of the picture.\nTheir question: {question}")
 MAX_FRAME_BYTES = 1_500_000
 HIGHLIGHT_S = 8                     # an outline on the feed fades after this long (it follows the thing meanwhile)
 
@@ -201,6 +208,8 @@ class CameraMode:
         self.problem = ""
         self.talked_about = ""              # the thing last tapped, named or looked up: "highlight it"
         self.screen = ""                    # 3.0: the one screen camera mode is on
+        self._still = b""                   # the newest still, in memory only, for a question about it
+        self._still_at = 0.0
         CURRENT = self
 
     # -- settings and permission ---------------------------------------------------------------------------
@@ -257,6 +266,7 @@ class CameraMode:
         self.on = False
         self.in_view, self.pending, self.busy, self.problem = [], None, False, ""
         self.talked_about = ""
+        self._still, self._still_at = b"", 0.0
         bus.publish("camera.mode", {"on": False, "why": why, "screen": self.screen}, source="camera")
         self.screen = ""
         if was_on:
@@ -288,6 +298,7 @@ class CameraMode:
             return {"ok": False, "on": True, "message": "That wasn't a camera picture."}
         now = time.monotonic()
         self.last_frame_at = now
+        self._still, self._still_at = frame, now           # kept (in memory) even when this one isn't looked at
         if self.busy or now - getattr(self, "_last_look", 0.0) < MIN_LOOK_GAP_S:
             return {"ok": True, "on": True, "skipped": True, "in_view": self.in_view}
         self.busy, self._last_look = True, now
@@ -314,6 +325,32 @@ class CameraMode:
             except Exception:
                 logger.exception("room memory couldn't take the still")
         return {"ok": True, "on": True, "in_view": things}
+
+    async def ask(self, question: str) -> Dict[str, Any]:
+        """3.0: the owner asks about what's in front of the camera ("what am I holding?", "what am I pointing at?").
+        The vision model answers from the newest still. Only ever when asked -- JARVIS never brings up what it sees."""
+        if not self.on:
+            return {"ok": False, "message": "Camera mode isn't on. Say “activate camera mode”, then ask me again."}
+        if not self.allowed():
+            await self.stop("the Camera mode permission was turned off")
+            return {"ok": False, "message": "The Camera mode permission is off."}
+        if not self._still or time.monotonic() - self._still_at > STILL_FRESH_S:
+            return {"ok": False, "message": "I haven't had a picture from the camera in the last few seconds. Give it "
+                                            "a moment and ask again."}
+        still = self._still
+        try:
+            text = await self.services["vision"].describe_frame(
+                still, ASK_PROMPT.format(question=" ".join((question or "").split())[:300]),
+                allow_cloud=bool(self._settings().get("cloud")),
+                media_type="image/png" if still[:4] == b"\x89PNG" else "image/jpeg", max_tokens=160)
+        except Exception as exc:
+            logger.info("camera question failed: %s", exc)
+            return {"ok": False, "message": f"I couldn't look just now: {truncate(str(exc), 160)}"}
+        answer = " ".join((text or "").split())
+        if not answer:
+            return {"ok": False, "message": "I looked, but couldn't make it out. Try holding it a little closer to "
+                                            "the camera."}
+        return {"ok": True, "message": truncate(answer, 400)}
 
     # -- highlighting ------------------------------------------------------------------------------------
     def _highlight(self, thing: Dict[str, Any], label: str) -> Dict[str, Any]:
@@ -353,6 +390,9 @@ class CameraMode:
             self.talked_about = guess["name"]
             return {"ok": True, "items": [item], "guess": True, "message": f"My best guess is this one. It looks like a {guess['name']}."}
         thing = self._find(target)
+        if thing is None and not self.in_view:          # nothing made out (no vision model, say): not "I don't see a ..."
+            return {"ok": False, "message": (f"I can't make anything out right now: {self.problem}" if self.problem
+                                              else "I can't make anything out yet -- give me a second.")}
         if thing is None:
             seen = ", ".join(t["name"] for t in self.in_view[:4])
             return {"ok": False, "message": f"I don't see a {said or target} right now"
@@ -493,7 +533,8 @@ class CameraMode:
         if self.pending and time.time() - self.pending.get("at", 0) < 300:
             line += (f" They just tapped something and you said “{self.pending['said']}” If they tell you what it really "
                      "is, or want to know more, reply in one short sentence and call camera_learn_more with what it is.")
-        line += " To point something out on the feed, call camera_highlight with what it is."
+        line += (" To point something out on the feed, call camera_highlight with what it is. To answer a question they "
+                 "ask about what's in front of the camera (what they're holding, pointing at, wearing), call camera_ask.")
         return line
 
     async def _note(self, message: str, event: str) -> None:

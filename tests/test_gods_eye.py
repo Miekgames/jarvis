@@ -185,7 +185,7 @@ def test_every_way_of_asking_opens_it(said):
 @pytest.mark.parametrize("said", ["close the globe", "exit god's eye view", "turn off the globe view", "globe view off",
                                   "Jarvis, close god's eye view"])
 def test_and_closes_it(said):
-    assert globe_tools.globe_said(said) == ("gods_eye_view", {"on": False})
+    assert globe_tools.globe_said(said) == ("close_gods_eye_view", {})     # works offline too
 
 
 @pytest.mark.parametrize("said", ["what is a globe", "activate camera mode", "buy a globe", "show me the way home"])
@@ -227,3 +227,12 @@ def test_it_opens_on_the_screen_that_asked_and_closes(monkeypatch):
     assert "if (forThisScreen(event.data?.screen)) {" in store and "case 'globe.close':" in store
     view = (ROOT / "frontend/src/components/GodsEye.tsx").read_text(encoding="utf-8")
     assert "window.addEventListener('jarvis:globe-close', closed);" in view
+
+
+def test_gods_view_without_eye_is_the_same_view():
+    """The owner, 2026-12-23: "activate God's view." went to the model."""
+    from backend.ai.tools import globe_tools
+
+    assert globe_tools.globe_said("activate God's view.") == ("gods_eye_view", {"show": "everything"})
+    assert globe_tools.globe_said("close god's view") == ("close_gods_eye_view", {})
+    assert globe_tools.globe_said("god mode") is None

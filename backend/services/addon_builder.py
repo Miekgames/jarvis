@@ -44,6 +44,13 @@ _FREE = re.compile(r"^[a-z0-9][a-z0-9-]{0,30}$")
 _FILLER = {"a", "an", "the", "me", "my", "that", "which", "to", "for", "of", "and", "it", "can", "will", "add-on",
            "addon", "plugin", "build", "make", "write", "create", "jarvis", "please", "new", "so", "i", "you"}
 
+_VERBS = {"tells", "tell", "shows", "show", "gives", "give", "says", "say", "lets", "let", "does", "do", "adds", "add",
+          "tracks", "track", "keeps", "keep", "helps", "help", "reminds", "remind", "counts", "count", "lists", "list",
+          "plays", "play", "checks", "check", "finds", "find", "gets", "get", "reads", "read", "turns", "turn",
+          "puts", "put", "sends", "send", "converts", "convert", "translates", "translate", "displays", "display",
+          "logs", "log", "creates", "makes", "builds", "writes", "generates", "generate", "calculates",
+          "calculate", "works", "work", "out", "saves", "save", "stores", "store", "opens", "open", "runs", "run"}
+
 Spawn = Callable[..., Awaitable[Any]]
 
 
@@ -51,9 +58,8 @@ def name_for(ask: str) -> str:
     """A short folder name from what was asked: "tells me the moon phase" -> "moon-phase"."""
     ask = re.sub(r"^(?:an?\s+)?(?:add-?on|plugin)\s+(?:that|which|to|for)\s+", "", (ask or "").strip(), flags=re.I)
     words = [w for w in re.findall(r"[a-z0-9]+", ask.lower()) if w not in _FILLER and len(w) > 1]
-    for verb in ("tells", "tell", "shows", "show", "gives", "give", "says", "say", "lets", "let", "does", "do"):
-        if words and words[0] == verb:
-            words = words[1:]
+    while len(words) > 1 and words[0] in _VERBS:                 # "adds a habit tracker" -> "habit-tracker" (not "adds-...")
+        words = words[1:]
     name = "-".join(words[:3])[:30].strip("-")
     return name if _FREE.match(name or "") else "my-add-on"
 

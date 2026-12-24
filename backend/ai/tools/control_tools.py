@@ -222,6 +222,9 @@ async def apply(store, setting: str, value: str):
         wanted = f"{value} {setting}".lower()
         key = next((k for k, t in themes.THEMES.items()
                     if k.replace("_", " ") in wanted or t["name"].lower() in wanted), None)
+        if key is None:                                        # "the cyan theme"
+            key = next((k for word, k in getattr(themes, "ALIASES", {}).items()
+                        if re.search(rf"\b{word}\b", wanted) and k in themes.THEMES), None)
         if key is None:
             return False, ("The themes are: " + ", ".join(t["name"] for t in themes.THEMES.values())
                            + ". Which one?")
@@ -260,6 +263,14 @@ _PLAIN = [
 ]
 
 
+def _holiday(words: str) -> bool:
+    """Holiday themes (services/holidays.py), not a setting: "holiday themes", "the Halloween theme"."""
+    from ...services.holidays import theme_said
+
+    name = re.sub(r"\s+themes?$", "", (words or "").strip().lower())
+    return name.startswith("holiday") or theme_said(name) is not None
+
+
 def plain_setting(message: str):
     """(setting, value) for a plainly worded settings request, else None."""
     said = " ".join((message or "").lower().strip(" .!?").replace("’", "'").split())
@@ -285,6 +296,8 @@ def plain_setting(message: str):
         if not m:
             continue
         if value_at is None:                                   # a theme
+            if _holiday(m.group(setting_at)):
+                return None                                    # "switch to the Halloween theme": a holiday preview
             return f"{m.group(setting_at)} theme", m.group(setting_at)
         value = m.group(value_at)
         if setting_at is None:                                  # speak faster / louder
@@ -298,6 +311,8 @@ def plain_setting(message: str):
             value = "on"
         if which_setting(setting, exact=True) is None and "theme" not in setting:
             return None                                        # "turn off the lights": not ours
+        if _holiday(setting):
+            return None                                        # "turn off holiday themes": services/holidays.py
         return setting, value
     return None
 
@@ -365,6 +380,14 @@ async def set_personality_text(store, words: str) -> Tuple[bool, str]:
     if len(words) > PERSONALITY_MAX:
         return False, (f"That's {len(words)} characters; keep the personality under {PERSONALITY_MAX} "
                        "so it fits alongside everything else I have to keep in mind.")
+    if not words:                                        # "reset your personality": the description and the style
+        whole = (await store.get("personality", {})) or {}
+        if styles.style_of(whole) == "usual":
+            return True, "I'm already my usual self: there's nothing to reset."
+        await _remember(store, "personality", PERSONALITY)
+        await store.patch("personality", {"description": "", **styles.STYLES["usual"]["set"]})
+        return True, ("Back to my usual self: your description and style are cleared. Say “undo that” to put them "
+                      "back.")
     current = ((await store.get("personality", {})) or {}).get("description", "")
     if current == words:
         return True, f"That's already my personality: “{words}”."

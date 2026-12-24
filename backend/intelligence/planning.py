@@ -16,7 +16,7 @@ import logging
 from datetime import datetime, timedelta
 from typing import Any, Dict, List, Tuple
 
-from ..core.util import ahead, humanize_duration, iso, now_iso, parse_iso, since, truncate, utcnow
+from ..core.util import ahead, clock, humanize_duration, iso, now_iso, parse_iso, since, truncate, utcnow
 
 logger = logging.getLogger("jarvis.planning")
 
@@ -184,7 +184,7 @@ class PlanningService:
             start = parse_iso(block["start"])
             return {
                 "recommendation": f"You have a free {block['minutes']}-minute block"
-                                  f" from {start.astimezone().strftime('%H:%M') if start else '?'}",
+                                  f" from {clock(start.astimezone()) if start else '?'}",
                 "why": "Nothing is scheduled in it.",
                 "kind": "focus",
                 "reference": None,
@@ -254,7 +254,7 @@ class PlanningService:
                 continue
             key = start.astimezone().strftime("%a %d %b")
             by_day.setdefault(key, []).append(
-                f"{start.astimezone().strftime('%H:%M')} {event['title']}")
+                f"{clock(start.astimezone())} {event['title']}")
 
         free_by_day = {}
         for offset in range(7):
@@ -402,7 +402,7 @@ class PlanningService:
             "time_by_app_minutes": {u["app"]: u["minutes"] for u in usage},
             "time_by_category_minutes": categories,
             "tomorrow": [
-                f"{(parse_iso(e['start_at']) or utcnow()).astimezone().strftime('%H:%M')} {e['title']}"
+                f"{clock((parse_iso(e['start_at']) or utcnow()).astimezone())} {e['title']}"
                 for e in tomorrow
             ],
         }

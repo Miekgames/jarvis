@@ -364,8 +364,14 @@ async def counter(ctx: Any, thing: str, daily: bool) -> Dict[str, Any]:
     return {"kind": "counter", "settings": {"page_id": page["id"]}, "title": title, "made": page}
 
 
+_PROPER = ("Santa", "Spotify", "Google", "Christmas", "NASA")   # kept capitalized ("the Santa tracker")
+
+
 def built_in() -> str:
-    return ", ".join(k.label.lower() if name != "stats" else "this PC" for name, k in w.KINDS.items() if name != "page")
+    def said(label: str) -> str:
+        return label if label.split(" ")[0] in _PROPER else label[:1].lower() + label[1:]
+
+    return ", ".join(said(k.label) if name != "stats" else "this PC" for name, k in w.KINDS.items() if name != "page")
 
 
 def _name(widget: Dict[str, Any]) -> str:

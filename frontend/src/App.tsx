@@ -98,6 +98,7 @@ export default function App() {
   const init = useStore((s) => s.init);
   const sleeping = useStore((s) => s.sleeping);
   const toast = useStore((s) => s.toast);
+  const recordingScreen = useStore((s) => s.recordingScreen);
   const toastLink = useStore((s) => s.toastLink);
   const toastPanel = toastLink && toastLink.message === toast ? toastLink.panel : null;
   const stale = useStore((s) => s.stale);
@@ -283,6 +284,10 @@ export default function App() {
             Reload
           </button>
         </div>
+      )}
+
+      {recordingScreen && (
+        <div className="rec-pill" role="status">⏺ Recording the screen · say “stop recording”</div>
       )}
 
       {toast && (

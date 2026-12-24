@@ -110,13 +110,15 @@ def _when(iso: str) -> str:
         moment = datetime.fromisoformat(iso)
     except (TypeError, ValueError):
         return iso or ""
+    from ...core.util import clock as _clock, day_clock
+
     now = datetime.now(moment.tzinfo)
-    clock = moment.strftime("%H:%M")
+    clock = _clock(moment)
     if moment.date() == now.date():
         return f"today {clock}"
     if (now.date() - moment.date()).days == 1:
         return f"yesterday {clock}"
-    return moment.strftime("%d %b %H:%M")
+    return day_clock(moment)
 
 
 def _line(snap: Dict[str, Any]) -> str:

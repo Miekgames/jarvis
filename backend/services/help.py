@@ -126,8 +126,12 @@ SECTIONS: Tuple[Section, ...] = (
         Line('make me a blue aurora for my phone', 'the image maker: 1-6 original abstract images, made on this PC',
              'make_images'),
         Line('show my images', 'what the image maker has made, on screen', 'my_images'),
-        Line('turn on the virtual desk', 'the PC camera watches for a pinch: then a circle menu of your choices opens '
-             'round your hand, and moving onto one picks it. Click the sign (or "stop watching my hands") to stop',
+        Line('turn on the virtual desk', 'the PC camera watches for a closed hand: then a circle menu of your choices opens '
+             'round your hand, and moving onto one picks it; over a button, closing your hand clicks it. Click the sign '
+             '(or "stop watching my hands") to stop',
+             'desk_mode'),
+        Line('use my hand as the mouse', 'your hand moves the PC’s real pointer in every app: hold up an open hand to '
+             'start, close it to click; touching the real mouse takes it back. "Stop using my hand as the mouse" stops it',
              'desk_mode'),
         Line("what's on my desk menu?", 'the virtual desk\'s choices; "add play my study playlist to my desk menu", '
              '"take weather off my desk menu"', 'desk_menu'),
@@ -388,7 +392,8 @@ SECTIONS: Tuple[Section, ...] = (
         Line('connect my Beats', 'Bluetooth headphones and speakers; "turn Bluetooth off"; what is connected', 'bluetooth'),
         Line('extend my screens', 'extend, duplicate or one screen; "night light on"', 'display_mode'),
         Line("what's in the print queue?", 'printers, printing a file, clearing a stuck queue', 'printers'),
-        Line('tidy my downloads', 'shows the plan, then sorts files into folders when you say so; deletes nothing', 'downloads'),
+        Line('tidy my downloads', 'asks first, then sorts files into folders by type; deletes nothing, and can be undone', 'tidy_downloads'),
+        Line('tidy my downloads every week', 'sorts them every Sunday morning; “undo the Downloads clean-up” puts a run back', 'tidy_downloads'),
         Line('dark mode on', 'dark or light mode; "open Bluetooth settings" opens that Settings page', 'windows_settings'),
         Line('take a screenshot', 'captures the screen', 'take_screenshot'),
         Line('what am I looking at?', "reads what's on screen", 'look_at_screen'),
@@ -676,6 +681,7 @@ SECTIONS: Tuple[Section, ...] = (
         Line('open Devices', 'pair a phone, rename, and every switch', 'open_panel'),
         Line('send this file to my phone', 'to your devices', 'send_file_to_device'),
         Line('turn off the living room lights', 'smart home, through Home Assistant', 'smart_home_control'),
+        Line('connect my smart plugs', 'Smart Life / Tuya plugs (Aoycocr and others): the steps, in Integrations; then “turn off the desk lamp” by the name in the app, “…in 30 minutes” or “…every night at 11”, “…when I leave”, “save this as movie time”, “how much power is the heater using”', 'smart_plug'),
     )),
     Section('selfedit', 'Editing JARVIS itself', ('self-edit', 'selfedit', 'self edit', 'code', 'edit yourself'),
             "a separate local model edits JARVIS's own code, checked and undoable", (
@@ -779,6 +785,7 @@ SECTIONS: Tuple[Section, ...] = (
 )
 
 _ASKED = re.compile(r"(?:/help|/commands|help|commands|what\s+can\s+you\s+do|what\s+do\s+you\s+do|"
+                    r"what\s+(?:can|should)\s+i\s+(?:say|ask(?:\s+you)?)|what\s+(?:things|words)\s+can\s+i\s+say|"
                     r"list\s+(?:(?:your|all(?:\s+your)?)\s+)?commands|show\s+me\s+(?:the\s+|your\s+)?commands)"
                     r"(?:\s+(?:with|for|on|about))?(?:\s+(?P<topic>.+))?", re.I)
 

@@ -455,6 +455,16 @@ a { color: var(--accent); }
 .row__sub { font-size: 0.78rem; color: var(--ink-faint); margin-top: 0.28rem; }
 .row__actions { display: flex; gap: 0.9rem; margin-top: 0.55rem; }
 
+/* Integrations → Smart plugs */
+.smart-plugs__steps { margin: 0.4rem 0 0.5rem 1.1rem; padding: 0; display: grid; gap: 0.25rem; }
+.smart-plugs__keys { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.4rem; }
+.smart-plugs__keys .text-input { flex: 1 1 10rem; min-width: 0; }
+.smart-plugs__plug { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; padding: 0.3rem 0; }
+.smart-plugs__group { margin-top: 0.6rem; }
+.smart-plugs__routine { margin: 0.35rem 0 0.5rem; }
+.smart-plugs__routine .select { max-width: 9rem; }
+.mini-action.mini-action--on { border-color: rgba(var(--ice-rgb), 0.7); color: rgb(var(--ice-rgb)); }
+
 .mini-action {
   font-size: 0.76rem;
   letter-spacing: 0.01em;
@@ -842,6 +852,25 @@ html.ultron .suggestion { background: linear-gradient(180deg, rgba(40, 12, 12, 0
 /* ========================================================================
    toast + wake greeting
    ======================================================================== */
+/* 3.0 (84): while the screen is recorded -- a quiet pill at the bottom, in the theme's colour (red is Ultron's). */
+.rec-pill {
+  position: fixed;
+  bottom: 1.1rem; left: 50%;
+  transform: translateX(-50%);
+  padding: 0.35rem 0.9rem;
+  border-radius: 999px;
+  background: rgba(10, 20, 34, 0.85);
+  border: 1px solid rgba(var(--ice-rgb), 0.45);
+  color: rgb(var(--ice-rgb));
+  font-size: 0.72rem;
+  letter-spacing: 0.02em;
+  z-index: 69;
+  pointer-events: none;
+  animation: rec-pulse 2.4s ease-in-out infinite;
+}
+@keyframes rec-pulse { 50% { border-color: rgba(var(--ice-rgb), 0.15); } }
+@media (prefers-reduced-motion: reduce) { .rec-pill { animation: none; } }
+
 .toast {
   position: fixed;
   top: 1.6rem; left: 50%;
@@ -4313,7 +4342,15 @@ html.reduce-motion .suggestion, html.reduce-motion .suggestion > *, html.reduce-
   border: 2px solid var(--accent); background: transparent; pointer-events: none;
   transition: left 60ms linear, top 60ms linear, transform 0.12s;
 }
-.desk-cursor--pinched { background: var(--accent); box-shadow: 0 0 12px var(--accent); transform: scale(0.8); }
+.desk-cursor--gripped { background: var(--accent); box-shadow: 0 0 12px var(--accent); transform: scale(0.8); }
+/* 3.0 the hand as a cursor: over something that clicks, the ring grows and fills (--press) while the hand is held
+   closed, then it clicks; the glow shows what it's on. */
+.desk-cursor--over { width: 24px; height: 24px; margin: -12px 0 0 -12px; transform: none;
+  background: conic-gradient(rgba(var(--glow-rgb, 90, 210, 255), 0.95) calc(var(--press, 0) * 360deg), rgba(0, 0, 0, 0.25) 0); }
+.desk-glow { position: fixed; z-index: 70; border-radius: 10px; pointer-events: none;
+  border: 1px solid rgba(var(--glow-rgb, 90, 210, 255), 0.85); box-shadow: 0 0 14px rgba(var(--glow-rgb, 90, 210, 255), 0.45);
+  transition: left 60ms linear, top 60ms linear, width 60ms linear, height 60ms linear; }
+html.ultron .desk-glow { border-color: #ff4d4d; box-shadow: 0 0 14px rgba(255, 77, 77, 0.45); }
 .desk-flash {
   position: fixed; z-index: 72; left: 50%; top: 18%; transform: translateX(-50%);
   padding: 0.45rem 1.1rem; border-radius: 999px; pointer-events: none;
@@ -4353,7 +4390,7 @@ html.ultron .desk-sign, html.ultron .desk-flash { color: #ff4d4d; }
 @media (prefers-reduced-motion: reduce) { .desk-music, .desk-music--on .desk-music__glow { animation: none; } }
 html.ultron .desk-music { color: #ffd6d6; border-color: rgba(255, 77, 77, 0.5); text-shadow: 0 0 8px rgba(255, 77, 77, 0.7);
   box-shadow: 0 0 28px rgba(255, 77, 77, 0.28); background: linear-gradient(180deg, rgba(255, 77, 77, 0.14), rgba(30, 8, 8, 0.55)); }
-html.ultron .desk-sign__dot, html.ultron .desk-cursor--pinched, html.ultron .desk-ring__item--picked { background: #ff4d4d; box-shadow: 0 0 8px #ff4d4d; }
+html.ultron .desk-sign__dot, html.ultron .desk-cursor--gripped, html.ultron .desk-ring__item--picked { background: #ff4d4d; box-shadow: 0 0 8px #ff4d4d; }
 html.ultron .desk-cursor, html.ultron .desk-ring__item--on::after { border-color: #ff4d4d; }
 
 /* The morning card on the phone (3.0): the day at a glance, under the top bar. */

@@ -75,11 +75,12 @@ class SearchIntegration(Integration):
     async def probe(self) -> Dict[str, Any]:
         if self.web is None:
             return {"status": Status.ERROR, "message": "Web service not wired up."}
-        results = await self.web.search("test", max_results=1)
-        return {
-            "status": Status.CONNECTED if results else Status.ERROR,
-            "message": "Search responding." if results else "Search returned nothing.",
-        }
+        # No search just to check (the tester: a "test" search went out at every start): how the last real one went.
+        last = getattr(self.web, "last_search", None)
+        if last is False:
+            return {"status": Status.ERROR, "message": "The last search didn't come back."}
+        return {"status": Status.CONNECTED,
+                "message": "Search responding." if last else "Ready: no account needed. Checked by the first search."}
 
 
 # ---------------------------------------------------------------------------

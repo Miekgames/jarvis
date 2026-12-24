@@ -20,9 +20,18 @@ def _said(message: str) -> str:
     return _TAIL.sub("", _LEAD.sub("", said)).strip(" ,")
 
 
-_CHANNELS = re.compile(r"(?:show\s+(?:me\s+)?(?:my|the)\s+(?:tv\s+)?channels|(?:open\s+|show\s+(?:me\s+)?)?live\s+tv|"
+_CHANNELS = re.compile(r"(?:show\s+(?:me\s+)?(?:my|the)\s+(?:tv\s+)?channels|"
+                       r"(?:open\s+|show\s+(?:me\s+)?|turn\s+on\s+|put\s+on\s+|watch\s+|i\s+want\s+to\s+watch\s+)?(?:some\s+)?live\s+tv|"
                        r"what'?s\s+on\s+(?:live\s+)?tv|what\s+can\s+i\s+watch\s+live)", re.I)
 _PUT_ON = re.compile(r"(?:put\s+on|turn\s+on|switch\s+to|watch|open)\s+(?P<what>.+?)", re.I)
+# A film or show (the tester's list): "watch Dune", "put on The Office on Netflix". Not "watch my back", "watch
+# this", "watch out" -- and a channel name (above) is never taken as a title.
+_SERVICE = r"(?:netflix|hulu|disney\s*\+|disney\s+plus|prime(?:\s+video)?|amazon\s+prime|max|hbo(?:\s+max)?|apple\s+tv\+?|" \
+           r"paramount\s*\+|paramount\s+plus|peacock|youtube)"
+_TITLE_ON = re.compile(rf"(?:put\s+on|play|watch|turn\s+on|start|stream)\s+(?P<title>.{{2,60}}?)\s+on\s+{_SERVICE}", re.I)
+_WATCH = re.compile(r"(?:i\s+want\s+to\s+|let'?s\s+|can\s+we\s+)?watch\s+(?P<title>.{2,60}?)(?:\s+tonight|\s+now)?", re.I)
+_NOT_TITLES = re.compile(r"(?:my|me|this|that|it|for|out|over|the\s+(?:time|clock|door|kids|stove|oven)|your|him|her|them|us|"
+                         r"something|anything|a\s+(?:movie|film|show)|tv|television|live\s+tv|the\s+news)\b", re.I)
 
 
 def tv_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
@@ -36,6 +45,11 @@ def tv_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     put = _PUT_ON.fullmatch(said)
     if put and channel_for(put.group("what")):
         return "watch_tv", {"channel": put.group("what")}
+    found = _TITLE_ON.fullmatch(said) or _WATCH.fullmatch(said)
+    if found:
+        title = found.group("title").strip(" ,")
+        if title and not _NOT_TITLES.match(title) and not channel_for(title):
+            return "watch_title", {"title": title}
     return None
 
 

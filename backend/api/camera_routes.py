@@ -29,6 +29,17 @@ class DeskMenuRequest(BaseModel):
     menu: List[Dict[str, Any]] = []  # [{"label": "Time", "say": "what time is it"}, ...]
 
 
+class DeskPointerRequest(BaseModel):
+    x: float = 0.5                   # 0..1 of all the PC's screens together
+    y: float = 0.5
+    click: bool = False
+    engage: bool = False             # the hand has just started (an open hand held up)
+
+
+class DeskEverywhereRequest(BaseModel):
+    on: bool = True
+
+
 class HighlightRequest(BaseModel):
     thing: str = ""                  # "keyboard", or empty for what was just talked about
 
@@ -96,6 +107,7 @@ async def desk_status(_user: Dict[str, Any] = Depends(current_user)) -> Dict[str
 
     desk = _desk()
     return {"menu": desk.menu(), "usual": desk_rules.DEFAULT_MENU, "allowed": desk.allowed(),
+            "everywhere": desk.everywhere, "everywhere_screen": desk.mouse_screen,
             "max": desk_rules.MAX_ITEMS, "label_max": desk_rules.LABEL_MAX, "say_max": desk_rules.SAY_MAX}
 
 
@@ -118,6 +130,37 @@ async def desk_on(_user: Dict[str, Any] = Depends(current_user)) -> Dict[str, An
 @router.post("/desk/off", tags=["camera"])
 async def desk_off(_user: Dict[str, Any] = Depends(current_user)) -> Dict[str, Any]:
     return await _desk().turn(False, via="screen")
+
+
+@router.post("/desk/everywhere", tags=["camera"])
+async def desk_everywhere(payload: DeskEverywhereRequest, request: Request,
+                          _user: Dict[str, Any] = Depends(current_user)) -> Dict[str, Any]:
+    from .security_routes import at_the_pc
+
+    if payload.on and not at_the_pc(request):
+        raise HTTPException(status_code=403, detail="Only the JARVIS screen on the PC itself can make your hand "
+                                                    "its mouse.")
+    result = await _desk().set_everywhere(payload.on, via="screen",
+                                          screen=request.headers.get("x-jarvis-screen", ""))
+    if not result.get("ok"):
+        raise HTTPException(status_code=403, detail=result["message"])
+    return result
+
+
+@router.post("/desk/pointer", tags=["camera"])
+async def desk_pointer(payload: DeskPointerRequest, request: Request,
+                      _user: Dict[str, Any] = Depends(current_user)) -> Dict[str, Any]:
+    """3.0 the hand as the mouse: only the PC's own JARVIS screen may move the PC's pointer -- never a phone or the
+    tailnet -- and only with "Remote control" allowed."""
+    from .security_routes import at_the_pc
+
+    if not at_the_pc(request):
+        raise HTTPException(status_code=403, detail="Only the JARVIS screen on the PC itself can move its mouse.")
+    desk = _desk()
+    if not desk.mouse_allowed():
+        raise HTTPException(status_code=403, detail="“Remote control” is off in Permissions.")
+    return await desk.pointer(payload.x, payload.y, click=payload.click, engage=payload.engage,
+                              screen=request.headers.get("x-jarvis-screen", ""))
 
 
 @router.post("/camera/learn", tags=["camera"])

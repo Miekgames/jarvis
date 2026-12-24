@@ -29,6 +29,12 @@ WMO_CODES = {
 }
 
 
+# Where the weather is in °F (and wind in mph) unless the owner says otherwise (setting weather_units).
+FAHRENHEIT_COUNTRIES = ("united states", "united states of america", "usa", "us", "puerto rico", "guam",
+                        "liberia", "bahamas", "the bahamas", "belize", "cayman islands", "palau")
+UNITS_SETTING = "weather_units"
+
+
 def place_name(place: Dict[str, Any]) -> str:
     """"Chicago, Illinois": enough to tell two places with one name apart."""
     more = place.get("admin") or place.get("country") or ""
@@ -54,6 +60,7 @@ class WeatherService:
         key = place.lower().strip()
         if key in self._location_cache:
             return self._location_cache[key]
+        self.geocode_failed = False      # the place search couldn't be reached (not the same as no such place)
         try:
             response = await self._http().get(
                 GEOCODE_URL, params={"name": place, "count": 1, "language": "en", "format": "json"}
@@ -62,6 +69,7 @@ class WeatherService:
             results = response.json().get("results") or []
         except Exception as exc:
             logger.warning("geocoding failed for '%s': %s", place, exc)
+            self.geocode_failed = True
             return None
         if not results:
             return None
@@ -93,6 +101,23 @@ class WeatherService:
         await self.settings_store.set("weather_location", found, actor="owner")
         return found
 
+    async def units(self, location: Optional[Dict[str, Any]] = None) -> str:
+        """"fahrenheit" or "celsius": the owner's setting, else by the place's country (°F in the US)."""
+        chosen = str((await self.settings_store.get(UNITS_SETTING, "") if self.settings_store else "") or "").lower()
+        if chosen.startswith("f"):
+            return "fahrenheit"
+        if chosen.startswith("c"):
+            return "celsius"
+        country = str((location or {}).get("country") or "").strip().lower()
+        return "fahrenheit" if country in FAHRENHEIT_COUNTRIES else "celsius"
+
+    async def set_units(self, units: str) -> str:
+        """"fahrenheit", "celsius", or "" to go by the place again."""
+        units = "fahrenheit" if str(units).lower().startswith("f") else "celsius" if str(units).lower().startswith("c") else ""
+        if self.settings_store is not None:
+            await self.settings_store.set(UNITS_SETTING, units, actor="owner")
+        return units
+
     async def _resolve_location(self, place: Optional[str]) -> Optional[Dict[str, Any]]:
         if place:
             return await self.geocode(place)
@@ -113,10 +138,12 @@ class WeatherService:
                 "message": "I don't know your city yet. Say “my city is Chicago”, with yours in it.",
             }
 
+        fahrenheit = await self.units(location) == "fahrenheit"
         try:
             response = await self._http().get(
                 FORECAST_URL,
                 params={
+                    **({"temperature_unit": "fahrenheit", "wind_speed_unit": "mph"} if fahrenheit else {}),
                     "latitude": location["latitude"],
                     "longitude": location["longitude"],
                     "current": "temperature_2m,relative_humidity_2m,apparent_temperature,"
@@ -138,7 +165,8 @@ class WeatherService:
         description = WMO_CODES.get(code, "unknown conditions")
         temperature = current.get("temperature_2m")
         feels = current.get("apparent_temperature")
-        unit = units.get("temperature_2m", "°C")
+        unit = units.get("temperature_2m", "°F" if fahrenheit else "°C")
+        wind_unit = str(units.get("wind_speed_10m", "mph" if fahrenheit else "km/h")).replace("mp/h", "mph")
 
         daily = data.get("daily", {})
         forecast: List[Dict[str, Any]] = []
@@ -157,7 +185,7 @@ class WeatherService:
         summary = (
             f"{place_name}: {description}, {temperature}{unit}"
             + (f" (feels like {feels}{unit})" if feels is not None else "")
-            + f", wind {current.get('wind_speed_10m')} {units.get('wind_speed_10m', 'km/h')}"
+            + f", wind {current.get('wind_speed_10m')} {wind_unit}"
         )
 
         return {
@@ -172,6 +200,8 @@ class WeatherService:
             "precipitation": current.get("precipitation"),
             "is_day": bool(current.get("is_day", 1)),
             "unit": unit,
+            "units": "fahrenheit" if fahrenheit else "celsius",
+            "wind_unit": wind_unit,
             "forecast": forecast,
             "sunrise": (daily.get("sunrise") or [None])[0],
             "sunset": (daily.get("sunset") or [None])[0],

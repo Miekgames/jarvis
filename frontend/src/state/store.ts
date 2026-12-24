@@ -252,8 +252,10 @@ interface Store {
   cameraOn: boolean;
   /** What camera mode looked up about the thing in front of it (shown beside the feed). */
   cameraInfo: CameraInfo | null;
-  /** 3.0 the virtual desk: watching for a pinch on this screen (a PC's; remembered here). */
+  /** 3.0 the virtual desk: watching for a closed hand on this screen (a PC's; remembered here). */
   deskOn: boolean;
+  /** 3.0: the hand is the PC's real mouse, in every app (services/desk.py; never on after a restart). */
+  deskEverywhere: boolean;
   /** Its circle menu (null until it's been asked for). */
   deskMenu: DeskItem[] | null;
   /** 3.0 JARVIS online: a public link to the connector door is on (the top bar shows a sign). */
@@ -358,6 +360,8 @@ interface Store {
   /** The what's-new tour is on the screen (2.5). */
   tour: boolean;
   toast: string | null;
+  /** 3.0 (84): the PC's screen is being recorded ("record my screen"), shown on every screen while it is. */
+  recordingScreen: boolean;
   /** A panel a toast leads to, opened by tapping it. Tied to its own
    *  message, so a later toast set directly cannot inherit the link. */
   toastLink: { message: string; panel: Panel } | null;
@@ -509,6 +513,7 @@ export const useStore = create<Store>((set, get) => ({
   cameraOn: false,
   cameraInfo: null,
   deskOn: deskWanted(),
+  deskEverywhere: false,
   deskMenu: null,
   onlineLink: false,
   heldOrders: [],
@@ -605,6 +610,7 @@ export const useStore = create<Store>((set, get) => ({
   tour: false,
   toast: null,
   toastLink: null,
+  recordingScreen: false,
   setupOpen: false,
   setSetupOpen: (setupOpen) => set({ setupOpen }),
   stale: false,
@@ -1239,6 +1245,15 @@ function handleEvent(event: BusEvent, set: any, get: () => Store) {
         window.dispatchEvent(new CustomEvent('jarvis:globe', { detail: event.data ?? {} }));
       }
       break;
+    case 'recording.state':                                           // 3.0 (84): the screen recorder
+      set({ recordingScreen: !!event.data?.on });
+      if (event.data?.ended) get().notify('The screen recording stopped by itself. Say “stop recording” to save it.');
+      break;
+    case 'read.aloud':                                                // 3.0 (85): "read it to me", here only
+      if (forThisScreen(event.data?.screen)) {
+        window.dispatchEvent(new CustomEvent('jarvis:read-aloud', { detail: event.data ?? {} }));
+      }
+      break;
     case 'globe.close':                                               // "close the globe"
       window.dispatchEvent(new CustomEvent('jarvis:globe-close'));
       break;
@@ -1342,8 +1357,12 @@ function handleEvent(event: BusEvent, set: any, get: () => Store) {
       set({ aboutVersion: get().aboutVersion + 1 });
       break;
 
+    case 'smartplugs.changed':                                        // Integrations → Smart plugs looks again
+      window.dispatchEvent(new Event('jarvis:smart-plugs'));
+      break;
     case 'sports.changed':
       set({ sportsVersion: get().sportsVersion + 1 });
+      window.dispatchEvent(new Event('jarvis:sports'));              // 3.0 (90): the scores widget looks again
       break;
 
     case 'models3d.changed':
@@ -1405,6 +1424,16 @@ function handleEvent(event: BusEvent, set: any, get: () => Store) {
     case 'notification.desktop':
       window.dispatchEvent(new CustomEvent('jarvis:desktop-notification'));
       break;
+
+    // 3.0 (87): a notification from the owner's phone (through Phone Link), shown for a few seconds on the PC's
+    // JARVIS screens and gone -- not in the store, not saved. Not inside the iPhone app: it's already on the phone.
+    case 'phone.alert': {
+      if ((window as any).JarvisNative) break;
+      const title = String(event.data.title ?? '').trim();
+      const body = String(event.data.body ?? '').trim();
+      if (title || body) get().notify(`📱 ${title}${title && body ? ': ' : ''}${body}`.slice(0, 240));
+      break;
+    }
 
     // Pack rendering. Minutes of work, so the request that starts it returns
     // at once and the progress comes this way -- which also means a phone
@@ -1659,6 +1688,10 @@ function handleEvent(event: BusEvent, set: any, get: () => Store) {
         rememberDesk(!!event.data.on);
         set({ deskOn: !!event.data.on });
       }
+      break;
+
+    case 'desk.mouse':
+      set({ deskEverywhere: !!event.data.everywhere && forThisScreen(event.data?.screen) });
       break;
 
     case 'desk.menu':

@@ -100,6 +100,7 @@ class Leaving:
         self.reliability = reliability
         self.research_watches = research_watches
         self.web_push = web_push
+        self.smart_plugs = None              # services/smart_plugs.py, set by the container
         self._lock = asyncio.Lock()
         self._jobs: set = set()
         self._watcher: Optional[asyncio.Task] = None
@@ -300,6 +301,16 @@ class Leaving:
                     said.append(f"I couldn't pause what's playing ({paused['message'].rstrip('.')})")
                 said.append("I'll lock the PC in a few seconds")
                 self._spawn(self._lock_soon(record["id"]), "leaving-lock")
+
+            # -- smart plugs the owner put in the "leaving" routine ("turn off the lamp when I leave")
+            if self.smart_plugs is not None:
+                try:
+                    plugs = await self.smart_plugs.run_routine("leaving")
+                except Exception as exc:
+                    plugs = {"done": [], "said": f"I couldn't reach your smart plugs ({str(exc)[:80]})"}
+                if plugs.get("said"):
+                    record["steps"].append({"what": "plugs", "ok": bool(plugs["done"]), "said": plugs["said"]})
+                    said.append(plugs["said"])
 
             # -- upkeep, in the background
             if options["upkeep"]:

@@ -122,3 +122,14 @@ def test_metrics_give_video_memory_in_gb(monkeypatch):
     monkeypatch.setattr(metrics_module, "_run", lambda *a, **k: _Done())
     gpu = service._gpu()
     assert gpu["memory_used_mb"] == 7936.0 and gpu["memory_total_mb"] == 12288.0
+
+
+def test_a_slow_pc_is_checked_straight_away():
+    """The owner, 2026-12-20: "why is my pc going so slow right now?" went to the model."""
+    from backend.ai.tools.pc_health_tools import pc_said
+
+    for said in ("why is my pc going so slow right now?", "why is my computer so slow", "my PC is really slow",
+                 "how come my laptop is lagging", "my computer is so slow right now", "why's my pc running slow today"):
+        assert pc_said(said) == ("troubleshoot", {}), said
+    for said in ("why is my internet slow", "slow down", "why is the game slow", "my pc is fast"):
+        assert pc_said(said) is None, said

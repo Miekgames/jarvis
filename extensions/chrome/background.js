@@ -179,6 +179,19 @@ async function answer(request) {
       if (!ids.length) throw new Error("No tabs to close.");
       await chrome.tabs.remove(ids);
       reply({ closed: ids.length });
+    } else if (op === "reopen") {
+      // 3.0 (86): "reopen what I closed" -- the browser's own recently-closed list, newest first.
+      needs(chrome.sessions, "sessions");
+      const count = Math.max(1, Math.min(Number(request.count) || 1, 10));
+      const tabs = [];
+      for (let i = 0; i < count; i += 1) {
+        let session = null;
+        try { session = await chrome.sessions.restore(); } catch (error) { session = null; }
+        if (!session) break;
+        const tab = session.tab || (session.window && session.window.tabs && session.window.tabs[0]) || {};
+        tabs.push({ title: tab.title || "", url: tab.url || "", window: !!session.window });
+      }
+      reply({ reopened: tabs.length, tabs });
     } else if (op === "open") {
       if (!/^https?:\/\//.test(request.url || "")) throw new Error("Only web addresses can be opened.");
       const tab = await chrome.tabs.create({ url: request.url });

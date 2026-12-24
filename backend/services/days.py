@@ -26,7 +26,7 @@ import re
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-from ..core.util import iso, now_iso, truncate
+from ..core.util import clock, iso, now_iso, truncate
 from ..db.database import dumps, loads
 
 logger = logging.getLogger("jarvis.days")
@@ -326,7 +326,7 @@ class Days:
             if day in forgotten:
                 continue
             # Newest first, so the earliest thing said that day is the one kept.
-            found[day] = {"day": day, "at": moment.strftime("%H:%M"), "who": "you" if row["role"] == "user" else "I",
+            found[day] = {"day": day, "at": clock(moment), "who": "you" if row["role"] == "user" else "I",
                           "text": truncate(text, 160), "conversation_id": row["conversation_id"]}
         return sorted(found.values(), key=lambda d: d["day"], reverse=True)[:limit]
 

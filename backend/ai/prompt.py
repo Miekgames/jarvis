@@ -13,7 +13,7 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional
 
 from .. import __version__
-from ..core.util import now_iso, parse_iso, utcnow
+from ..core.util import clock, day_clock, now_iso, parse_iso, utcnow
 from . import persona
 from ..services import mood, ultron
 from .honesty import HONESTY
@@ -377,8 +377,8 @@ def _friendly(value: Optional[str]) -> str:
     local = dt.astimezone()
     today = utcnow().astimezone().date()
     if local.date() == today:
-        return local.strftime("%H:%M today")
+        return f"{clock(local)} today"
     delta = (local.date() - today).days
     if delta == 1:
-        return local.strftime("%H:%M tomorrow")
-    return local.strftime("%a %d %b %H:%M")
+        return f"{clock(local)} tomorrow"
+    return day_clock(local)

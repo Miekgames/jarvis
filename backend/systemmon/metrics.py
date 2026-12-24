@@ -354,9 +354,32 @@ class MetricsService:
                         return True
                 except OSError:
                     continue
-            return False
+            return web_reachable(timeout)
 
         return await asyncio.get_event_loop().run_in_executor(None, _probe)
+
+
+WEB_CHECKS = ("https://www.gstatic.com/generate_204", "https://cloudflare.com/cdn-cgi/trace")
+
+
+def web_reachable(timeout: float = 3.0) -> bool:
+    """Behind a proxy (work, school) a straight connection out is blocked but the web still works: asked through
+    the proxy the system uses (urllib reads it from the environment and the system's own settings). Nothing is sent
+    but the asking; any answer at all means the internet is there."""
+    import urllib.error
+    import urllib.request
+
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler())
+    for url in WEB_CHECKS:
+        try:
+            with opener.open(urllib.request.Request(url, method="HEAD", headers={"User-Agent": "JARVIS"}),
+                             timeout=timeout):
+                return True
+        except urllib.error.HTTPError:
+            return True                                      # it answered: the web is reachable
+        except Exception:
+            continue
+    return False
 
 
 def _safe(fn, default=None):

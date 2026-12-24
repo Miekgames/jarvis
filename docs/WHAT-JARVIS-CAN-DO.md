@@ -6,13 +6,13 @@ Say **“help”** in the app for this list, or **“help <area>”** (“help e
 
 ## New in 3.0
 
-This is a test build, 3.0.0-alpha1: everything below is in it, and some of it may still change before 3.0.0.
+This is a test build, 3.0.0-alpha2: everything below is in it, and some of it may still change before 3.0.0.
 
 - **Memory across days**: “what did we talk about yesterday?” and “what was I working on yesterday?” look back over earlier days. “Pick up where I left off” opens the last thing you worked on.
 - **Proactive mode**: “turn on proactive mode” and JARVIS speaks up by itself when something needs you, like work it finished or something waiting for your OK.
 - **Routines**: teach a few steps under one phrase (“when I say set up for homework, open Google Classroom and start study mode for 45 minutes”), then say the phrase to run them. “What routines do I have?” lists them.
 - **Plugins**: “what plugins do I have?” lists new skills put in the plugins folder. Each stays off until you've seen what it does and said yes.
-- **Camera mode and the virtual desk**: “activate camera mode” shows the whole camera picture, only on the screen you asked from. Point and hold at something to ask about it, thumbs up to look it up. “Turn on the virtual desk” opens a circle menu when you pinch.
+- **Camera mode and the virtual desk**: “activate camera mode” shows the whole camera picture, only on the screen you asked from. Point and hold at something to ask about it, thumbs up to look it up. “Turn on the virtual desk” opens a circle menu when you close your hand, and your hand is a cursor too: close it over a button to click it. “Use my hand as the mouse” makes it the PC’s real mouse in every app: hold up an open hand to start, close it to click.
 - **Room memory**: “turn on room memory” keeps a picture now and then while camera mode is on, on this PC only, so “where are my keys?” can show where it last saw them.
 - **Personality**: “be my coach” or “be more playful” change how JARVIS talks, a step at a time, with one voice everywhere.
 - **On your phone**: the JARVIS look, a home screen widget, quick buttons, a morning card, sharing to JARVIS and Siri. You choose which notifications reach the phone and when it stays quiet, and screenshots and files go between the PC and the phone.
@@ -20,6 +20,9 @@ This is a test build, 3.0.0-alpha1: everything below is in it, and some of it ma
 - **AI apps and going online**: AI apps like Claude can use JARVIS as a connector once you say yes (“which AI apps are connected?”). “Is JARVIS online?” says who can reach it.
 - **Shopping, inside limits**: orders from shops you trust, on its own only inside the limits you set. “Cancel that order” stops one that's still in its undo window.
 - **Everyday helpers**: a file finder that goes by how you describe a file, email and calendar drafts you approve, a two-way translator, focus mode, clipboard history, voice notes, dictation, quick math, and packages and prices it keeps an eye on.
+- **Smart plugs**: “connect my smart plugs” shows how to link Smart Life and Tuya plugs (Aoycocr and others). Then use the names they have in the app: “turn off the desk lamp”, “…in 30 minutes” or “…every night at 11”, “turn off the lamp when I leave”, “save this as movie time”, “is anything still on?”. Something that heats is mentioned when you leave or say goodnight, and it asks before turning one on from afar. There's a smart plugs widget too.
+- **Sound, screen and tabs**: “switch to my headphones” moves the sound to another speaker or headset. “Record my screen” makes a video until you say stop, and “read it to me” reads the open page out loud. “Close my YouTube tabs”, “reopen what I closed” and “search YouTube for” something work too.
+- **More helpers**: a scores widget for the teams you follow, and alerts from Phone Link on the JARVIS screen (off until you turn them on). A Downloads cleaner sorts by type and can be undone, and the weather is in °F (“use Celsius” to change it).
 - **Your PC**: PC health with live stats in a side panel, gaming mode that gives the graphics card to the game, a game launcher, window layouts, device batteries, crash recovery and an offline mode.
 - **Mornings and nights**: “wake me up at 7 on weekdays” brings an alarm with the weather, your day and a song. “Goodnight” saves open work, sets the alarm and dims the screen, and there's a nightly recap, a weekly report and weather warnings for your city.
 - **Music, news and fun**: Spotify DJ, a song finder, live TV, video breakdowns, the news when you ask (“what's the news?”), habit streaks, fun mode and holiday themes.

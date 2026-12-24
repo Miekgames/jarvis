@@ -38,7 +38,9 @@ def register(registry: ToolRegistry) -> None:
         "wake_launch",
         "“Wake up, Jarvis” while JARVIS is closed: a small listener on this PC opens JARVIS in the browser when it's "
         "said. Turn it on or off, or say how it's doing.",
-        {"type": "object", "properties": {"action": {"type": "string", "enum": ["on", "off", "status"]}}},
+        {"type": "object", "properties": {"action": {"type": "string", "enum": ["on", "off", "status", "claps_on",
+                                                                             "claps_off"],
+                                                     "description": "claps_on: open only after two claps first"}}},
         permission="apps.launch",
         category="wake up open launch start jarvis closed listen browser",
     )
@@ -46,6 +48,14 @@ def register(registry: ToolRegistry) -> None:
         service = ctx.get("wake_up")
         if service is None:
             return fail("That isn't available here.")
+        if action in ("claps_on", "claps_off"):            # 3.0 (82): "clap clap, wake up, Jarvis"
+            state = await service.set_clap_only(action == "claps_on")
+            if action == "claps_off":
+                return ok(state, "Done: “wake up, Jarvis” opens me without the claps now.")
+            said = "Done: I'll open only when two claps come first, then “wake up, Jarvis”."
+            if not state.get("wake_launch"):
+                said += " Waking me while I'm closed is off, though: say “turn on wake up Jarvis” for it to work."
+            return ok(state, said)
         if action in ("on", "off"):
             try:
                 state = await service.change(action == "on")
