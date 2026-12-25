@@ -36,6 +36,19 @@ logger = logging.getLogger("jarvis.ai_apps")
 SETTING = "ai_apps"
 PERMISSION = "connector.use"
 BRAINS = {"claude": {"label": "Claude", "model": "claude-sonnet-5-5", "url": ""}}
+try:
+    # The private copy only (the owner, 2026-12-24: "it can just use my login for stuff instead of api stuff"):
+    # Claude through the owner's own Claude Code sign-in, no key. Anthropic doesn't let an app offer Claude
+    # sign-in to other people, so the public copy has no such choice.
+    from ..ai.providers.claude_login_provider import MODEL as _LOGIN_MODEL, NAME as _LOGIN
+
+    BRAINS[_LOGIN] = {"label": "Claude (my Claude Code sign-in)", "model": _LOGIN_MODEL, "url": "", "login": True}
+except ImportError:
+    pass
+
+
+def _login(provider: str) -> bool:
+    return bool((BRAINS.get(provider) or {}).get("login"))
 ACCESS_S = 3600
 REFRESH_S = 30 * 86400
 CODE_S = 300
@@ -295,7 +308,7 @@ class AiApps:
         brain["provider"] = provider
         if model is not None:
             brain["model"] = " ".join(str(model or "").split())[:80] or brain.get("model", "")
-        if provider and not brain.get("secret"):
+        if provider and not _login(provider) and not brain.get("secret"):
             state["brain"] = brain
             await self._keep(state)
             return True, f"Saved. {BRAINS[provider]['label']} needs your API key before JARVIS can think with it."
@@ -306,6 +319,11 @@ class AiApps:
         bus.publish("ai_apps.changed", {}, source="ai_apps")
         if not provider:
             return True, "JARVIS thinks with the local model only."
+        if _login(provider):
+            return True, ("JARVIS thinks with Claude now, through your own Claude Code sign-in: no key, and it counts "
+                          "against your Claude plan's limits, not money per use (never in privacy mode; the local model "
+                          "steps in when it can't). If Claude Code isn't signed in yet, type claude in a command window "
+                          "and sign in once yourself.")
         return True, (f"JARVIS thinks with {BRAINS[provider]['label']} now (not in privacy mode, and the local model "
                       "steps in when it can't). It costs money per use, counted against your monthly AI limit.")
 
@@ -315,7 +333,12 @@ class AiApps:
         state = (store.get_cached(SETTING, {}) or {}) if store is not None else {}
         brain = state.get("brain") or {}
         provider = brain.get("provider") or ""
-        if provider not in BRAINS or not brain.get("secret"):
+        if provider not in BRAINS:
+            return None
+        if _login(provider):
+            return {"provider": provider, "model": brain.get("model") or BRAINS[provider]["model"], "key": "",
+                    "url": "", "label": BRAINS[provider]["label"]}
+        if not brain.get("secret"):
             return None
         from ..core import secrets as sealed
 

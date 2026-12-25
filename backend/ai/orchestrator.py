@@ -1268,7 +1268,12 @@ class Orchestrator:
         # the first and dropped the email without a word.
         # "Tell me more": the model, at length; none of the instant routes below.
         deeper = source == MORE_SOURCE
-        steps = [plain] if answer is not None or deeper else (split_steps(plain) if len(plain) <= 800 else [plain])
+        # 3.0 (the owner, 2026-12-24: "speak more naturally"): split what was said without its ums and lead-in, or
+        # "um, can you go ahead and tell me the time" is cut at "and" into "um, can you go ahead" and the rest.
+        from .natural import tidy
+
+        steps = [plain] if answer is not None or deeper else (split_steps(tidy(plain) or plain) if len(plain) <= 800
+                                                               else [plain])
         # "Draft an email to my boss ... and show me before sending": nothing that sends runs for this request --
         # not a plain phrase, not a command worked out, and the model is offered no sending tool.
         held = answer is None and holds_back(plain)
@@ -2786,7 +2791,7 @@ class Orchestrator:
                     else "That's the first thing you've asked me in this conversation.")
         return None
 
-    async def _plain_chain(self, plain: str, conversation_id: Optional[str]) -> Optional[str]:
+    async def _plain_chain(self, plain: str, conversation_id: Optional[str], tidied: bool = False) -> Optional[str]:
         """Everything said one of the ways JARVIS knows, done without the model."""
         done = await self._plain_stop(plain, conversation_id)
         if done is None:
@@ -2836,6 +2841,14 @@ class Orchestrator:
             done = await self._plain_project(plain, conversation_id)
         if done is None:
             done = await self._plain_nothing_to_stop(plain)
+        if done is None and not tidied:
+            # 3.0 (the owner, 2026-12-24: "make it so i can speak more naturally"): "um, can you go ahead and turn
+            # off the lamp for me, thanks" is "turn off the lamp" -- tried once more without the wrapping (ai/natural.py).
+            from .natural import tidy
+
+            bare = tidy(plain)
+            if bare and bare.lower() != " ".join(plain.split()).strip(" ,.!?").lower():
+                done = await self._plain_chain(bare, conversation_id, tidied=True)
         return done
 
     async def _plain_nothing_to_stop(self, message: str) -> Optional[str]:

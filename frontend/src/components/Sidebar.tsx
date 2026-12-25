@@ -91,9 +91,6 @@ export const GROUPS: Group[] = [
       { key: 'assist', label: 'Assistant', say: 'watch my screen' },
       { key: 'everyday', label: 'Everyday', say: 'what time is it in Tokyo?' },
       { key: 'directions', label: 'Directions', say: 'open directions' },
-      { key: 'devices', label: 'Devices', say: 'open Devices' },
-      { key: 'remote', label: 'Remote control', say: 'authorize my phone' },
-      { key: 'discord', label: 'Discord', say: 'pair Discord' },
     ],
   },
   {
@@ -105,14 +102,65 @@ export const GROUPS: Group[] = [
       { key: 'voice', label: 'Voice', say: 'turn on the wake word' },
       { key: 'automations', label: 'Automations', say: 'every morning at 8 tell me the weather' },
       { key: 'skills', label: 'Skills', say: 'what skills do you have?' },
-      { key: 'integrations', label: 'Integrations', say: 'open Integrations' },
-      { key: 'plugins', label: 'Plug-ins', say: 'open Plug-ins' },
       { key: 'howitworks', label: 'How JARVIS works', say: 'show me how you work' },
       { key: 'self', label: 'JARVIS itself', say: 'tell me about yourself' },
       { key: 'settings', label: 'Settings', say: 'make your answers shorter' },
     ],
   },
 ];
+
+/* 3.0 (the owner, 2026-12-24: "make a addons seperate drop down, for the side bar and just condense it all into
+   one option, sorted, so i can acccess everything i can connect with one thing"): everything JARVIS can be connected
+   to, in one group of its own, A to Z. Each opens the screen where it's really set up -- at its own heading when it
+   shares a screen (Settings, Integrations, Devices). Devices, Remote control, Discord, Integrations and Plug-ins
+   moved here from "Around you" and "System"; they still open by asking ("open Discord"). */
+interface Addon { id: string; label: string; panel: Exclude<Panel, null>; heading?: string; what: string }
+
+export const ADDONS_TITLE = 'Add-ons';
+
+export const ADDONS: Addon[] = ([] as Addon[]).concat([
+  { id: 'ai-apps', label: 'AI apps', panel: 'settings', heading: 'AI apps', what: 'Claude and other AI apps, and a cloud brain' },
+  { id: 'browser', label: 'Browser extension', panel: 'assist', heading: 'Browser extension (Chrome and Edge)', what: 'JARVIS in Chrome and Edge' },
+  { id: 'calendars', label: 'Calendars', panel: 'calendar', heading: 'Calendars you\'ve linked', what: 'Google, Outlook and Apple calendars' },
+  { id: 'calls', label: 'Calls and texts', panel: 'settings', heading: 'Calls and texts', what: 'A phone line of your own' },
+  { id: 'devices', label: 'Devices', panel: 'devices', what: 'Phones and tablets paired with JARVIS' },
+  { id: 'discord', label: 'Discord', panel: 'discord', what: 'Calls and texts through your own bot' },
+  { id: 'email', label: 'Email', panel: 'email', what: 'Your mailbox, with an app password' },
+  { id: 'github', label: 'GitHub', panel: 'integrations', heading: 'GitHub', what: 'Your repositories, with a token' },
+  { id: 'home-assistant', label: 'Home Assistant', panel: 'integrations', heading: 'Home Assistant', what: 'Your smart home hub' },
+  { id: 'integrations', label: 'Integrations', panel: 'integrations', what: 'Everything connected, re-checked' },
+  { id: 'online', label: 'Online', panel: 'settings', heading: 'Online', what: 'Reach JARVIS away from home' },
+  { id: 'phone-alerts', label: 'Phone notifications', panel: 'notifications', heading: 'On this device (phone)', what: 'Which alerts reach your phone' },
+  { id: 'plugins', label: 'Plug-ins', panel: 'plugins', what: 'New skills and MCP servers' },
+  { id: 'remote', label: 'Remote control', panel: 'remote', what: 'Use the PC from your phone' },
+  { id: 'shopping', label: 'Shopping', panel: 'settings', heading: 'Ordering', what: 'Shops you trust, inside your limits' },
+  { id: 'siri', label: 'Siri and the share sheet', panel: 'devices', heading: 'Siri and the share sheet', what: 'Ask JARVIS from Siri' },
+  { id: 'smart-plugs', label: 'Smart plugs', panel: 'integrations', heading: 'Smart plugs', what: 'Smart Life and Tuya plugs' },
+  { id: 'spotify', label: 'Spotify', panel: 'assist', heading: 'Spotify', what: 'Your music and playlists' },
+]).sort((a, b) => a.label.localeCompare(b.label));
+
+/** Open an add-on's screen -- left open if it already is -- and show its heading once the screen has drawn it. */
+function openAddon(addon: Addon) {
+  const store = useStore.getState();
+  if (store.panel !== addon.panel) store.setPanel(addon.panel);
+  if (!addon.heading) return;
+  const wanted = addon.heading;
+  const started = performance.now();
+  const look = () => {
+    const headings = Array.from(document.querySelectorAll<HTMLElement>(
+      '.panel .panel__section-title, .panel .row__title, .panel .control__label'));
+    const found = headings.find((h) => h.textContent?.trim() === wanted)
+      ?? headings.find((h) => h.textContent?.trim().startsWith(wanted));
+    if (found) {
+      found.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      found.classList.add('addon-here');
+      window.setTimeout(() => found.classList.remove('addon-here'), 1800);
+    } else if (performance.now() - started < 4000) {
+      window.setTimeout(look, 120);            // a screen loads what it shows first
+    }
+  };
+  window.setTimeout(look, 60);
+}
 
 const OPEN_KEY = 'jarvis.sidebar.open';
 
@@ -358,6 +406,42 @@ export function Sidebar() {
           </div>
           );
         })}
+
+        {(() => {
+          // Open by itself only for a screen that's nowhere else in the menu (Discord, Plug-ins...), not for Settings.
+          const elsewhere = GROUPS.some((g) => g.entries.some((entry) => entry.key === panel));
+          const here = !elsewhere && ADDONS.some((addon) => addon.panel === panel);
+          const shown = here || openGroups.has(ADDONS_TITLE);
+          return (
+            <div className={`sidebar__group ${shown ? 'sidebar__group--open' : ''}`}>
+              <button
+                className="sidebar__item sidebar__group-toggle"
+                aria-expanded={shown}
+                onClick={() => toggleGroup(ADDONS_TITLE)}
+                title={shown ? `Fold up ${ADDONS_TITLE}` : 'Everything JARVIS can connect to, A to Z'}
+              >
+                <span className="sidebar__marker">
+                  <span className="sidebar__group-chevron" aria-hidden="true">{shown ? '▾' : '▸'}</span>
+                </span>
+                <span className="sidebar__label sidebar__group-title">{ADDONS_TITLE}</span>
+              </button>
+              {shown && ADDONS.map((addon) => (
+                <button
+                  key={addon.id}
+                  className={`sidebar__skill ${panel === addon.panel && !addon.heading ? 'sidebar__item--active' : ''}`}
+                  onClick={() => { openAddon(addon); setDrawer(false); }}
+                  title={`${addon.what} — opens where it's set up`}
+                >
+                  <span className="sidebar__item">
+                    <span className="sidebar__marker"><span className="sidebar__tick" aria-hidden="true" /></span>
+                    <span className="sidebar__label">{addon.label}</span>
+                  </span>
+                  <span className="sidebar__say">{addon.what}</span>
+                </button>
+              ))}
+            </div>
+          );
+        })()}
 
         {slashSkills.length > 0 && (
           <div className="sidebar__group">

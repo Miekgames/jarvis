@@ -362,7 +362,9 @@ async def test_the_brain_is_used_only_when_chosen_and_privacy_allows():
     assert apps.brain_config() is None and orch._provider_order() == ["ollama"]
     assert "cloud_brain" not in orch.providers
     shown = (await apps.shown())["brain"]
-    assert shown["provider"] == "" and [c["id"] for c in shown["choices"]] == ["claude"]
+    # The private copy also has Claude through the owner's own Claude Code sign-in (test_claude_login.py).
+    login = ["claude_login"] if (ROOT / "backend/ai/providers/claude_login_provider.py").exists() else []
+    assert shown["provider"] == "" and [c["id"] for c in shown["choices"]] == ["claude"] + login
     source = (ROOT / "backend/ai/orchestrator.py").read_text(encoding="utf-8")
     assert "api.x.ai" not in source and "api.x.ai" not in (ROOT / "backend/services/ai_apps.py").read_text(encoding="utf-8")
 

@@ -203,7 +203,7 @@ def price_for(provider: str, model: str,
 def _price(provider: str, model: str,
            overrides: Optional[Mapping[str, Any]] = None) -> Tuple[Optional[Price], str, Optional[Tuple[str, str]]]:
     provider = (provider or "").lower()
-    if provider in LOCAL:
+    if provider in LOCAL or provider == "claude_login":     # the owner's Claude plan, through Claude Code: not per use
         return (0.0, 0.0), "free", None
     for key in (model or "", _normal(model)):
         mine = (overrides or {}).get(key)

@@ -19,12 +19,30 @@ logger = logging.getLogger("jarvis.events")
 Handler = Callable[["Event"], Awaitable[None]]
 
 
+# 3.0 (the owner, 2026-12-24: "sometimes again, when i do the voice thing it doesnt show up below the last messages"):
+# each said message carries the screen that sent it, "" when none did (the wake word, Siri, Discord, a schedule). A
+# screen skips only what it sent itself, which its own stream already drew. It used to skip everything in a
+# conversation it had typed in, so a spoken command in that conversation never showed on it.
+SAID = "conversation.message"
+
+
+def _asking_screen() -> str:
+    try:
+        from ..security.context import screen
+
+        return screen()
+    except Exception:
+        return ""
+
+
 class Event:
     __slots__ = ("type", "data", "ts", "source")
 
     def __init__(self, type: str, data: Optional[Dict[str, Any]] = None, source: str = "system"):
         self.type = type
         self.data = data or {}
+        if type == SAID and "screen" not in self.data:
+            self.data = {**self.data, "screen": _asking_screen()}
         self.ts = now_iso()
         self.source = source
 

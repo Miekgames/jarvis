@@ -16,14 +16,23 @@ _ON = re.compile(r"(?:(?:please\s+)?(?:turn\s+on|switch\s+on|start|activate|open
                  r"|" + _DESK + r"\s+on|watch\s+(?:for\s+)?my\s+hands?)(?:\s+please)?", re.I)
 _OFF = re.compile(r"(?:(?:please\s+)?(?:turn\s+off|switch\s+off|stop|close|end|exit|disable)\s+" + _DESK +
                   r"|" + _DESK + r"\s+off|stop\s+watching\s+(?:for\s+)?my\s+hands?)(?:\s+please)?", re.I)
-# 3.0: the hand as the PC's real mouse, in every app.
-_MOUSE_ON = re.compile(r"(?:use|make)\s+my\s+hands?\s+(?:as\s+)?(?:the|a|my)\s+mouse(?:\s+(?:everywhere|in\s+every\s+app))?"
-                       r"|(?:turn\s+on|switch\s+on|start|enable)\s+(?:the\s+)?hand\s+mouse|hand\s+mouse\s+on"
-                       r"|(?:let\s+me\s+)?control\s+(?:my|the)\s+(?:pc|computer|mouse)\s+with\s+my\s+hands?"
+# 3.0: the hand as the PC's real mouse, in every app. Said however it comes out (the owner, 2026-12-24, "use the hand
+# tracking as my cursor" went to the model, which came back empty): the hand, the hand tracking or the fingers, as the
+# mouse, the cursor or the pointer.
+_HANDS = r"(?:my\s+hands?|my\s+fingers?|(?:the\s+|my\s+)?hand\s+track(?:ing|er))"
+_POINTER = r"(?:the\s+|a\s+|my\s+)?(?:mouse(?:\s+(?:pointer|cursor))?|cursor|pointer)"
+_EVERYWHERE = r"(?:\s+(?:everywhere|in\s+every\s+app|on\s+(?:my|the)\s+(?:pc|computer|screen)))?"
+_MOUSE_ON = re.compile(r"(?:use|make|turn|set\s+up)\s+" + _HANDS + r"\s+(?:as|into|for|like)?\s*" + _POINTER + _EVERYWHERE +
+                       r"|(?:turn\s+on|switch\s+on|start|enable|activate)\s+(?:the\s+)?hand\s+(?:mouse|cursor|pointer)"
+                       r"|hand\s+(?:mouse|cursor|pointer)\s+on"
+                       r"|(?:let\s+me\s+)?(?:control|move|use)\s+(?:my|the)\s+(?:pc|computer|mouse|cursor|pointer)\s+"
+                       r"(?:with|using)\s+" + _HANDS + _EVERYWHERE +
                        r"|control\s+(?:everything|all\s+my\s+apps|my\s+apps)\s+with\s+my\s+hands?", re.I)
-_MOUSE_OFF = re.compile(r"stop\s+using\s+my\s+hands?\s+as\s+(?:the|a|my)\s+mouse"
-                        r"|(?:turn\s+off|switch\s+off|stop|disable)\s+(?:the\s+)?hand\s+mouse|hand\s+mouse\s+off"
-                        r"|stop\s+controlling\s+(?:my|the)\s+(?:pc|computer|mouse)\s+with\s+my\s+hands?", re.I)
+_MOUSE_OFF = re.compile(r"stop\s+using\s+" + _HANDS + r"\s+(?:as|for)\s+" + _POINTER +
+                        r"|(?:turn\s+off|switch\s+off|stop|disable|deactivate)\s+(?:the\s+)?hand\s+(?:mouse|cursor|pointer)"
+                        r"|hand\s+(?:mouse|cursor|pointer)\s+off"
+                        r"|stop\s+(?:controlling|moving)\s+(?:my|the)\s+(?:pc|computer|mouse|cursor|pointer)\s+with\s+" + _HANDS,
+                        re.I)
 _MENU = r"(?:virtual\s+)?desk\s+menu"
 _LIST = re.compile(r"(?:what(?:'s|\s+is|\s+are)\s+(?:in|on)\s+my\s+" + _MENU + r"|show\s+(?:me\s+)?my\s+" + _MENU +
                    r"|(?:my\s+)?" + _MENU + r")", re.I)

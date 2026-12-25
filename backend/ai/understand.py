@@ -83,6 +83,15 @@ _UNDO_WORDS_FOR = {
     # "Activate sleep mode" is asking for it as much as "turn the screen off" is.
     "sleep_mode": re.compile(r"\b(?:sleep|asleep|wake|awake|nap|night\s+night|stop|turn\s+(?:it\s+)?off|"
                              r"screen\s+off|monitor\s+off|standby)\b", re.I),
+    # 3.0 (the owner, 2026-12-24): "I didn't use my hand as the mouse. The local model returned nothing usable. Try
+    # asking it. Don't go as miss it." was taken for "undo the last setting", and the desk went off. A passing
+    # "don't" isn't asking to undo anything: undoing takes words that say so.
+    "undo_setting": re.compile(r"\b(?:un-?do|revert|reverse|put\s+(?:it|that|this|them|(?:the|my)\s+\w+(?:\s+\w+)?)\s+back|"
+                               r"(?:change|set|switch|turn)\s+(?:it|that|this|them)\s+back|go\s+back|take\s+(?:it|that)\s+back|"
+                               r"(?:back\s+)?(?:to\s+)?(?:how|the\s+way)\s+it\s+was)\b", re.I),
+    "undo_that": re.compile(r"\b(?:un-?do|revert|reverse|put\s+(?:it|that|this|them)\s+back|"
+                            r"(?:change|set|switch|turn)\s+(?:it|that|this|them)\s+back|go\s+back|take\s+(?:it|that)\s+back|"
+                            r"(?:back\s+)?(?:to\s+)?(?:how|the\s+way)\s+it\s+was)\b", re.I),
     "unblock_site": re.compile(r"\b(?:un-?block|allow|stop\s+blocking|lift\s+the\s+block|remove\s+the\s+block|"
                                r"let\s+me\s+(?:on|use|visit|go\s+(?:on|to)|open|see))\b", re.I),
 }

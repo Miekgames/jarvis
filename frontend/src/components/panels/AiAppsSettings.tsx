@@ -8,7 +8,7 @@ import { useStore } from '../../state/store';
  * sent once, sealed on the PC at once, and never shown again: the screen only learns that one is saved.
  */
 interface Client { id: string; name: string; since: string; last_used: string; calls: number }
-interface Choice { id: string; label: string; model: string }
+interface Choice { id: string; label: string; model: string; login?: boolean }
 interface Shown {
   allowed: boolean; link: boolean; address: string; direct_tools: boolean; clients: Client[];
   brain: { elsewhere?: boolean; provider: string; model: string; has_key: boolean; choices: Choice[] };
@@ -114,8 +114,16 @@ export function AiAppsSettings() {
           privacy mode or with Cloud AI off; the local model steps in when it can’t). What you say goes to that
           company, and it costs money per use, counted against your monthly AI limit.
         </div>
+        {chosen?.login && (
+          // The private copy (the owner, 2026-12-24: "use my login for stuff instead of api stuff").
+          <div className="control__help" style={{ marginTop: '0.3rem' }}>
+            No key: JARVIS uses your own Claude Code on this PC, signed in with your Claude plan, and it counts against
+            that plan’s limits. Sign in to Claude Code once yourself if you haven’t: type <code>claude</code> in a
+            command window. JARVIS never sees the sign-in.
+          </div>
+        )}
         <div style={{ display: 'flex', gap: '0.4rem', marginTop: '0.5rem', flexWrap: 'wrap' }}>
-          <select className="text-input" value={provider} aria-label="Cloud AI" style={{ width: '9rem' }}
+          <select className="text-input" value={provider} aria-label="Cloud AI" style={{ width: '14rem' }}
                   onChange={(e) => { setProvider(e.target.value); setModel(''); }}>
             <option value="">Local only</option>
             {shown.brain.choices.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
@@ -124,13 +132,13 @@ export function AiAppsSettings() {
             <input className="text-input" value={model} placeholder={chosen?.model || 'Model (its first if empty)'}
                    aria-label="Model" style={{ width: '12rem' }} onChange={(e) => setModel(e.target.value)} />
           )}
-          {provider && (
+          {provider && !chosen?.login && (
             <input className="text-input" type="password" autoComplete="off" value={key} aria-label="API key"
                    placeholder={shown.brain.has_key && provider === shown.brain.provider ? 'A key is saved' : 'API key'}
                    style={{ width: '12rem' }} onChange={(e) => setKey(e.target.value)} />
           )}
           <button className="btn btn--small"
-                  onClick={() => void run('/ai-apps/brain', { provider, model, ...(key ? { key } : {}) }, () => setKey(''))}>
+                  onClick={() => void run('/ai-apps/brain', { provider, model, ...(key && !chosen?.login ? { key } : {}) }, () => setKey(''))}>
             Save
           </button>
           {shown.brain.has_key && (

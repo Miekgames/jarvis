@@ -39,6 +39,8 @@ def test_nothing_in_the_menu_was_lost_but_the_wallpaper_maker():
     sidebar = _read("components/Sidebar.tsx")
     keys = re.findall(r"\{ key: '([a-z0-9]+)', label:", sidebar)
     assert len(keys) == len(set(keys)), "each screen once"
+    # 3.0: what connects moved to its own Add-ons group (tests/test_addons_menu.py).
+    keys += re.findall(r"\{ id: '[a-z-]+', label: '(?:[^'\\]|\\.)+', panel: '([a-z0-9]+)'", sidebar)
     for kept in ("command", "brain", "calendar", "reminders", "email", "tasks", "agents", "away", "research",
                  "developer", "apps", "selfedit", "images", "models3d", "documents", "mypages", "checklists",
                  "countdowns", "you", "memory", "goals", "history", "activity", "assist", "everyday", "directions",

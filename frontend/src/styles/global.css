@@ -5252,3 +5252,6 @@ pre.explain__picked { font-family: ui-monospace, Consolas, monospace; }
   border-radius: 6px; background: #5ac8fa; color: #04121d; font-size: 0.72rem; font-weight: 600; white-space: nowrap; }
 html.ultron .room-card__mark { border-color: #ff4d4d; box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.35), 0 0 14px rgba(255, 77, 77, 0.8); }
 html.ultron .room-card__mark span { background: #ff4d4d; }
+
+/* 3.0 Add-ons in the side menu: the heading an add-on opened at, lit for a moment. */
+.addon-here { color: var(--accent); text-shadow: 0 0 12px var(--accent); transition: color 0.3s, text-shadow 0.3s; }

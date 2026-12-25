@@ -27,7 +27,10 @@ ACTION = (r"(?:e-?mail|send|text|message|dm|forward|reply|remind|tell|save|add|p
           r"play|pause|skip|resume|start|stop|set|turn|switch|make|create|build|write|draft|schedule|book|"
           r"call|post|share|delete|remove|move|copy|rename|check|read|summari[sz]e|research|look\s+(?:up|into|at)|"
           r"find|search|show|list|download|install|run|translate|convert|calculate|plan|order|mute|unmute|lock|"
-          r"clear|reset|mark|tick|uncheck|organi[sz]e|tidy|compare|go)")
+          r"clear|reset|mark|tick|uncheck|organi[sz]e|tidy|compare|go|"
+          # 3.0 (the owner, 2026-12-24, "activate the virtual desk and use my hand as the mouse" did only the desk):
+          # these start a job of their own too. "Use" only as the hand, not "...and use bullet points".
+          r"activate|deactivate|enable|disable|use\s+(?:my\s+hands?|my\s+fingers?|the\s+hand\s+track(?:ing|er)))")
 
 # Strong joins: always a new step (unless inside a condition).
 _STRONG = re.compile(

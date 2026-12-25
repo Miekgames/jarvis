@@ -26,8 +26,9 @@ This is a test build, 3.0.0-alpha2: everything below is in it, and some of it ma
 - **Your PC**: PC health with live stats in a side panel, gaming mode that gives the graphics card to the game, a game launcher, window layouts, device batteries, crash recovery and an offline mode.
 - **Mornings and nights**: “wake me up at 7 on weekdays” brings an alarm with the weather, your day and a song. “Goodnight” saves open work, sets the alarm and dims the screen, and there's a nightly recap, a weekly report and weather warnings for your city.
 - **Music, news and fun**: Spotify DJ, a song finder, live TV, video breakdowns, the news when you ask (“what's the news?”), habit streaks, fun mode and holiday themes.
+- **Add-ons**: everything JARVIS can connect to is in one place in the side menu, A to Z (AI apps, calendars, calls and texts, Discord, email, GitHub, smart plugs, Spotify, Siri and more). Each opens where it's set up.
 - **The look**: a hologram home screen (“switch to the hologram home screen”), a speaking face, a view of JARVIS's brain, a God's eye view and a task board for the helpers on a job.
-- **Talking to it**: stop JARVIS part-way through a reply or a task. It listens again after it asks something or offers to do something, answers in the language you wrote in, and two claps before its name help it hear you.
+- **Talking to it**: stop JARVIS part-way through a reply or a task. It listens again after it asks something or offers to do something, answers in the language you wrote in, and two claps before its name help it hear you. Say things the way you'd say them: “um, can you go ahead and turn off the lamp for me, thanks” is “turn off the lamp”, two commands in one breath (“activate the virtual desk and use my hand as the mouse”) are both done, and what you say out loud shows under the last messages on every screen.
 - **For makers**: send work to Claude Code, a GitHub watcher, backups, 3D files and an add-on builder.
 
 ## New in 2.5

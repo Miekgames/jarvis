@@ -16,7 +16,7 @@ import { lastExchange, rememberShowing, showing, type ShowMode } from '../lib/sh
 import { prune, reduceWork, seedFromTasks, type Board, type WorkItem } from '../lib/stage';
 import { deskCan, deskWanted, rememberDesk, type DeskItem } from '../lib/desk';
 import { voice } from '../lib/voice';
-import { forThisScreen } from '../lib/screen';
+import { forThisScreen, SCREEN_ID } from '../lib/screen';
 
 /** Live state of the wake word, so the UI can show it honestly. */
 /** 3.0 ordering: an order in its undo window. */
@@ -1755,11 +1755,17 @@ function handleEvent(event: BusEvent, set: any, get: () => Store) {
       const conversationId = event.data.conversation_id as string;
       // Show mode: something said in another conversation (Discord, say) isn't for whoever is looking.
       if (showing(get().settings) && conversationId !== get().settings.show_mode?.conversation) break;
-      // Our own streamed conversation already renders locally; rendering the
-      // broadcast too would double every message.
+      // What this screen sent itself already renders from its own stream; rendering the broadcast too would
+      // double every message. Only that: the owner, 2026-12-24, "sometimes again, when i do the voice thing it
+      // doesnt show up below the last messages" -- this used to skip everything in a conversation this screen had
+      // typed in, so a spoken command (or the phone) in that conversation never showed here. The PC says which
+      // screen sent each message ("" when none did: the wake word, Siri, a schedule).
       // A report that finished long after the reply (research) is not a
       // duplicate of anything streamed here, so it always shows.
-      if (ownConversations.has(conversationId) && !event.data.late) break;
+      const sentHere = typeof event.data.screen === 'string'
+        ? event.data.screen === SCREEN_ID
+        : ownConversations.has(conversationId);   // a PC from before 3.0 doesn't say
+      if (sentHere && !event.data.late) break;
       const text = (event.data.text ?? '').trim();
       if (!text) break;
 
