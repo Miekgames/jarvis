@@ -1,4 +1,4 @@
-"""Getting to know the owner, on the You page (2.0.3): the questions and answers, the small card on the JARVIS
+"""Getting to know the owner, on the You page (2.0.3): the questions and answers, the small card on the ORION
 screen, and their teams. Keys for the score services are added at the PC only and never sent back."""
 from __future__ import annotations
 
@@ -184,7 +184,7 @@ async def save_key(service: str, payload: ServiceKey, request: Request, user: Di
     from .security_routes import at_the_pc
 
     if not at_the_pc(request):
-        raise HTTPException(403, "A key can only be added at the PC itself (open JARVIS at http://localhost there).")
+        raise HTTPException(403, "A key can only be added at the PC itself (open ORION at http://localhost there).")
     if not payload.key.strip():
         raise HTTPException(400, "Paste the key first.")
     await _call(_sports().set_key(service, payload.key))

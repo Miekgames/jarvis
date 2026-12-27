@@ -1,4 +1,4 @@
-"""Documents JARVIS writes: real Word, Excel, PDF and text files in the owner's documents folder."""
+"""Documents ORION writes: real Word, Excel, PDF and text files in the owner's documents folder."""
 from __future__ import annotations
 
 import asyncio
@@ -70,7 +70,7 @@ class Ask:
 
 @pytest.fixture
 def home(tmp_path_factory):
-    """A folder of the owner's own, outside the ones JARVIS may use."""
+    """A folder of the owner's own, outside the ones ORION may use."""
     return tmp_path_factory.mktemp("mydocs").resolve()
 
 

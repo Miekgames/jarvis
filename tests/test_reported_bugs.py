@@ -1,7 +1,7 @@
 """Bugs from a real Discord call: a report on the apps that went to a web search,
 "I'll stop the local coder" with nothing stopped, "Spotify is now open in your
 Chrome browser" with nothing opened, a checklist "named Workout", and no way
-to talk over JARVIS on a call."""
+to talk over ORION on a call."""
 from __future__ import annotations
 
 from types import SimpleNamespace
@@ -89,7 +89,7 @@ async def test_stop_building_really_stops(registry):
     assert "build a fonts app" in result.message and "build a letters app" in result.message
 
 
-def test_talking_over_jarvis_stops_it():
+def test_talking_over_orion_stops_it():
     import numpy as np
 
     from backend.integrations import discord_listen as dl
@@ -113,7 +113,7 @@ def test_talking_over_jarvis_stops_it():
         listener.hear_over(quiet)                     # a silent second: nothing happens
     assert interrupted == []
     for _ in range(30):
-        listener.hear_over(loud)                      # 0.6 s of the owner talking over JARVIS
+        listener.hear_over(loud)                      # 0.6 s of the owner talking over ORION
     assert interrupted == [True], "once, not every frame"
     assert dl.rms(quiet) < dl.BARGE_LEVEL <= dl.rms(loud)
     listener.paused = False
@@ -213,7 +213,7 @@ def test_the_self_edit_example_names_the_tool_that_edits():
 
 def test_the_same_words_from_the_app_and_the_wake_word_are_answered_once():
     """Said aloud with the phone's dictation on: the app sent it, and the PC's
-    wake word heard it 0.6 s later. JARVIS answered both."""
+    wake word heard it 0.6 s later. ORION answered both."""
     from backend.ai.orchestrator import Orchestrator
 
     brain = Orchestrator.__new__(Orchestrator)

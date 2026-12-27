@@ -3,10 +3,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError } from '../../lib/api';
 
 /**
- * JARVIS on Discord, through your own bot.
+ * ORION on Discord, through your own bot.
  *
  * The token is pasted once and sealed on this PC; it never comes back to the
- * browser. Only the Discord accounts you pair get JARVIS: you DM the bot the
+ * browser. Only the Discord accounts you pair get ORION: you DM the bot the
  * code shown here. Everything here can also be said: "pair Discord", "turn
  * off Discord", "unpair Discord", "answer me in Discord servers too".
  */
@@ -86,7 +86,7 @@ export function DiscordPanel() {
     <>
       <div className="panel__section">
         <div className="control__help">
-          Chat with JARVIS from Discord: message your bot and the same JARVIS answers, with the
+          Chat with ORION from Discord: message your bot and the same ORION answers, with the
           same tools and the same permissions. Only the accounts you pair get an answer.
           Anything that needs your OK is asked in the chat, and only your “yes” approves it.
         </div>
@@ -103,7 +103,7 @@ export function DiscordPanel() {
             <li>
               Open the <a href="https://discord.com/developers/applications" target="_blank"
                           rel="noreferrer">Discord Developer Portal</a> and choose
-              <strong> New Application</strong>. Name it JARVIS.
+              <strong> New Application</strong>. Name it ORION.
             </li>
             <li>Under <strong>Bot</strong>, press <strong>Reset Token</strong> and copy the token.</li>
             <li>Paste it here. It's sealed on this PC and never shown again.</li>
@@ -187,7 +187,7 @@ export function DiscordPanel() {
           <div className="panel__section">
             <div className="control__label">Paired accounts</div>
             {status.owners.length === 0 && (
-              <div className="control__help">None yet: nobody can use JARVIS on Discord.</div>
+              <div className="control__help">None yet: nobody can use ORION on Discord.</div>
             )}
             {status.owners.map((owner) => (
               <div className="mail-row" key={owner.id}>

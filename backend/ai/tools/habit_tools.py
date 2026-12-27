@@ -38,7 +38,7 @@ _IF_NOT = re.compile(r"remind\s+me\s+(?:at|by|around)\s+(?P<at>.+?)\s+if\s+i\s+h
 
 def _clean(message: str) -> str:
     said = " ".join((message or "").strip().replace("’", "'").split()).rstrip("?!.")
-    return re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+|^(?:please|can\s+you|could\s+you)\s+", "", said, flags=re.I)
+    return re.sub(r"^(?:hey\s+)?orion[,:]?\s+|^(?:please|can\s+you|could\s+you)\s+", "", said, flags=re.I)
 
 
 def _stems(text: str) -> List[str]:

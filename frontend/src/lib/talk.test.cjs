@@ -105,7 +105,7 @@ const quiet = (n, by = 0.003) => Array.from({ length: n }, (_, i) => by + (i % 3
 
   // The iPhone app: its own recorder, finished by the second tap where the app knows how.
   let finish;
-  window.JarvisNative = {
+  window.OrionNative = {
     listenOnce: () => new Promise((resolve) => { finish = () => resolve({ base64: 'c291bmQ=', mime: 'audio/mp4' }); }),
     stopListening() {}, finishListening() { finish(); },
   };

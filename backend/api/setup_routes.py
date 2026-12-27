@@ -1,4 +1,4 @@
-"""First-run setup: who you are, which AI to use, your key, what JARVIS may do.
+"""First-run setup: who you are, which AI to use, your key, what ORION may do.
 
 The same endpoints serve the setup screen and, later, changing the AI
 provider from Settings. API keys travel from the browser to this server
@@ -37,7 +37,7 @@ class TestRequest(ProviderRequest):
 
 class SaveRequest(BaseModel):
     owner_name: str = ""
-    assistant_name: str = "JARVIS"
+    assistant_name: str = "ORION"
     tone: str = "composed"
     provider: str = ""          # a cloud provider id, or "ollama" for local only
     api_key: str = ""           # blank: keep the saved key
@@ -75,7 +75,7 @@ async def _state() -> Dict[str, Any]:
         "complete": bool(setup.get("complete")),
         "completed_at": setup.get("completed_at"),
         "owner_name": personality.get("address_user_as") or "",
-        "assistant_name": personality.get("name") or "JARVIS",
+        "assistant_name": personality.get("name") or "ORION",
         "tone": personality.get("tone") or "composed",
         "weather_location": await store.get("weather_location", "") or "",
         "providers": cloud.catalogue(),
@@ -160,7 +160,7 @@ async def setup_save(payload: SaveRequest, user: Dict[str, Any] = Depends(curren
                 raise HTTPException(400, str(exc))
 
     await store.patch("personality", {
-        "name": (payload.assistant_name or "JARVIS").strip()[:30] or "JARVIS",
+        "name": (payload.assistant_name or "ORION").strip()[:30] or "ORION",
         "address_user_as": (payload.owner_name or "").strip()[:60],
         "tone": payload.tone,
     })

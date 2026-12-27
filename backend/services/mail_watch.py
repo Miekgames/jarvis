@@ -1,6 +1,6 @@
 """Watching the inbox for what matters (2.0, personal assistant).
 
-Every 90 seconds JARVIS asks the inbox whether anything arrived (its UIDNEXT: no
+Every 90 seconds ORION asks the inbox whether anything arrived (its UIDNEXT: no
 message is read), and looks at the newest mail when something did, or every 10
 minutes anyway -- read-only, the same
 PEEK/EXAMINE reads as everywhere else -- and works out on this PC which
@@ -27,7 +27,7 @@ from typing import Any, Dict, List, Optional, Set
 from ..core.util import truncate
 from . import mail_sense, school_due
 
-logger = logging.getLogger("jarvis.mail_watch")
+logger = logging.getLogger("orion.mail_watch")
 
 SETTING = "mail_watch"
 POLL_SECONDS = 600
@@ -172,7 +172,7 @@ class MailWatch:
         new = [f for f in flagged if f["id"] and f["id"] not in known]
         ids = [m.get("id") for m in listing.get("messages") or [] if m.get("id")]
         seen = (seen + [i for i in ids if i not in known])[-KEEP_IDS:]
-        await self.settings_store.patch(SETTING, {"seen": seen}, actor="jarvis")
+        await self.settings_store.patch(SETTING, {"seen": seen}, actor="orion")
         if first_look or not tell:
             # The first look only learns what's already there: no burst of old news.
             return {"checked": True, "flagged": len(flagged), "new": 0}
@@ -203,7 +203,7 @@ class MailWatch:
 
     @staticmethod
     def spoken(new: List[Dict[str, Any]]) -> str:
-        """What JARVIS says out loud about new important mail (announcer.py): who it's from and what about."""
+        """What ORION says out loud about new important mail (announcer.py): who it's from and what about."""
         if not new:
             return ""
         first = next((f for f in new if f.get("urgent")), new[0])
@@ -249,7 +249,7 @@ class MailWatch:
         if not fresh:
             return
         await self.settings_store.patch(SETTING, {"offered": (offered + [f["id"] for f in fresh])[-KEEP_IDS:]},
-                                        actor="jarvis")
+                                        actor="orion")
         for item in fresh[:3]:
             task = asyncio.ensure_future(self._offer(item))
             self._offers.add(task)
@@ -325,7 +325,7 @@ class MailWatch:
     async def summary(self, limit: int = 20) -> Dict[str, Any]:
         """'Summarise my inbox': by the local model, or a plain digest when no local one answers."""
         if not self.connected():
-            return {"ok": False, "text": "Email isn't connected. Connect it under Email in JARVIS's menu."}
+            return {"ok": False, "text": "Email isn't connected. Connect it under Email in ORION's menu."}
         account = self.email
         await self._refresh_replied()
         listing = await account.inbox(limit=max(5, min(int(limit or 20), 40)), full=True)

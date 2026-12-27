@@ -4,10 +4,10 @@ import { api, ApiError } from '../../lib/api';
 import { useStore } from '../../state/store';
 
 /**
- * 3.0 JARVIS online, in Settings: who can reach JARVIS. This PC always; the owner's Tailscale devices when .env
+ * 3.0 ORION online, in Settings: who can reach ORION. This PC always; the owner's Tailscale devices when .env
  * says so (shown as it is, with how to change it -- never changed from here); and the public link for AI apps,
  * off unless turned on here (a two-step button) or by voice (which asks first). The link leads to the connector
- * door only. Everything shown is what JARVIS and Tailscale actually report.
+ * door only. Everything shown is what ORION and Tailscale actually report.
  */
 interface Door { open: boolean; port: number; requests: number; refused: number; last_at: string; behind_it: string[] }
 interface Status {
@@ -58,8 +58,8 @@ export function OnlineSettings() {
     <div className="panel__section">
       <div className="panel__section-title">Online</div>
       <p style={{ fontSize: '0.76rem', color: 'var(--ink-ghost)', marginBottom: '0.9rem' }}>
-        Who can reach JARVIS. A public link leads only to the connector door, the part made for AI apps, never to
-        the rest of JARVIS.
+        Who can reach ORION. A public link leads only to the connector door, the part made for AI apps, never to
+        the rest of ORION.
       </p>
       {!status && !problem && <div className="control__help">Asking Tailscale…</div>}
       {status && (
@@ -102,7 +102,7 @@ export function OnlineSettings() {
                 <>
                   <span className="control__help" style={{ flexBasis: '100%' }}>
                     A public internet address will lead to the connector door. Anyone with the address can knock;
-                    what&rsquo;s behind the door asks them to sign in. Put JARVIS online?
+                    what&rsquo;s behind the door asks them to sign in. Put ORION online?
                   </span>
                   <button className="btn btn--small btn--primary" disabled={busy} onClick={() => void turn(true)}>
                     Yes, put it online

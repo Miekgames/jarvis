@@ -89,7 +89,7 @@ def main() -> int:
     out = Path(args.out or Path("screenshots") / f"{Path(args.target).stem or 'page'}-{width}x{height}.png").resolve()
     out.parent.mkdir(parents=True, exist_ok=True)
     browser = find_browser()
-    with tempfile.TemporaryDirectory(prefix="jarvis-browser-") as profile:
+    with tempfile.TemporaryDirectory(prefix="orion-browser-") as profile:
         def browse(size: str, *extra: str):
             return subprocess.run([browser, "--headless=new", "--disable-gpu", "--no-first-run",
                                    "--disable-extensions", "--no-default-browser-check", "--hide-scrollbars",

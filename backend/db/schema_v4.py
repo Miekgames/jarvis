@@ -1,7 +1,7 @@
 """
 Migration 4 — the developer workspace.
 
-Codebases JARVIS is authorised to read, the symbols it has indexed from them,
+Codebases ORION is authorised to read, the symbols it has indexed from them,
 and a timeline of development activity.
 """
 from __future__ import annotations

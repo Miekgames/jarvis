@@ -20,7 +20,7 @@ from typing import Any, Awaitable, Callable, Dict, List, Optional
 from ..core.util import new_id
 from ..security.vault import protect, reveal
 
-logger = logging.getLogger("jarvis.scheduled_messages")
+logger = logging.getLogger("orion.scheduled_messages")
 
 SETTING = "scheduled_messages"
 CHANNELS = {"email": "an email", "text": "a text"}
@@ -81,7 +81,7 @@ class ScheduledMessages:
         done = sorted((r for r in rows if r["status"] != "waiting"), key=lambda r: r.get("done_at", ""), reverse=True)
         kept = waiting + done[:KEEP_DONE]
         await self.store.set(SETTING, [{**r, **{key: protect(r.get(key, "")) for key in SEALED}} for r in kept],
-                             actor="jarvis")
+                             actor="orion")
 
     async def all(self, waiting_only: bool = True) -> List[Dict[str, Any]]:
         rows = await self._rows()
@@ -164,7 +164,7 @@ class ScheduledMessages:
         for row in due:
             late = now - datetime.fromisoformat(row["at"])
             if late > LATE:
-                status, result = "missed", (f"It wasn't sent: JARVIS wasn't running at {row['at'][11:16]} "
+                status, result = "missed", (f"It wasn't sent: ORION wasn't running at {row['at'][11:16]} "
                                             f"({int(late.total_seconds() // 60)} minutes ago).")
             else:
                 sender = self.senders.get(row["channel"])
@@ -187,13 +187,13 @@ class ScheduledMessages:
         return finished
 
     async def recover(self) -> None:
-        """At start: one left "sending" (JARVIS stopped mid-send) may or may not have gone, so it isn't sent again."""
+        """At start: one left "sending" (ORION stopped mid-send) may or may not have gone, so it isn't sent again."""
         async with self._lock():
             rows = await self._rows()
             stuck = [r for r in rows if r["status"] == "sending"]
             for row in stuck:
                 row.update(status="failed", done_at=self.clock().isoformat(timespec="seconds"),
-                           result="JARVIS stopped while sending it, so it may not have gone. It wasn't sent again.")
+                           result="ORION stopped while sending it, so it may not have gone. It wasn't sent again.")
             if stuck:
                 await self._save(rows)
         for row in stuck:

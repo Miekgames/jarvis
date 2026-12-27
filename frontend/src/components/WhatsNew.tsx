@@ -1,7 +1,7 @@
 /**
  * What's new in this version, one thing at a time (2.5): "what's new?".
  *
- * A card, not a screen of its own: the rest of JARVIS stays usable, so each thing can be tried while it's up.
+ * A card, not a screen of its own: the rest of ORION stays usable, so each thing can be tried while it's up.
  * The words are this version's list in the guide that ships with it (GET /whats-new). "Try it" only puts the words
  * in the message bar; sending them is up to you. Arrows go back and on, Esc closes it.
  */
@@ -24,7 +24,7 @@ export function WhatsNew() {
   const load = useCallback(() => {
     setProblem('');
     api.get<{ version: string; items: News[] }>('/whats-new').then(setNews)
-      .catch((error) => setProblem((error as Error)?.message || 'JARVIS isn’t answering.'));
+      .catch((error) => setProblem((error as Error)?.message || 'ORION isn’t answering.'));
   }, []);
   useEffect(() => {
     if (!open) return;
@@ -60,7 +60,7 @@ export function WhatsNew() {
   return (
     <div className="tour" role="dialog" aria-label="What’s new" ref={card} tabIndex={-1}>
       <div className="tour__head">
-        <span className="tour__label">New in JARVIS {news?.version ?? ''}</span>
+        <span className="tour__label">New in ORION {news?.version ?? ''}</span>
         {count > 0 && <span className="tour__count">{at + 1} of {count}</span>}
         <button className="tour__x" onClick={close} aria-label="Close what’s new" title="Close">×</button>
       </div>
@@ -81,7 +81,7 @@ export function WhatsNew() {
         <div className="tour__foot">
           {item.say && (
             <button className="btn btn--small tour__try" title="Puts it in the message bar, ready to send"
-                    onClick={() => window.dispatchEvent(new CustomEvent('jarvis:compose', { detail: item.say }))}>
+                    onClick={() => window.dispatchEvent(new CustomEvent('orion:compose', { detail: item.say }))}>
               Try “{item.say}”
             </button>
           )}

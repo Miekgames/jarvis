@@ -306,7 +306,7 @@ def _connected():
 def test_the_setup_words_work_before_anything_is_connected():
     from backend.ai.tools.smart_plug_tools import plug_match
 
-    for said in ("connect my smart plugs", "Jarvis, set up my Aoycocr plugs", "connect my aoycoor plugs to jarvis",
+    for said in ("connect my smart plugs", "Orion, set up my Aoycocr plugs", "connect my aoycoor plugs to orion",
                  "link my smart life account"):
         assert _run(plug_match(said, None)) == ("smart_plug", {"action": "setup"}), said
     service, _ = _plugs()
@@ -315,7 +315,7 @@ def test_the_setup_words_work_before_anything_is_connected():
 
 @pytest.mark.parametrize("said,route", [
     ("turn off the desk lamp", {"action": "off", "plug": "desk lamp"}),
-    ("Jarvis, switch the desk lamp on please", {"action": "on", "plug": "desk lamp"}),
+    ("Orion, switch the desk lamp on please", {"action": "on", "plug": "desk lamp"}),
     ("turn on the space heater", {"action": "on", "plug": "space heater"}),
     ("toggle the desk lamp", {"action": "toggle", "plug": "desk lamp"}),
     ("turn off all my plugs", {"action": "off", "plug": "all"}),
@@ -710,7 +710,7 @@ def test_the_plugs_widget_is_offered_and_drawn():
     assert "/smart-plugs/${plug.id}" in widget and "connect my smart plugs" in widget
 
 
-def test_the_timers_start_with_jarvis_and_stop_with_it():
+def test_the_timers_start_with_orion_and_stop_with_it():
     source = _read("backend/container.py")
     assert '"downloads_tidy",\n                          "smart_plugs"):' in source
     assert 'await self.get("smart_plugs").stop()' in source

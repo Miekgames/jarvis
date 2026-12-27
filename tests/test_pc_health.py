@@ -99,12 +99,12 @@ def test_the_phrases_bring_the_tools():
 
 def test_the_screen_has_the_panel_with_every_reading():
     panel = (ROOT / "frontend/src/components/PcStats.tsx").read_text(encoding="utf-8")
-    for name in ("'CPU'", "'GPU'", "'VRAM'", "'RAM'", "'DISK'", "NET", "UP", "JARVIS"):
+    for name in ("'CPU'", "'GPU'", "'VRAM'", "'RAM'", "'DISK'", "NET", "UP", "ORION"):
         assert name in panel, name
     assert "temp not reported by Windows" in panel                  # said, not made up
-    assert "/system/pc-health" in panel and "jarvis:pcstats" in panel
+    assert "/system/pc-health" in panel and "orion:pcstats" in panel
     assert "<PcStats />" in (ROOT / "frontend/src/App.tsx").read_text(encoding="utf-8")
-    assert "jarvis:pcstats" in (ROOT / "frontend/src/components/Sidebar.tsx").read_text(encoding="utf-8")
+    assert "orion:pcstats" in (ROOT / "frontend/src/components/Sidebar.tsx").read_text(encoding="utf-8")
     store = (ROOT / "frontend/src/state/store.ts").read_text(encoding="utf-8")
     assert "event.data.panel === 'pcstats'" in store
 

@@ -38,7 +38,7 @@ def test_layout_said_and_kept():
     from backend.ai.tools.layout_tools import layout_said
 
     assert layout_said("move the core to the left") == ("screen_layout", {"layout": "left"})
-    assert layout_said("Jarvis, put yourself on the right side please") == ("screen_layout", {"layout": "right"})
+    assert layout_said("Orion, put yourself on the right side please") == ("screen_layout", {"layout": "right"})
     assert layout_said("centre the core") == ("screen_layout", {"layout": "middle"})
     assert layout_said("put yourself back on the right side") == ("screen_layout", {"layout": "right"})
     assert layout_said("core on the right") == ("screen_layout", {"layout": "right"})
@@ -67,7 +67,7 @@ def test_layout_on_the_screen():
 
 def test_voice_and_brain_pickers_in_settings():
     picker = (SRC / "components/panels/VoiceBrainPicker.tsx").read_text(encoding="utf-8")
-    assert "en-GB-RyanNeural" in picker and "speechSynthesis.getVoices()" in picker and "Hear it" in picker
+    assert "en-US-ChristopherNeural" in picker and "en-GB-RyanNeural" in picker and "speechSynthesis.getVoices()" in picker and "Hear it" in picker
     assert "<SwitchModels />" in picker and "once Ollama is running" in picker, "no pretend list without Ollama"
     assert "export function SwitchModels" in (SRC / "components/panels/ModelsPanel.tsx").read_text(encoding="utf-8")
     panels = (SRC / "components/Panels.tsx").read_text(encoding="utf-8")
@@ -132,7 +132,7 @@ def test_board_and_team_said_and_shown(monkeypatch):
     from backend.ai.tools.task_board_tools import board_said
     from backend.core.events import bus
 
-    for words in ("show my task board", "task board", "how far along am I?", "Jarvis, open the progress board"):
+    for words in ("show my task board", "task board", "how far along am I?", "Orion, open the progress board"):
         assert board_said(words) == ("task_board", {}), words
     for words in ("show my helper team", "who's helping you", "helper team chart", "show me your helpers"):
         assert board_said(words) == ("helper_team", {}), words
@@ -169,7 +169,7 @@ def test_board_and_team_on_the_screen():
     assert "taskboard_routes" in (ROOT / "backend/app.py").read_text(encoding="utf-8")
 
 
-def test_said_through_jarvis():
+def test_said_through_orion():
     from backend.ai.tools.assist_phrases import assist_said
 
     assert _run(assist_said("move the core to the left", None)) == ("screen_layout", {"layout": "left"})

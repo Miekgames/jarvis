@@ -1,4 +1,4 @@
-"""Proactive mode (3.0): JARVIS speaks up by itself about what needs the owner and that nothing else says.
+"""Proactive mode (3.0): ORION speaks up by itself about what needs the owner and that nothing else says.
 
   * an OK it's waiting for: something it asked to do (send an email, delete a file) still waiting after a minute
     and a half -- the card is on the screen, but they may not be looking at it;
@@ -21,7 +21,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from ..core.util import parse_iso, truncate
 
-logger = logging.getLogger("jarvis.needs_you")
+logger = logging.getLogger("orion.needs_you")
 
 LOOK_EVERY_S = 120
 WAITING_AFTER_S = 90
@@ -123,7 +123,7 @@ class NeedsYou:
                 said[key] = now.isoformat()
                 out.append(text)
                 await self._note(kind_found, text)
-        await self.settings_store.set(SAID, said, actor="jarvis")
+        await self.settings_store.set(SAID, said, actor="orion")
         return out
 
     async def _note(self, kind: str, text: str) -> None:

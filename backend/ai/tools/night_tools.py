@@ -43,7 +43,7 @@ _ON = re.compile(
 
 def night_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
-    said = re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+", "", said, flags=re.I)
+    said = re.sub(r"^(?:hey\s+)?orion[,:]?\s+", "", said, flags=re.I)
     said = re.sub(r"^(?:please\s+|can\s+you\s+|could\s+you\s+|i\s+want\s+you\s+to\s+)", "", said, flags=re.I)
     if _UNSKIP.fullmatch(said):
         return "night_restart", {"action": "unskip"}
@@ -74,7 +74,7 @@ def _summary(arguments: Dict[str, Any]) -> str:
     at = parse_time(str(arguments.get("at") or "")) or ""
     when = say_time(at) if at else "the time set (12 AM unless you've changed it)"
     return (f"Restart this PC every night at {when}? It waits until nobody's used the PC for 10 minutes and "
-            f"JARVIS has no job running, warns 2 minutes ahead, and anything unsaved in open programs is lost.")
+            f"ORION has no job running, warns 2 minutes ahead, and anything unsaved in open programs is lost.")
 
 
 def register(registry: ToolRegistry) -> None:

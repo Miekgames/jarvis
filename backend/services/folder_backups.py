@@ -1,4 +1,4 @@
-"""Nightly folder backups (3.0, the owner's list 77): backs up the folders the owner picks (like the JARVIS project)
+"""Nightly folder backups (3.0, the owner's list 77): backs up the folders the owner picks (like the ORION project)
 every night, and says if one failed.
 
   * Each folder becomes a zip in the backup folder the owner chose: <backup folder>/<name>/<name>-YYYY-MM-DD.zip.
@@ -25,21 +25,21 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
-logger = logging.getLogger("jarvis.folder_backups")
+logger = logging.getLogger("orion.folder_backups")
 
 SETTING = "folder_backups"
-# Folders by name ("back up my JARVIS folder every night"): JARVIS's own, and the usual ones in the owner's home.
-NAMED = {"jarvis": "", "documents": "Documents", "desktop": "Desktop", "pictures": "Pictures",
+# Folders by name ("back up my ORION folder every night"): ORION's own, and the usual ones in the owner's home.
+NAMED = {"orion": "", "documents": "Documents", "desktop": "Desktop", "pictures": "Pictures",
          "photos": "Pictures", "music": "Music", "videos": "Videos", "downloads": "Downloads"}
 
 
 def named_folder(words: str) -> Optional[Path]:
-    """"my JARVIS folder" -> this JARVIS's folder; "documents folder" -> ~/Documents; anything else None."""
+    """"my ORION folder" -> this ORION's folder; "documents folder" -> ~/Documents; anything else None."""
     key = re.sub(r"^(?:my|the)\s+|\s+folder$", "", " ".join((words or "").lower().split()))
     key = re.sub(r"\s+folder$", "", key)
     if key not in NAMED:
         return None
-    return Path(__file__).resolve().parents[2] if key == "jarvis" else Path.home() / NAMED[key]
+    return Path(__file__).resolve().parents[2] if key == "orion" else Path.home() / NAMED[key]
 DEFAULT_TIME = "01:30"
 DEFAULT_KEEP = 7
 SKIP_DIRS = {"node_modules", "__pycache__", ".venv", "venv", "env", ".mypy_cache", ".pytest_cache", ".ruff_cache",
@@ -166,7 +166,7 @@ class FolderBackups:
             raise BackupError("A backup is already running.")
         config = await self.config()
         if not config["folders"]:
-            raise BackupError("No folders are picked to back up yet. Say “back up my JARVIS folder” or add one in "
+            raise BackupError("No folders are picked to back up yet. Say “back up my ORION folder” or add one in "
                               "System → Upkeep.")
         if not config["to"]:
             raise BackupError("Where should the backups go? Say “put my backups in D:\\Backups” (another drive is safest).")

@@ -4,12 +4,12 @@ import { api, ApiError } from '../../lib/api';
 import { useStore } from '../../state/store';
 
 /**
- * Your pages: small screens JARVIS designs from a description ("a page to track my water and
+ * Your pages: small screens ORION designs from a description ("a page to track my water and
  * sleep"). The design only ever uses five kinds of part -- counters, numbers, checklists, logs
  * and notes -- checked on the server before it's kept; nothing here runs code from the model.
  *
  * Everything can be said as well ("add 2 to water", "what's on my water page"), and the panel
- * follows along: whatever JARVIS changes shows here at once.
+ * follows along: whatever ORION changes shows here at once.
  */
 
 interface Summary { id: string; title: string; description: string; parts: number; updated_at: string }
@@ -171,7 +171,7 @@ export function YourPagesPanel() {
         ))}
       </div>
       <div className="panel__section">
-        <div className="control__help">JARVIS designs it from counters, numbers, checklists, logs and notes.</div>
+        <div className="control__help">ORION designs it from counters, numbers, checklists, logs and notes.</div>
         <div className="checklist__add">
           <input className="text-input" placeholder="What to keep track of, e.g. water and sleep" value={wanted}
                  aria-label="What the new page is for" disabled={designing}
@@ -322,7 +322,7 @@ export function PartView({ part, act }: { part: Part; act: (part: Part, op: stri
               </div>
             ))}
             {rows.length > SHOWN_ROWS && (
-              <div className="control__help">The latest {SHOWN_ROWS} of {rows.length}; JARVIS can sum up the rest.</div>
+              <div className="control__help">The latest {SHOWN_ROWS} of {rows.length}; ORION can sum up the rest.</div>
             )}
           </div>
         )}

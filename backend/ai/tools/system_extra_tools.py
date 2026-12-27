@@ -62,7 +62,7 @@ _SAID: List[Tuple[str, "re.Pattern[str]"]] = [
 
 def system_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
-    said = re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+", "", said, flags=re.I)
+    said = re.sub(r"^(?:hey\s+)?orion[,:]?\s+", "", said, flags=re.I)
     said = re.sub(r"^(?:please\s+|can\s+you\s+|could\s+you\s+)", "", said, flags=re.I)
     for action, pattern in _SAID:
         m = pattern.fullmatch(said)
@@ -137,7 +137,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "local_models",
-        "Which local AI models JARVIS uses for what (chat, quick answers, reasoning, coding, "
+        "Which local AI models ORION uses for what (chat, quick answers, reasoning, coding, "
         "seeing pictures), which are installed, and which are loaded on the graphics card now.",
         {"type": "object", "properties": {}},
         category="models local ai ollama which model routing gpu loaded",
@@ -187,7 +187,7 @@ def register(registry: ToolRegistry) -> None:
     @registry.add(
         "switch_model",
         "Switch which installed local model talks to you (role 'talking': chat, quick answers and reasoning "
-        "together) or writes code (role 'coding': coding questions, the coding specialist and changes to JARVIS "
+        "together) or writes code (role 'coding': coding questions, the coding specialist and changes to ORION "
         "itself). 'switch to gemma4:26b', 'use devstral for coding', 'switch back to the default model' (model empty).",
         {"type": "object", "properties": {
             "role": {"type": "string", "enum": ["talking", "coding"]},
@@ -236,12 +236,12 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "phone_https",
-        "Give the phone an https address for JARVIS through Tailscale, so the phone's browser lets "
+        "Give the phone an https address for ORION through Tailscale, so the phone's browser lets "
         "directions use GPS and voice mode use the microphone. 'set up https for my phone'.",
         {"type": "object", "properties": {}},
         permission="system.control",
         risk=Risk.HIGH,
-        confirm_summary=lambda a: ("Serve JARVIS at an https address on your Tailscale network "
+        confirm_summary=lambda a: ("Serve ORION at an https address on your Tailscale network "
                                    "(tailscale serve), so your phone can use GPS for directions and voice "
                                    "mode. Only devices signed in to your tailnet can reach it."),
         prepare=lambda context, arguments: _https_ready(),

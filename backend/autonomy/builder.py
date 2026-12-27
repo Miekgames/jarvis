@@ -30,6 +30,7 @@ from __future__ import annotations
 import asyncio
 import difflib
 import gc
+import json
 import logging
 import re
 import shutil
@@ -39,9 +40,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, List, Optional, Tuple
 
-from .session import HIDDEN
+from .session import HIDDEN, adopt_hidden
 
-logger = logging.getLogger("jarvis.autonomy.builder")
+logger = logging.getLogger("orion.autonomy.builder")
 
 # The screenshot of the current version, beside the app itself.
 PREVIEW = "preview.png"
@@ -181,6 +182,7 @@ _VERB = (r"(?:build|make|create|write|design|code|develop|generate|"
 _NOUN = (r"(?:app|application|page|webpage|website|site|game|tool|dashboard|"
          r"calculator|clock|timer|stopwatch|tracker|editor|player|viewer|"
          r"widget|quiz|planner|converter|generator|visuali[sz]er|simulator|"
+         r"simulation|sim|animation|visuali[sz]ation|demo|prototype|emulator|"
          r"script|program|html)")
 _BUILD = re.compile(
     rf"\b{_VERB}\b(?P<between>(?:\s+[\w'-]+){{0,6}}?)\s+{_NOUN}s?\b",
@@ -210,6 +212,10 @@ def wants_a_build(prompt: str) -> bool:
         return False
     if _FILENAME.search(text):
         return True
+    from .kit import wants_learning
+
+    if wants_learning(text) and re.search(rf"^\W*(?:please\s+)?(?:can\s+you\s+)?{_VERB}\b", text, re.I):
+        return True               # "make an AI that learns to park" has no noun from the list
     found = _BUILD.search(text)
     if not found:
         return False
@@ -298,7 +304,31 @@ _ELISION = re.compile(
 
 _URL = re.compile(r"""(?:https?:)?//[A-Za-z0-9][^\s"'<>)`]*""")
 # XML namespaces look like addresses and load nothing.
-_HARMLESS_URLS = ("http://www.w3.org/", "//www.w3.org/")
+# 3.0: an app may use the owner's local models (Ollama, on this PC). The checks never call them -- the owner's
+# models have enough to do, and a check must not depend on them -- they answer in their place instead, so a page
+# that asks a local model is still tested with the network cut.
+OLLAMA_HOSTS = ("http://127.0.0.1:11434", "http://localhost:11434")
+_HARMLESS_URLS = ("http://www.w3.org/", "//www.w3.org/") + OLLAMA_HOSTS
+_STAND_IN = "(A stand-in reply from ORION's check: the real local model answers when you use the app.)"
+
+
+async def stand_in_for_ollama(route) -> bool:
+    """Answer a page's call to the local models during a check. False if the call isn't one."""
+    request = route.request
+    if not request.url.startswith(tuple(host + "/" for host in OLLAMA_HOSTS)):
+        return False
+    path = request.url.split("11434", 1)[1]
+    if request.method == "OPTIONS":
+        body = ""
+    elif path.startswith("/api/tags"):
+        body = json.dumps({"models": [{"name": "local-model", "model": "local-model"}]})
+    else:
+        body = json.dumps({"model": "local-model", "response": _STAND_IN, "done": True,
+                           "message": {"role": "assistant", "content": _STAND_IN}}) + "\n"
+    await route.fulfill(status=200, content_type="application/json", body=body,
+                        headers={"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*",
+                                 "Access-Control-Allow-Methods": "GET, POST, OPTIONS"})
+    return True
 
 
 def outside_addresses(document: str) -> List[str]:
@@ -466,11 +496,11 @@ try { Object.defineProperty(Crypto.prototype, 'randomUUID',
 # Counts sounds, so that a button whose whole job is to beep is not written
 # down as a button that does nothing.
 _COUNT_SOUND = """
-window.__jarvisSound = 0;
+window.__orionSound = 0;
 for (const name of ['AudioContext', 'webkitAudioContext']) {
   const Real = window[name];
   if (!Real) continue;
-  const Counted = function (...args) { window.__jarvisSound += 1; return new Real(...args); };
+  const Counted = function (...args) { window.__orionSound += 1; return new Real(...args); };
   Counted.prototype = Real.prototype;
   try { window[name] = Counted; } catch (e) {}
 }
@@ -521,7 +551,7 @@ _STATE_JS = """() => {
   try { store = JSON.stringify(localStorage); } catch (e) {}
   return { text: document.body ? document.body.innerText : '',
            html: html.length + ':' + hash, store: store.length + ':' + store.slice(0, 2000),
-           sound: window.__jarvisSound || 0 };
+           sound: window.__orionSound || 0 };
 }"""
 
 # Everything on the page a person would take for a button.
@@ -631,6 +661,8 @@ async def _smoke(path: Path, shot: Optional[Path]) -> Smoke:
                 url = route.request.url
                 if url.startswith(("file:", "data:", "blob:", "about:")):
                     await route.continue_()
+                elif await stand_in_for_ollama(route):
+                    pass
                 else:
                     note(f"it tried to load {url[:90]} from the network")
                     await route.abort()
@@ -855,7 +887,7 @@ async def _trial(path: Path) -> Trial:
             async def gate(route) -> None:
                 if route.request.url.startswith(("file:", "data:", "blob:", "about:")):
                     await route.continue_()
-                else:
+                elif not await stand_in_for_ollama(route):
                     await route.abort()
 
             await context.route("**/*", gate)
@@ -1182,13 +1214,17 @@ class Builder:
         self.max_bytes = max_app_bytes(self.num_ctx)
 
         self.path = Path(session.workspace) / target.filename
-        self.hidden = Path(session.workspace) / HIDDEN
+        self.hidden = adopt_hidden(session.workspace)
         self.current = ""             # the last version that was kept
         self.version = 0
         self.inventory: List[str] = []
         self.controls: List[str] = []
         self.last_smoke: Optional[Smoke] = None
         self.durations: List[float] = []
+        # 3.0: "an AI learns to ..." is built on the learning lab (kit.py), and every version must still learn.
+        self.learning = None
+        # 3.0: files the owner named, from their computer (brief.named_files): read in, or copied beside the app.
+        self.context = ""
 
     # -- state -------------------------------------------------------------
     @property
@@ -1226,6 +1262,14 @@ class Builder:
             "features are added afterwards, one at a time, so do the core "
             "well rather than everything thinly."
         )
+        from .brief import brief_for
+
+        brief = brief_for(self.session.prompt)
+        if brief.kind in ("simulation", "game", "app") and self.target.kind == "html":
+            # The same definition of done Claude Code is given (brief.py), so a fallback isn't a lesser target.
+            prompt += "\n\nWhat it needs to be:\n" + "\n".join(f"- {item}" for item in brief.done)
+        if self.context:
+            prompt += "\n\n" + self.context
         if rejected:
             prompt += (f"\n\nYour previous attempt was rejected because "
                        f"{rejected}. Write it again without that problem.")
@@ -1249,6 +1293,10 @@ class Builder:
         recipe = recipes_for(instruction) if self.target.kind == "html" else ""
         if recipe:
             prompt += "\n\n" + recipe
+        from .kit import CHANGE_NOTE, is_kit_page
+
+        if is_kit_page(self.current):
+            prompt += "\n\n" + CHANGE_NOTE
         if rejected:
             prompt += (f"\n\nYour previous attempt at this was rejected "
                        f"because {rejected}. Make the same change again "
@@ -1315,6 +1363,30 @@ class Builder:
             if refusal:
                 return Outcome(False, refusal)
 
+        from .kit import CHECK_GENERATIONS, ENGINE_NAME, engine_into, is_kit_page, learning_check
+
+        learned = None
+        if self.target.kind == "html" and is_kit_page(document):
+            if not (self.hidden / ENGINE_NAME).exists():
+                engine_into(self.hidden)
+            learned = await learning_check(candidate)
+            refusal = learned.refusal()
+            if refusal:
+                return Outcome(False, refusal)
+            before = self.learning
+            if before is not None and before.solved_at and learned.ran and not learned.solved_at:
+                # The last version did it within the check and this one doesn't: a rising average alone
+                # isn't enough to keep it. Twice as long, then decide -- slower to learn is fine, never isn't.
+                longer = await learning_check(candidate, CHECK_GENERATIONS * 2)
+                if longer.ran and not longer.solved_at:
+                    return Outcome(False, f"it stopped doing it: before this change an agent did it by generation "
+                                          f"{before.solved_at}; with it, none did in {len(longer.history)} "
+                                          "generations")
+                if longer.ran:
+                    learned = longer
+            engine_into(Path(self.session.workspace))            # the engine goes with the page
+            self.learning = learned
+
         # Kept. Only now does the real file change.
         plus, minus = diff_stats(self.current, document)
         first = not self.current
@@ -1367,6 +1439,12 @@ class Builder:
         sentence = f"{lines} lines" if first else f"+{plus} −{minus} lines"
         if self.target.kind == "html" and not smoke.tested:
             sentence += f" · not browser-tested ({smoke.detail})"
+        if learned is not None:
+            sentence += (f" · {learned.evidence()}" if learned.ran
+                         else f" · not checked for learning ({learned.detail})")
+            self.session.app["learning"] = {"checked": learned.ran, "generations": len(learned.history),
+                                            "solved_at": learned.solved_at,
+                                            "history": learned.history[-40:]}
         return Outcome(True, sentence, plus=plus, minus=minus, added=added,
                        fixed=fixed)
 
@@ -1410,6 +1488,10 @@ class Builder:
     # -- the two things it does -------------------------------------------
     async def first_version(self, job) -> bool:
         """Write the first version. Until this works there is no app."""
+        from .kit import wants_learning
+
+        if self.target.kind == "html" and wants_learning(self.session.prompt):
+            return await self._first_from_kit(job)
         job.state = "doing"
         self.session.note("step", f"starting: {job.title}")
         rejected = ""
@@ -1443,6 +1525,59 @@ class Builder:
             self.session.note("note", f"first version, attempt {attempt + 1}: "
                                       f"{rejected}")
 
+        self.session.finish_job(job, rejected or "ran out of time", done=False)
+        self.session.save_record()
+        return False
+
+    async def _first_from_kit(self, job) -> bool:
+        """"An AI learns to ...": the model writes the world, the tested lab does the learning, and a version is
+        kept only once whole generations in a real browser show it learning. If none of the model's worlds
+        learn and the request is about parking or landing, the lab's own tested world is used -- and the
+        report says so."""
+        from . import kit
+
+        job.state = "doing"
+        self.session.note("step", f"starting: {job.title} (on the learning lab)")
+        task = self.session.prompt
+        name, matched = kit.closest_world(task)
+        kit.engine_into(self.hidden)
+        rejected = ""
+        for attempt in range(FIRST_ATTEMPTS):
+            if self.session.stopping or self.session.expired:
+                break
+            started = time.monotonic()
+            try:
+                reply = await self._generate(kit.world_prompt(task, name, rejected), FIRST_MAX_TOKENS)
+            except Exception as exc:
+                rejected = f"the model call failed ({str(exc)[:120]})"
+                self.session.record_step(job.title, False, rejected, source=job.source)
+                continue
+            world = kit.extract_world(reply)
+            problem = kit.world_problem(world)
+            outcome = (Outcome(False, problem) if problem
+                       else await self._consider(kit.page(world, task), feature=False))
+            self.durations.append(time.monotonic() - started)
+            if outcome.kept:
+                self.session.record_step(job.title, True, outcome.sentence, source=job.source)
+                self.session.finish_job(job, outcome.sentence, done=True)
+                self.session.save_record()
+                return True
+            rejected = outcome.sentence
+            self.session.record_step(f"{job.title} (attempt {attempt + 1})", False, rejected, source=job.source)
+            self.session.note("note", f"learning world, attempt {attempt + 1}: {rejected}")
+
+        if matched and not self.session.stopping:
+            outcome = await self._consider(kit.page(kit.reference(name), task), feature=False)
+            if outcome.kept:
+                said = (f"used the learning lab's own tested {name} world, because the local model's versions "
+                        f"didn't learn ({rejected}) · {outcome.sentence}")
+                self.session.record_step(job.title, True, said, source=job.source)
+                self.session.remark(f"The first version is ORION's tested {name} world: the local model's own "
+                                    "worlds were tried first and didn't learn.")
+                self.session.finish_job(job, said, done=True)
+                self.session.save_record()
+                return True
+            rejected = outcome.sentence
         self.session.finish_job(job, rejected or "ran out of time", done=False)
         self.session.save_record()
         return False

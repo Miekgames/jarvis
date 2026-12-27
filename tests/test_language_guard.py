@@ -51,7 +51,7 @@ def test_what_is_left_when_it_slips_twice():
 
 
 async def test_both_prompts_say_to_answer_in_the_owners_language(db, settings_store):
-    settings = SimpleNamespace(ASSISTANT_NAME="JARVIS", OWNER_NAME="Sam")
+    settings = SimpleNamespace(ASSISTANT_NAME="ORION", OWNER_NAME="Sam")
     compact = await prompt.build_compact_prompt(settings, {}, db, settings_store)
     assert guard.LANGUAGE in compact
     source = (ROOT / "backend" / "ai" / "prompt.py").read_text(encoding="utf-8")

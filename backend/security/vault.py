@@ -1,13 +1,13 @@
-"""Encrypting what JARVIS keeps that's personal: conversations, memories, notes, kept emails.
+"""Encrypting what ORION keeps that's personal: conversations, memories, notes, kept emails.
 
 Secrets (API keys, tokens) were already sealed with Windows' own encryption.
-2.0 also encrypts the sensitive text JARVIS stores, column by column:
+2.0 also encrypts the sensitive text ORION stores, column by column:
 
   messages       text, blocks        what was said, both ways
   commands       text, result_summary every request, as the history shows it
-  memory         value               what JARVIS remembers about the owner
+  memory         value               what ORION remembers about the owner
   notes          body                notes and journal entries
-  notifications  body                what JARVIS told the owner
+  notifications  body                what ORION told the owner
   mail_drafts    original, draft     emails it kept to draft replies to
   conversations  title               made from the first thing said
   conversation_summaries  summary    the running summary of a long conversation
@@ -16,7 +16,7 @@ One random data key (AES-256-GCM) does the encrypting; the key itself is
 sealed with Windows DPAPI, tied to the owner's Windows account, and kept in
 settings. A copied database file is unreadable without that account.
 
-It's transparent to the rest of JARVIS: the database layer encrypts these
+It's transparent to the rest of ORION: the database layer encrypts these
 columns as they're written and decrypts any encrypted value as it's read.
 Searching them happens after decrypting, in Python -- SQL `LIKE` can't see
 inside ciphertext.
@@ -44,7 +44,7 @@ import os
 import re
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-logger = logging.getLogger("jarvis.vault")
+logger = logging.getLogger("orion.vault")
 
 PREFIX = "enc1:"
 PROTECTED: Dict[str, Tuple[str, ...]] = {
@@ -68,7 +68,7 @@ PROTECTED: Dict[str, Tuple[str, ...]] = {
     "research_watches": ("topic", "last_report"),
     # Your pages (section 17): their names, designs and what's entered.
     "custom_pages": ("title", "spec", "data"),
-    # 2.4: widgets, the results board that's up, and what JARVIS held back.
+    # 2.4: widgets, the results board that's up, and what ORION held back.
     "widgets": ("title", "settings"),
     "widget_presets": ("layout",),
     "saved_state": ("value",),
@@ -87,6 +87,8 @@ UNREADABLE = "[encrypted with a key this Windows account doesn't have]"
 CODE_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 CODE_LENGTH = 20
 _SCRYPT = {"n": 2 ** 15, "r": 8, "p": 1}
+# These two keep JARVIS's name (3.0 renamed everything else): recovery codes and the fingerprints of what's already
+# stored were made with them, and anything else would no longer open or find them.
 _RECOVERY_AAD = b"jarvis recovery v1"
 # Wrong codes: after this many in a row, a pause before the next try.
 TRIES = 8
@@ -389,9 +391,9 @@ def open_with_code(kept: Dict[str, Any], code: str) -> bytes:
         blob = base64.b64decode(kept["sealed"])
         key = AESGCM(_code_key(raw, salt)).decrypt(blob[:12], blob[12:], _RECOVERY_AAD)
     except (InvalidTag, KeyError, ValueError, TypeError):
-        raise ValueError("That recovery code doesn't open this JARVIS's data. Check it and try again.")
+        raise ValueError("That recovery code doesn't open this ORION's data. Check it and try again.")
     if len(key) != 32:
-        raise ValueError("That recovery code doesn't open this JARVIS's data.")
+        raise ValueError("That recovery code doesn't open this ORION's data.")
     return key
 
 
@@ -446,7 +448,7 @@ async def recover(settings_store, db, code: str) -> Dict[str, Any]:
     stored = dict(await settings_store.get("vault", {}) or {})
     kept = stored.get("recovery")
     if not kept:
-        raise ValueError("There's no recovery code for this JARVIS's data, so it can't be opened this way.")
+        raise ValueError("There's no recovery code for this ORION's data, so it can't be opened this way.")
     try:
         key = open_with_code(kept, code)
     except ValueError:

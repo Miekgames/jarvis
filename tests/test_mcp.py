@@ -107,7 +107,7 @@ async def _noop():
 
 
 # ===========================================================================
-# the manager: servers become JARVIS tools
+# the manager: servers become ORION tools
 # ===========================================================================
 @pytest.fixture
 def manager(tmp_path, registry):
@@ -115,7 +115,7 @@ def manager(tmp_path, registry):
 
 
 @pytest.mark.asyncio
-async def test_a_servers_tools_become_jarvis_tools(manager, registry, stdio_config):
+async def test_a_servers_tools_become_orion_tools(manager, registry, stdio_config):
     status = await manager.add("My Tools", stdio_config)
     try:
         assert status["state"] == "connected", status["error"]

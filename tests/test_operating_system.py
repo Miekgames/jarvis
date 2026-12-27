@@ -378,7 +378,7 @@ async def test_gather_is_resumable_and_skips_seen_sources(research_service, web_
 # ===========================================================================
 def test_vague_commands_are_classified():
     resolver = ContextResolver(None)
-    assert resolver.classify("JARVIS, take care of this") == "current"
+    assert resolver.classify("ORION, take care of this") == "current"
     assert resolver.classify("finish what I was doing yesterday") == "historical"
     assert resolver.classify("continue that project") == "interrupted"
     assert resolver.classify("find out why this isn't working") == "problem"

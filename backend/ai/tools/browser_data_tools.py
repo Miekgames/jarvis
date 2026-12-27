@@ -1,6 +1,6 @@
 """Bookmarks, history, downloads and site checks in the owner's Chrome and Edge.
 
-Through the JARVIS extension, on this PC only:
+Through the ORION extension, on this PC only:
 
   "bookmark this", "bookmark this in Recipes", "find my bookmark about tax
   forms", "what bookmarks are in my Recipes folder", "delete my bookmark for old blog"

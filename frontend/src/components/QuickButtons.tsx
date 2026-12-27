@@ -5,7 +5,7 @@ import { onPhone } from '../lib/phone';
 import { useStore } from '../state/store';
 
 /** Quick buttons on the phone (3.0, idea 12): the owner's own one-tap phrases above the message bar. A tap sends
- * it as if typed; one ending in "…" goes into the bar to be finished. ✎ edits the row (saved on JARVIS, so every
+ * it as if typed; one ending in "…" goes into the bar to be finished. ✎ edits the row (saved on ORION, so every
  * phone has the same buttons). */
 interface Button { label: string; say: string; fill?: boolean }
 
@@ -28,7 +28,7 @@ export function QuickButtons() {
   const tap = (button: Button) => {
     if (button.fill) {
       const start = button.say.replace(/(…|\.\.\.)\s*$/, '').replace(/\s*$/, ' ');
-      window.dispatchEvent(new CustomEvent('jarvis:compose', { detail: start }));
+      window.dispatchEvent(new CustomEvent('orion:compose', { detail: start }));
     } else {
       void send(button.say);
     }

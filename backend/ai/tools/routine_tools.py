@@ -15,9 +15,9 @@ from ...core.permissions import Risk
 from ...services.wake_routine import days_words, describe, parse_days, parse_time
 from .registry import ToolRegistry, fail, ok
 
-_LEAD = re.compile(r"^(?:(?:hey|ok(?:ay)?)[,\s]+)?(?:jarvis[,:]?\s+)?(?:please\s+|(?:can|could|would)\s+you\s+"
+_LEAD = re.compile(r"^(?:(?:hey|ok(?:ay)?)[,\s]+)?(?:orion[,:]?\s+)?(?:please\s+|(?:can|could|would)\s+you\s+"
                    r"(?:please\s+)?)?", re.I)
-_TAIL = re.compile(r"(?:\s+(?:please|for\s+me|jarvis|thanks|thank\s+you))+$", re.I)
+_TAIL = re.compile(r"(?:\s+(?:please|for\s+me|orion|thanks|thank\s+you))+$", re.I)
 _WORD_HOUR = r"(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)"
 _TIME = (r"(?P<time>(?:\d{1,2}(?:[:.]\d{2})?|" + _WORD_HOUR + r"(?:\s+(?:o'?clock|fifteen|thirty|forty[\s-]five|oh\s+five|"
          r"twenty|forty|fifty))?)\s*(?:a\.?\s?m\.?|p\.?\s?m\.?|in\s+the\s+morning)?|noon|"
@@ -37,8 +37,8 @@ _STATUS = re.compile(r"(?:what\s+time\s+is|what\s+time'?s|when'?s|when\s+is|what
                      r"is\s+my\s+(?:wake[-\s]?up\s+)?alarm\s+(?:set|on)|did\s+you\s+set\s+my\s+alarm", re.I)
 _SNOOZE = re.compile(r"snooze(?:\s+(?:it|that|the\s+alarm))?|(?:five|5|nine|9|ten|10)\s+more\s+minutes|let\s+me\s+sleep", re.I)
 _UP = re.compile(r"(?:ok(?:ay)?[,\s]+)?i'?m\s+(?:up|awake)|(?:stop|turn\s+off|shut\s+off|switch\s+off|kill)\s+"
-                 r"(?:the\s+|my\s+|that\s+)?(?:alarm|music)|stop(?:\s+it)?|good\s+morning(?:\s+jarvis)?", re.I)
-_NIGHT = re.compile(r"(?:good\s*night|night\s+night|nighty\s+night|bed\s*time|time\s+for\s+bed)(?:\s+jarvis)?"
+                 r"(?:the\s+|my\s+|that\s+)?(?:alarm|music)|stop(?:\s+it)?|good\s+morning(?:\s+orion)?", re.I)
+_NIGHT = re.compile(r"(?:good\s*night|night\s+night|nighty\s+night|bed\s*time|time\s+for\s+bed)(?:\s+orion)?"
                     r"(?P<rest>(?:[\s,.;]+(?:and\s+)?(?:shut\s+(?:it\s+|everything\s+)?down(?:\s+(?:the\s+)?(?:pc|computer))?|"
                     r"turn\s+(?:the\s+)?(?:pc|computer)\s+off|wake\s+me(?:\s+up)?\s+at\s+[\w:. ]{1,20}?))*)", re.I)
 _REST_SHUT = re.compile(r"shut\s+(?:it\s+|everything\s+)?down|turn\s+(?:the\s+)?(?:pc|computer)\s+off", re.I)
@@ -126,7 +126,7 @@ def register(registry: ToolRegistry) -> None:
         said = describe(alarm, wake.clock())
         if not alarm.get("song"):
             said += " Say “wake me up with” and a song to choose the music."
-        return ok(alarm, said + " The PC needs to stay on (JARVIS's sleep keeps it on) for it to ring.")
+        return ok(alarm, said + " The PC needs to stay on (ORION's sleep keeps it on) for it to ring.")
 
     @registry.add("snooze_alarm", "Snooze the ringing wake-up alarm for nine minutes.",
                   {"type": "object", "properties": {}}, category="alarm snooze")

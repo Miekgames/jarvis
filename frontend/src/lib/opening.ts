@@ -6,7 +6,7 @@ import { useStore } from '../state/store';
  * How the main screen opens (2.4): the core assembles, sends a wave out as it locks, the widgets fly out of it
  * to their places, the buttons and the chat bar open, and a waiting question slides in from the left.
  *
- * It starts when the start-up screen goes away, and again when JARVIS wakes from sleep. Everything that takes
+ * It starts when the start-up screen goes away, and again when ORION wakes from sleep. Everything that takes
  * part asks here how long to wait, so it all runs on one clock; with reduced motion nothing waits at all.
  */
 /** How drawn out it is. One number for all of it: the delays below, and every duration in the styles (--pace). */
@@ -38,7 +38,7 @@ function begin(): void {
   root.classList.add('opening');
   window.clearTimeout(ending);
   ending = window.setTimeout(() => root.classList.remove('opening'), OPENING_MS);
-  window.dispatchEvent(new CustomEvent('jarvis:opening'));
+  window.dispatchEvent(new CustomEvent('orion:opening'));
 }
 
 // Until the opening plays, what comes in with it isn't there yet (global.css, `before-opening`). The start-up
@@ -64,7 +64,7 @@ function replay(element: HTMLElement, name: string): void {
 export function openAgain(): void {
   const { sleeping, bootOver, cameraOn } = useStore.getState();
   if (sleeping || !bootOver || cameraOn || calm()) return;
-  window.dispatchEvent(new CustomEvent('jarvis:open-again'));
+  window.dispatchEvent(new CustomEvent('orion:open-again'));
   begin();
   document.querySelectorAll<HTMLElement>('.widget:not(.widget--listed)').forEach((card, turn) => {
     card.style.setProperty('--wait', `${AT.widget(turn)}ms`);
@@ -76,7 +76,7 @@ export function openAgain(): void {
   });
 }
 
-window.addEventListener('jarvis:show', openAgain);       // from the store, which this file already uses
+window.addEventListener('orion:show', openAgain);       // from the store, which this file already uses
 
 /** Milliseconds from now until the opening reaches `at` (0 once it's past, or when nothing is opening). */
 export function untilOpening(at: number): number {
@@ -117,7 +117,7 @@ export function useNotice<T extends HTMLElement>() {
     const gone = () => {
       if (!copy.isConnected) return;
       copy.remove();
-      window.dispatchEvent(new Event('jarvis:notice-gone'));
+      window.dispatchEvent(new Event('orion:notice-gone'));
     };
     going.onfinish = gone;
     going.oncancel = gone;

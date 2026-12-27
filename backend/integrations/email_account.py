@@ -1,6 +1,6 @@
 """The owner's email, over IMAP and SMTP.
 
-JARVIS reaches a mailbox the way a mail app does: IMAP to read, SMTP to
+ORION reaches a mailbox the way a mail app does: IMAP to read, SMTP to
 send, signed in with an *app password* -- the separate password Gmail,
 iCloud and Yahoo let you create for one app, which can be revoked on its
 own without touching the account password. No Google Cloud project, no
@@ -10,7 +10,7 @@ What it promises:
 
   * **Reading never changes the mailbox.** Folders are opened read-only
     (EXAMINE) and messages fetched with BODY.PEEK, so nothing is marked as
-    read, moved or deleted by JARVIS looking at it.
+    read, moved or deleted by ORION looking at it.
   * **The password is sealed.** It is stored encrypted with Windows DPAPI
     (see `core.secrets`), only ever sent to the provider's own servers, and
     never returned to the browser -- `describe()` has no secret in it.
@@ -24,7 +24,7 @@ Ported from OpenJarvis ``connectors/gmail_imap.py`` (Stanford Hazy Research,
 Apache-2.0): IMAP with an app password instead of an OAuth app, TLS by
 default, header decoding that survives raw 8-bit bytes. Reading with PEEK,
 read-only folders, partial fetches, short message ids, Gmail search in All
-Mail, sending and the error messages are JARVIS's.
+Mail, sending and the error messages are ORION's.
 """
 from __future__ import annotations
 
@@ -47,7 +47,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from ..core import secrets
 from ..core.util import now_iso
 
-logger = logging.getLogger("jarvis.email")
+logger = logging.getLogger("orion.email")
 
 PROVIDERS: Dict[str, Dict[str, Any]] = {
     "gmail": {
@@ -105,7 +105,7 @@ SNIPPET_BYTES = 64 * 1024          # enough of each message for its first lines
 READ_BYTES = 2 * 1024 * 1024       # enough for the text, not for every attachment
 MAX_BODY_CHARS = 12000
 MAX_LIST = 50
-FULL_TEXT_CHARS = 6000             # of a body, for JARVIS's own watching
+FULL_TEXT_CHARS = 6000             # of a body, for ORION's own watching
 UNREAD_CACHE_SECONDS = 60
 SECURITY = ("tls", "starttls", "ssl")
 
@@ -319,7 +319,7 @@ def explain_login(provider: str, server_text: str) -> str:
                 "needs 2-Step Verification switched on — not your normal Google password.")
     if "authenticationfailed" in lowered or "invalid credentials" in lowered or "535" in lowered:
         return (f"{label} turned down that address and password. Use an app password made "
-                f"for JARVIS, not your normal account password.")
+                f"for ORION, not your normal account password.")
     return f"{label} refused the sign-in: {text or 'no reason given'}"
 
 
@@ -366,7 +366,7 @@ class EmailAccount:
                  imap_factory: Callable[..., Any] = default_imap,
                  smtp_factory: Callable[..., Any] = default_smtp,
                  account_file: str = ACCOUNT_FILE) -> None:
-        # A second mailbox (JARVIS's own) is the same thing kept in another file.
+        # A second mailbox (ORION's own) is the same thing kept in another file.
         self.path = Path(data_dir) / account_file
         self.activity = activity
         self.audit = audit
@@ -375,7 +375,7 @@ class EmailAccount:
         self._config: Optional[Dict[str, Any]] = self._load()
         self._unread: Optional[Tuple[float, int]] = None
         self._last_listing: List[Dict[str, Any]] = []
-        # Gmail allows 15 connections per account; JARVIS needs a couple.
+        # Gmail allows 15 connections per account; ORION needs a couple.
         # Made on first use: on Python 3.9 a semaphore belongs to the loop
         # that was current when it was created.
         self._gate: Optional[asyncio.Semaphore] = None
@@ -423,7 +423,7 @@ class EmailAccount:
 
     def _credentials(self) -> Tuple[Dict[str, Any], str]:
         if not self._config:
-            raise EmailError("Email isn't connected. Connect it under Email in JARVIS's menu "
+            raise EmailError("Email isn't connected. Connect it under Email in ORION's menu "
                              "with an app password from your email provider.")
         try:
             password = secrets.unseal(self._config["password"])
@@ -540,7 +540,7 @@ class EmailAccount:
                 "snippet": snippet_of(text),
             })
             if full:
-                # For JARVIS's own watching (important mail, packages): more of the body, and
+                # For ORION's own watching (important mail, packages): more of the body, and
                 # whether it's bulk mail -- a newsletter or a shop's mailing list.
                 out[-1]["text"] = (text or "")[:FULL_TEXT_CHARS]
                 out[-1]["bulk"] = bool(message.get("List-Unsubscribe") or message.get("List-Id")
@@ -588,7 +588,7 @@ class EmailAccount:
             finally:
                 self._close(imap)
             if not config["smtp_host"]:
-                return False, "No outgoing (SMTP) server was given, so JARVIS can read but not send."
+                return False, "No outgoing (SMTP) server was given, so ORION can read but not send."
             try:
                 smtp = self.smtp_factory(config["smtp_host"], config["smtp_port"],
                                          config["smtp_security"])
@@ -682,7 +682,7 @@ class EmailAccount:
         result = await self._run(fetch)
         if unread_only:
             self._unread = (time.monotonic(), result["matched"])
-        if not full:                       # JARVIS's own look doesn't change what "the second one" means
+        if not full:                       # ORION's own look doesn't change what "the second one" means
             self._last_listing = result["messages"]
         return {**result, "unread_only": unread_only, "address": self.address}
 

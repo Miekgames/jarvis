@@ -1,7 +1,7 @@
 """The owner's knowledge graph: people, projects, events, files and memories, joined up.
 
 "What do you know about Sam?", "what's connected to the Brightwater project?",
-"Sam works on the board game app". Everything JARVIS already keeps -- lasting
+"Sam works on the board game app". Everything ORION already keeps -- lasting
 memories, contacts, calendar events, projects (and the folders they live in),
 goals -- becomes a node, and what links them becomes an edge, each edge
 saying where it came from. The owner can add links by saying them.
@@ -21,7 +21,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from ..core.util import new_id, now_iso, truncate
 
-logger = logging.getLogger("jarvis.graph")
+logger = logging.getLogger("orion.graph")
 
 KINDS = ("person", "project", "event", "file", "memory", "place", "organisation", "topic", "goal", "note")
 _KIND_WORDS = {"organization": "organisation", "org": "organisation", "company": "organisation",
@@ -115,7 +115,7 @@ class KnowledgeGraph:
 
     async def owner(self) -> Dict[str, Any]:
         name = getattr(self.settings, "OWNER_NAME", "") or "You"
-        return await self.node("person", name, "the owner", "jarvis", "owner")
+        return await self.node("person", name, "the owner", "orion", "owner")
 
     async def find(self, name: str) -> List[Dict[str, Any]]:
         """Nodes these words name: exact, then contained, best first."""
@@ -176,7 +176,7 @@ class KnowledgeGraph:
         await self.link(left["id"], relation, right["id"], "owner")
         return {"from": left, "relation": relation, "to": right}
 
-    # -- building from what JARVIS already keeps -------------------------
+    # -- building from what ORION already keeps -------------------------
     async def rebuild(self, use_model: bool = True, limit_model_calls: int = 25) -> Dict[str, int]:
         counts = {"projects": 0, "contacts": 0, "events": 0, "memories": 0, "goals": 0}
         me = await self.owner()
@@ -190,7 +190,7 @@ class KnowledgeGraph:
                 if not folder.is_dir():
                     continue
                 name = re.sub(r"-\d{8}-\d{4}$", "", folder.name).replace("-", " ")
-                node = await self.node("project", name, f"built by JARVIS in {folder}", "projects", str(folder))
+                node = await self.node("project", name, f"built by ORION in {folder}", "projects", str(folder))
                 where = await self.node("file", folder.name, str(folder), "projects", str(folder))
                 await self.link(node["id"], "lives in", where["id"], "projects")
                 await self.link(me["id"], "asked for", node["id"], "projects")

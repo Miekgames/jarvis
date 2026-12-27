@@ -27,7 +27,7 @@ class _Activity:
     def __init__(self):
         self.entries = []
 
-    async def record(self, message, level="info", source="jarvis", meta=None, task_id=None):
+    async def record(self, message, level="info", source="orion", meta=None, task_id=None):
         self.entries.append(message)
 
 

@@ -80,9 +80,9 @@ class _Audit:
 async def test_a_command_that_only_looks_runs_without_asking():
     asked, audit = _Asked(False), _Audit()
     registry = build_registry({"guardian": _Guardian(), "confirmations": asked, "audit": audit})
-    result = await registry.dispatch("run_command", {"command": "Write-Output jarvis-was-here"})
+    result = await registry.dispatch("run_command", {"command": "Write-Output orion-was-here"})
     assert result.ok, result.message
-    assert "jarvis-was-here" in result.message and "exit code 0" in result.message
+    assert "orion-was-here" in result.message and "exit code 0" in result.message
     assert asked.asked == []
     assert audit.records[-1][0] == "terminal.command" and audit.records[-1][2]["look_only"]
 
@@ -194,7 +194,7 @@ def test_winget_s_table_is_read():
     assert rows[0]["available"] == "1.3.12" and rows[1]["name"] == "Ollama version 0.40"
 
 
-def test_update_all_leaves_out_what_jarvis_runs_on():
+def test_update_all_leaves_out_what_orion_runs_on():
     service = updates.Updates()
     rows = [{**r, "careful": bool(updates.CAREFUL.match(r["id"]))} for r in updates.parse(WINGET)]
     everything, _ = service.pick(rows, ["all"])

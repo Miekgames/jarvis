@@ -4,10 +4,10 @@ New-Item -ItemType Directory -Force -Path $dir | Out-Null
 $fmt = New-Object System.Speech.AudioFormat.SpeechAudioFormatInfo(16000, [System.Speech.AudioFormat.AudioBitsPerSample]::Sixteen, [System.Speech.AudioFormat.AudioChannel]::Mono)
 
 $phrases = @(
-  @{ n='pos_hey_jarvis';        t='Hey Jarvis' },
-  @{ n='pos_hey_jarvis_cpu';    t='Hey Jarvis, what is my CPU usage?' },
-  @{ n='pos_hey_jarvis_there';  t='Hey Jarvis. Are you there?' },
-  @{ n='pos_jarvis_bare';       t='Jarvis' },
+  @{ n='pos_hey_jarvis';        t='Hey Orion' },
+  @{ n='pos_hey_jarvis_cpu';    t='Hey Orion, what is my CPU usage?' },
+  @{ n='pos_hey_jarvis_there';  t='Hey Orion. Are you there?' },
+  @{ n='pos_jarvis_bare';       t='Orion' },
   @{ n='neg_hey_google';        t='Hey Google, what is the weather?' },
   @{ n='neg_cpu';               t='What is my CPU usage?' },
   @{ n='neg_travis';            t='The service was marvellous, and Travis agreed.' },

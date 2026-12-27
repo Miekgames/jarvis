@@ -1,11 +1,11 @@
-"""The "JARVIS is in control" banner: a tiny always-on-top window, run as its own process.
+"""The "ORION is in control" banner: a tiny always-on-top window, run as its own process.
 
-Started by banner.py when JARVIS takes the mouse and keyboard, killed when it
+Started by banner.py when ORION takes the mouse and keyboard, killed when it
 lets go. It reads lines on stdin: "text <message>" changes what it says,
 "state acting|paused" changes its colour, "quit" closes it.
 
 It can't be clicked (clicks pass through to whatever is under it), never takes
-focus, and is excluded from screen capture, so JARVIS's own screenshots of the
+focus, and is excluded from screen capture, so ORION's own screenshots of the
 desktop -- and its vision -- never see it.
 """
 import ctypes
@@ -25,7 +25,7 @@ def main() -> None:
     root.overrideredirect(True)
     root.attributes("-topmost", True)
     root.attributes("-alpha", 0.92)
-    text = tk.StringVar(value=sys.argv[1] if len(sys.argv) > 1 else "JARVIS is in control")
+    text = tk.StringVar(value=sys.argv[1] if len(sys.argv) > 1 else "ORION is in control")
     label = tk.Label(root, textvariable=text, font=("Segoe UI", 12, "bold"), padx=18, pady=8,
                      bg=COLOURS["acting"][0], fg=COLOURS["acting"][1])
     label.pack()
@@ -58,7 +58,7 @@ def main() -> None:
             elif line.startswith("state "):
                 bg, fg = COLOURS.get(line[6:].strip(), COLOURS["acting"])
                 root.after(0, lambda b=bg, f=fg: label.configure(bg=b, fg=f))
-        root.after(0, root.destroy)              # JARVIS went away: so does the banner
+        root.after(0, root.destroy)              # ORION went away: so does the banner
 
     place()
     root.after(50, apply_styles)

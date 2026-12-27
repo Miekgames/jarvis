@@ -1,11 +1,11 @@
-"""Calling the owner on Discord: a DM to join voice, then JARVIS talks.
+"""Calling the owner on Discord: a DM to join voice, then ORION talks.
 
-A bot can't ring anyone the way a person's DM call does, so a call is: JARVIS
+A bot can't ring anyone the way a person's DM call does, so a call is: ORION
 DMs the owner a link to a voice channel it can speak in, waits for them to
 join (any voice channel the bot shares with them), joins them there and
-speaks -- in JARVIS's own voice, the same edge-tts voice as the screen.
+speaks -- in ORION's own voice, the same edge-tts voice as the screen.
 
-While the call is on, JARVIS listens (see discord_listen): what the owner
+While the call is on, ORION listens (see discord_listen): what the owner
 says is heard, answered out loud, and kept in the DMs; anything typed to the
 bot is answered out loud too. Only the owner's voice can be heard -- Discord's
 end-to-end encryption is opened as the owner. It leaves when the owner
@@ -27,15 +27,15 @@ from typing import Any, Dict, Optional
 logger = logging.getLogger("integrations.discord.voice")
 
 CALL_WAIT_S = 300            # a call nobody joins: "missed call" after five minutes
-CALL_MAX_S = 3600            # nobody needs JARVIS on the line for more than an hour
+CALL_MAX_S = 3600            # nobody needs ORION on the line for more than an hour
 SETTLE_S = 1.0               # a moment after joining before talking
 # View channel, send and read messages, connect, speak: what the bot needs.
 INVITE_PERMISSIONS = 1024 + 2048 + 65536 + 1048576 + 2097152
 
 
 VOICE_EXTRA = ("Discord calls are an optional extra. To turn them on, run "
-               "`pip install -r requirements-voice.txt` in JARVIS's folder (for a download: "
-               "`.venv\\Scripts\\python -m pip install -r requirements-voice.txt`), then restart JARVIS.")
+               "`pip install -r requirements-voice.txt` in ORION's folder (for a download: "
+               "`.venv\\Scripts\\python -m pip install -r requirements-voice.txt`), then restart ORION.")
 
 
 def voice_ready() -> bool:
@@ -66,6 +66,7 @@ def for_the_ear(text: str, limit: int = 420) -> str:
 
 def speakable(text: str) -> str:
     """Markdown and links out, so it reads aloud like speech."""
+    text = re.sub(r"\bORION\b", "Orion", text or "")        # not spelled out letter by letter
     text = re.sub(r"^-# .*$", "", text or "", flags=re.M)              # "from CBS Sports · …"
     text = re.sub(r"\[([^\]]+)\]\(<?https?://[^)>]+>?\)", r"\1", text)   # [name](<url>) -> name
     text = re.sub(r"<?https?://\S+>?", "", text)
@@ -165,12 +166,12 @@ class VoiceCalls:
         if client is None or client.is_closed():
             raise RuntimeError("The Discord bot isn't connected.")
         if not self.bridge.allowed():
-            raise RuntimeError("Discord is switched off in JARVIS's permissions.")
+            raise RuntimeError("Discord is switched off in ORION's permissions.")
         owners = (await self.bridge.config())["owners"]
         if not owners:
             raise RuntimeError("Pair your Discord account first: say “pair Discord”.")
         if self.tts is None:
-            raise RuntimeError("JARVIS's voice isn't available, so there's nothing to call with.")
+            raise RuntimeError("ORION's voice isn't available, so there's nothing to call with.")
         if not voice_ready():
             raise RuntimeError(VOICE_EXTRA)
         owner_id = int(owners[0]["id"])
@@ -193,11 +194,11 @@ class VoiceCalls:
         if channel is None:
             self.pending = None
             raise RuntimeError("I couldn't find a voice channel I can speak in. In your server's "
-                               "settings, let the JARVIS bot Connect and Speak in a voice channel.")
+                               "settings, let the ORION bot Connect and Speak in a voice channel.")
         user = client.get_user(owner_id) or await client.fetch_user(owner_id)
         dm = user.dm_channel or await user.create_dm()
         link = f"https://discord.com/channels/{channel.guild.id}/{channel.id}"
-        await dm.send(f"📞 **JARVIS is calling.** Join me in voice: {channel.mention} in "
+        await dm.send(f"📞 **ORION is calling.** Join me in voice: {channel.mention} in "
                       f"{channel.guild.name}\n{link}\nI'll start talking as soon as you're in. "
                       f"(If you can't make it, the call ends in {CALL_WAIT_S // 60} minutes.)")
         self._restart_timer(CALL_WAIT_S, self._missed)
@@ -259,10 +260,10 @@ class VoiceCalls:
                 else "Type to me in our messages and I'll answer out loud here. Leave the channel "
                      "when you're done.")
         said = (pending or {}).get("say")
-        await self.speak(f"Hi, it's JARVIS. {said + ' ' if said else ''}{hint}")
+        await self.speak(f"Hi, it's ORION. {said + ' ' if said else ''}{hint}")
 
     def _listen(self, owner_id: Optional[int]) -> None:
-        """Hear the owner in the call: their sentences go to JARVIS like typed ones."""
+        """Hear the owner in the call: their sentences go to ORION like typed ones."""
         from .discord_listen import CallListener
 
         if owner_id is None or self.voice is None:
@@ -323,7 +324,7 @@ class VoiceCalls:
                 await dm.send(part)
 
     def interrupt(self) -> None:
-        """The owner talked over JARVIS: stop speaking now and listen."""
+        """The owner talked over ORION: stop speaking now and listen."""
         voice = self.voice
         self._stopped = True                         # and none of the rest of the reply
         if voice is not None and voice.is_playing():
@@ -367,11 +368,11 @@ class VoiceCalls:
             self._stopped = False
             said = 0.0
             # This PC's own wake word may hear the call through the speakers:
-            # tell it JARVIS is the one talking (it once answered itself).
+            # tell it ORION is the one talking (it once answered itself).
             if hasattr(self.tts, "speaking_elsewhere"):
                 self.tts.speaking_elsewhere(clean)
             if self.listener is not None:
-                self.listener.paused = True            # not while JARVIS itself is talking
+                self.listener.paused = True            # not while ORION itself is talking
             try:
                 for n, piece in enumerate(pieces):
                     try:

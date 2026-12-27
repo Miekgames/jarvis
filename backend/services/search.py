@@ -1,5 +1,5 @@
 """
-Universal search: one query across everything JARVIS holds.
+Universal search: one query across everything ORION holds.
 
 Each source is queried independently and contributes scored results. A source
 that fails is reported as failed rather than silently contributing nothing --

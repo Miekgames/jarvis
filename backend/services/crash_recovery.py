@@ -1,12 +1,12 @@
 """Crash recovery (3.0, the owner's list 36).
 
-While JARVIS runs it keeps a small mark in its data folder (running.json): when it started, a heartbeat each
-minute, and the questions it is answering right now. A clean stop removes the mark. So when JARVIS starts and finds
+While ORION runs it keeps a small mark in its data folder (running.json): when it started, a heartbeat each
+minute, and the questions it is answering right now. A clean stop removes the mark. So when ORION starts and finds
 one, the last run didn't stop cleanly:
 
-- the PC was running all along (it started before the last heartbeat): JARVIS itself stopped unexpectedly -- a
-  crash, or it was ended -- and the supervisor (scripts/autostart.py) brought it back. JARVIS says so, once.
-- the PC itself restarted after the last heartbeat (an update, the night restart, power): that's not JARVIS
+- the PC was running all along (it started before the last heartbeat): ORION itself stopped unexpectedly -- a
+  crash, or it was ended -- and the supervisor (scripts/autostart.py) brought it back. ORION says so, once.
+- the PC itself restarted after the last heartbeat (an update, the night restart, power): that's not ORION
   crashing, so nothing is said -- unless it was in the middle of answering something.
 
 A question it was cut off on can be answered after all: "pick up where you left off" asks it again (within a day).
@@ -26,7 +26,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-logger = logging.getLogger("jarvis.crash_recovery")
+logger = logging.getLogger("orion.crash_recovery")
 
 MARK = "running.json"
 BEAT_S = 60.0
@@ -166,7 +166,7 @@ class CrashRecovery:
         body = f"I stopped unexpectedly around {_when(last.get('seen'))} and was back at {_when(last.get('back'))}."
         if asked:
             body += f" You'd asked: “{_short(asked)}”. Say “pick up where you left off” and I'll answer it now."
-        return {"title": "JARVIS restarted after stopping unexpectedly", "body": body}
+        return {"title": "ORION restarted after stopping unexpectedly", "body": body}
 
     def answer(self) -> str:
         """"Did you crash?" """

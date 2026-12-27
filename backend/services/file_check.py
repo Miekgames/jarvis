@@ -129,13 +129,13 @@ def from_internet(path: Path) -> bool:
 def _signature(path: Path) -> Optional[Dict[str, str]]:
     from ..core import proc
 
-    script = ("$s = Get-AuthenticodeSignature -LiteralPath $env:JARVIS_CHECK_FILE; "
+    script = ("$s = Get-AuthenticodeSignature -LiteralPath $env:ORION_CHECK_FILE; "
               "[pscustomobject]@{status=[string]$s.Status; "
               "signer=[string]($s.SignerCertificate.Subject)} | ConvertTo-Json -Compress")
     try:
         done = proc.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
                         capture_output=True, text=True, timeout=30,
-                        env={**os.environ, "JARVIS_CHECK_FILE": str(path)})
+                        env={**os.environ, "ORION_CHECK_FILE": str(path)})
     except Exception:
         return None
     try:

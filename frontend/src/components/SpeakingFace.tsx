@@ -6,9 +6,9 @@ import { onFrame } from '../lib/frames';
 export { faceShown } from '../lib/face';
 
 /** 3.0 (the owner's list 59): the speaking face. A face made of particles that sits inside the core in place of
- *  the hexagon. Its mouth opens with the loudness of JARVIS's own voice as it plays (the same real level that
+ *  the hexagon. Its mouth opens with the loudness of ORION's own voice as it plays (the same real level that
  *  moves the particles), its eyes blink, widen a little while it listens and look up while it thinks.
- *  "show your face" keeps it there; "show your face when you talk" brings it only while JARVIS is speaking;
+ *  "show your face" keeps it there; "show your face when you talk" brings it only while ORION is speaking;
  *  "hide your face" puts the hexagon back. Nothing here is recorded or sent anywhere. */
 
 export function SpeakingFace({ shown }: { shown: boolean }) {
@@ -54,8 +54,7 @@ export function SpeakingFace({ shown }: { shown: boolean }) {
       const { pts, bright } = faceShape(open, eye, look, brow);
       if (dots.length !== pts.length) dots = pts.map((p) => [p[0], p[1]] as Pt);
 
-      const red = document.documentElement.classList.contains('ultron');
-      const rgb = red ? '255, 90, 90' : '150, 225, 255';
+      const rgb = '255, 90, 90';                 // ORION's red (3.0)
       const half = canvas.width / 2;
       const scale = half * 0.92;
       ctx.globalCompositeOperation = 'lighter';

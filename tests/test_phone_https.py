@@ -79,7 +79,7 @@ def test_setting_it_up_is_refused_with_the_reason_or_points_at_the_address(monke
 
 
 def test_a_request_through_tailscale_serve_is_not_treated_as_at_the_pc():
-    """tailscale serve hands JARVIS the phone's requests from 127.0.0.1: the proxy headers keep the
+    """tailscale serve hands ORION the phone's requests from 127.0.0.1: the proxy headers keep the
     phone a phone (its device switches still apply)."""
     from types import SimpleNamespace
 

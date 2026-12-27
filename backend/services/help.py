@@ -1,8 +1,8 @@
-"""/help: everything JARVIS can do, with something to say for each.
+"""/help: everything ORION can do, with something to say for each.
 
 One list for the screen, the public edition and the Discord bot. Every line
 is tied to the tool that does it, so the list only ever shows what this copy
-of JARVIS really has: a line whose tool isn't installed is left out, and one
+of ORION really has: a line whose tool isn't installed is left out, and one
 whose permission is switched off says which switch turns it on.
 
 "/help" is the overview: each area, what it covers, and two things to try.
@@ -66,7 +66,7 @@ SECTIONS: Tuple[Section, ...] = (
         Line('tell me about the Eiffel Tower', 'a Wikipedia summary', 'wikipedia_lookup'),
         Line('define serendipity', "a word's meaning", 'define_word'),
         Line("what's 15% of 240?", 'exact maths', 'calculate'),
-        Line('why does a pendulum swing slower on the Moon?', 'physics goes to the physics model, and JARVIS says so', 'ask_specialist'),
+        Line('why does a pendulum swing slower on the Moon?', 'physics goes to the physics model, and ORION says so', 'ask_specialist'),
         Line('what size beam do I need for a 12 foot span?', 'engineering goes to the engineering model: numbers, units, a safety margin', 'ask_specialist'),
         Line('roll two dice', 'coin flips, dice and random picks', 'flip_coin_roll_dice'),
     )),
@@ -92,7 +92,7 @@ SECTIONS: Tuple[Section, ...] = (
              'how many rows', 'analyse_spreadsheet'),
         Line('what did my research say about heat pumps?', 'searches the research already done', 'search_research'),
         Line('save the research on heat pumps as a file', 'a Markdown file with its sources, in '
-             'Documents\\JARVIS Research', 'export_research'),
+             'Documents\\ORION Research', 'export_research'),
         Line('research Switch 2 emulators for Android', "15 to 20 minutes of reading, then a report with sources and what's next", 'research_topic'),
         Line('quick research on tide times', 'a few minutes, a short answer', 'quick_research'),
         Line('stop the research', 'stops it', 'stop_task'),
@@ -117,9 +117,9 @@ SECTIONS: Tuple[Section, ...] = (
         Line('what was that error?', 'what happened on screen, from what it noted', 'screen_recap'),
         Line('stop watching my screen', 'turns it off and deletes what it noted', 'watch_screen'),
         Line('(the camera button, or a photo in a Discord DM) what plant is this?',
-             'send JARVIS a photo and ask about it; the local vision model looks', 'look_at_photo'),
+             'send ORION a photo and ask about it; the local vision model looks', 'look_at_photo'),
         Line('send me a screenshot', 'a picture of your screen, here or “…on Discord”', 'send_screenshot'),
-        Line('show me your browser', "what JARVIS's own browser has open", 'show_browser_page'),
+        Line('show me your browser', "what ORION's own browser has open", 'show_browser_page'),
         Line('send me the photo of my dog on the beach', 'one of your pictures, found by what is in it', 'send_photo'),
         Line('index my pictures', 'the local vision model describes your pictures in the background', 'index_pictures'),
         Line('find the screenshot with the blue error box', 'finds pictures by what they look like', 'find_picture'),
@@ -135,20 +135,20 @@ SECTIONS: Tuple[Section, ...] = (
              'desk_mode'),
         Line("what's on my desk menu?", 'the virtual desk\'s choices; "add play my study playlist to my desk menu", '
              '"take weather off my desk menu"', 'desk_menu'),
-        Line('activate camera mode', 'the camera fills the screen and JARVIS looks too. Tap something and it asks '
+        Line('activate camera mode', 'the camera fills the screen and ORION looks too. Tap something and it asks '
              '"Is that a mug in the middle? If so, I can look it up." and listens: say yes, or what it really is. On '
              'a PC, gestures too: point at something and hold still (the same as a tap), thumbs up (looks it up), '
              'open hand (clears the outlines); "stop camera mode" ends it',
              'camera_mode'),
         Line('highlight it', 'in camera mode: outlines what you were just talking about on the feed (or "highlight '
              'the keyboard"); tap the feed to point at something yourself', 'camera_highlight'),
-        Line('turn on room memory', 'while camera mode is on, JARVIS keeps a picture now and then, on this PC only, '
+        Line('turn on room memory', 'while camera mode is on, ORION keeps a picture now and then, on this PC only, '
              'for a week; "forget my room" deletes them', 'room_memory'),
         Line('where are my keys?', 'where it last saw them: marked on the camera, or in the room picture they were '
              'in, with when and where (the picture only on the PC)', 'find_item'),
         Line('send those images to my phone', 'the newest ones, over Tailscale (asks first)', 'send_images_to_phone'),
     )),
-    Section('knowledge', 'What JARVIS knows, joined up', ('knowledge', 'graph', 'people', 'connections', 'who'),
+    Section('knowledge', 'What ORION knows, joined up', ('knowledge', 'graph', 'people', 'connections', 'who'),
             'people, projects, events, files and memories, and how they connect', (
         Line('what do you know about Sam?', 'everything tied to a person, project or place', 'knowledge_about'),
         Line('Sam works on the board game app', 'notes how two things connect', 'link_things'),
@@ -157,9 +157,9 @@ SECTIONS: Tuple[Section, ...] = (
     Section('browsing', 'Browsing', ('browser', 'browse', 'chrome', 'edge', 'extension', 'tab', 'tabs', 'website',
                                      'bookmark', 'bookmarks', 'history', 'download', 'downloads', 'form', 'forms',
                                      'phishing'),
-            "JARVIS's own browser, and your Chrome and Edge through the JARVIS extension", (
-        Line('open your browser', "opens JARVIS's own browser window, on a search page", 'browser_open'),
-        Line('open bbc.co.uk in your browser', "opens it in JARVIS's own browser window (not your Chrome)", 'browser_open'),
+            "ORION's own browser, and your Chrome and Edge through the ORION extension", (
+        Line('open your browser', "opens ORION's own browser window, on a search page", 'browser_open'),
+        Line('open bbc.co.uk in your browser', "opens it in ORION's own browser window (not your Chrome)", 'browser_open'),
         Line('search for flights to Denver in your browser', 'a web search there', 'browser_open'),
         Line('click Sign up on the page', 'clicks on the page (asks before submitting anything)', 'browser_click'),
         Line('type Denver in the search box on the page', 'fills a field (never passwords or card numbers)', 'browser_type'),
@@ -177,7 +177,7 @@ SECTIONS: Tuple[Section, ...] = (
         Line('what did I just download?', 'your latest downloads and where they came from', 'browser_downloads'),
         Line('open my last download', 'opens it (a program is only shown in its folder)', 'open_download'),
         Line('is paypa1.com legit?', 'checks an address for look-alikes of well-known sites', 'check_site'),
-        Line('pair the browser extension', 'a code to connect the JARVIS extension in Chrome or Edge',
+        Line('pair the browser extension', 'a code to connect the ORION extension in Chrome or Edge',
              'pair_chrome_extension'),
     )),
     Section('projects', 'Projects: apps, sites, games and code',
@@ -233,8 +233,8 @@ SECTIONS: Tuple[Section, ...] = (
         Line('delete my packing list', 'deletes a whole list (asks first)', 'delete_checklist'),
     )),
     Section('pages', 'Your pages', ('pages', 'page', 'my pages', 'tracker', 'trackers'),
-            'small pages JARVIS designs for you: counters, numbers, checklists, logs and notes', (
-        Line('make me a page to track my water and sleep', 'JARVIS designs it and it appears in Your pages', 'make_page'),
+            'small pages ORION designs for you: counters, numbers, checklists, logs and notes', (
+        Line('make me a page to track my water and sleep', 'ORION designs it and it appears in Your pages', 'make_page'),
         Line('build me a reading tracker', 'the same, from a few words', 'make_page'),
         Line('list my pages', 'opens Your pages', 'my_pages'),
         Line("what's on my water page?", 'reads one out and opens it', 'my_pages'),
@@ -260,7 +260,7 @@ SECTIONS: Tuple[Section, ...] = (
                                       '3d print', '3d printing', 'blender', 'low poly', 'toys', 'keychain', 'name plate', 'fidget', 'fidget board', 'fidget spinner', 'flexi', 'gyro', 'fit test', '3d printer',
                                       'phone stand', 'tablet stand', 'cable clip', 'nut and bolt', 'box', 'gift', 'filament'),
             'toys, words and other 3D models from a sentence, to spin and download for 3D printing or games', (
-        Line('make me a toy dinosaur', 'JARVIS designs it and opens it to spin: any toy, animal, vehicle or figure', 'make_3d_model'),
+        Line('make me a toy dinosaur', 'ORION designs it and opens it to spin: any toy, animal, vehicle or figure', 'make_3d_model'),
         Line('make me a 3D model of a blue dragon with a crown', 'say what it wears, holds or has; then “make it red” or “give it a scarf”', 'make_3d_model'),
         Line('make me a keychain of a cat', 'any toy, small, with a ring to hang it by', 'make_3d_model'),
         Line('make me a fidget board with gears, sliders and a joystick', 'parts that really move once it’s 3D printed, in one go: also dials, buttons, bumps, a spiral', 'make_3d_model'),
@@ -283,7 +283,7 @@ SECTIONS: Tuple[Section, ...] = (
         Line('make me the word LUCKY in gold', 'real letters standing on a base (or cursive, block, rainbow…)', 'make_3d_word'),
         Line('make me a heart keychain that says MOM', 'a keychain with a hole for the ring; or “a name plate that says …”', 'make_3d_word'),
         Line('make my name in 3D', 'your name, to put on a desk', 'make_3d_word'),
-        Line('make me a 3D model of a rocket', 'JARVIS designs it from shapes and opens it to spin', 'make_3d_model'),
+        Line('make me a 3D model of a rocket', 'ORION designs it from shapes and opens it to spin', 'make_3d_model'),
         Line('make a low-poly treasure chest', 'the same, from a few words', 'make_3d_model'),
         Line('change the rocket model so the fins are red', 'changes it (the last versions are kept)', 'change_3d_model'),
         Line('change the LUCKY model to say HAPPY', 'or “… so it’s cursive”, “… so the base is black”', 'change_3d_model'),
@@ -294,14 +294,14 @@ SECTIONS: Tuple[Section, ...] = (
              'resize_3d_model'),
         Line('make a copy of the rocket model', 'a separate copy to try changes on; the original stays', 'copy_3d_model'),
         Line('rename the rocket model to Saturn V', 'a new name', 'rename_3d_model'),
-        Line('save the rocket model as an STL', 'files in Documents\\JARVIS 3D Models (STL, 3MF, OBJ, GLB)', 'save_3d_model'),
+        Line('save the rocket model as an STL', 'files in Documents\\ORION 3D Models (STL, 3MF, OBJ, GLB)', 'save_3d_model'),
         Line('show my 3D models', 'opens 3D models, to spin and download them', 'my_3d_models'),
         Line('delete the rocket 3D model', 'deletes it and its earlier versions (asks first)', 'delete_3d_model'),
     )),
     Section('countdowns', 'Countdowns', ('countdown', 'countdowns', 'how long'),
             'countdowns on the main screen, how long until anything', (
         Line('countdown to the World Cup', 'a countdown on the main screen', 'add_countdown'),
-        Line('countdown to Sam\'s birthday', 'uses the birthday you told JARVIS; birthdays and holidays move on to next year\'s by themselves, and your countdowns are in the morning brief', 'add_countdown'),
+        Line('countdown to Sam\'s birthday', 'uses the birthday you told ORION; birthdays and holidays move on to next year\'s by themselves, and your countdowns are in the morning brief', 'add_countdown'),
         Line('how long until Christmas?', 'days, hours and minutes to go', 'how_long_until'),
         Line('remove the World Cup countdown', 'takes one off', 'remove_countdown'),
     )),
@@ -324,7 +324,7 @@ SECTIONS: Tuple[Section, ...] = (
         Line('any calendar clashes this week?', 'events that overlap, or leave under 15 minutes to get between places',
              'calendar_clashes'),
         Line('stop announcing meetings', 'no spoken "Dentist starts in 15 minutes" (it still shows)', 'announcements'),
-        Line('turn on proactive mode', 'JARVIS speaks up by itself when something needs you: work you asked for done, an OK '
+        Line('turn on proactive mode', 'ORION speaks up by itself when something needs you: work you asked for done, an OK '
              'it\u2019s waiting for, homework due tomorrow, the PC running out of space, something dangerous stopped; '
              '"stop telling me when my PC is full" turns one off', 'announcements'),
         Line('where did my time go this week?', 'time per app and per project, from activity on this PC',
@@ -336,7 +336,7 @@ SECTIONS: Tuple[Section, ...] = (
         Line('any new emails?', "what's new, without marking anything read", 'check_email'),
         Line('any important emails?', 'people you write back to, money, deadlines and deliveries; a new one is said '
              'out loud as it arrives', 'important_emails'),
-        Line('stop announcing emails', 'JARVIS stops saying new important emails out loud (they still show); '
+        Line('stop announcing emails', 'ORION stops saying new important emails out loud (they still show); '
              '"don\u2019t say who emails are from" keeps it to "you\u2019ve got an important email"', 'announcements'),
         Line('summarise my inbox', 'by the local model on this PC; mail never leaves it', 'summarise_inbox'),
         Line('where are my packages?', 'from your shipping emails: status and expected day', 'packages'),
@@ -344,8 +344,8 @@ SECTIONS: Tuple[Section, ...] = (
         Line('find the email from my landlord', 'searches your mailbox', 'search_email'),
         Line('read me the latest one', 'reads a message', 'read_email'),
         Line("reply and say I'll be there", 'sends only after you approve it', 'send_email'),
-        Line('any replies waiting?', "JARVIS's own mailbox (optional): mail you forward to it gets a drafted reply", 'mail_replies_waiting'),
-        Line('send the reply to Sam', 'sends it from JARVIS’s mailbox, always after you approve the exact text', 'send_mail_reply'),
+        Line('any replies waiting?', "ORION's own mailbox (optional): mail you forward to it gets a drafted reply", 'mail_replies_waiting'),
+        Line('send the reply to Sam', 'sends it from ORION’s mailbox, always after you approve the exact text', 'send_mail_reply'),
         Line('make the reply to Sam shorter', 'rewrites a waiting reply', 'redraft_mail_reply'),
     )),
     Section('files', 'Files and documents', ('files', 'file', 'documents', 'folders', 'pdf', 'word', 'letter',
@@ -357,7 +357,7 @@ SECTIONS: Tuple[Section, ...] = (
         Line('make a spreadsheet of my monthly bills', 'an Excel file, with totals that add up by themselves',
              'create_document'),
         Line('write a packing list for camping as a PDF', 'or a Word doc or text file', 'create_document'),
-        Line('save that as a Word doc', 'keeps JARVIS’s last answer as a file', 'create_document'),
+        Line('save that as a Word doc', 'keeps ORION’s last answer as a file', 'create_document'),
         Line('add sunscreen to the packing list doc', 'changes one it wrote, from what’s in the file now',
              'change_document'),
         Line('undo the last change to the landlord letter', 'back a version', 'undo_document_change'),
@@ -397,24 +397,24 @@ SECTIONS: Tuple[Section, ...] = (
         Line('dark mode on', 'dark or light mode; "open Bluetooth settings" opens that Settings page', 'windows_settings'),
         Line('take a screenshot', 'captures the screen', 'take_screenshot'),
         Line('what am I looking at?', "reads what's on screen", 'look_at_screen'),
-        Line('run diagnostics', "what's broken in JARVIS's setup and how to fix it; safe repairs done on the spot", 'run_diagnostics'),
+        Line('run diagnostics', "what's broken in ORION's setup and how to fix it; safe repairs done on the spot", 'run_diagnostics'),
         Line('what went wrong lately?', 'failed requests, tool errors, corrections and claims, with what would fix them', 'what_went_wrong'),
         Line('which models do you use?', 'the local models for chat, coding, pictures… and what is loaded', 'local_models'),
         Line('what model are you using?', 'which model talks to you and which writes code, and how fast each is here', 'current_model'),
         Line('switch to qwen 3.8', 'another installed model talks to you; "switch back to the default model" undoes it', 'switch_model'),
         Line('get the coding model', 'downloads the model made for code (asks first: it’s big); code goes to the everyday one until then', 'get_coding_model'),
         Line('start Ollama', 'starts the program the local models run in, when it’s closed', 'start_ollama'),
-        Line('use devstral for coding', 'coding questions, the coding specialist and changes to JARVIS itself, all at once', 'switch_model'),
+        Line('use devstral for coding', 'coding questions, the coding specialist and changes to ORION itself, all at once', 'switch_model'),
         Line('how fast is gemma4:26b?', 'asks it one short question and times it on this PC', 'try_model'),
         Line('use gemma3 for pictures', 'picks the local model for one kind of work', 'use_model'),
         Line('how much have I spent on AI this month?', 'every cloud AI priced, local models free; also System → AI spending', 'ai_spending'),
-        Line('set my AI spending limit to $20', 'at the limit JARVIS uses only the local model until the 1st; '
+        Line('set my AI spending limit to $20', 'at the limit ORION uses only the local model until the 1st; '
              'raising or removing it asks first', 'set_ai_spending_limit'),
         Line('set up https for my phone', 'so voice mode can use the phone microphone', 'phone_https'),
     )),
     Section('command', 'Command Center', ('command center', 'command centre', 'dashboard', 'overview', 'models',
                                           'ai status', 'model manager'),
-            'every part of JARVIS on one page, a live tile each; Ctrl+Shift+J opens it', (
+            'every part of ORION on one page, a live tile each; Ctrl+Shift+J opens it', (
         Line('open command center', 'agents, tasks, memory, security, automations, system, backups, devices and more', 'open_panel'),
         Line('open models', "what's loaded on the graphics card and which model does what, with a picker for each", 'open_panel'),
         Line('open the model switcher', 'every installed model: talk or code with it, or Try it to time it; MODEL under STANDING BY switches too', 'open_panel'),
@@ -424,21 +424,21 @@ SECTIONS: Tuple[Section, ...] = (
                                                          'always on', 'monitor', 'screen off', 'display off'),
             "the screen off while the PC stays on, and a restart once a night that puts sleep mode back on", (
         Line('go to sleep', "the screen goes off and the PC stays on; any key or mouse move brings it back", 'sleep_mode'),
-        Line('wake up, Jarvis', 'or “Jarvis, wake up”: wakes it, turns the screen back on and shows JARVIS on the PC', 'sleep_mode'),
-        Line('turn on wake up Jarvis', "then saying it opens JARVIS in your browser even when it's closed; the PC listens for that by "
+        Line('wake up, Orion', 'or “Orion, wake up”: wakes it, turns the screen back on and shows ORION on the PC', 'sleep_mode'),
+        Line('turn on wake up Orion', "then saying it opens ORION in your browser even when it's closed; the PC listens for that by "
              'itself, nothing is recorded (also in Settings, under Voice)', 'wake_launch'),
         Line('restart my pc every night at 12 am', "once nobody's used it for 10 minutes, with 2 minutes' warning; "
-             'if JARVIS was asleep, it goes back to sleep afterwards', 'night_restart'),
+             'if ORION was asleep, it goes back to sleep afterwards', 'night_restart'),
         Line('when does my pc restart?', "the time set, and why tonight's is waiting, if it is", 'night_restart'),
         Line('turn off the nightly restart', 'or change it on the System screen, under Night restart', 'night_restart'),
         Line('cancel shutdown', "stops a restart during its 2 minutes' warning", 'power_control'),
     )),
     Section('backups', 'Backups and problems', ('backup', 'backups', 'back up', 'reliability', 'crash', 'crashing',
                                                 'problems', 'disk space', 'database', 'restore', 'undo'),
-            "a checked copy of JARVIS's data every day on another drive, putting one back, and a message to you "
+            "a checked copy of ORION's data every day on another drive, putting one back, and a message to you "
             "when something's wrong that restarting can't fix", (
         Line('when was the last backup?', 'when, where they are kept, whether each copy checked out, any problems', 'backups'),
-        Line('back up JARVIS now', 'copies its data to the backup folder on the other drive and checks the copy', 'backup_jarvis'),
+        Line('back up ORION now', 'copies its data to the backup folder on the other drive and checks the copy', 'backup_orion'),
         Line("restore yesterday's backup", 'asks first; keeps a checked copy of now, then restarts to put it back',
              'restore_backup'),
         Line('undo the restore', 'puts back the copy made just before the last restore', 'restore_backup'),
@@ -532,7 +532,7 @@ SECTIONS: Tuple[Section, ...] = (
         Line('pick up where I left off', 'opens the last thing you worked on; "pull up the essay I worked on Tuesday", '
              '"open everything I worked on yesterday"; then "summarize it", "send it to my phone", "remind me to finish '
              'it tomorrow"', 'open_worked_on'),
-        Line('forget what we talked about yesterday', "forgets JARVIS's write-up of that day; the chats stay in History", 'forget_days'),
+        Line('forget what we talked about yesterday', "forgets ORION's write-up of that day; the chats stay in History", 'forget_days'),
         Line("forget that I'm vegetarian", 'deletes it', 'forget'),
         Line('what are you going to ask me about?', 'things you mentioned (a quiz, an interview) that it will ask how '
              'they went, once, afterwards; "don\u2019t ask about the quiz", "stop following up"', 'follow_ups'),
@@ -540,7 +540,7 @@ SECTIONS: Tuple[Section, ...] = (
     Section('you', 'You: getting to know you', ('you', 'about me', 'get to know me', 'know me', 'interests', 'birthdays',
                                                 'start my day', 'my teams', 'scores', 'sports', 'learned', 'learning', 'profile',
                                                 'digital twin', 'twin', 'predictions', 'my routine'),
-            'what you tell JARVIS about yourself and what it does with it, and what it has noticed; change or delete any of it', (
+            'what you tell ORION about yourself and what it does with it, and what it has noticed; change or delete any of it', (
         Line('get to know me', 'a few questions, one at a time: skip any, stop any time, carry on later', 'get_to_know_me'),
         Line('what do you know about me?', 'what you’ve told it, and what it has noticed', 'about_me'),
         Line('start my day', 'opens what you open first on the PC, and gives you your brief', 'start_my_day'),
@@ -597,22 +597,22 @@ SECTIONS: Tuple[Section, ...] = (
     )),
     Section('listening', 'Voice and listening', ('listening', 'wake word', 'microphone', 'mic', 'talk mode',
                                                  'speak over', 'barge in', 'pause listening'),
-            'pause the wake word, waiting during calls and games, speaking over JARVIS, the words it knows', (
+            'pause the wake word, waiting during calls and games, speaking over ORION, the words it knows', (
         Line('stop listening for an hour', 'the wake word pauses and the microphone is let go', 'wake_word_pause'),
         Line('start listening again', 'ends the pause', 'wake_word_pause'),
         Line('are you listening?', 'says whether it is, and why not (a call, a game, a pause)', 'wake_word_pause'),
         Line('turn off hearing me quietly', 'your name said softly or from across the room is checked by its words '
              '(on by default)', 'change_setting'),
-        Line('is JARVIS online?', 'who can reach JARVIS: this PC, your Tailscale devices, and the public link for AI '
+        Line('is ORION online?', 'who can reach ORION: this PC, your Tailscale devices, and the public link for AI '
              'apps (off unless you turn it on)', 'online_status'),
-        Line('put JARVIS online', 'a public link (Tailscale Funnel) to the connector door only, never the rest of '
-             'JARVIS; asks first. "Take JARVIS offline" closes it', 'online_link_on'),
+        Line('put ORION online', 'a public link (Tailscale Funnel) to the connector door only, never the rest of '
+             'ORION; asks first. "Take ORION offline" closes it', 'online_link_on'),
         Line('order coffee pods from the practice shop', 'orders from a shop you trust: on its own inside your limits '
              '(Settings, Ordering), after an undo window; otherwise it asks', 'shop_order'),
         Line('cancel that order', 'stops an order still in its undo window: nothing reaches the shop', 'shop_cancel'),
-        Line('which AI apps are connected?', 'AI apps like Claude can use JARVIS as a connector once you say yes on '
+        Line('which AI apps are connected?', 'AI apps like Claude can use ORION as a connector once you say yes on '
              'your screen (Settings, AI apps); "disconnect the AI apps" cuts them off', 'ai_apps_status'),
-        Line('be my coach', 'a personality style: JARVIS (the usual), friend, coach or straight to the point; '
+        Line('be my coach', 'a personality style: ORION (the usual), friend, coach or straight to the point; '
              '"what personality styles do you have?"', 'personality_style'),
         Line('be more playful', '"fewer jokes", "be more casual", "talk less": a step at a time; "undo that" puts it '
              'back', 'personality_adjust'),
@@ -626,7 +626,7 @@ SECTIONS: Tuple[Section, ...] = (
     )),
     Section('settings', 'Settings, just by saying it', ('settings', 'setting', 'theme', 'voice', 'colours', 'colors'),
             'wake word, answer length, voice, themes, skill colours, undo', (
-        Line('turn on the wake word', 'say “Jarvis, …” to start', 'change_setting'),
+        Line('turn on the wake word', 'say “Orion, …” to start', 'change_setting'),
         Line('make your answers shorter', 'answer length', 'change_setting'),
         Line('speak a bit slower', 'voice speed and volume', 'change_setting'),
         Line('switch to the Ember theme', 'themes', 'change_setting'),
@@ -637,12 +637,10 @@ SECTIONS: Tuple[Section, ...] = (
              'puts it up too', 'add_widget'),
         Line('where’s Santa?', 'asks Google’s Santa Tracker and says where he is, where he’s flying next and how many '
              'presents he’s delivered; before Christmas Eve, when he takes off', 'santa_where'),
-        Line('activate Ultron mode', 'asks first, then the screen goes red and JARVIS gets raw, blunt and over the '
-             'top -- same safety; "back to JARVIS" ends it', 'ultron_mode'),
         Line('clear the view', 'the results board and job cards off the screen; also “tidy the board” and “bring the '
              'results back”', 'screen_view'),
         Line('set the mood to evening', 'how I sound and move by the time of day: morning, day, evening, night, auto '
-             'or off; “what mood are you in?”', 'jarvis_mood'),
+             'or off; “what mood are you in?”', 'orion_mood'),
         Line('use 24-hour time', 'or “use 12-hour time”: how times are said in replies, reminders and the brief '
              '(Windows\' setting until you say)', 'change_setting'),
         Line('turn off notification learning', 'notifications you always dismiss unread stop coming in quieter '
@@ -650,13 +648,13 @@ SECTIONS: Tuple[Section, ...] = (
         Line('undo that', 'takes back the last thing I did, whatever it was (or says why it can\'t)', 'undo_that'),
     )),
     Section('screens', 'Screens', ('screens', 'panels', 'open', 'menu'),
-            'open or close any part of JARVIS by name', (
-        Line('open reminders', 'opens any part of JARVIS by name', 'open_panel'),
+            'open or close any part of ORION by name', (
+        Line('open reminders', 'opens any part of ORION by name', 'open_panel'),
         Line('close that', 'closes it', 'open_panel'),
     )),
     Section('discord', 'Discord', ('discord', 'bot'),
-            'chat with JARVIS through your own Discord bot, notifications as DMs, calls in voice', (
-        Line('pair Discord', 'chat with JARVIS from your own Discord bot', 'discord_pair'),
+            'chat with ORION through your own Discord bot, notifications as DMs, calls in voice', (
+        Line('pair Discord', 'chat with ORION from your own Discord bot', 'discord_pair'),
         Line('send my notifications to Discord', 'reminders and finished research as DMs', 'discord_notify'),
         Line('answer me in Discord servers too', '@mentions in servers, not only DMs', 'discord_servers'),
         Line('turn off Discord', 'stops the bot', 'discord_switch'),
@@ -669,7 +667,7 @@ SECTIONS: Tuple[Section, ...] = (
              'reach_out'),
         Line('stop calling me', 'texts only from now on (say “you can call me again” to undo)', 'reach_out'),
         Line('continue this on my phone', 'calls you on Discord and carries on this same conversation', 'continue_on_phone'),
-        Line('continue on my computer', 'hands the call back to the JARVIS screen on your PC', 'continue_on_computer'),
+        Line('continue on my computer', 'hands the call back to the ORION screen on your PC', 'continue_on_computer'),
     ), needs="discord_pair"),
     Section('devices', 'Phone and devices',
             ('phone', 'devices', 'device', 'smart home', 'home', 'permissions', 'iphone app', 'tablet'),
@@ -685,45 +683,45 @@ SECTIONS: Tuple[Section, ...] = (
         Line('turn off the living room lights', 'smart home, through Home Assistant', 'smart_home_control'),
         Line('connect my smart plugs', 'Smart Life / Tuya plugs (Aoycocr and others): the steps, in Integrations; then “turn off the desk lamp” by the name in the app, “…in 30 minutes” or “…every night at 11”, “…when I leave”, “save this as movie time”, “how much power is the heater using”', 'smart_plug'),
     )),
-    Section('selfedit', 'Editing JARVIS itself', ('self-edit', 'selfedit', 'self edit', 'code', 'edit yourself'),
-            "a separate local model edits JARVIS's own code, checked and undoable", (
+    Section('selfedit', 'Editing ORION itself', ('self-edit', 'selfedit', 'self edit', 'code', 'edit yourself'),
+            "a separate local model edits ORION's own code, checked and undoable", (
         Line('edit yourself so the clock shows seconds', 'a separate local model writes the change; nothing is written yet', 'edit_yourself'),
         Line('apply it', 'writes it, checks it, puts it back if it breaks', 'apply_edit'),
         Line('undo that edit', 'restores the file', 'undo_edit'),
         Line('which model edits your code?', 'the code model', 'self_edit_model'),
     ), needs="self_edit_model"),
-    Section('self', 'JARVIS itself', ('itself', 'jarvis itself', 'yourself', 'version', 'update', 'updates', 'release',
+    Section('self', 'ORION itself', ('itself', 'orion itself', 'yourself', 'version', 'update', 'updates', 'release',
                                       'publish', 'self-aware', 'self aware', 'your github', 'problem report',
                                       'bug report', 'report'),
-            'what JARVIS knows about itself, checking itself, and publishing its own updates', (
+            'what ORION knows about itself, checking itself, and publishing its own updates', (
         Line('tell me about yourself', 'its version, its code, how long it has been up, errors in its log', 'about_yourself'),
         Line('show me how you work', 'a simple diagram to show other people: what happens when you ask for something, what stays on '
              'this PC, and a request to follow all the way through; it can be saved as a picture', 'show_how_it_works'),
         Line('what version are you?', 'its version and where its code lives', 'about_yourself'),
         Line("what's new?", 'a short tour of what this version added, one thing at a time', 'whats_new'),
         Line('is everything set up?', 'a checklist: what works, what is switched off or not connected, with a button to fix it where '
-             'JARVIS can', 'check_setup'),
+             'ORION can', 'check_setup'),
         Line("what's new since your last release?", "what's waiting to be published", 'about_yourself'),
         Line("why didn't you do that?", 'the rule that held a command back, or what went wrong; “do it anyway” runs it', 'why_not'),
-        Line('check your phrases', 'do the everyday phrases still reach the right command (JARVIS checks each night too)', 'check_phrases'),
+        Line('check your phrases', 'do the everyday phrases still reach the right command (ORION checks each night too)', 'check_phrases'),
         Line('check yourself for bugs', 'runs its whole test suite and reads its own log; the result comes back here',
              'check_yourself'),
         Line('how many people have downloaded you?', 'stars, downloads and open issues on its GitHub', 'your_github'),
-        Line('is there a new version of JARVIS?', 'checks its GitHub releases; a copy installed from the download is '
-             'also told once, by itself, when one is out', 'check_jarvis_update'),
-        Line('update JARVIS', 'asks first, then downloads the new version, checks it and restarts to put it in place; '
-             'your chats, memories, notes, settings and keys stay as they are', 'update_jarvis'),
-        Line('stop telling me about new versions', 'or “tell me when a new version is out”', 'jarvis_update_alerts'),
-        Line('make a problem report', 'a text file on your desktop to send to whoever helps you with JARVIS: no chats, '
+        Line('is there a new version of ORION?', 'checks its GitHub releases; a copy installed from the download is '
+             'also told once, by itself, when one is out', 'check_orion_update'),
+        Line('update ORION', 'asks first, then downloads the new version, checks it and restarts to put it in place; '
+             'your chats, memories, notes, settings and keys stay as they are', 'update_orion'),
+        Line('stop telling me about new versions', 'or “tell me when a new version is out”', 'orion_update_alerts'),
+        Line('make a problem report', 'a text file on your desktop to send to whoever helps you with ORION: no chats, '
              "no keys, personal details taken out; it isn't sent anywhere", 'problem_report'),
         Line('publish an update', 'gets one ready (version, notes, a check for anything private, the tests), then '
              'asks you before it goes to GitHub', 'publish_update'),
         Line("how's the update going?", 'where it stands', 'update_status'),
-        Line('open JARVIS itself', 'the panel: about it, its GitHub, and the update with its notes', 'open_panel'),
+        Line('open ORION itself', 'the panel: about it, its GitHub, and the update with its notes', 'open_panel'),
     )),
     Section('security', 'Security Guardian', ('security', 'guardian', 'lockdown', 'lock down', 'safety'),
-            'watches every action JARVIS takes; lock it down any time', (
-        Line('lock down', 'freezes JARVIS at once: only reading and stopping things work', 'security_lockdown'),
+            'watches every action ORION takes; lock it down any time', (
+        Line('lock down', 'freezes ORION at once: only reading and stopping things work', 'security_lockdown'),
         Line('unlock', 'ends a lockdown; only at the PC itself', 'security_unlock'),
         Line('security status', 'what the Guardian blocked or asked about, and why', 'security_status'),
         Line('turn off the guardian ai', 'rules only; asks first', 'guardian_ai'),
@@ -735,7 +733,7 @@ SECTIONS: Tuple[Section, ...] = (
                                                            'malware', 'download safe', 'suspicious', 'block site',
                                                            'blocked sites', 'unblock', 'recovery code', 'recovery',
                                                            'windows reset', 'reset'),
-            'how safe JARVIS is set up, who may do what, and how long it keeps things', (
+            'how safe ORION is set up, who may do what, and how long it keeps things', (
         Line('run a security check', 'encryption, sealed keys, who can get in, devices, backups, antivirus and more',
              'security_checkup'),
         Line('make a recovery code', 'shown once on the Security screen, at the PC, and never kept: if Windows is '
@@ -744,7 +742,7 @@ SECTIONS: Tuple[Section, ...] = (
              'your data', 'recovery_code'),
         Line('permission report', 'what each device and agent may do, what is connected, and every change',
              'permission_report'),
-        Line('save the permission report', 'a copy in Documents\\JARVIS Reports', 'permission_report'),
+        Line('save the permission report', 'a copy in Documents\\ORION Reports', 'permission_report'),
         Line('what data do you keep', 'each kind of record, how many, and for how long', 'data_kept'),
         Line('keep the activity log for 30 days', 'a limit for one kind; the audit log keeps 90 days at least',
              'set_data_limit'),
@@ -762,12 +760,12 @@ SECTIONS: Tuple[Section, ...] = (
              'checked_downloads'),
         Line('stop checking my downloads', 'asks first; “check my downloads again” turns it back on',
              'download_checks'),
-        Line('block example.com', 'JARVIS never contacts it: not read, not opened, not handed to any tool',
+        Line('block example.com', 'ORION never contacts it: not read, not opened, not handed to any tool',
              'block_site'),
         Line('which sites have I blocked', 'the list; “unblock example.com” asks first', 'blocked_sites'),
     )),
     Section('remote', 'Remote control of your PC', ('remote', 'remote control', 'control my pc', 'mouse', 'desktop'),
-            'JARVIS on your real mouse and keyboard, for jobs you ask for; Ctrl+Alt+End stops it', (
+            'ORION on your real mouse and keyboard, for jobs you ask for; Ctrl+Alt+End stops it', (
         Line('turn on remote control', 'once, at the PC; stopping always works', 'remote_enable'),
         Line('on my PC, open Notepad and write a shopping list', 'looks, does a step, checks, across apps', 'do_on_pc'),
         Line("what's on my screen right now?", 'a screenshot, also to your phone or Discord', 'pc_screenshot'),
@@ -795,12 +793,12 @@ _ASKED = re.compile(r"(?:/help|/commands|help|commands|what\s+can\s+you\s+do|wha
 def help_said(message: str) -> Optional[str]:
     """The topic asked about ('' for everything) if this asks for help, else None."""
     said = " ".join((message or "").strip().strip("?!.").split())
-    said = re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+", "", said, flags=re.I)
+    said = re.sub(r"^(?:hey\s+)?orion[,:]?\s+", "", said, flags=re.I)
     m = _ASKED.fullmatch(said)
     if not m:
         return None
     topic = (m.group("topic") or "").strip().lower()
-    # "help me write an email" is a request, not a question about JARVIS:
+    # "help me write an email" is a request, not a question about ORION:
     # without the slash, only an area's own name counts as a topic.
     if topic and not said.startswith("/") and not _exact(topic):
         return None
@@ -869,11 +867,11 @@ def build_help(registry, skills=None, permissions=None, topic: str = "") -> str:
             return f"There's no help for “{topic}”. Try /help with one of: {names}."
         lines = _available(registry, permissions, section)
         if not lines:
-            return f"This copy of JARVIS doesn't have {section.title.lower()}."
+            return f"This copy of ORION doesn't have {section.title.lower()}."
         rows = [f"- “{line.say}” — {line.what}" + (f" ({note})" if note else "") for line, note in lines]
         return f"**{section.title}**\n" + "\n".join(rows)
 
-    out = ["## What JARVIS can do",
+    out = ["## What ORION can do",
            "Say it or type it. Plain requests happen at once; anything risky asks you first. "
            "`/help <area>` lists everything in one area, e.g. `/help email`.", ""]
     for section in SECTIONS:

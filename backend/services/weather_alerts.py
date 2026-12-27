@@ -1,9 +1,9 @@
-"""Weather alerts (3.0, the owner's list 30): JARVIS speaks up when a warning comes in for the owner's city.
+"""Weather alerts (3.0, the owner's list 30): ORION speaks up when a warning comes in for the owner's city.
 
   * In the US: the official alerts from the National Weather Service (api.weather.gov -- public, no key, no
     account). A warning (tornado, flood, winter storm...) comes in as "critical", so it gets through focus and
     gaming mode; a watch or an advisory as "high"; the rest as "normal".
-  * Anywhere else (no official feed for it here): a heads-up from the forecast JARVIS already uses
+  * Anywhere else (no official feed for it here): a heads-up from the forecast ORION already uses
     (Open-Meteo) -- thunderstorms, heavy snow, freezing rain, very strong wind, extreme heat or cold today or
     tomorrow -- and it says it's from the forecast, not an official warning.
 
@@ -21,7 +21,7 @@ from typing import Any, Awaitable, Callable, Dict, List, Optional
 from ..core.events import bus
 from ..core.util import clock as say_clock, parse_iso, truncate
 
-logger = logging.getLogger("jarvis.weather_alerts")
+logger = logging.getLogger("orion.weather_alerts")
 
 SETTING = "weather_alerts"
 DEFAULTS = {"on": True, "every_min": 15}
@@ -29,7 +29,7 @@ SEEN = "weather_alerts_seen"
 NWS_URL = "https://api.weather.gov/alerts/active"
 FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 # api.weather.gov asks every program for a name of its own; nothing about the owner is in it.
-USER_AGENT = "JARVIS-local-assistant/3.0 (weather alerts)"
+USER_AGENT = "ORION-local-assistant/3.0 (weather alerts)"
 US_NAMES = {"united states", "united states of america", "usa", "us", "puerto rico", "guam",
             "u.s. virgin islands", "american samoa", "northern mariana islands"}
 FIRST_CHECK_S = 90          # after start-up, so starting isn't slowed

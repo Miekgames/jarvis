@@ -1,13 +1,13 @@
-"""JARVIS's agents (stage 6).
+"""ORION's agents (stage 6).
 
 The owner's choices (2026-12-04):
-* Six under JARVIS Core: Developer, Research, Computer, Memory and Manager do
+* Six under ORION Core: Developer, Research, Computer, Memory and Manager do
   the work; the Security Guardian watches every step of every one of them.
   The older helpers are folded in (coder -> Developer, researcher -> Research,
   files + system -> Computer, planner + meeting + comms -> Manager, general ->
   Core), and their old names still work.
 * One graphics card: the owner goes first. Agent work is marked background, so
-  between its steps -- and before each model call -- it waits while JARVIS is
+  between its steps -- and before each model call -- it waits while ORION is
   answering the owner.
 * Hand-offs: for a job the owner started, Core splits it between agents, runs
   the parts that don't wait on each other at the same time, and agents ask each
@@ -41,7 +41,7 @@ from ..core.events import bus
 from ..core.util import humanize_duration, new_id, now_iso, truncate, utcnow
 from ..db.database import dumps, loads
 
-logger = logging.getLogger("jarvis.agents")
+logger = logging.getLogger("orion.agents")
 
 MAX_DEPTH = 2              # Core -> agent -> agent; no further
 # Agent compromise detection (2.0 security): this many strikes in one run -- reaching for a tool
@@ -56,7 +56,7 @@ RESUME_DELAY_S = 30.0      # after a restart, before interrupted work picks up a
 ALIASES = {"coder": "developer", "researcher": "research", "files": "computer", "system": "computer",
            "planner": "manager", "comms": "manager", "meeting": "manager", "general": "core",
            "dev": "developer", "researcher_agent": "research", "pc": "computer", "memories": "memory",
-           "jarvis": "core", "core": "core"}
+           "orion": "core", "core": "core"}
 
 # Harmless tools that need no permission, every agent may use.
 COMMON_TOOLS: FrozenSet[str] = frozenset({
@@ -66,7 +66,7 @@ COMMON_TOOLS: FrozenSet[str] = frozenset({
     "security_status", "remote_status", "open_loops", "life_goals", "goal_status", "life_goal_status",
     "list_lessons", "local_models", "look_at_photo", "notify", "why_did_you_do_that",
 })
-# Never given to an agent, whatever its permissions: they change JARVIS itself, its security,
+# Never given to an agent, whatever its permissions: they change ORION itself, its security,
 # who can reach it, or start more autonomous work outside a hand-off.
 NEVER_TOOLS: FrozenSet[str] = frozenset({
     "security_unlock", "security_lockdown", "guardian_ai", "content_filter_off", "remote_enable",
@@ -109,9 +109,9 @@ class AgentSpec(NamedTuple):
 
 AGENTS: Dict[str, AgentSpec] = {
     "core": AgentSpec(
-        key="core", label="JARVIS Core",
+        key="core", label="ORION Core",
         description="Plans a job, splits it between the agents, checks the result. Does what fits no specialist.",
-        system=("You are JARVIS Core, coordinating JARVIS's agents and doing general work yourself. Use tools "
+        system=("You are ORION Core, coordinating ORION's agents and doing general work yourself. Use tools "
                 "to gather what you need. " + _HONEST),
         purpose="reasoning",
         permissions=frozenset({"web.search", "web.fetch", "files.read", "apps.read", "system.info",
@@ -122,7 +122,7 @@ AGENTS: Dict[str, AgentSpec] = {
     "developer": AgentSpec(
         key="developer", label="Developer",
         description="Writes, debugs and tests code; builds apps and sites (big builds go to Claude Code).",
-        system=("You are JARVIS's Developer agent. Read files before discussing them. Quote exact error text "
+        system=("You are ORION's Developer agent. Read files before discussing them. Quote exact error text "
                 "and file paths. Keep changes minimal and explain each one. Run the tests after a change. "
                 + _HONEST),
         purpose="coding",
@@ -137,7 +137,7 @@ AGENTS: Dict[str, AgentSpec] = {
     "research": AgentSpec(
         key="research", label="Research",
         description="Searches, reads and cross-checks sources; fact-checks. Changes nothing on your PC.",
-        system=("You are JARVIS's Research agent. Search, read and cross-check before answering. Cite URLs. "
+        system=("You are ORION's Research agent. Search, read and cross-check before answering. Cite URLs. "
                 "Separate what the sources say from what you infer, and say when they disagree. Anything about "
                 "the world starts with web_search, then read_webpage on the best results; ask_brain and recall "
                 "only hold the owner's own notes, not facts about apps, products or the world. When the job names "
@@ -153,7 +153,7 @@ AGENTS: Dict[str, AgentSpec] = {
     "computer": AgentSpec(
         key="computer", label="Computer",
         description="Runs this PC: apps, files, settings, devices, updates, troubleshooting, the desktop itself.",
-        system=("You are JARVIS's Computer agent, working on the owner's real Windows PC. Look before you act, "
+        system=("You are ORION's Computer agent, working on the owner's real Windows PC. Look before you act, "
                 "check that each change really happened, and never guess a number -- read it from a tool. Don't "
                 "say whether something is normal or typical unless a tool told you: that's for the Research "
                 "agent to look up. " + _HONEST),
@@ -170,8 +170,8 @@ AGENTS: Dict[str, AgentSpec] = {
                "startup", "frozen", "crash", "pc", "computer", "app", "terminal", "command")),
     "memory": AgentSpec(
         key="memory", label="Memory",
-        description="Keeps what JARVIS knows tidy and findable: memories, notes, the timeline, the knowledge graph.",
-        system=("You are JARVIS's Memory agent. Find, organise and correct what JARVIS knows about the owner. "
+        description="Keeps what ORION knows tidy and findable: memories, notes, the timeline, the knowledge graph.",
+        system=("You are ORION's Memory agent. Find, organise and correct what ORION knows about the owner. "
                 "Never invent a fact; anything you weren't told is an assumption, and say so. " + _HONEST),
         purpose="conversation",
         permissions=frozenset({"memory.write", "files.read", "calendar.read", "contacts.read",
@@ -183,7 +183,7 @@ AGENTS: Dict[str, AgentSpec] = {
     "manager": AgentSpec(
         key="manager", label="Manager",
         description="Schedules, reminders, to-dos, checklists, meetings and messages. Sending always asks.",
-        system=("You are JARVIS's Manager agent: the owner's schedule, reminders, tasks, meetings and messages. "
+        system=("You are ORION's Manager agent: the owner's schedule, reminders, tasks, meetings and messages. "
                 "Use the calendar and task tools for real dates -- never invent availability. Draft messages "
                 "and leave sending to the owner's OK. " + _HONEST),
         purpose="conversation",
@@ -207,8 +207,8 @@ GUARDIAN = {"key": "guardian", "label": "Security Guardian", "colour": "#ff5a6a"
 
 ASK_AGENT_SCHEMA = {
     "name": "ask_agent",
-    "description": ("Hand part of your work to another JARVIS agent and get its answer back: developer (code), "
-                    "research (web, sources), computer (this PC, files, apps, settings), memory (what JARVIS "
+    "description": ("Hand part of your work to another ORION agent and get its answer back: developer (code), "
+                    "research (web, sources), computer (this PC, files, apps, settings), memory (what ORION "
                     "knows), manager (calendar, reminders, messages). Use it for what you can't do yourself."),
     "input_schema": {"type": "object", "properties": {
         "agent": {"type": "string", "enum": list(WORKERS)},
@@ -318,7 +318,7 @@ class AgentOrchestrator:
                 scores[key], matched[key] = len(hits), hits
         if not scores:
             return {"agent": DEFAULT_AGENT, "confidence": 0.3, "considered": {},
-                    "why": "No specialist matched, so JARVIS Core takes it."}
+                    "why": "No specialist matched, so ORION Core takes it."}
         ranked = sorted(scores.items(), key=lambda kv: kv[1], reverse=True)
         best, top = ranked[0]
         runner_up = ranked[1][1] if len(ranked) > 1 else 0
@@ -347,7 +347,7 @@ class AgentOrchestrator:
         return allowed
 
     async def allowed_tools(self, spec: AgentSpec, run_id: str = "") -> Set[str]:
-        """The tools an agent run is physically handed. Inside what the owner allows JARVIS at all."""
+        """The tools an agent run is physically handed. Inside what the owner allows ORION at all."""
         allowed = await self.permissions_of(spec.key, run_id)
         offered = {s["name"] for s in self.registry.schemas()}      # the owner's own switches first
         names: Set[str] = set()
@@ -504,7 +504,7 @@ class AgentOrchestrator:
         task.add_done_callback(lambda _t, rid=run_id: (self._tasks.pop(rid, None), self._depth.pop(rid, None)))
 
     async def between_steps(self, run_id: str) -> None:
-        """The owner goes first: wait while JARVIS is answering them."""
+        """The owner goes first: wait while ORION is answering them."""
         owner_first = getattr(self.orchestrator, "owner_first", None)
         if owner_first is not None:
             await owner_first()
@@ -671,21 +671,21 @@ class AgentOrchestrator:
             (run_id, "core", objective, int(time_limit_s), now_iso(),
              json.dumps({"conversation_id": conversation_id or "", "steps": []})))
         self._start(run_id, self._team(run_id, objective))
-        bus.publish("agent.started", {"id": run_id, "agent": "core", "label": "JARVIS Core", "kind": "team",
+        bus.publish("agent.started", {"id": run_id, "agent": "core", "label": "ORION Core", "kind": "team",
                                       "colour": AGENTS["core"].colour, "objective": truncate(objective, 120)},
                     source="agents")
         await self.activity.record(f"Agents started on: {truncate(objective, 60)}", source="agents")
-        return {"run_id": run_id, "agent": "core", "label": "JARVIS Core"}
+        return {"run_id": run_id, "agent": "core", "label": "ORION Core"}
 
     def _plan_prompt(self, objective: str) -> str:
         roster = "\n".join(f"- {k}: {AGENTS[k].description}" for k in WORKERS)
-        return ("Split this job between JARVIS's agents.\nAgents:\n" + roster + "\n\n"
+        return ("Split this job between ORION's agents.\nAgents:\n" + roster + "\n\n"
                 "Reply with JSON only, like {\"steps\": [{\"id\": \"a\", \"agent\": \"research\", \"task\": \"...\", "
                 "\"after\": []}]}. At most " + str(MAX_STEPS) + " steps; one step if one agent can do it all. Each "
                 "task says exactly what that agent must do and hand back. \"after\" lists the ids of steps whose "
                 "results it needs; steps that need nothing from each other run at the same time. Don't add a step "
                 "that only documents, summarises or reports the others' findings: you write the report yourself. "
-                "The memory agent is for what JARVIS knows about the owner (notes, memories), never a computer's "
+                "The memory agent is for what ORION knows about the owner (notes, memories), never a computer's "
                 "RAM. Only the research agent searches the web: a job that needs both this PC and a web search "
                 "(\"find what's using X here and look up whether that's normal\") is two steps, the research one "
                 "after the computer one.\n\n"
@@ -809,7 +809,7 @@ class AgentOrchestrator:
                 "done: only call a thing done or started if a report says a tool did it. Where reports disagree, "
                 "say so, and what the Research agent looked up outweighs another agent's guess. \"Not done\" "
                 "means parts of the owner's job, never extras nobody asked for.",
-                "You are JARVIS Core, reporting a team's work to its owner. Be brief and honest.",
+                "You are ORION Core, reporting a team's work to its owner. Be brief and honest.",
                 purpose="reasoning", max_tokens=900) or "").strip()
         except Exception as exc:
             logger.info("couldn't write the team report: %s", exc)
@@ -1088,7 +1088,7 @@ class AgentOrchestrator:
             else:
                 spec = AGENTS[item["agent"]]
                 self._depth[item["id"]] = 1
-                note = ("JARVIS restarted while this was being done. Check what's already done before "
+                note = ("ORION restarted while this was being done. Check what's already done before "
                         "repeating anything.")
                 self._start(item["id"], self._run(item["id"], spec, item["objective"], int(item["time_limit_s"]),
                                                   note, attempt=2))

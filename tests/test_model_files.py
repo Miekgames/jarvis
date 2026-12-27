@@ -70,5 +70,5 @@ def test_the_panel_reads_it_here():
     assert "readModelFile(file.name, await file.arrayBuffer())" in panel
     assert "isn&rsquo;t sent anywhere" in panel
     picker = panel[panel.index("function FileOnThisPc"):]
-    assert "api." not in picker and "fetch(" not in picker, "a file from the PC is never sent to JARVIS"
+    assert "api." not in picker and "fetch(" not in picker, "a file from the PC is never sent to ORION"
     assert "source?: () => Promise<Mesh>" in panel and "if (trouble && source)" in panel

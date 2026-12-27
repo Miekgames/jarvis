@@ -15,7 +15,7 @@ import { TimerStrip } from './TimerStrip';
 import { WidgetBar, WidgetPicker, WidgetSettings } from './WidgetEdit';
 
 /**
- * The widgets: optional cards on the main screen, round the core. A fresh JARVIS has none, and looks as it did.
+ * The widgets: optional cards on the main screen, round the core. A fresh ORION has none, and looks as it did.
  *
  * "Widgets" in the top bar (or "edit my widgets") brings out the handles: drag a card to move it, its corner to
  * resize it, the cross to take it off. Everything snaps to a grid that keeps off the core (lib/widgets.ts), and
@@ -82,12 +82,12 @@ export function WidgetArea() {
     const card = document.querySelector('.suggestion');
     if (card) { watched.add(card); sizes.observe(card); }
     window.addEventListener('resize', measure);
-    window.addEventListener('jarvis:notice-gone', measure);
+    window.addEventListener('orion:notice-gone', measure);
     return () => {
       sizes.disconnect();
       cards.disconnect();
       window.removeEventListener('resize', measure);
-      window.removeEventListener('jarvis:notice-gone', measure);
+      window.removeEventListener('orion:notice-gone', measure);
     };
   }, [shown]);
 
@@ -100,7 +100,7 @@ export function WidgetArea() {
     return gridFor({ area: space.area, viewport: { width: space.width, height: space.height }, coreSize: size, strip, others: space.others });
   }, [space, look, timers, widgets]);
 
-  // JARVIS finds free places itself when asked for a widget: it needs to know how tall this screen is.
+  // ORION finds free places itself when asked for a widget: it needs to know how tall this screen is.
   const rows = grid && !grid.small ? grid.rows : 0;
   useEffect(() => { if (connected && rows) void api.post('/widgets/screen', { rows }).catch(() => undefined); }, [connected, rows]);
 
@@ -220,7 +220,7 @@ function Lines({ grid }: { grid: Grid }) {
 
 const Body = memo(function Body({ widget }: { widget: WidgetRecord }) {
   const Kind = KINDS[widget.kind];
-  return Kind ? <Kind widget={widget} /> : <p className="w-empty">This JARVIS doesn’t have that kind of widget.</p>;
+  return Kind ? <Kind widget={widget} /> : <p className="w-empty">This ORION doesn’t have that kind of widget.</p>;
 });
 
 interface Drag { how: 'move' | 'size'; x: number; y: number; from: Rect; target: Box | null; pointer: number }

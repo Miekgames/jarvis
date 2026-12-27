@@ -1,10 +1,10 @@
-# JARVIS v3-alpha2
+# ORION v3-alpha2
 
-The second test build of JARVIS 3.0. Like alpha1 it's a pre-release: copies on 2.5.2 aren't offered it, and a copy
+The second test build of ORION 3.0. Like alpha1 it's a pre-release: copies on 2.5.2 aren't offered it, and a copy
 installed from a test build is offered 3.0.0 when it comes out. **On alpha1? Download this one**: test builds aren't
 offered to each other.
 
-Download `JARVIS-v3-alpha2-windows.zip` below, unzip it and double-click `JARVIS.bat`, the same as before. Your own
+Download `ORION-v3-alpha2-windows.zip` below, unzip it and double-click `ORION.bat`, the same as before. Your own
 conversations, settings and keys aren't in the download.
 
 Everything in [v3-alpha1](https://github.com/Miekgames/jarvis/releases/tag/v3-alpha1) is here too. New since then:
@@ -32,7 +32,7 @@ Everything in [v3-alpha1](https://github.com/Miekgames/jarvis/releases/tag/v3-al
 
 - **Easier to track**: works in a dimmer room, with a finger pointed at the camera, and with two hands in view.
 - **The virtual desk** opens on a closed hand instead of a pinch, and your hand is a cursor: close it over a button on
-  the JARVIS screen to click it.
+  the ORION screen to click it.
 - **Your hand as the mouse**: “use my hand as the mouse” moves the PC's real pointer in every app. Hold up an open
   hand to start and close it to click. Touching the real mouse takes over again. It needs Camera mode and
   Remote control allowed, and only works at the PC itself.
@@ -43,9 +43,9 @@ Everything in [v3-alpha1](https://github.com/Miekgames/jarvis/releases/tag/v3-al
   Bluetooth one first.
 - **Screen recorder**: “record my screen” … “stop recording” makes an MP4 in Videos (no sound, an hour at most). A sign
   shows on every screen while it records.
-- **Read it to me**: the open page read out loud, in parts. Saying “stop”, pressing Esc or saying “Jarvis” stops it.
+- **Read it to me**: the open page read out loud, in parts. Saying “stop”, pressing Esc or saying “Orion” stops it.
 - **Tabs**: “close my YouTube tabs”, “reopen what I closed” (browser extension 1.3.0).
-- **Phone alerts**: notifications from Phone Link pop up on the JARVIS screen. They're off until you turn them on,
+- **Phone alerts**: notifications from Phone Link pop up on the ORION screen. They're off until you turn them on,
   and never saved.
 - **Downloads cleaner**: sorts Downloads by type every week when it's on. It asks first when you ask for it now,
   leaves the last day's files alone, and can be undone.
@@ -57,10 +57,10 @@ Everything in [v3-alpha1](https://github.com/Miekgames/jarvis/releases/tag/v3-al
 
 ## Fixes in this build
 
-- “Activate sleep mode” said out loud: the screen went dark before JARVIS said goodbye, and when the sound comes out
+- “Activate sleep mode” said out loud: the screen went dark before ORION said goodbye, and when the sound comes out
   of the monitor the goodbye was lost. The screen now waits for the reply.
 - Right after the local AI loaded a model, its first answer could come back empty (“I didn't manage to put an answer
-  together”). JARVIS now asks it once more first.
+  together”). ORION now asks it once more first.
 - The globe works offline, using the last satellite orbits it kept, and says so. The connection check works when DNS
   is blocked.
 - “Back to normal” undoes a style, “reset your personality” resets it, and undo puts it back.

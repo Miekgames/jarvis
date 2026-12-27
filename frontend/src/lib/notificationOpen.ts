@@ -6,18 +6,18 @@ const OPENS: Panel[] = ['reminders', 'email', 'security', 'notifications', 'cale
 
 export function openPanelNamed(name: string | null | undefined, missed = false): boolean {
   if (name === 'share') {
-    // Share to JARVIS: what the share menu sent waits on the phone (components/ShareCard.tsx).
-    window.dispatchEvent(new CustomEvent('jarvis:share', { detail: { missed } }));
+    // Share to ORION: what the share menu sent waits on the phone (components/ShareCard.tsx).
+    window.dispatchEvent(new CustomEvent('orion:share', { detail: { missed } }));
     return true;
   }
   if (name === 'drop') {
     // The phone drop: a screenshot or a file from the PC (components/DropCard.tsx).
-    window.dispatchEvent(new CustomEvent('jarvis:drop'));
+    window.dispatchEvent(new CustomEvent('orion:drop'));
     return true;
   }
   if (name === 'morning') {
     // "Good morning": the morning card (components/MorningCard.tsx), at any hour.
-    window.dispatchEvent(new CustomEvent('jarvis:morning-card'));
+    window.dispatchEvent(new CustomEvent('orion:morning-card'));
     return true;
   }
   const panel = OPENS.find((p) => p === name);
@@ -48,7 +48,7 @@ export function openFromNotifications(): void {
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.addEventListener('message', (event) => {
       const data = event.data as { type?: string; url?: string } | null;
-      if (data && data.type === 'jarvis:open' && data.url) openPanelNamed(panelFromAddress(data.url));
+      if (data && data.type === 'orion:open' && data.url) openPanelNamed(panelFromAddress(data.url));
     });
   }
 }

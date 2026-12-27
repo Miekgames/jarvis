@@ -16,7 +16,7 @@ from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-logger = logging.getLogger("jarvis.apps")
+logger = logging.getLogger("orion.apps")
 
 IS_WINDOWS = platform.system() == "Windows"
 IS_MAC = platform.system() == "Darwin"
@@ -55,7 +55,7 @@ _ALIASES: Dict[str, str] = {
     "system information": "msinfo32.exe",
 }
 
-# Terminating these would take the desktop or JARVIS itself down.
+# Terminating these would take the desktop or ORION itself down.
 _PROTECTED = {
     "explorer.exe", "winlogon.exe", "csrss.exe", "services.exe", "lsass.exe",
     "smss.exe", "wininit.exe", "svchost.exe", "system", "registry", "dwm.exe",

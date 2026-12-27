@@ -18,14 +18,15 @@ from typing import Any, Dict, List
 # highlights, `accent_secondary` the gradient partner used by progress and
 # links, and `backdrop` the page wash behind the field.
 THEMES: Dict[str, Dict[str, Any]] = {
-    "arc_reactor": {
-        "name": "Arc Reactor",
-        "description": "Cyan core, violet edges. The default.",
-        "accent": "#5ad2ff",
-        "accent_secondary": "#7b6cff",
-        "particle_near": "#3890d9",
-        "particle_far": "#17336b",
-        "backdrop": "#071322",
+    # 3.0: ORION is red. Its own theme is what Ultron mode used to look like; the old blue one is gone.
+    "orion": {
+        "name": "Orion",
+        "description": "Red core, orange edges. The default.",
+        "accent": "#ff3b30",
+        "accent_secondary": "#ff7a1a",
+        "particle_near": "#d61f2a",
+        "particle_far": "#4d0710",
+        "backdrop": "#140306",
     },
     "ember": {
         "name": "Ember",
@@ -92,9 +93,12 @@ THEMES: Dict[str, Dict[str, Any]] = {
     },
 }
 
-DEFAULT_THEME = "arc_reactor"
-# Said colours that mean a theme (the tester: "cyan" is the Arc Reactor).
-ALIASES = {"cyan": "arc_reactor", "blue": "arc_reactor", "default": "arc_reactor", "usual": "arc_reactor",
+DEFAULT_THEME = "orion"
+# A theme saved before the rename (3.0): the blue Arc Reactor is ORION's red now.
+OLD_THEMES = {"arc_reactor": "orion"}
+# Said colours that mean a theme. Blue is still there to pick, as Abyss; ORION's own is red.
+ALIASES = {"red": "orion", "orion": "orion", "default": "orion", "usual": "orion", "normal": "orion",
+           "arc reactor": "orion", "cyan": "abyss", "blue": "abyss",
            "orange": "ember", "amber": "ember", "green": "verdant", "purple": "nebula", "violet": "nebula",
            "grey": "monochrome", "gray": "monochrome", "black and white": "monochrome", "yellow": "solar",
            "gold": "solar"}
@@ -106,7 +110,7 @@ PALETTE_KEYS = ("accent", "accent_secondary", "particle_near", "particle_far", "
 
 
 def get(key: str) -> Dict[str, Any]:
-    return THEMES.get(key, THEMES[DEFAULT_THEME])
+    return THEMES.get(OLD_THEMES.get(key, key), THEMES[DEFAULT_THEME])
 
 
 def palette(key: str) -> Dict[str, str]:

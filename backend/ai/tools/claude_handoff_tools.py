@@ -1,5 +1,5 @@
 """Send to Claude Code (3.0, the owner's list 48): "send this to Claude Code", "ask Claude Code to fix the login bug
-in the my-game project", "open Claude Code in jarvis". services/claude_handoff.py does it."""
+in the my-game project", "open Claude Code in orion". services/claude_handoff.py does it."""
 from __future__ import annotations
 
 import asyncio
@@ -22,7 +22,7 @@ _REFERS = re.compile(r"\b(?:this|that|it|your\s+answer|what\s+you\s+said)\b", re
 
 def handoff_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     said = " ".join((message or "").strip().replace("’", "'").split()).rstrip("?!.")
-    said = re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+|^(?:please|can\s+you|could\s+you)\s+", "", said, flags=re.I)
+    said = re.sub(r"^(?:hey\s+)?orion[,:]?\s+|^(?:please|can\s+you|could\s+you)\s+", "", said, flags=re.I)
     found = _SEND.fullmatch(said)
     if found:
         return "send_to_claude_code", {"ask": "", "folder": (found.group("folder") or "").strip(), "with_answer": True}
@@ -54,7 +54,7 @@ def register(registry: ToolRegistry) -> None:
     @registry.add(
         "send_to_claude_code",
         "Open a visible Claude Code window for the owner in a project folder, with a brief to start from: `ask` "
-        "(what they want), and with_answer to include JARVIS's last answer ('send this to Claude Code'). `folder`: "
+        "(what they want), and with_answer to include ORION's last answer ('send this to Claude Code'). `folder`: "
         "a project they named, else the one open in their code editor. Shows them the brief and asks before "
         "anything opens. Not for building something unattended (that's start_project).",
         {"type": "object", "properties": {
@@ -95,6 +95,6 @@ def register(registry: ToolRegistry) -> None:
             started = await loop.run_in_executor(None, handoff.start, exe, where, brief)
         except OSError as exc:
             return fail(f"Claude Code didn't open: {exc}")
-        extra = " It's reading the brief (.jarvis/brief.md)." if brief else ""
+        extra = " It's reading the brief (.orion/brief.md)." if brief else ""
         return ok(started, f"Claude Code is opening in {where.name}, in {started['terminal']}.{extra} "
                            "It's a normal Claude Code window: you're in charge there.")

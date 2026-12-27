@@ -20,7 +20,7 @@ _DROP = re.compile(r"(?:stop\s+tracking|untrack|forget|remove)\s+(?:the\s+|my\s+
 
 def _said(message: str) -> str:
     said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
-    return re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+|^(?:please|can\s+you|could\s+you)\s+", "", said, flags=re.I)
+    return re.sub(r"^(?:hey\s+)?orion[,:]?\s+|^(?:please|can\s+you|could\s+you)\s+", "", said, flags=re.I)
 
 
 def track_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:

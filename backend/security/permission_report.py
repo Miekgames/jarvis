@@ -2,7 +2,7 @@
 
 Who may do what, read from what is really in force -- not from defaults:
 
-- the capabilities JARVIS has at all (and which of them are risky);
+- the capabilities ORION has at all (and which of them are risky);
 - every paired device and what it may do away from the PC;
 - every agent and what it may do (defaults, the owner's changes);
 - what is connected: email, Discord, the browser extension, GitHub, Claude Code;
@@ -10,7 +10,7 @@ Who may do what, read from what is really in force -- not from defaults:
   the Guardian stopped;
 - every change to any of this in the last 30 days, from the audit log.
 
-`text()` turns it into Markdown for chat, and `save()` writes that to Documents\\JARVIS Reports
+`text()` turns it into Markdown for chat, and `save()` writes that to Documents\\ORION Reports
 when the owner asks for a copy.
 """
 from __future__ import annotations
@@ -23,7 +23,7 @@ from typing import Any, Dict, List, Optional
 
 from ..core.util import now_iso
 
-logger = logging.getLogger("jarvis.permission_report")
+logger = logging.getLogger("orion.permission_report")
 
 DAYS = 30
 CHANGE_EVENTS = ("permission.", "device.", "agents.permission", "agents.grant_for_run", "remote.",
@@ -36,7 +36,7 @@ CONNECTION_LABELS = {"email": "Email", "search": "Web search", "weather": "Weath
 
 
 def folder() -> Path:
-    return Path.home() / "Documents" / "JARVIS Reports"
+    return Path.home() / "Documents" / "ORION Reports"
 
 
 def _since(days: int) -> str:
@@ -234,9 +234,9 @@ def describe_change(event: str, subject: str, detail: Dict[str, Any]) -> str:
     if event.startswith("retention."):
         return "record keeping changed"
     if event == "network.site_blocked":
-        return f"{subject} blocked: JARVIS may not contact it"
+        return f"{subject} blocked: ORION may not contact it"
     if event == "network.site_unblocked":
-        return f"{subject} unblocked: JARVIS may contact it again"
+        return f"{subject} unblocked: ORION may contact it again"
     if event == "settings.changed":
         return f"setting changed: {subject}" if subject else "a setting changed"
     return event.replace(".", " ").replace("_", " ") + (f" ({subject})" if subject else "")
@@ -248,7 +248,7 @@ def text(report: Dict[str, Any]) -> str:
              f"Made {report.get('made_at', '')[:16].replace('T', ' ')} UTC, covering the last "
              f"{report.get('days', DAYS)} days.", ""]
     caps = report.get("capabilities") or {}
-    lines.append("## What JARVIS may do at all")
+    lines.append("## What ORION may do at all")
     if caps.get("error"):
         lines.append(caps["error"])
     elif caps.get("all_granted"):
@@ -262,7 +262,7 @@ def text(report: Dict[str, Any]) -> str:
             lines.append(f"- {item['label']}: {'on' if item['on'] else 'off'} until {_short(item['until'])}, "
                          "then back by itself.")
     if isinstance(caps, dict) and caps.get("blocked_sites"):
-        lines.append("Sites JARVIS may not contact (you blocked them): " + ", ".join(caps["blocked_sites"]) + ".")
+        lines.append("Sites ORION may not contact (you blocked them): " + ", ".join(caps["blocked_sites"]) + ".")
     lines.append("")
 
     lines.append("## Devices")

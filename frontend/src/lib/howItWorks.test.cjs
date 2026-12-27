@@ -1,5 +1,5 @@
 /**
- * Cases for the drawing of how JARVIS works: nothing runs out of its box or over another one, every line of a
+ * Cases for the drawing of how ORION works: nothing runs out of its box or over another one, every line of a
  * request is there for the dot to travel, and the saved picture stands on its own.
  *
  * node howItWorks.test.cjs <path-to-compiled-howItWorks.cjs> <pictures.json>

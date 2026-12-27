@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../lib/api';
 
-/** 3.0 (the owner's list 51): live TV. JARVIS's channel list -- official free live streams, Pluto TV, Tubi, the
+/** 3.0 (the owner's list 51): live TV. ORION's channel list -- official free live streams, Pluto TV, Tubi, the
  *  owner's YouTube TV guide and channels they added -- each opening in the owner's browser on the PC; the owner's
  *  streaming services; and, after "turn on <a film>" without a lookup key, a search button per service. Opened by
  *  "show my channels". Every button here really opens the page it names (services/live_tv.py). */
@@ -42,11 +42,11 @@ export function TvCard() {
       void load();
     };
     const changed = () => { void load(); };
-    window.addEventListener('jarvis:tv', opened);
-    window.addEventListener('jarvis:tv-changed', changed);
+    window.addEventListener('orion:tv', opened);
+    window.addEventListener('orion:tv-changed', changed);
     return () => {
-      window.removeEventListener('jarvis:tv', opened);
-      window.removeEventListener('jarvis:tv-changed', changed);
+      window.removeEventListener('orion:tv', opened);
+      window.removeEventListener('orion:tv-changed', changed);
     };
   }, [load]);
 

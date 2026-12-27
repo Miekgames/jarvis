@@ -1,4 +1,4 @@
-"""JARVIS explaining and looking after itself, by asking (2.4).
+"""ORION explaining and looking after itself, by asking (2.4).
 
   "why didn't you do that?", "do it anyway"            -- services/held_back.py
   "check your phrases"                                 -- services/self_check.py
@@ -28,14 +28,14 @@ _WHY_NOT = re.compile(r"(?:(?:so|but|hey|and|um)[\s,]+)?(?:why\s+(?:didn't|did\s
 _DIDNT = re.compile(r"(?:(?:so|but|hey|and|um|uh|huh|hmm|oh|well|no|wait)[\s,.]+){0,2}(?:(?:you|it|that|this)\s+did(?:n't|\s+not)\s+(?:do|work|happen)"
                     r"(?:\s+(?:it|that|this|anything))?|nothing\s+happened|what\s+(?:just\s+)?happened)", re.I)
 _ANYWAY = re.compile(r"(?:(?:yes|yeah|ok|okay|well|please|then|just)[\s,]+){0,3}(?:do|run)\s+(?:it|that|this)\s+(?:anyway|anyways|regardless|then)", re.I)
-_YES = re.compile(r"(?:yes|yeah|yep|yup|sure|ok|okay|please|do\s+it|yes\s+do\s+it|go\s+ahead|run\s+it|do\s+that)(?:[\s,]+(?:please|jarvis|do\s+it|go\s+ahead))?", re.I)
+_YES = re.compile(r"(?:yes|yeah|yep|yup|sure|ok|okay|please|do\s+it|yes\s+do\s+it|go\s+ahead|run\s+it|do\s+that)(?:[\s,]+(?:please|orion|do\s+it|go\s+ahead))?", re.I)
 
 
 def _plain(message: str) -> str:
     said = " ".join((message or "").strip().rstrip("?!. ").replace("’", "'").split())
-    said = re.sub(r"^(?:(?:hey|ok|okay)\s+)?jarvis[,:]?\s+", "", said, flags=re.I)
+    said = re.sub(r"^(?:(?:hey|ok|okay)\s+)?orion[,:]?\s+", "", said, flags=re.I)
     said = re.sub(r"^(?:please\s+|(?:can|could|would|will)\s+you\s+(?:please\s+)?)", "", said, flags=re.I)
-    return re.sub(r",?\s+(?:please|for\s+me|jarvis|then|now)$", "", said, flags=re.I) if not _ANYWAY.fullmatch(said) else said
+    return re.sub(r",?\s+(?:please|for\s+me|orion|then|now)$", "", said, flags=re.I) if not _ANYWAY.fullmatch(said) else said
 
 
 def care_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
@@ -59,7 +59,7 @@ def didnt_said(message: str) -> bool:
 
 
 def anyway_said(message: str, last_tool: str) -> bool:
-    """"Do it anyway" -- or a plain yes, straight after JARVIS said why it hadn't."""
+    """"Do it anyway" -- or a plain yes, straight after ORION said why it hadn't."""
     said = _plain(message)
     return _ANYWAY.fullmatch(said) is not None or (last_tool == "why_not" and _YES.fullmatch(said) is not None)
 
@@ -84,7 +84,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "why_not",
-        "Why JARVIS didn't do what was just asked: the rule that held a command back, or what went wrong with it. lately=true lists "
+        "Why ORION didn't do what was just asked: the rule that held a command back, or what went wrong with it. lately=true lists "
         "what was held back this week.",
         {"type": "object", "properties": {"lately": {"type": "boolean"}}},
         category="why not held back refused didn't transparency",
@@ -112,7 +112,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "do_it_anyway",
-        "Run the command JARVIS last held back, once the owner has said to ('do it anyway'). It asks first where it always would.",
+        "Run the command ORION last held back, once the owner has said to ('do it anyway'). It asks first where it always would.",
         {"type": "object", "properties": {}},
         category="do it anyway run held back",
         timeout=900.0,
@@ -134,7 +134,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "check_phrases",
-        "Check that everyday phrases still reach the right commands (JARVIS also does this each night). Uses no model and runs nothing.",
+        "Check that everyday phrases still reach the right commands (ORION also does this each night). Uses no model and runs nothing.",
         {"type": "object", "properties": {}},
         category="self check phrases test",
         timeout=120.0,
@@ -145,7 +145,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "start_ollama",
-        "Start Ollama, the program that runs JARVIS's local AI models, when it's closed.",
+        "Start Ollama, the program that runs ORION's local AI models, when it's closed.",
         {"type": "object", "properties": {}},
         permission="apps.launch",
         category="ollama start local ai",
@@ -161,11 +161,11 @@ def register(registry: ToolRegistry) -> None:
     def _what(arguments: Dict[str, Any]) -> str:
         ollama = _ollama(registry.context)
         model = local_ai.wanted_model(ollama, registry.context.get("settings_store")) if ollama is not None else "the coding model"
-        return f"Download {model} from ollama.com ({local_ai.size_words(model)}), for code questions and changes to JARVIS itself"
+        return f"Download {model} from ollama.com ({local_ai.size_words(model)}), for code questions and changes to ORION itself"
 
     @registry.add(
         "get_coding_model",
-        "Download the model JARVIS uses for code (asks the owner first: it's big). stop=true stops a download.",
+        "Download the model ORION uses for code (asks the owner first: it's big). stop=true stops a download.",
         {"type": "object", "properties": {"stop": {"type": "boolean"}}},
         permission="apps.launch", risk=Risk.LOW, confirm_summary=_what,
         category="coding model download install pull code",

@@ -1,4 +1,4 @@
-"""The PC answering its own wake word out loud: a chime when it hears "Jarvis",
+"""The PC answering its own wake word out loud: a chime when it hears "Orion",
 the reply from its speakers, "Sorry, I didn't catch that" when nothing usable
 followed -- and recording that ends when the owner stops, even with music or
 other voices in the room."""
@@ -87,7 +87,7 @@ async def test_the_reply_is_spoken_from_the_pc(card):
         assert await speaker.say("Checked off Pull Ups. 13 left on **Workout**.") is True
         assert voice.said[0][1] == 1.2, "the voice speed setting is used"
         assert "**" not in voice.said[0][0], "written formatting isn't read out"
-        assert voice.elsewhere and voice.done == 1, "the wake word knows JARVIS is talking"
+        assert voice.elsewhere and voice.done == 1, "the wake word knows ORION is talking"
         assert sum(card.played) == ps.RATE // 2
     finally:
         speaker.close()
@@ -154,7 +154,9 @@ def test_hearing_the_name_chimes_and_skips_the_chime_in_the_recording():
     service = _hotword()
     service.on_heard = lambda: 0.3
     assert service._fire(0.97) is True
-    assert service._skip_until - time.monotonic() > 0.2
+    # Counted in frames since the ORION rebrand (a slow start to recording kept the chime in): 0.3 s of them.
+    from backend.voice.hotword import FRAME, SAMPLE_RATE
+    assert service._skip_frames * FRAME / SAMPLE_RATE >= 0.3
 
 
 def test_a_missed_command_is_said_out_loud():
@@ -171,7 +173,7 @@ def test_a_near_miss_is_logged(caplog):
     import logging
 
     service = _hotword()
-    with caplog.at_level(logging.INFO, logger="jarvis.hotword"):
+    with caplog.at_level(logging.INFO, logger="orion.hotword"):
         for score, at in ((0.31, 0.0), (0.42, 0.1), (0.05, 0.2), (0.01, 2.0)):
             service._note_near_miss(score, 0.5, at)
     assert "near miss (best score 0.42, needed 0.50)" in caplog.text

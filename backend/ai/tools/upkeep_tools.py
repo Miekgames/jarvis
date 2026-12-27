@@ -14,9 +14,9 @@ from typing import Any, Dict, Optional, Tuple
 from ...core.events import bus
 from .registry import ToolRegistry, fail, ok
 
-_LEAD = re.compile(r"^(?:(?:hey|ok(?:ay)?)[,\s]+)?(?:jarvis[,:]?\s+)?(?:please\s+|(?:can|could|would)\s+you\s+"
+_LEAD = re.compile(r"^(?:(?:hey|ok(?:ay)?)[,\s]+)?(?:orion[,:]?\s+)?(?:please\s+|(?:can|could|would)\s+you\s+"
                    r"(?:please\s+)?)?", re.I)
-_TAIL = re.compile(r"(?:\s+(?:please|for\s+me|jarvis|thanks))+$", re.I)
+_TAIL = re.compile(r"(?:\s+(?:please|for\s+me|orion|thanks))+$", re.I)
 _REPO = r"(?P<repo>(?:https?://github\.com/)?[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100})"
 _GH_ADD = re.compile(r"(?:watch|follow|keep\s+an\s+eye\s+on|track|monitor)\s+(?:the\s+)?(?:repo(?:sitory)?\s+)?" + _REPO +
                      r"(?:\s+(?:on|in)\s+github)?", re.I)
@@ -31,7 +31,7 @@ _GH_LIST = re.compile(r"(?:what|which)\s+repos?(?:itories)?\s+are\s+you\s+watchi
 _PATH = r"(?P<path>[A-Za-z]:\\[^\n]{0,240}?|\\\\[^\n]{2,240}?)"
 _BK_ADD = re.compile(r"(?:back\s*up|backup)\s+" + _PATH + r"(?:\s+(?:every\s+night|nightly|each\s+night))", re.I)
 _BK_TO = re.compile(r"(?:put|save|keep|store)\s+(?:my\s+|the\s+)?backups\s+(?:in|on|to|at)\s+" + _PATH, re.I)
-_BK_NAMED = re.compile(r"(?:back\s*up|backup)\s+(?:my\s+|the\s+)?(?P<name>jarvis|documents|desktop|pictures|photos|music|"
+_BK_NAMED = re.compile(r"(?:back\s*up|backup)\s+(?:my\s+|the\s+)?(?P<name>orion|documents|desktop|pictures|photos|music|"
                        r"videos|downloads)(?:\s+folder)?(?:\s+(?:every\s+night|nightly|each\s+night))", re.I)
 _BK_DROP = re.compile(r"(?:stop\s+backing\s+up|don'?t\s+back\s*up)\s+" + _PATH, re.I)
 _BK_NOW = re.compile(r"(?:back\s*up|backup)\s+(?:my\s+|the\s+)?(?:folders|backups?)\s+now|run\s+(?:my\s+|the\s+)?backups?(?:\s+now)?|"
@@ -54,7 +54,7 @@ _HOL_OFF_ONE = re.compile(r"(?:turn|switch)\s+off\s+(?:the\s+)?(?P<name>[\w' ]{3
 _HOL_STOP = re.compile(r"stop\s+(?:the\s+)?(?:theme\s+)?preview|(?:hide|end)\s+(?:the\s+)?(?:theme\s+)?preview", re.I)
 _BDAY = re.compile(r"(?:set\s+(?:my|the)\s+birthday\s+theme\s+(?:for|to|on)|(?:my|the)\s+birthday\s+theme\s+(?:is|goes)\s+"
                    r"(?:on\s+)?|put\s+(?:my|the)\s+birthday\s+theme\s+on)\s+(?:on\s+)?(?P<day>[\w/ -]{3,24})", re.I)
-_WEEK = re.compile(r"(?:my\s+|the\s+|show\s+(?:me\s+)?(?:my\s+|the\s+)?)?weekly\s+(?:jarvis\s+)?report|"
+_WEEK = re.compile(r"(?:my\s+|the\s+|show\s+(?:me\s+)?(?:my\s+|the\s+)?)?weekly\s+(?:orion\s+)?report|"
                    r"what\s+did\s+i\s+(?:use|ask)\s+you\s+(?:for\s+)?(?:most\s+)?this\s+week|"
                    r"(?:how\s+did\s+i\s+use\s+you|my\s+week\s+with\s+you)\s+this\s+week|what\s+failed\s+this\s+week", re.I)
 _WEEK_OFF = re.compile(r"(?:turn|switch)\s+off\s+(?:the\s+|my\s+)?weekly\s+report|no\s+more\s+weekly\s+reports?", re.I)
@@ -219,7 +219,7 @@ def register(registry: ToolRegistry) -> None:
             config = await backups.config()
             if not config["folders"]:
                 return ok(config, "No folders are backed up yet: say “back up” and a folder “every night”, like “back up "
-                                  "my JARVIS folder every night”.")
+                                  "my ORION folder every night”.")
             which = ", ".join(config["folders"])
             plan = (f"I back up {which} every night at {_at(config['time'])}, to {config['to'] or 'nowhere yet (say “put my backups in” and a folder)'}"
                     f", keeping the last {config['keep']} of each.")
@@ -276,7 +276,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "weekly_report",
-        "The weekly JARVIS report: what the owner used JARVIS for most this week, their top commands, and anything "
+        "The weekly ORION report: what the owner used ORION for most this week, their top commands, and anything "
         "that failed. action: show, on/off (the Sunday-evening notification).",
         {"type": "object", "properties": {"action": {"type": "string", "enum": ["show", "on", "off"]}},
          "required": ["action"]},

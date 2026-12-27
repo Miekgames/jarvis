@@ -54,7 +54,7 @@ export function OvernightSection() {
       <div className="control__label">Overnight work</div>
       <div className="control__help">
         When the PC shuts down, a project job {data.cloud_ready
-          ? <>goes to your private <b>{data.repo || 'jarvis-overnight'}</b> repository on GitHub and Claude Code keeps
+          ? <>goes to your private <b>{data.repo || 'orion-overnight'}</b> repository on GitHub and Claude Code keeps
             working on it (up to {data.minutes} minutes, on your subscription). When the PC is back on, the changed
             files come home (a snapshot first; a file you changed since is never overwritten) and the copy on GitHub
             is deleted.</>
@@ -98,7 +98,7 @@ export function OvernightSection() {
       {!data.github && (
         <div className="control__help">
           Needs GitHub: under Integrations → GitHub, add a classic token with the <b>repo</b> and <b>workflow</b>
-          scopes (repo lets JARVIS keep the private repository; workflow lets it start the run).
+          scopes (repo lets ORION keep the private repository; workflow lets it start the run).
         </div>
       )}
 

@@ -277,7 +277,7 @@ def test_redaction_catches_inline_credentials():
 # it is the half that is invisible when it breaks: the interface loads
 # perfectly, every panel renders, and nothing ever updates.
 #
-# It read the token only from ?token=... . On the machine JARVIS runs on that
+# It read the token only from ?token=... . On the machine ORION runs on that
 # is never noticed, because local mode accepts a loopback connection before
 # the token is consulted at all. Open the same page from a phone, with a
 # password, and the handshake carries no query parameter -- a browser cannot
@@ -320,7 +320,7 @@ async def test_websocket_accepts_the_session_cookie(auth):
     assert user is not None, (
         "a browser cannot put an httpOnly cookie in the query string, so "
         "refusing this means the live stream never connects from any device "
-        "other than the one JARVIS runs on")
+        "other than the one ORION runs on")
     assert user["token"] == token
 
 

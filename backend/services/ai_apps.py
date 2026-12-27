@@ -1,4 +1,4 @@
-"""AI apps (3.0): JARVIS as a connector for AI apps, and, if the owner wants, a cloud AI as JARVIS's brain.
+"""AI apps (3.0): ORION as a connector for AI apps, and, if the owner wants, a cloud AI as ORION's brain.
 
 **The connector.** An AI app that takes a custom MCP connector (Claude does, and Claude Duet, Anthropic's agent
 that keeps an eye on things and checks in on its own, uses the same connectors) connects to
@@ -6,8 +6,8 @@ https://<this PC's Tailscale name>:8443/mcp -- the connector door (online/door.p
 link is on (Settings -> Online). The app signs in with OAuth (online/connector.py); the sign-in only finishes when
 the owner says yes to a card on their own screens. After that it can:
 
-  * ask_jarvis -- say something to JARVIS, marked as coming from that AI app, and get JARVIS's answer;
-  * with "Let AI apps use JARVIS's tools directly" on, call JARVIS's low-risk tools itself.
+  * ask_orion -- say something to ORION, marked as coming from that AI app, and get ORION's answer;
+  * with "Let AI apps use ORION's tools directly" on, call ORION's low-risk tools itself.
 
 Either way it's treated as a device away from the PC: the per-device switches (no shutting down, deleting, terminal
 or self-editing unless the owner allows it), the Guardian, and the owner's yes for anything risky all apply. It
@@ -31,7 +31,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from ..core.events import bus
 from ..core.util import now_iso
 
-logger = logging.getLogger("jarvis.ai_apps")
+logger = logging.getLogger("orion.ai_apps")
 
 SETTING = "ai_apps"
 PERMISSION = "connector.use"
@@ -139,7 +139,7 @@ class AiApps:
         state = await self._state()
         live = {k: v for k, v in state["clients"].items() if v.get("tokens") or time.time() - v.get("made", 0) < 86400}
         if len(live) >= MOST_CLIENTS:
-            return None, "too many AI apps are registered: disconnect one in JARVIS first"
+            return None, "too many AI apps are registered: disconnect one in ORION first"
         client_id = "app_" + secrets.token_urlsafe(12)
         live[client_id] = {"name": " ".join(str(name or "An AI app").split())[:60], "redirect_uris": uris[:5],
                            "made": time.time(), "since": "", "last_used": "", "calls": 0, "tokens": []}
@@ -156,15 +156,15 @@ class AiApps:
         """Start a sign-in: the owner is asked on their screens. (ask id, problem)"""
         client = await self.client(client_id)
         if client is None:
-            return "", "This AI app isn't registered with JARVIS."
+            return "", "This AI app isn't registered with ORION."
         if redirect_uri not in client["redirect_uris"]:
             return "", "That return address isn't the one this AI app registered."
         if not self.allowed():
-            return "", "AI apps can't connect: the “AI app connector” permission is off in JARVIS."
+            return "", "AI apps can't connect: the “AI app connector” permission is off in ORION."
         for key in [k for k, a in self.asks.items() if time.time() - a["made"] > ASK_S]:
             self.asks.pop(key, None)
         if sum(1 for a in self.asks.values() if a["status"] == "waiting") >= 3:
-            return "", "JARVIS is already asking about other AI apps: try again in a few minutes."
+            return "", "ORION is already asking about other AI apps: try again in a few minutes."
         ask_id = secrets.token_urlsafe(16)
         self.asks[ask_id] = {"client_id": client_id, "name": client["name"], "redirect_uri": redirect_uri,
                              "challenge": challenge, "state": state_value, "status": "waiting", "made": time.time(),
@@ -182,7 +182,7 @@ class AiApps:
             try:
                 yes = await confirmations.request(
                     tool="connector_allow",
-                    summary=(f"Let “{ask['name']}” (an AI app) connect to JARVIS? It could then ask JARVIS things and "
+                    summary=(f"Let “{ask['name']}” (an AI app) connect to ORION? It could then ask ORION things and "
                              "use its tools, with the limits of a device away from the PC; anything risky still asks "
                              "you here. You can disconnect it in Settings (AI apps)."),
                     detail={"app": ask["name"]}, risk="high", always=True, timeout=ASK_S - 10, source="connector")
@@ -238,8 +238,8 @@ class AiApps:
             if notifications is not None:
                 try:
                     await notifications.create(
-                        title=f"{client['name']} is connected to JARVIS",
-                        body="It can talk to JARVIS with the limits of a device away from the PC. Disconnect it in "
+                        title=f"{client['name']} is connected to ORION",
+                        body="It can talk to ORION with the limits of a device away from the PC. Disconnect it in "
                              "Settings (AI apps), or say “disconnect the AI apps”.",
                         priority="high", source="security", action={"panel": "settings"})
                 except Exception:
@@ -311,20 +311,20 @@ class AiApps:
         if provider and not _login(provider) and not brain.get("secret"):
             state["brain"] = brain
             await self._keep(state)
-            return True, f"Saved. {BRAINS[provider]['label']} needs your API key before JARVIS can think with it."
+            return True, f"Saved. {BRAINS[provider]['label']} needs your API key before ORION can think with it."
         state["brain"] = brain
         await self._keep(state)
         await self._audit("ai.brain", via, {"provider": provider, "model": brain.get("model", ""),
                                             "key": "saved" if brain.get("secret") else "none"})
         bus.publish("ai_apps.changed", {}, source="ai_apps")
         if not provider:
-            return True, "JARVIS thinks with the local model only."
+            return True, "ORION thinks with the local model only."
         if _login(provider):
-            return True, ("JARVIS thinks with Claude now, through your own Claude Code sign-in: no key, and it counts "
+            return True, ("ORION thinks with Claude now, through your own Claude Code sign-in: no key, and it counts "
                           "against your Claude plan's limits, not money per use (never in privacy mode; the local model "
                           "steps in when it can't). If Claude Code isn't signed in yet, type claude in a command window "
                           "and sign in once yourself.")
-        return True, (f"JARVIS thinks with {BRAINS[provider]['label']} now (not in privacy mode, and the local model "
+        return True, (f"ORION thinks with {BRAINS[provider]['label']} now (not in privacy mode, and the local model "
                       "steps in when it can't). It costs money per use, counted against your monthly AI limit.")
 
     def brain_config(self) -> Optional[Dict[str, str]]:

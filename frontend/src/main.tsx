@@ -1,3 +1,4 @@
+import './lib/rebrand';            // first: a screen used as JARVIS keeps its saved choices (3.0)
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
@@ -13,7 +14,7 @@ if (!container) throw new Error('Root element missing from index.html');
 
 createRoot(container).render(
   <StrictMode>
-    <ErrorBoundary where="JARVIS">
+    <ErrorBoundary where="ORION">
       <App />
     </ErrorBoundary>
   </StrictMode>,

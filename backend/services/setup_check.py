@@ -1,7 +1,7 @@
 """Is everything set up? (2.5): what works, what's switched off and how to turn it on, in plain words.
 
-For anyone who has just been given JARVIS. Every line is looked at now, nothing is assumed: a line that can't be
-checked isn't shown. `fix` is there only when JARVIS can really do it, and it goes the way the same thing goes when
+For anyone who has just been given ORION. Every line is looked at now, nothing is assumed: a line that can't be
+checked isn't shown. `fix` is there only when ORION can really do it, and it goes the way the same thing goes when
 it's asked for: through a tool, with the same permission and the same question first. The rest open the screen where
 it's done (`open`), or say what to do (`how`).
 
@@ -14,7 +14,7 @@ import os
 from pathlib import Path
 from typing import Any, Awaitable, Callable, Dict, List, Optional
 
-logger = logging.getLogger("jarvis.setup_check")
+logger = logging.getLogger("orion.setup_check")
 
 Item = Dict[str, Any]
 
@@ -68,11 +68,11 @@ async def _the_ai(services: Dict[str, Any], prefs: Dict[str, Any]) -> Optional[I
 
 async def _speaking(services: Dict[str, Any], prefs: Dict[str, Any]) -> Optional[Item]:
     if prefs.get("tts_engine", "edge") == "off":
-        return _item("speaking", "Talking back", "off", "JARVIS answers in writing only: its voice is set to “off”.",
+        return _item("speaking", "Talking back", "off", "ORION answers in writing only: its voice is set to “off”.",
                      panel="settings", button="Open Settings")
     if prefs.get("enabled") is False:
-        return _item("speaking", "Talking back", "off", "JARVIS answers in writing only.", fix=_setting("voice replies"))
-    return _item("speaking", "Talking back", "ok", "JARVIS can answer out loud.")
+        return _item("speaking", "Talking back", "off", "ORION answers in writing only.", fix=_setting("voice replies"))
+    return _item("speaking", "Talking back", "ok", "ORION can answer out loud.")
 
 
 async def _hearing(services: Dict[str, Any], prefs: Dict[str, Any]) -> Optional[Item]:
@@ -80,10 +80,10 @@ async def _hearing(services: Dict[str, Any], prefs: Dict[str, Any]) -> Optional[
     if hotword is None:
         return None
     now = hotword.status()
-    name = "Saying “Jarvis”"
+    name = "Saying “Orion”"
     if not now.get("available"):
-        return _item("wake", name, "off", "The part that listens for “Jarvis” isn't installed. The microphone button works without it.",
-                     "Start JARVIS once with “start.bat --setup” to add it.")
+        return _item("wake", name, "off", "The part that listens for “Orion” isn't installed. The microphone button works without it.",
+                     "Start ORION once with “start.bat --setup” to add it.")
     if not prefs.get("wake_word_enabled"):
         return _item("wake", name, "off", "It doesn't listen for its name. Press the microphone button to talk.",
                      "When it's on, the microphone is listened to on this PC only, and nothing is kept.", fix=_setting("wake word"))
@@ -96,7 +96,7 @@ async def _hearing(services: Dict[str, Any], prefs: Dict[str, Any]) -> Optional[
     if now.get("running") and now.get("phase") == "listening" and not now.get("heard_anything"):
         return _item("wake", name, "problem", "It's listening, but the microphone hasn't given a sound yet.",
                      "Check that it's plugged in and not muted, and which microphone is chosen.", panel="voice", button="Open Voice")
-    return _item("wake", name, "ok", "Say “Jarvis”, then what you want.")
+    return _item("wake", name, "ok", "Say “Orion”, then what you want.")
 
 
 async def _email(services: Dict[str, Any], prefs: Dict[str, Any]) -> Optional[Item]:
@@ -118,7 +118,7 @@ async def _music(services: Dict[str, Any], prefs: Dict[str, Any]) -> Optional[It
                      panel="assist", button="Connect it")
     held = spotify.limited()
     if held:
-        return _item("spotify", "Spotify", "problem", f"Connected, but Spotify has asked JARVIS to wait ({held.get('wait', 'a while')}).",
+        return _item("spotify", "Spotify", "problem", f"Connected, but Spotify has asked ORION to wait ({held.get('wait', 'a while')}).",
                      "It works again by itself after that.")
     return _item("spotify", "Spotify", "ok", "Connected.")
 
@@ -130,7 +130,7 @@ async def _weather(services: Dict[str, Any], prefs: Dict[str, Any]) -> Optional[
     place = await weather.place()
     if place:
         return _item("weather", "Weather", "ok", f"For {place}. Say “my city is …” to change it.")
-    return _item("weather", "Weather", "off", "JARVIS doesn't know your city, so it has to ask each time.",
+    return _item("weather", "Weather", "off", "ORION doesn't know your city, so it has to ask each time.",
                  fix={"tool": "weather_place", "arguments": {}, "word": "place"}, button="Use it", ask="Your city")
 
 
@@ -140,8 +140,8 @@ async def _phone(services: Dict[str, Any], prefs: Dict[str, Any]) -> Optional[It
         return None
     count = len(await devices.list())
     if not count:
-        return _item("phone", "Your phone", "off", "No phone is linked. JARVIS works without one.",
-                     "Link it to use JARVIS, and get its notifications, away from this PC.", panel="devices", button="Link a phone")
+        return _item("phone", "Your phone", "off", "No phone is linked. ORION works without one.",
+                     "Link it to use ORION, and get its notifications, away from this PC.", panel="devices", button="Link a phone")
     push = services.get("web_push")
     told = len(await push.devices()) if push is not None else 0
     return _item("phone", "Your phone", "ok", f"{count} device{'' if count == 1 else 's'} linked"
@@ -161,7 +161,10 @@ def startup_shortcut() -> Optional[Path]:
     home = os.environ.get("APPDATA")
     if os.name != "nt" or not home:
         return None
-    return Path(home) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Startup" / "JARVIS.lnk"
+    folder = Path(home) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Startup"
+    # Made as JARVIS.lnk before the rename (3.0): it's renamed ORION.lnk the next time it starts ORION.
+    return folder / "JARVIS.lnk" if (folder / "JARVIS.lnk").exists() and not (folder / "ORION.lnk").exists() \
+        else folder / "ORION.lnk"
 
 
 async def _starting(services: Dict[str, Any], prefs: Dict[str, Any]) -> Optional[Item]:
@@ -169,13 +172,13 @@ async def _starting(services: Dict[str, Any], prefs: Dict[str, Any]) -> Optional
     if shortcut is None:
         return None
     if shortcut.exists():
-        return _item("starting", "Starting with Windows", "ok", "JARVIS starts by itself when you sign in.")
-    return _item("starting", "Starting with Windows", "off", "JARVIS starts when you open start.bat.",
-                 "To have it start by itself, type “python scripts/autostart.py install” in JARVIS's folder.")
+        return _item("starting", "Starting with Windows", "ok", "ORION starts by itself when you sign in.")
+    return _item("starting", "Starting with Windows", "off", "ORION starts when you open start.bat.",
+                 "To have it start by itself, type “python scripts/autostart.py install” in ORION's folder.")
 
 
 async def _switches(services: Dict[str, Any], prefs: Dict[str, Any]) -> Optional[Item]:
-    """What JARVIS isn't allowed to do. The private copy has no such switches."""
+    """What ORION isn't allowed to do. The private copy has no such switches."""
     from .how_it_works import all_granted
 
     permissions = services.get("permissions")
@@ -183,9 +186,9 @@ async def _switches(services: Dict[str, Any], prefs: Dict[str, Any]) -> Optional
         return None
     off = [p["label"] for p in await permissions.list() if not p["enabled"]]
     if not off:
-        return _item("allowed", "What JARVIS may do", "ok", "Everything is allowed. It still asks before anything risky.")
+        return _item("allowed", "What ORION may do", "ok", "Everything is allowed. It still asks before anything risky.")
     first = ", ".join(label[:1].lower() + label[1:] for label in off[:4])
-    return _item("allowed", "What JARVIS may do", "off", f"{len(off)} thing{' is' if len(off) == 1 else 's are'} switched off, to be safe: {first}"
+    return _item("allowed", "What ORION may do", "off", f"{len(off)} thing{' is' if len(off) == 1 else 's are'} switched off, to be safe: {first}"
                  + (f" and {len(off) - 4} more." if len(off) > 4 else "."),
                  "Switch on only what you'll use.", panel="settings", button="Open Settings")
 
@@ -215,7 +218,7 @@ async def _claude_code(services: Dict[str, Any], prefs: Dict[str, Any]) -> Optio
     if find_claude() is None:
         return _item("claude_code", "Claude Code", "off", "Claude Code isn't on this PC, so add-ons can't be built.",
                      "Install it (see code.claude.com), then sign in to it once yourself in a command window. "
-                     "JARVIS never signs in for you.")
+                     "ORION never signs in for you.")
     return _item("claude_code", "Claude Code", "ok", "Claude Code is on this PC. Add-ons work once you've signed in to "
                  "it yourself (type “claude” in a command window).")
 
@@ -227,7 +230,7 @@ async def _ships(services: Dict[str, Any], prefs: Dict[str, Any]) -> Optional[It
     if await eye.has_ship_key():
         return _item("ships", "Ships on the globe", "ok", "The globe shows ships with your aisstream.io key.")
     return _item("ships", "Ships on the globe", "off", "The globe shows planes and satellites, but no ships yet.",
-                 "Ships need your own free key from aisstream.io (JARVIS never signs up for you): add it on the globe.")
+                 "Ships need your own free key from aisstream.io (ORION never signs up for you): add it on the globe.")
 
 
 CHECKS: List[Callable[[Dict[str, Any], Dict[str, Any]], Awaitable[Optional[Item]]]] = [

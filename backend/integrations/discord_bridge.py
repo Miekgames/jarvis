@@ -1,22 +1,22 @@
-"""JARVIS on Discord, through the owner's own bot.
+"""ORION on Discord, through the owner's own bot.
 
 The owner makes a bot in Discord's Developer Portal and pastes its token into
-the Discord panel; it is sealed with DPAPI like every other secret JARVIS
-keeps. Then they say "pair Discord" and DM the bot the code JARVIS shows:
+the Discord panel; it is sealed with DPAPI like every other secret ORION
+keeps. Then they say "pair Discord" and DM the bot the code ORION shows:
 from then on, what they send the bot -- a DM, or an @mention in a server if
-they turn that on -- goes to the same JARVIS as the screen, and the answer
+they turn that on -- goes to the same ORION as the screen, and the answer
 comes back as the bot's reply.
 
 What keeps this safe:
 - It is a bot account, marked BOT by Discord, never the owner's own account
-  (automating a user account is against Discord's rules, and would let JARVIS
+  (automating a user account is against Discord's rules, and would let ORION
   pass as the owner).
-- Only paired accounts get JARVIS. Anyone else who messages the bot gets one
+- Only paired accounts get ORION. Anyone else who messages the bot gets one
   polite line, at most once an hour, and nothing runs.
 - The `discord.chat` permission gates every message; revoking it, turning
   the bot off, or unpairing works immediately.
 - Servers are off by default: a reply in a server is visible to everyone in
-  that channel, and JARVIS can read the owner's files and mail.
+  that channel, and ORION can read the owner's files and mail.
 - Anything that needs the owner's OK still needs it: the request is posted in
   the chat, and only a paired owner's "yes" approves it. Every message is in
   the audit log.
@@ -172,7 +172,7 @@ class DiscordBridge:
         return await self.status()
 
     async def set_notify(self, on: bool) -> Dict[str, Any]:
-        """Send JARVIS's notifications (reminders, finished research) to the
+        """Send ORION's notifications (reminders, finished research) to the
         paired accounts' DMs too. Off until asked: it sends their text to Discord."""
         await self._save(notify=bool(on))
         await self._record("discord.notify_on" if on else "discord.notify_off",
@@ -214,7 +214,7 @@ class DiscordBridge:
 
     async def stop(self) -> None:
         try:
-            await self.calls.hang_up("JARVIS's Discord bot was turned off.")
+            await self.calls.hang_up("ORION's Discord bot was turned off.")
         except Exception:
             logger.debug("hang-up on stop failed", exc_info=True)
         client, self.client = self.client, None
@@ -249,8 +249,8 @@ class DiscordBridge:
         tree = app_commands.CommandTree(client)
 
         # "/help" in Discord's own command picker. Typing /help as a message
-        # works too: it goes to JARVIS like anything else.
-        @tree.command(name="help", description="Everything JARVIS can do")
+        # works too: it goes to ORION like anything else.
+        @tree.command(name="help", description="Everything ORION can do")
         @app_commands.describe(topic="Just one area, e.g. email, reminders, discord, skills")
         async def help_command(interaction, topic: Optional[str] = None):
             await self.slash_help(interaction, topic or "")
@@ -326,7 +326,7 @@ class DiscordBridge:
             await self._stranger(message, text, is_dm, config)
             return
         if not self.allowed():
-            await self._reply(message, "Discord chat is switched off in JARVIS's permissions.",
+            await self._reply(message, "Discord chat is switched off in ORION's permissions.",
                                 mention_author=False)
             return
         # A voice message from the phone: heard here, on this PC, then
@@ -347,7 +347,7 @@ class DiscordBridge:
             await message.add_reaction("✅" if approved else "✋")
             return
 
-        # "Stop" while JARVIS is using the PC: never queued behind the job it stops.
+        # "Stop" while ORION is using the PC: never queued behind the job it stops.
         from ..ai.tools.remote_tools import remote_said
         from ..ai.tools.security_tools import security_said
 
@@ -397,7 +397,7 @@ class DiscordBridge:
                     await self._reply(message, part, mention_author=False)
                 else:
                     await message.channel.send(part)
-            # Pictures JARVIS produced for this reply arrive as attachments.
+            # Pictures ORION produced for this reply arrive as attachments.
             if photos:
                 await self._send_photos(message.channel, photos)
             # On a call: the answer is read out loud there too.
@@ -529,7 +529,7 @@ class DiscordBridge:
         if not config["owners"]:
             raise RuntimeError("Pair your Discord account first: say “pair Discord”.")
         if not self.allowed():
-            raise RuntimeError("Discord is switched off in JARVIS's permissions.")
+            raise RuntimeError("Discord is switched off in ORION's permissions.")
         from ..autonomy.packing import UPLOAD_LIMIT
 
         sendable = [p for p in paths if p.exists() and p.stat().st_size <= UPLOAD_LIMIT]
@@ -556,7 +556,7 @@ class DiscordBridge:
             return
         if not self.allowed():
             await interaction.response.send_message(
-                "Discord chat is switched off in JARVIS's permissions.", ephemeral=True)
+                "Discord chat is switched off in ORION's permissions.", ephemeral=True)
             return
         await self._record("discord.help", f"/help on Discord{(' ' + topic) if topic else ''}")
         parts = chunks(self.orchestrator.help_text(topic))
@@ -574,20 +574,20 @@ class DiscordBridge:
                 await self._save(owners=owners)
                 await self._record("discord.paired", f"Discord account paired: {message.author}",
                                    {"id": author})
-                await self._reply(message, "Paired. I'm JARVIS, the AI assistant running on your "
+                await self._reply(message, "Paired. I'm ORION, the AI assistant running on your "
                                     "computer: message me here and I'll answer. Say “send my "
                                     "notifications to Discord” if you want reminders here too.",
                                     mention_author=False)
             else:
                 await self._reply(message, "That code isn't right or has expired. Say “pair Discord” "
-                                    "to JARVIS for a new one.", mention_author=False)
+                                    "to ORION for a new one.", mention_author=False)
             return
         last = self._strangers.get(author, 0.0)
         if time.time() - last < STRANGER_GAP_S:
             return
         self._strangers[author] = time.time()
         await self._reply(message, "I'm a private AI assistant and only answer the person who runs me. "
-                            "If that's you, say “pair Discord” to JARVIS and DM me the code.",
+                            "If that's you, say “pair Discord” to ORION and DM me the code.",
                             mention_author=False)
 
     async def _conversation(self, channel_id: int, config: Dict[str, Any]) -> str:
@@ -657,9 +657,9 @@ class DiscordBridge:
         if client is None or client.is_closed() or not self.allowed() or not config["owners"]:
             return
         minutes = max(1, int((data.get("timeout") or 600) // 60))
-        text = (f"🖥️ JARVIS wants your OK to do this on your PC:\n**{data.get('summary') or data.get('tool')}**\n"
+        text = (f"🖥️ ORION wants your OK to do this on your PC:\n**{data.get('summary') or data.get('tool')}**\n"
                 f"Reply **yes** or **no** within {minutes} minute{'s' if minutes != 1 else ''} "
-                f"(or answer in the JARVIS app).")
+                f"(or answer in the ORION app).")
         for owner in config["owners"]:
             try:
                 user = client.get_user(int(owner["id"])) or await client.fetch_user(int(owner["id"]))
@@ -706,7 +706,7 @@ class DiscordBridge:
                     return              # project work, deploys, big emails, lockdowns: texted by reach-out
             except Exception:
                 logger.debug("reach-out claim check failed", exc_info=True)
-        text = f"🔔 **{data.get('title') or 'JARVIS'}**"
+        text = f"🔔 **{data.get('title') or 'ORION'}**"
         if data.get("body"):
             text += "\n" + str(data["body"])
         for owner in config["owners"]:

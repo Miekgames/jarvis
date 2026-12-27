@@ -12,7 +12,7 @@ authorized that device, at the PC:
   * Devices expire (30 days, renewed while in use) and can be disconnected one
     at a time -- or all at once, from anywhere, with "disconnect all devices".
 
-Stopping JARVIS never needs any of this: any signed-in device can always stop it.
+Stopping ORION never needs any of this: any signed-in device can always stop it.
 """
 from __future__ import annotations
 
@@ -26,7 +26,15 @@ from ..core.util import new_id, now_iso
 
 CODE_TTL_S = 5 * 60
 DEVICE_DAYS = 30
-COOKIE = "jarvis_device"
+COOKIE = "orion_device"
+# Paired as JARVIS (before 3.0): the phone's cookie and a Siri shortcut's header still carry the old names.
+OLD_COOKIE = "jarvis_device"
+
+
+def token_of(request) -> str:
+    """The device key a request carries: ORION's header or cookie, or the ones it was paired with as JARVIS."""
+    return (request.headers.get("x-orion-device") or request.headers.get("x-jarvis-device")
+            or request.cookies.get(COOKIE) or request.cookies.get(OLD_COOKIE) or "")
 
 
 def _hash(token: str) -> str:

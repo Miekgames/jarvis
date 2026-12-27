@@ -1,5 +1,5 @@
 """
-The proactive engine — the part that makes JARVIS "always there" rather than
+The proactive engine — the part that makes ORION "always there" rather than
 "something you open".
 
 Rules it holds itself to, because a proactive assistant that gets this wrong is
@@ -23,7 +23,7 @@ from ..core.events import bus
 from ..core.util import new_id, now_iso, parse_iso, since, truncate, utcnow
 from ..db.database import dumps, loads
 
-logger = logging.getLogger("jarvis.proactive")
+logger = logging.getLogger("orion.proactive")
 
 CHECK_INTERVAL_SECONDS = 120
 DEFAULT_MAX_PER_HOUR = 3

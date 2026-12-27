@@ -12,7 +12,7 @@ import { SpotifySection } from './SpotifySection';
 /**
  * The assistant layer in one place: screen watching, pictures found by look,
  * the browser extension (Chrome and Edge), your details for forms, your own
- * APIs, and JARVIS's self-check. Everything here can also be said ("watch my
+ * APIs, and ORION's self-check. Everything here can also be said ("watch my
  * screen", "index my pictures", "pair the browser extension", "run
  * diagnostics").
  */
@@ -71,7 +71,7 @@ export function AssistPanel() {
 
   // Buttons say it, so the answer appears in the conversation like anything asked.
   const say = (text: string) => void useStore.getState().send(text, 'text');
-  const compose = (text: string) => window.dispatchEvent(new CustomEvent('jarvis:compose', { detail: text }));
+  const compose = (text: string) => window.dispatchEvent(new CustomEvent('orion:compose', { detail: text }));
   const watch = status.screen_watch;
   const pictures = status.pictures;
   const findings = status.doctor?.findings ?? [];
@@ -88,7 +88,7 @@ export function AssistPanel() {
       <div className="panel__section">
         <div className="control__label">Screen watching</div>
         <div className="control__help">
-          While on, JARVIS notes what changes on screen, so “what just happened?” and “what was
+          While on, ORION notes what changes on screen, so “what just happened?” and “what was
           that error?” have answers, and it can offer help with an error. Password managers,
           private windows and games are skipped; notes stay on this PC for {watch?.keeps_hours ?? 2} hours.
           {watch?.on ? ` ${watch.moments} moment${watch.moments === 1 ? '' : 's'} noted.` : ''}
@@ -166,7 +166,7 @@ export function AssistPanel() {
             <input className="text-input" type="password" autoComplete="off" placeholder="Key (sealed, never shown again)"
                    value={form.key} onChange={(e) => setForm({ ...form, key: e.target.value })} />
           )}
-          <input className="text-input" placeholder="What it's for (helps JARVIS pick it)" value={form.description}
+          <input className="text-input" placeholder="What it's for (helps ORION pick it)" value={form.description}
                  onChange={(e) => setForm({ ...form, description: e.target.value })} />
           <div className="mail-foot">
             <button className="btn" disabled={busy || !form.name.trim() || !form.base_url.trim()}

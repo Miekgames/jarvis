@@ -25,7 +25,7 @@ def season(monkeypatch):
 
 
 @pytest.fixture
-async def jarvis(db, settings_store, season):
+async def orion(db, settings_store, season):
     last_action.reset()
     services = {"db": db, "settings_store": settings_store, "widgets": w.Widgets(db), "spotify": None, "permissions": None}
     yield build_registry(services), services
@@ -45,8 +45,8 @@ def test_only_at_christmas(season):
     assert set(w.offered()) == set(w.KINDS) - {"santa"}
 
 
-async def test_it_can_only_be_added_at_christmas(jarvis, season):
-    _registry, services = jarvis
+async def test_it_can_only_be_added_at_christmas(orion, season):
+    _registry, services = orion
     shelf = services["widgets"]
     season(False)
     with pytest.raises(w.WidgetError, match="only at Christmas, from 1 December to 6 January"):
@@ -57,8 +57,8 @@ async def test_it_can_only_be_added_at_christmas(jarvis, season):
     assert not w.on_core(widget["x"], widget["w"])
 
 
-async def test_when_christmas_is_over_it_comes_off_and_is_back_in_its_place_next_year(jarvis, season):
-    _registry, services = jarvis
+async def test_when_christmas_is_over_it_comes_off_and_is_back_in_its_place_next_year(orion, season):
+    _registry, services = orion
     shelf = services["widgets"]
     widget = await shelf.add("santa", where="top left")
     await shelf.add("clock")
@@ -72,8 +72,8 @@ async def test_when_christmas_is_over_it_comes_off_and_is_back_in_its_place_next
     assert (back["x"], back["y"]) == (widget["x"], widget["y"]) and not back["hidden"]
 
 
-async def test_christmas_mode_puts_it_up_and_takes_it_down(jarvis):
-    _registry, services = jarvis
+async def test_christmas_mode_puts_it_up_and_takes_it_down(orion):
+    _registry, services = orion
     shelf = services["widgets"]
     on = await christmas.switch(services, True)
     assert on["message"] == ("Christmas mode is on: Santa hat on, lights up, snow falling, Santa tracker up. "
@@ -91,15 +91,15 @@ async def test_christmas_mode_puts_it_up_and_takes_it_down(jarvis):
     assert [b["id"] for b in back] == [up[0]["id"]] and (back[0]["x"], back[0]["y"]) == (up[0]["x"], up[0]["y"])
 
 
-async def test_with_music_said_up_front_it_comes_too(jarvis):
-    _registry, services = jarvis
+async def test_with_music_said_up_front_it_comes_too(orion):
+    _registry, services = orion
     on = await christmas.switch(services, True, "none")
     assert on["message"].startswith("Christmas mode is on: Santa hat on, lights up, snow falling, Santa tracker up.")
     assert any(s["kind"] == "santa" for s in await services["widgets"].all())
 
 
-async def test_out_of_season_christmas_mode_has_no_tracker(jarvis, season):
-    _registry, services = jarvis
+async def test_out_of_season_christmas_mode_has_no_tracker(orion, season):
+    _registry, services = orion
     season(False)
     on = await christmas.switch(services, True)
     assert on["message"] == "Christmas mode is on: Santa hat on, lights up, snow falling. Want some Christmas music?"
@@ -108,8 +108,8 @@ async def test_out_of_season_christmas_mode_has_no_tracker(jarvis, season):
     assert "Santa tracker" not in off["message"]
 
 
-async def test_one_put_up_by_hand_goes_with_christmas_mode_too(jarvis):
-    _registry, services = jarvis
+async def test_one_put_up_by_hand_goes_with_christmas_mode_too(orion):
+    _registry, services = orion
     await services["widgets"].add("santa")
     on = await christmas.switch(services, True)
     assert "Santa tracker up" not in on["message"]               # it was already there
@@ -117,8 +117,8 @@ async def test_one_put_up_by_hand_goes_with_christmas_mode_too(jarvis):
     assert await services["widgets"].all() == []
 
 
-async def test_no_room_still_turns_christmas_mode_on(jarvis, monkeypatch):
-    _registry, services = jarvis
+async def test_no_room_still_turns_christmas_mode_on(orion, monkeypatch):
+    _registry, services = orion
     monkeypatch.setattr(w, "free_spot", lambda *a, **k: None)
     on = await christmas.switch(services, True)
     assert on["ok"] and christmas.is_on(services["settings_store"])
@@ -133,21 +133,21 @@ async def test_without_widgets_christmas_mode_is_as_before(settings_store, seaso
 
 @pytest.mark.parametrize("said", ["show me the Santa tracker", "Show me Google's Santa tracker", "open the Santa tracker",
                                   "show me where Santa is", "track Santa", "santa tracker",
-                                  "Jarvis, pull up the Santa tracker please"])
-async def test_asking_for_it(jarvis, said):
-    registry, _services = jarvis
+                                  "Orion, pull up the Santa tracker please"])
+async def test_asking_for_it(orion, said):
+    registry, _services = orion
     assert await widget_match(said, registry.context) == ("add_widget", {"what": "Santa tracker"})
 
 
 @pytest.mark.parametrize("said", ["put on your Santa hat", "take off your Santa hat", "where's my phone", "track my package"])
-async def test_words_that_are_not_it(jarvis, said):
-    registry, _services = jarvis
+async def test_words_that_are_not_it(orion, said):
+    registry, _services = orion
     found = await widget_match(said, registry.context)
     assert found is None or found[1].get("what") != "Santa tracker"
 
 
-async def test_asked_for_it_goes_up_and_out_of_season_says_why(jarvis, season):
-    registry, services = jarvis
+async def test_asked_for_it_goes_up_and_out_of_season_says_why(orion, season):
+    registry, services = orion
     done = await registry.dispatch("add_widget", {"what": "Santa tracker"})
     assert done.ok, done.message
     assert [s["kind"] for s in await services["widgets"].all()] == ["santa"]
@@ -162,7 +162,7 @@ def test_the_screen_shows_googles_page_and_nothing_more():
     assert "https://santatracker.google.com/tracker.html" in santa
     sandbox = re.search(r'sandbox="([^"]*)"', santa).group(1).split()
     assert "allow-top-navigation" not in " ".join(sandbox) and "allow-scripts" in sandbox
-    assert 'referrerPolicy="no-referrer"' in santa                # Google isn't told JARVIS's address
+    assert 'referrerPolicy="no-referrer"' in santa                # Google isn't told ORION's address
     assert "allow=" not in santa                                  # no camera, microphone or sound before a click
     index = (ROOT / "frontend/src/components/Widgets/kinds/index.ts").read_text(encoding="utf-8")
     assert "santa: SantaWidget" in index
@@ -191,12 +191,12 @@ def test_it_is_in_the_help_and_the_guide():
 
     lines = [line for section in helps.SECTIONS for line in section.lines if "Santa tracker" in line.say]
     assert [line.tool for line in lines] == ["add_widget"]
-    guide = (ROOT / "docs/WHAT-JARVIS-CAN-DO.md").read_text(encoding="utf-8")
+    guide = (ROOT / "docs/WHAT-ORION-CAN-DO.md").read_text(encoding="utf-8")
     assert "“show me the Santa tracker”" in guide
 
 
-async def test_said_again_while_on_it_comes_back_up(jarvis):
-    _registry, services = jarvis
+async def test_said_again_while_on_it_comes_back_up(orion):
+    _registry, services = orion
     shelf = services["widgets"]
     await christmas.switch(services, True)
     up = [s for s in await shelf.all() if s["kind"] == "santa"][0]
@@ -206,8 +206,8 @@ async def test_said_again_while_on_it_comes_back_up(jarvis):
     assert [s["id"] for s in await shelf.all() if s["kind"] == "santa"] == [up["id"]]
 
 
-async def test_on_from_before_it_goes_up_once_as_jarvis_starts(jarvis, season):
-    _registry, services = jarvis
+async def test_on_from_before_it_goes_up_once_as_orion_starts(orion, season):
+    _registry, services = orion
     shelf, store = services["widgets"], services["settings_store"]
     await christmas.santa_at_start(services)                        # Christmas mode off: nothing
     assert await shelf.all() == []
@@ -224,6 +224,6 @@ async def test_on_from_before_it_goes_up_once_as_jarvis_starts(jarvis, season):
     assert await shelf.all() == []
 
 
-def test_it_is_looked_at_as_jarvis_starts():
+def test_it_is_looked_at_as_orion_starts():
     container = (ROOT / "backend/container.py").read_text(encoding="utf-8")
     assert "_christmas.santa_at_start(" in container

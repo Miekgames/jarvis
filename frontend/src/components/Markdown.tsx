@@ -116,14 +116,14 @@ function CodeBlock({ code, language }: { code: string; language?: string }) {
 }
 
 /**
- * A page JARVIS wrote, running -- sealed off from JARVIS itself.
+ * A page ORION wrote, running -- sealed off from ORION itself.
  *
  * This is model output, and it is about to be executed, so it gets the
  * strongest fence a browser offers rather than the convenient one:
  *
  *   * `sandbox` without `allow-same-origin`. The page runs in an origin of
  *     its own that matches nothing, so it cannot read this page, its
- *     cookies, or JARVIS's saved settings, and it cannot call the server as
+ *     cookies, or ORION's saved settings, and it cannot call the server as
  *     you. No popups, no navigating the window it sits in.
  *   * A content policy with no network at all, so it cannot load anything
  *     or send anything anywhere either.
@@ -143,7 +143,7 @@ function Preview({ code }: { code: string }) {
         referrerPolicy="no-referrer"
       />
       <div className="md-preview__note">
-        Running in a sealed preview: no network, no access to JARVIS, and nothing
+        Running in a sealed preview: no network, no access to ORION, and nothing
         it saves is kept once this is closed.
       </div>
     </div>
@@ -233,7 +233,7 @@ function fileName(language: string | undefined, code: string): string {
   const extension = EXTENSIONS[lang] ?? (isPage(code, lang) ? 'html' : 'txt');
   const now = new Date();
   const pad = (n: number) => String(n).padStart(2, '0');
-  return `jarvis-${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}`
+  return `orion-${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}`
     + `-${pad(now.getHours())}${pad(now.getMinutes())}.${extension}`;
 }
 

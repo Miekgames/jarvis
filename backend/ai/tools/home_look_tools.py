@@ -11,7 +11,7 @@ from .registry import ToolRegistry, fail, ok
 SETTING = "home_look"
 LOOKS = ("hologram", "rings")
 
-_LEAD = re.compile(r"^(?:(?:hey|ok(?:ay)?)[,\s]+)?(?:jarvis[,:]?\s+)?(?:please\s+|(?:can|could|would)\s+you\s+"
+_LEAD = re.compile(r"^(?:(?:hey|ok(?:ay)?)[,\s]+)?(?:orion[,:]?\s+)?(?:please\s+|(?:can|could|would)\s+you\s+"
                    r"(?:please\s+)?)?", re.I)
 _TAIL = re.compile(r"(?:\s+(?:please|now|for\s+me|again))+$", re.I)
 _HOLO = re.compile(r"(?:(?:switch|change|go)\s+to|use|show(?:\s+me)?|turn\s+on|put\s+on)\s+(?:the\s+|a\s+)?"

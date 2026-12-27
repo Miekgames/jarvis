@@ -1,8 +1,8 @@
-"""The stop hotkey: Ctrl+Alt+End, registered with Windows itself while JARVIS is in control.
+"""The stop hotkey: Ctrl+Alt+End, registered with Windows itself while ORION is in control.
 
-Windows delivers it whatever app is in front -- a frozen JARVIS window, a game,
-anything -- so stopping never depends on JARVIS's own screen. It's registered
-only while JARVIS is in control, so the key is never taken from other apps
+Windows delivers it whatever app is in front -- a frozen ORION window, a game,
+anything -- so stopping never depends on ORION's own screen. It's registered
+only while ORION is in control, so the key is never taken from other apps
 the rest of the time.
 """
 from __future__ import annotations
@@ -13,7 +13,7 @@ import threading
 from ctypes import wintypes
 from typing import Callable, Optional
 
-logger = logging.getLogger("jarvis.remote.hotkey")
+logger = logging.getLogger("orion.remote.hotkey")
 
 MOD_ALT, MOD_CONTROL, MOD_NOREPEAT = 0x0001, 0x0002, 0x4000
 VK_END = 0x23
@@ -33,7 +33,7 @@ class StopHotkey:
         if self._thread is not None and self._thread.is_alive():
             return self.registered
         self._ready.clear()
-        self._thread = threading.Thread(target=self._run, name="jarvis-stop-hotkey", daemon=True)
+        self._thread = threading.Thread(target=self._run, name="orion-stop-hotkey", daemon=True)
         self._thread.start()
         self._ready.wait(2)
         return self.registered

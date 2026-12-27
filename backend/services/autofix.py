@@ -30,7 +30,7 @@ from typing import Any, Awaitable, Callable, Dict, List, Optional
 
 from ..core.util import truncate
 
-logger = logging.getLogger("jarvis.autofix")
+logger = logging.getLogger("orion.autofix")
 
 ATTEMPTS = 3
 RUN_TIMEOUT_S = 900
@@ -84,9 +84,13 @@ async def check(folder: Path) -> Dict[str, Any]:
             continue
         ran = await _run(list(command), folder)
         counts = parse_test_output(ran["output"]) if what == "tests" else {}
-        # pytest exits 5 when it finds no tests at all: nothing to check, not a failure.
-        if what == "tests" and ran.get("code") == 5 and "no tests ran" in ran["output"]:
+        # pytest exits 5 when it finds no tests at all: nothing to check, not a failure. Not only when it
+        # says so: a project inside ORION's own folder picks up ORION's pytest.ini, whose -q on top of
+        # this -q leaves pytest saying nothing at all -- and a blank "failure" sent a coder off to fix it.
+        if what == "tests" and ran.get("code") == 5 and any("pytest" in part for part in command):
             continue
+        if not ran["ok"] and not ran["output"].strip():
+            ran["output"] = f"`{' '.join(command)}` printed nothing and exited with code {ran.get('code')}."
         return {"checkable": True, "what": what, "command": " ".join(command), "ok": ran["ok"],
                 "output": ran["output"][-12000:], "passed": counts.get("passed", 0),
                 "failed": counts.get("failed", 0), "skipped": counts.get("skipped", 0),

@@ -125,14 +125,14 @@ async def test_a_call_dms_a_link_then_speaks_when_you_join(bridge):
     said = await bridge.calls.call(say="The oven's done.")
     assert "sent you a DM" in said and "General in Game Night" in said
     dm = bridge.test.dm.sent[0]
-    assert "JARVIS is calling" in dm and "https://discord.com/channels/7/500" in dm
+    assert "ORION is calling" in dm and "https://discord.com/channels/7/500" in dm
     assert bridge.calls.status()["call_pending"]
 
     member = SimpleNamespace(id=OWNER)
     await bridge.calls.on_voice_state(member, _state(None), _state(bridge.test.channel))
     assert bridge.calls.active and bridge.test.channel.joined is not None
     # Said in pieces now (the first one starts playing sooner).
-    assert " ".join(bridge.test.tts.said).startswith("Hi, it's JARVIS. The oven's done. ")
+    assert " ".join(bridge.test.tts.said).startswith("Hi, it's Orion. The oven's done. ")
     assert bridge.test.channel.joined.played == len(bridge.test.tts.said)
     await bridge.calls.hang_up()
 
@@ -151,7 +151,7 @@ async def test_already_in_voice_means_joining_at_once(bridge):
     for _ in range(5):
         await asyncio.sleep(0)
     assert bridge.calls.active and bridge.test.dm.sent == []
-    assert " ".join(bridge.test.tts.said).startswith("Hi, it's JARVIS. Type to me")
+    assert " ".join(bridge.test.tts.said).startswith("Hi, it's Orion. Type to me")
     await bridge.calls.hang_up()
 
 
@@ -239,19 +239,19 @@ async def test_without_the_voice_extra_it_says_how_to_add_it(bridge, monkeypatch
     assert bridge.test.dm.sent == [], "no DM for a call that can't happen"
 
 
-async def test_the_wake_word_is_told_jarvis_is_talking_in_the_call(bridge):
-    """Through the PC's speakers, "Hi, it's JARVIS" set off the wake word and
-    JARVIS answered its own greeting."""
+async def test_the_wake_word_is_told_orion_is_talking_in_the_call(bridge):
+    """Through the PC's speakers, "Hi, it's ORION" set off the wake word and
+    ORION answered its own greeting."""
     await bridge.calls.call(say="Hello.")
     await bridge.calls.on_voice_state(SimpleNamespace(id=OWNER), _state(None), _state(bridge.test.channel))
-    assert bridge.test.tts.heard_while_speaking[0].startswith("Hi, it's JARVIS. Hello.")
+    assert bridge.test.tts.heard_while_speaking[0].startswith("Hi, it's Orion. Hello.")
     assert bridge.test.tts.speaking is False, "and it knows when the call went quiet"
     await bridge.calls.hang_up()
 
 
 
 class Hearing(TTS):
-    async def transcribe_samples(self, samples):
+    async def transcribe_samples(self, samples, background=False):
         return "check off eggs"
 
 

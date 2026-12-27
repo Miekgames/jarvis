@@ -29,7 +29,7 @@ from typing import Optional
 from ..core.util import now_iso, truncate
 from ..db.database import loads
 
-logger = logging.getLogger("jarvis.compression")
+logger = logging.getLogger("orion.compression")
 
 SUMMARY_WORDS = 220
 # How much of the fallen-off conversation to read per update. A day-long
@@ -38,7 +38,7 @@ MAX_CHARS_PER_UPDATE = 12000
 
 _SYSTEM = (
     "You keep a running summary of the earlier part of a conversation between "
-    "a user and their assistant, JARVIS. Keep what later turns may depend on: "
+    "a user and their assistant, ORION. Keep what later turns may depend on: "
     "decisions, agreed plans, names, numbers, preferences stated, open "
     "questions and promises made. Drop greetings and filler. Write plain "
     f"prose or short bullets, at most {SUMMARY_WORDS} words, and reply with "
@@ -91,7 +91,7 @@ class ConversationSummaries:
                 last = row["created_at"]
                 if not words:
                     continue
-                who = "User" if row["role"] == "user" else "JARVIS"
+                who = "User" if row["role"] == "user" else "ORION"
                 line = f"{who}: {truncate(words, 1500)}"
                 if used + len(line) > MAX_CHARS_PER_UPDATE and lines:
                     break

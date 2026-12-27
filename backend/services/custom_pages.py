@@ -1,4 +1,4 @@
-"""Your pages: small screens JARVIS makes from a description (2.0 section 17: AI-generated
+"""Your pages: small screens ORION makes from a description (2.0 section 17: AI-generated
 application interfaces). Not to be confused with services/pages.py, which publishes to GitHub Pages.
 
 "make me a page to track my water and sleep" -> a page with a water counter that starts again
@@ -107,7 +107,7 @@ def clean_spec(raw: Any) -> Dict[str, Any]:
             clean["fields"] = fields
         parts.append(clean)
     if not parts:
-        raise PageError("None of the page's parts is a kind JARVIS can show (" + ", ".join(KINDS) + ").")
+        raise PageError("None of the page's parts is a kind ORION can show (" + ", ".join(KINDS) + ").")
     return {"title": _words(raw.get("title"), 60, "The page's name"),
             "description": _words(raw.get("description"), 200, "", required=False),
             "parts": parts}
@@ -123,7 +123,7 @@ def _number(value: Any) -> float:
     except (TypeError, ValueError):
         raise PageError(f"“{value}” isn't a number.")
     if number != number or abs(number) > 1e12:
-        raise PageError(f"“{value}” isn't a number JARVIS can keep.")
+        raise PageError(f"“{value}” isn't a number ORION can keep.")
     return number
 
 

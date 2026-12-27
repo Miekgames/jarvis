@@ -1,4 +1,4 @@
-"""3.0 JARVIS online: who can reach JARVIS, and a public link for AI apps that leads to the connector door only.
+"""3.0 ORION online: who can reach ORION, and a public link for AI apps that leads to the connector door only.
 Off by default, needs its permission, asks first, is believed only when Tailscale lists it, never takes over a
 Funnel port used for something else, and always turns off (a lockdown too). Tailscale itself is pretended."""
 from __future__ import annotations
@@ -126,11 +126,11 @@ def fetch(port, path="/"):
 
 
 @pytest.mark.parametrize("said, tool", [
-    ("put JARVIS online", "online_link_on"), ("turn on the public link", "online_link_on"),
-    ("Jarvis, can you put yourself online please", "online_link_on"), ("give JARVIS a public link", "online_link_on"),
-    ("take JARVIS offline", "online_link_off"), ("turn off the public link", "online_link_off"),
+    ("put ORION online", "online_link_on"), ("turn on the public link", "online_link_on"),
+    ("Orion, can you put yourself online please", "online_link_on"), ("give ORION a public link", "online_link_on"),
+    ("take ORION offline", "online_link_off"), ("turn off the public link", "online_link_off"),
     ("close the connector door", "online_link_off"),
-    ("is JARVIS online?", "online_status"), ("what's my public link", "online_status"),
+    ("is ORION online?", "online_status"), ("what's my public link", "online_status"),
     ("how can I reach you from outside", "online_status"), ("is the public link on", "online_status"),
 ])
 def test_the_words(said, tool):
@@ -154,7 +154,7 @@ async def test_on_then_off(events):
                                             f"http://127.0.0.1:{online.door_port}")]
         assert online.door.running
         hello = await asyncio.get_running_loop().run_in_executor(None, fetch, online.door_port)
-        assert hello == {"service": "JARVIS connector door", "behind_it": []}
+        assert hello == {"service": "ORION connector door", "behind_it": []}
         saved = services["settings_store"].data["online"]
         assert saved["link"] is True and saved["url"] == f"https://{NAME}:{LINK_PORT}/"
         assert services["audit"].records[-1][:2] == ("online.link.on", "ok")
@@ -238,7 +238,7 @@ async def test_after_a_restart_the_door_comes_back_or_the_link_is_marked_off(eve
     online, services = world(tailscale)
     try:
         await online.link_on()
-        online.door.stop()                                  # JARVIS stopped; Tailscale kept the link
+        online.door.stop()                                  # ORION stopped; Tailscale kept the link
         again = Online(services, SimpleNamespace(PORT=8000))
         again.door_port, again.door, again._exec = online.door_port, Door(online.door_port), tailscale
         await again.boot()
@@ -251,7 +251,7 @@ async def test_after_a_restart_the_door_comes_back_or_the_link_is_marked_off(eve
         online.door.stop()
 
 
-async def test_a_lockdown_takes_jarvis_offline(events):
+async def test_a_lockdown_takes_orion_offline(events):
     online, services = world()
     try:
         await online.link_on()
@@ -278,9 +278,9 @@ def test_the_door_lets_nothing_else_through(monkeypatch):
         assert never not in source, f"the door has nothing to do with {never}"
 
 
-def test_who_can_reach_jarvis():
+def test_who_can_reach_orion():
     off = Online({}, SimpleNamespace(PORT=8000, HOST="127.0.0.1", TRUST_TAILNET=False)).devices()
-    assert not off["on"] and "JARVIS_TRUST_TAILNET=true" in off["how"]
+    assert not off["on"] and "ORION_TRUST_TAILNET=true" in off["how"]
     on = Online({}, SimpleNamespace(PORT=8000, HOST="0.0.0.0", TRUST_TAILNET=True)).devices()
     assert on["on"] and "your phone included" in on["how"]
     password = Online({}, SimpleNamespace(PORT=8000, HOST="0.0.0.0", TRUST_TAILNET=False, AUTH_MODE="password"))
@@ -294,8 +294,8 @@ async def test_the_commands(events):
     online_tools.register(registry)
     on = registry.get("online_link_on")
     assert on.risk == perms.Risk.HIGH and on.permission == "online.link", "asks first, and needs its permission"
-    assert on.confirm_summary({}).startswith("Put JARVIS online? A public internet address")
-    assert registry.get("online_link_off").permission in (None, ""), "taking JARVIS offline always works"
+    assert on.confirm_summary({}).startswith("Put ORION online? A public internet address")
+    assert registry.get("online_link_off").permission in (None, ""), "taking ORION offline always works"
     status = await registry.dispatch("online_status", {})
     assert status.ok and "There's no public link." in status.message
     off = await registry.dispatch("online_link_off", {})

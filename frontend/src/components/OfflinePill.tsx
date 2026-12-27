@@ -24,8 +24,8 @@ export function OfflinePill() {
       if (detail && typeof detail.online === 'boolean') setState(detail);
       else void load();
     };
-    window.addEventListener('jarvis:offline', changed);
-    return () => window.removeEventListener('jarvis:offline', changed);
+    window.addEventListener('orion:offline', changed);
+    return () => window.removeEventListener('orion:offline', changed);
   }, [load]);
 
   if (!state || state.online) return null;

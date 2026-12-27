@@ -44,7 +44,7 @@ async def test_the_walk_stops_at_its_time_limit(tmp_path, monkeypatch):
     assert result["partial"] is True and 0 < result["total"] < 40
 
 
-async def test_the_walk_does_not_hold_up_jarvis(tmp_path, monkeypatch):
+async def test_the_walk_does_not_hold_up_orion(tmp_path, monkeypatch):
     _files(tmp_path, 3)
     service = _service(tmp_path)
     real_walk = service._walk

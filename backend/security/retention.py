@@ -1,7 +1,7 @@
-"""How long JARVIS keeps its own records (2.0 security: configurable data retention).
+"""How long ORION keeps its own records (2.0 security: configurable data retention).
 
 The owner's own things -- chats, memory, notes, reminders, research -- are kept until the owner
-says otherwise. JARVIS's bookkeeping (the activity log, finished tasks, read notifications, reply
+says otherwise. ORION's bookkeeping (the activity log, finished tasks, read notifications, reply
 timings, answered approvals, agent and automation runs, remote-control sessions, Guardian events
 and the audit log) builds up for ever unless something tidies it.
 
@@ -22,7 +22,7 @@ from typing import Any, Dict, List, NamedTuple, Optional, Tuple
 
 from ..core.util import now_iso, parse_iso
 
-logger = logging.getLogger("jarvis.retention")
+logger = logging.getLogger("orion.retention")
 
 SETTING = "retention"
 RUN_EVERY_HOURS = 20
@@ -39,17 +39,17 @@ class Kind(NamedTuple):
     finished: str               # only rows matching this are ever removed ("" = every row)
     default: int                # days; 0 = for ever
     floor: int                  # the shortest limit allowed
-    owner_data: bool = False    # the owner's own things, not JARVIS's bookkeeping
+    owner_data: bool = False    # the owner's own things, not ORION's bookkeeping
 
 
 KINDS: List[Kind] = [
-    Kind("activity", "Activity log", "Everything JARVIS did, step by step (what the Activity screen shows).",
+    Kind("activity", "Activity log", "Everything ORION did, step by step (what the Activity screen shows).",
          "activity_log", "ts", "", 90, 7),
     Kind("tasks", "Finished background tasks", "Tasks that completed, failed or were cancelled, with their logs.",
          "tasks", "COALESCE(finished_at, created_at)", "status IN ('completed','failed','cancelled')", 30, 7),
     Kind("notifications", "Read notifications", "Notifications you read or dismissed. Unread ones are kept.",
          "notifications", "ts", "(read = 1 OR dismissed = 1)", 90, 7),
-    Kind("approvals", "Answered approval requests", "Questions JARVIS asked before acting, once answered.",
+    Kind("approvals", "Answered approval requests", "Questions ORION asked before acting, once answered.",
          "confirmations", "ts", "status != 'pending'", 180, 30),
     Kind("agents", "Agent runs", "Finished agent and team runs.",
          "agent_runs", "COALESCE(finished_at, created_at)",
@@ -66,7 +66,7 @@ KINDS: List[Kind] = [
          "security_events", "ts", "", 365, 90),
     Kind("audit", "Audit log", "Sign-ins, permission changes, approvals and deletions. Kept 90 days at least.",
          "audit_log", "ts", "", 365, 90),
-    Kind("chats", "Conversations", "Your chats with JARVIS. Kept for ever unless you set a limit.",
+    Kind("chats", "Conversations", "Your chats with ORION. Kept for ever unless you set a limit.",
          "conversations", "COALESCE(updated_at, created_at)", "", FOREVER, 30, owner_data=True),
 ]
 BY_KEY: Dict[str, Kind] = {k.key: k for k in KINDS}

@@ -254,7 +254,7 @@ async def test_start_it_again_by_asking(page):
 
 @pytest.mark.parametrize("words, label", [
     ("start the timer again", ""), ("set that pasta timer again", "pasta"), ("same timer again", ""), ("repeat the timer", ""),
-    ("Jarvis, start the same timer again", ""),
+    ("Orion, start the same timer again", ""),
 ])
 def test_the_words_for_again(words, label):
     from backend.ai.tools.personal_tools import timer_said

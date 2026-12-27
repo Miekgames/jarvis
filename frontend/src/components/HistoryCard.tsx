@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from '../lib/api';
 import { useStore } from '../state/store';
 
-/** 3.0 (the owner's list 38): command history. What the owner asked JARVIS (on the PC and the phone; not AI apps,
+/** 3.0 (the owner's list 38): command history. What the owner asked ORION (on the PC and the phone; not AI apps,
  *  automations or people texting), newest first, searchable. "Ask again" sends it again; ★ keeps it at hand;
  *  "Forget" deletes it from the history. Opened by "show my command history". */
 
@@ -52,8 +52,8 @@ export function HistoryCard() {
       setStarred(false);
       void load(words, false);
     };
-    window.addEventListener('jarvis:history', opened);
-    return () => window.removeEventListener('jarvis:history', opened);
+    window.addEventListener('orion:history', opened);
+    return () => window.removeEventListener('orion:history', opened);
   }, [load]);
 
   useEffect(() => {

@@ -28,7 +28,7 @@ from .config import settings
 from .container import container
 from .core.logs import setup_logging
 
-logger = logging.getLogger("jarvis.app")
+logger = logging.getLogger("orion.app")
 
 FRONTEND_DIST = settings.ROOT / "frontend" / "dist"
 
@@ -62,7 +62,7 @@ async def lifespan(app: FastAPI):
     quiet_dropped_connections(asyncio.get_running_loop())
     # Plain ASCII: the Windows console is cp1252 by default and mangles the rest.
     logger.info("=" * 62)
-    logger.info("  J A R V I S   -   personal AI command centre")
+    logger.info("  O R I O N   -   personal AI command centre")
     logger.info("=" * 62)
     try:
         await container.start()
@@ -77,7 +77,7 @@ async def lifespan(app: FastAPI):
 
 def create_app() -> FastAPI:
     app = FastAPI(
-        title="JARVIS",
+        title="ORION",
         description="Local-first personal AI command centre.",
         version=__version__,
         lifespan=lifespan,
@@ -92,7 +92,7 @@ def create_app() -> FastAPI:
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
-        expose_headers=["X-Jarvis-Token"],
+        expose_headers=["X-Orion-Token"],
     )
 
     # ------------------------------------------------------------------
@@ -110,15 +110,16 @@ def create_app() -> FastAPI:
                 devices = container.get("devices")
                 if devices is not None and hasattr(devices, "lookup"):
                     from .remote.devices import COOKIE
+                    from .remote.devices import token_of as _devices_token_of
 
-                    token = request.headers.get("x-jarvis-device") or request.cookies.get(COOKIE)
+                    token = _devices_token_of(request)
                     try:
                         device = await devices.lookup(token) if token else None
                     except Exception:
                         logger.debug("device lookup failed", exc_info=True)
             client = request.client.host if request.client else "unknown"
             set_origin(local=local, device=(device or {}).get("id") or ("" if local else f"ip:{client}"),
-                       authorized=device, screen=request.headers.get("x-jarvis-screen", ""))
+                       authorized=device, screen=(request.headers.get("x-orion-screen") or request.headers.get("x-jarvis-screen", "")))
         return await call_next(request)
 
     # ------------------------------------------------------------------
@@ -134,7 +135,7 @@ def create_app() -> FastAPI:
                 SESSION_COOKIE, token, httponly=True, samesite="lax",
                 max_age=settings.SESSION_HOURS * 3600,
             )
-            response.headers["X-Jarvis-Token"] = token
+            response.headers["X-Orion-Token"] = token
         return response
 
     # ------------------------------------------------------------------
@@ -169,7 +170,7 @@ def create_app() -> FastAPI:
         @app.get("/", include_in_schema=False)
         async def root():
             return {
-                "service": "JARVIS backend",
+                "service": "ORION backend",
                 "status": "online" if container.started else "starting",
                 "ui": f"http://localhost:{settings.FRONTEND_PORT}",
                 "docs": "/api/docs",

@@ -1,9 +1,9 @@
 /**
  * 3.0: this screen's own id -- one per browser tab, kept through a reload. The owner, 2026-12-23: camera mode
  * opens "only on the screen that asked", and "each [screen] that everyone has should always be separate".
- * It goes with every request (X-Jarvis-Screen) and with the live connection, so the PC knows which screen asked.
+ * It goes with every request (X-Orion-Screen) and with the live connection, so the PC knows which screen asked.
  */
-const KEY = 'jarvis.screen';
+const KEY = 'orion.screen';
 const SHAPE = /^[A-Za-z0-9_-]{6,64}$/;
 
 function make(): string {

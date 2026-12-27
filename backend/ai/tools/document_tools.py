@@ -10,7 +10,7 @@ def register(registry: ToolRegistry) -> None:
     @registry.add(
         "search_documents",
         "Search the owner's own documents -- notes, PDFs, Word files and text in the "
-        "folders they added to JARVIS's document index -- and return the passages "
+        "folders they added to ORION's document index -- and return the passages "
         "that answer the question, with the file each came from. Use for questions "
         "about their files, notes, manuals, contracts or anything they have written down.",
         {"type": "object", "properties": {
@@ -27,7 +27,7 @@ def register(registry: ToolRegistry) -> None:
         stats = await index.stats()
         if stats["passages"] == 0:
             return fail("No documents are indexed yet. The owner can add folders under "
-                        "Documents in JARVIS's menu, or ask you to index one.")
+                        "Documents in ORION's menu, or ask you to index one.")
         hits = await index.search(question, limit=max(1, min(int(limit or 5), 10)))
         if not hits:
             return ok({"passages": []},
@@ -41,7 +41,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "index_documents_folder",
-        "Add a folder to JARVIS's document index so its notes, PDFs and documents can "
+        "Add a folder to ORION's document index so its notes, PDFs and documents can "
         "be searched. Use when the owner asks you to read, learn or index a folder.",
         {"type": "object", "properties": {
             "path": {"type": "string", "description": "The folder"},

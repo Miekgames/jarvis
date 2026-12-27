@@ -15,7 +15,7 @@ from ..core.util import truncate
 from .deps import current_user
 
 router = APIRouter()
-logger = logging.getLogger("jarvis.api.ai")
+logger = logging.getLogger("orion.api.ai")
 
 
 # ---------------------------------------------------------------------------
@@ -66,7 +66,7 @@ async def _tell_missed(asked: str, final: Dict[str, Any]) -> None:
         return
     try:
         await container.get("notifications").create(
-            "JARVIS answered", f"You asked: “{truncate(asked, 80)}”\n\n{truncate(text, 700)}",
+            "ORION answered", f"You asked: “{truncate(asked, 80)}”\n\n{truncate(text, 700)}",
             "normal", source="chat",
             action={"conversation_id": final.get("conversation_id") or ""})
     except Exception:
@@ -110,12 +110,13 @@ async def chat(payload: ChatRequest, request: Request = None, user: Dict[str, An
     devices = container.get("devices")
     if request is not None and devices is not None and not at_the_pc:
         from ..remote.devices import COOKIE
+        from ..remote.devices import token_of as _devices_token_of
 
-        token = request.headers.get("x-jarvis-device") or request.cookies.get(COOKIE)
+        token = _devices_token_of(request)
         authorized = await devices.by_token(token) if token else None
 
     # 3.0: which screen asked (camera mode opens on that one only).
-    asking_screen = request.headers.get("x-jarvis-screen", "") if request is not None else ""
+    asking_screen = (request.headers.get("x-orion-screen") or request.headers.get("x-jarvis-screen", "")) if request is not None else ""
 
     async def run_turn() -> None:
         final: Optional[Dict[str, Any]] = None
@@ -165,7 +166,7 @@ async def chat(payload: ChatRequest, request: Request = None, user: Dict[str, An
 @router.post("/ai/stop", tags=["ai"])
 async def stop_now(user: Dict[str, Any] = Depends(current_user)):
     """The Stop button and Esc (3.0): ends the replies in progress wherever they are, the talking, and the tasks,
-    routines and agents going on now (services/stopping.py). Anyone signed in may stop JARVIS."""
+    routines and agents going on now (services/stopping.py). Anyone signed in may stop ORION."""
     from ..services.stopping import stop_everything
 
     return await stop_everything(container.services, container.get("orchestrator"), how="button")

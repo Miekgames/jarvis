@@ -23,12 +23,12 @@ def test_kinds_by_where_they_come_from():
     assert pp.group_of({"source": "email", "title": "New email"}) == "messages"
     assert pp.group_of({"source": "research", "title": "Research done"}) == "answers"
     assert pp.group_of({"source": "security", "title": "Guardian"}) == "security"
-    assert pp.group_of({"source": "jarvis_update", "title": "JARVIS 3.0 is out"}) == "system"
+    assert pp.group_of({"source": "orion_update", "title": "ORION 3.0 is out"}) == "system"
     assert pp.group_of({}) == "system"
 
 
 def test_everything_comes_through_until_the_owner_chooses():
-    for source in ("scheduler", "email", "research", "security", "jarvis_update"):
+    for source in ("scheduler", "email", "research", "security", "orion_update"):
         assert pp.decide({"source": source, "title": "x", "priority": "normal"}, None, NIGHT) == (True, "")
 
 
@@ -74,7 +74,7 @@ def test_a_tap_opens_what_its_about():
     assert pp.opens({"source": "email", "title": "New email"}) == "/?open=email"
     assert pp.opens({"source": "security", "title": "x"}) == "/?open=security"
     assert pp.opens({"source": "research", "title": "Done"}) == "/"
-    assert pp.opens({"source": "jarvis_update", "title": "x"}) == "/?open=notifications"
+    assert pp.opens({"source": "orion_update", "title": "x"}) == "/?open=notifications"
 
 
 def test_what_the_screen_sends_is_checked():
@@ -125,9 +125,9 @@ def test_the_container_asks_before_sending_and_the_tap_carries_the_address():
     notes = (ROOT / "backend" / "core" / "notifications.py").read_text(encoding="utf-8")
     assert '"digest": True' in notes
     sw = (ROOT / "frontend" / "public" / "sw.js").read_text(encoding="utf-8")
-    assert "data.url.startsWith('/')" in sw and "type: 'jarvis:open'" in sw
+    assert "data.url.startsWith('/')" in sw and "type: 'orion:open'" in sw
     opener = (ROOT / "frontend" / "src" / "lib" / "notificationOpen.ts").read_text(encoding="utf-8")
-    assert "'jarvis:open'" in opener and "'reminders'" in opener and "searchParams.delete('open')" in opener
+    assert "'orion:open'" in opener and "'reminders'" in opener and "searchParams.delete('open')" in opener
     assert "openFromNotifications()" in (ROOT / "frontend" / "src" / "main.tsx").read_text(encoding="utf-8")
     panel = (ROOT / "frontend" / "src" / "components" / "panels" / "PhoneNotifications.tsx").read_text(encoding="utf-8")
     assert "/push/rules" in panel and "Quiet hours" in panel and "Only while I’m away from the PC" in panel

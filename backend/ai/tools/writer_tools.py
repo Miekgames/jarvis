@@ -1,4 +1,4 @@
-"""Documents JARVIS writes (2.0.3) -- tools and phrases.
+"""Documents ORION writes (2.0.3) -- tools and phrases.
 
   "write me a letter to my landlord about the broken heating"   "make a Word doc with a camping packing list"
   "make a spreadsheet of my monthly bills"   "write a packing list as a PDF"   "save that as a Word doc"
@@ -54,7 +54,7 @@ _SAVE_THAT = re.compile(
     r"\s*(?:up\s+)?(?:as|in|into|to)?\s*(?:a\s+|an\s+)?(?:new\s+)?" + _KIND.format(n="") + _CALLED.format(n="") + "?", re.I)
 _LIST = re.compile(
     r"(?:what|which)\s+(?:documents|docs|files)\s+(?:have\s+you|did\s+you)\s+(?:made?|written|write|created?)(?:\s+(?:for\s+)?me)?"
-    r"|(?:show|list|open)\s+(?:me\s+)?(?:all\s+)?(?:the\s+)?(?:documents|docs)\s+(?:you(?:'ve|\s+have)?|jarvis)\s+"
+    r"|(?:show|list|open)\s+(?:me\s+)?(?:all\s+)?(?:the\s+)?(?:documents|docs)\s+(?:you(?:'ve|\s+have)?|orion)\s+"
     r"(?:made|wrote|written|created)(?:\s+(?:for\s+)?me)?", re.I)
 
 # One that's already there. It has to be called a document of some sort ("the packing list" alone is a checklist).
@@ -85,7 +85,7 @@ _NAMED: Tuple[Tuple[str, "re.Pattern"], ...] = (
 
 def _said(message: str) -> str:
     said = " ".join((message or "").replace("’", "'").split(" ")).strip()
-    said = re.sub(r"^(?:hey\s+)?(?:jarvis[,:]?\s+)?(?:(?:ok(?:ay)?|so|and|also|now)[,]?\s+)*", "", said, flags=re.I)
+    said = re.sub(r"^(?:hey\s+)?(?:orion[,:]?\s+)?(?:(?:ok(?:ay)?|so|and|also|now)[,]?\s+)*", "", said, flags=re.I)
     said = re.sub(r"^(?:please\s+|(?:can|could|would|will)\s+you\s+(?:please\s+)?|i\s+(?:want|need)\s+you\s+to\s+|"
                   r"i'?d\s+like\s+you\s+to\s+|help\s+me\s+)+", "", said, flags=re.I)
     said = re.sub(r"^i\s+(?:need|want)\s+(?=an?\s)", "make ", said, flags=re.I)
@@ -133,7 +133,7 @@ def document_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
 
 
 def document_named_said(message: str) -> Optional[Tuple[str, str, Dict[str, Any]]]:
-    """(tool, which document, the rest): only taken when JARVIS made a document by that name."""
+    """(tool, which document, the rest): only taken when ORION made a document by that name."""
     said = _said(message)
     if not said or len(said) > 1500:
         return None
@@ -160,7 +160,7 @@ def document_named_said(message: str) -> Optional[Tuple[str, str, Dict[str, Any]
 
 
 async def document_match(message: str, writer) -> Optional[Tuple[str, Dict[str, Any]]]:
-    """A phrase about a document JARVIS made, checked against the ones there are."""
+    """A phrase about a document ORION made, checked against the ones there are."""
     named = document_named_said(message)
     if named is None or writer is None:
         return None
@@ -271,7 +271,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "change_document",
-        "Change a document JARVIS wrote: add, remove or reword something ('add sunscreen to the packing list doc', "
+        "Change a document ORION wrote: add, remove or reword something ('add sunscreen to the packing list doc', "
         "'make the landlord letter more formal'). Starts from what's in the file now and keeps the version before.",
         {"type": "object", "properties": {
             "document": {"type": "string", "description": "Words from its name; empty for the latest one"},
@@ -294,7 +294,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "undo_document_change",
-        "Put a document JARVIS wrote back to the version before its last change.",
+        "Put a document ORION wrote back to the version before its last change.",
         {"type": "object", "properties": {"document": {"type": "string", "description": "Words from its name"}}},
         permission="files.write",
         category="undo document change back version",
@@ -310,7 +310,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "convert_document",
-        "Save a copy of a document JARVIS wrote as another kind of file ('save the landlord letter as a PDF'). "
+        "Save a copy of a document ORION wrote as another kind of file ('save the landlord letter as a PDF'). "
         "The original stays.",
         {"type": "object", "properties": {
             "document": {"type": "string", "description": "Words from its name; empty for the latest one"},
@@ -335,7 +335,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "open_document",
-        "Open a document JARVIS wrote on the PC, or show it in its folder.",
+        "Open a document ORION wrote on the PC, or show it in its folder.",
         {"type": "object", "properties": {
             "document": {"type": "string", "description": "Words from its name; empty for the latest one"},
             "show": {"type": "boolean", "description": "Show it in its folder instead"},
@@ -361,7 +361,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "my_documents",
-        "List the documents JARVIS has written for the owner, newest first, and open the Documents screen.",
+        "List the documents ORION has written for the owner, newest first, and open the Documents screen.",
         {"type": "object", "properties": {}},
         permission="files.read",
         category="documents made written list letters spreadsheets",

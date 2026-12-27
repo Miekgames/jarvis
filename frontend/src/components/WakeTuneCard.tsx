@@ -31,8 +31,8 @@ export function WakeTuneCard() {
     const opened = () => {
       setOpen(true); setPhase('intro'); setTries([]); setRoom({ said: '', advice: '' }); setResult(null); setSaid('');
     };
-    window.addEventListener('jarvis:wake-tune', opened);
-    return () => window.removeEventListener('jarvis:wake-tune', opened);
+    window.addEventListener('orion:wake-tune', opened);
+    return () => window.removeEventListener('orion:wake-tune', opened);
   }, []);
 
   const why = (error: unknown) => (error instanceof Error ? error.message : 'That didn’t work.');
@@ -120,7 +120,7 @@ export function WakeTuneCard() {
       {phase === 'intro' && (
         <>
           <p className="tune-card__text">
-            About 40 seconds at the PC. I check how loud the room and your voice are, then you say “Hey Jarvis”
+            About 40 seconds at the PC. I check how loud the room and your voice are, then you say “Hey Orion”
             five times and read one sentence, and I work out how easily it should wake for you. The microphone is
             on only while this runs, and no recording is kept. Nothing changes until you press “Use it”.
           </p>
@@ -144,7 +144,7 @@ export function WakeTuneCard() {
       )}
       {phase === 'wake' && (
         <>
-          <p className="tune-card__now">Say “Hey Jarvis” — {Math.min(tries.length + 1, 5)} of 5</p>
+          <p className="tune-card__now">Say “Hey Orion” — {Math.min(tries.length + 1, 5)} of 5</p>
           <div className="tune-card__tries" aria-label="Heard so far">
             {[0, 1, 2, 3, 4].map((i) => (
               <span key={i} className={`tune-card__try${i < tries.length ? (tries[i] ? ' is-heard' : ' is-missed') : ''}`}>

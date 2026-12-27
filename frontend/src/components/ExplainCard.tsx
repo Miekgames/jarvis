@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../state/store';
 
 /** 3.0 (the owner's list 72): "explain this" with something highlighted on the PC. A small card shows what was
- *  highlighted and fills with JARVIS's explanation as it comes (the same words it says out loud). The text was
+ *  highlighted and fills with ORION's explanation as it comes (the same words it says out loud). The text was
  *  read through UI Automation by the PC; nothing is kept once the card closes. */
 
 interface Picked { app: string; title: string; text: string; at: number }
@@ -18,8 +18,8 @@ export function ExplainCard() {
       if (!data?.text) return;
       setPicked({ app: data.app ?? '', title: data.title ?? '', text: data.text, at: Date.now() });
     };
-    window.addEventListener('jarvis:explain', onExplain);
-    return () => window.removeEventListener('jarvis:explain', onExplain);
+    window.addEventListener('orion:explain', onExplain);
+    return () => window.removeEventListener('orion:explain', onExplain);
   }, []);
 
   useEffect(() => {                                   // gone after three minutes, like the other small cards
@@ -30,7 +30,7 @@ export function ExplainCard() {
 
   const answer = useMemo(() => {
     if (!picked) return null;
-    return utterances.find((u) => u.role === 'jarvis' && u.ts >= picked.at - 3000 && u.text.trim()) ?? null;
+    return utterances.find((u) => u.role === 'orion' && u.ts >= picked.at - 3000 && u.text.trim()) ?? null;
   }, [picked, utterances]);
 
   if (!picked) return null;

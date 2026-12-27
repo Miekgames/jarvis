@@ -1,11 +1,11 @@
-"""Photos between the owner and JARVIS.
+"""Photos between the owner and ORION.
 
 The owner sends one (the camera button in the app, a paste, or a picture in
-a Discord DM) and asks about it; the local vision model looks at it. JARVIS
+a Discord DM) and asks about it; the local vision model looks at it. ORION
 sends one -- a screenshot, a picture it found, what its own browser shows --
 and it appears under the reply, or as an attachment on Discord.
 
-A photo is always referred to by an id JARVIS gave it, for a file JARVIS
+A photo is always referred to by an id ORION gave it, for a file ORION
 itself registered: a reply can't point the screen at some other file on the
 PC, and the address for a photo only works for the signed-in owner.
 """
@@ -45,7 +45,7 @@ class PhotoShelf:
     async def add(self, path: Path, caption: str = "", source: str = "", conversation_id: str = "") -> Dict[str, Any]:
         path = Path(path)
         if not path.is_file() or path.suffix.lower() not in IMAGE_TYPES:
-            raise ValueError("That isn't a picture JARVIS can show.")
+            raise ValueError("That isn't a picture ORION can show.")
         photo_id = new_id("pho")
         await self.db.execute(
             "INSERT INTO photos (id, path, caption, source, conversation_id, created_at) VALUES (?,?,?,?,?,?)",

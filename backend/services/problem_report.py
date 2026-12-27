@@ -1,7 +1,7 @@
-"""A problem report: one text file, on the desktop, that someone can send to whoever helps them with JARVIS (2.1).
+"""A problem report: one text file, on the desktop, that someone can send to whoever helps them with ORION (2.1).
 
 "make a problem report" writes what's useful for finding a fault -- the version, Windows and Python, how
-JARVIS started up, which parts are switched on, the AI set-up, recent problems and the errors from its
+ORION started up, which parts are switched on, the AI set-up, recent problems and the errors from its
 log -- and nothing personal:
 
   * no conversations, memories, notes, emails or anything else said or kept (those tables are never read);
@@ -10,7 +10,7 @@ log -- and nothing personal:
     name, folder paths under the user's own folder, email addresses, phone numbers, IP and MAC addresses,
     Tailscale names, web addresses' queries, and long tokens.
 
-The file is plain text, so the owner can read all of it before sending it anywhere; JARVIS sends it nowhere.
+The file is plain text, so the owner can read all of it before sending it anywhere; ORION sends it nowhere.
 """
 from __future__ import annotations
 
@@ -51,7 +51,7 @@ class Scrubber:
     def __init__(self, root: Path, owner: str = "", extra: Iterable[str] = ()):
         words: List[tuple] = []
         home = str(Path.home())
-        for value, label in ((str(root), "<JARVIS folder>"), (home, "<your folder>"),
+        for value, label in ((str(root), "<ORION folder>"), (home, "<your folder>"),
                              (home.replace("\\", "/"), "<your folder>")):
             if value and len(value) > 3:
                 words.append((value, label))
@@ -102,7 +102,7 @@ class Scrubber:
 
 def recent_log_problems(log_file: Path, now: Optional[datetime] = None, days: int = LOG_DAYS,
                         limit: int = LOG_ERRORS) -> List[Dict[str, Any]]:
-    """The latest warnings and errors in JARVIS's log, each message once with how often it came."""
+    """The latest warnings and errors in ORION's log, each message once with how often it came."""
     if not log_file.is_file():
         return []
     now = now or datetime.now(timezone.utc)
@@ -171,8 +171,8 @@ class ProblemReport:
         from .. import __version__
 
         now = now or datetime.now(timezone.utc)
-        out: List[str] = [f"JARVIS problem report -- {now.astimezone():%Y-%m-%d %H:%M} (local time)",
-                          "Made by JARVIS for sending to whoever helps you with it. It has no conversations, "
+        out: List[str] = [f"ORION problem report -- {now.astimezone():%Y-%m-%d %H:%M} (local time)",
+                          "Made by ORION for sending to whoever helps you with it. It has no conversations, "
                           "memories, notes or emails, no keys or passwords, and personal details (names, emails, "
                           "addresses, folder names) are replaced with <...>. Read it before sending if you like.",
                           ""]
@@ -195,12 +195,12 @@ class ProblemReport:
             started = datetime.fromtimestamp(psutil.Process(os.getpid()).create_time(), timezone.utc)
             memory = psutil.virtual_memory()
             disk = psutil.disk_usage(str(self.root))
-            return [f"JARVIS {__version__} ({edition}), running for {_span(now - started)}",
+            return [f"ORION {__version__} ({edition}), running for {_span(now - started)}",
                     f"Windows: {platform.platform()} ({platform.machine()})",
                     f"Python {platform.python_version()} ({'64' if sys.maxsize > 2 ** 32 else '32'}-bit)",
                     f"Processor: {os.cpu_count()} threads; memory {memory.total / 2 ** 30:.0f} GB "
                     f"({memory.percent:.0f}% in use)",
-                    f"Free space on JARVIS's drive: {disk.free / 2 ** 30:.0f} GB of {disk.total / 2 ** 30:.0f} GB"]
+                    f"Free space on ORION's drive: {disk.free / 2 ** 30:.0f} GB of {disk.total / 2 ** 30:.0f} GB"]
 
         async def startup() -> List[str]:
             steps = list(self._get("boot_log") or [])
@@ -276,7 +276,7 @@ class ProblemReport:
             return lines
 
         async def log() -> List[str]:
-            log_file = Path(getattr(self.settings, "DATA_DIR", self.root / "data")) / "logs" / "jarvis.log"
+            log_file = Path(getattr(self.settings, "DATA_DIR", self.root / "data")) / "logs" / "orion.log"
             items = recent_log_problems(log_file, now)
             if not items:
                 return [f"No warnings or errors in the last {LOG_DAYS} days."]
@@ -289,7 +289,7 @@ class ProblemReport:
                     lines.append(f"    {item['where']}{' -- ' if item['where'] and item['error'] else ''}{item['error']}")
             return lines
 
-        await section("This JARVIS and this PC", about)
+        await section("This ORION and this PC", about)
         await section("How it started", startup)
         await section("AI set-up", ai)
         await section("What's switched on", switched_on)
@@ -303,10 +303,10 @@ class ProblemReport:
         folder = Path(folder) if folder is not None else desktop_folder()
         folder.mkdir(parents=True, exist_ok=True)
         stamp = (now or datetime.now()).strftime("%Y-%m-%d %H%M")
-        path = folder / f"JARVIS problem report {stamp}.txt"
+        path = folder / f"ORION problem report {stamp}.txt"
         number = 2
         while path.exists():
-            path = folder / f"JARVIS problem report {stamp} ({number}).txt"
+            path = folder / f"ORION problem report {stamp} ({number}).txt"
             number += 1
         with open(path, "x", encoding="utf-8", newline="\r\n") as handle:
             handle.write(text)

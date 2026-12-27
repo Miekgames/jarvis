@@ -1,4 +1,4 @@
-"""Two claps, heard on this PC (3.0, the owner's list 82): clap twice, then say "wake up, Jarvis".
+"""Two claps, heard on this PC (3.0, the owner's list 82): clap twice, then say "wake up, Orion".
 
 A clap is short and sharp: the sound jumps up from the room's own level in a hundredth of a second and has died
 away again within about a tenth. Talk, music and a closing door do one or the other, rarely both. Two of them, a
@@ -6,9 +6,9 @@ fifth of a second to most of a second apart, with quiet before the first and no 
 clap: applause and a beat are three or more, so they never count.
 
 The microphone's sound is looked at here in memory, 10 ms at a time, and nothing is kept: only when the last few
-claps were. Used by the closed-JARVIS listener (voice/wake_listener.py) and by the running one (voice/hotword.py):
+claps were. Used by the closed-ORION listener (voice/wake_listener.py) and by the running one (voice/hotword.py):
 after a double clap the name is listened for more readily for a few seconds, and the words are looked at once even
-if the name scored low. With "only after two claps" on, the closed listener opens JARVIS only that way.
+if the name scored low. With "only after two claps" on, the closed listener opens ORION only that way.
 """
 from __future__ import annotations
 

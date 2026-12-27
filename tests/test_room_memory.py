@@ -210,7 +210,7 @@ def test_not_seen_is_said_honestly(tmp_path):
 # -- by voice ------------------------------------------------------------------------------------------------
 def test_switching_it_by_voice(tmp_path):
     memory, _ = room(tmp_path, on=False)
-    for said, action in [("turn on room memory", "on"), ("Jarvis, remember my room", "on"), ("turn off room memory", "off"),
+    for said, action in [("turn on room memory", "on"), ("Orion, remember my room", "on"), ("turn off room memory", "off"),
                          ("forget my room", "forget"), ("delete the room pictures", "forget"),
                          ("is room memory on?", "status")]:
         assert room_tools.room_said(said, memory) == ("room_memory", {"action": action}), said
@@ -223,7 +223,7 @@ def test_the_finder_only_speaks_up_with_something_to_go_on(tmp_path):
     assert room_tools.room_said("where are my keys?", memory, camera_on) == ("find_item", {"item": "keys"})
     memory.seen(JPEG, [KEYS])
     for said in ("Where are my keys?", "where did I leave my keys", "have you seen my keys", "I can't find my keys",
-                 "Jarvis, find my keys please", "where did I put my keys?", "I lost my keys"):
+                 "Orion, find my keys please", "where did I put my keys?", "I lost my keys"):
         assert room_tools.room_said(said, memory, camera_off) == ("find_item", {"item": "keys"}), said
     assert room_tools.room_said("where is my wallet", memory, camera_off) is None       # never seen it
 
@@ -354,7 +354,7 @@ def _client(memory, monkeypatch, host="127.0.0.1"):
     app.include_router(camera_routes.router, prefix="/api")
     app.dependency_overrides[current_user] = lambda: {"id": "owner"}
     monkeypatch.setattr(camera_routes.container, "get", lambda key, default=None: {"room_memory": memory}.get(key, default))
-    return AsyncClient(transport=ASGITransport(app=app, client=(host, 5000)), base_url="http://jarvis")
+    return AsyncClient(transport=ASGITransport(app=app, client=(host, 5000)), base_url="http://orion")
 
 
 def test_the_picture_route_is_for_the_pc_only(tmp_path, monkeypatch):
@@ -398,7 +398,7 @@ def test_the_screen_shows_the_picture_marked_and_settings_has_the_switch():
     card = (ROOT / "frontend" / "src" / "components" / "RoomCard.tsx").read_text(encoding="utf-8")
     assert "/api/room/picture/" in card and "room-card__mark" in card and "The picture is on the PC." in card
     store = (ROOT / "frontend" / "src" / "state" / "store.ts").read_text(encoding="utf-8")
-    assert "case 'room.found'" in store and "jarvis:room" in store
+    assert "case 'room.found'" in store and "orion:room" in store
     assert "<RoomCard />" in (ROOT / "frontend" / "src" / "App.tsx").read_text(encoding="utf-8")
     assert "<RoomMemorySettings />" in (ROOT / "frontend" / "src" / "components" / "Panels.tsx").read_text(encoding="utf-8")
 

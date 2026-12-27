@@ -1,6 +1,6 @@
 """Voice notes (3.0, the owner's list 28): "take a voice note".
 
-The screen records (components/VoiceNotesCard.tsx: Record, then Stop), the recording comes here, JARVIS's own
+The screen records (components/VoiceNotesCard.tsx: Record, then Stop), the recording comes here, ORION's own
 Whisper writes it down on the PC, and it is kept as a note (kind "voice", tagged "voice") with the recording
 beside it in the data folder, so it can be played back, read out, searched with the other notes, or deleted.
 Nothing leaves the PC. If writing it down isn't possible right now, the recording is still kept and the note says
@@ -14,7 +14,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-logger = logging.getLogger("jarvis.voice_notes")
+logger = logging.getLogger("orion.voice_notes")
 
 MAX_BYTES = 40_000_000             # about 40 minutes of speech in webm/opus
 _EXTENSIONS = {"webm", "ogg", "mp4", "m4a", "wav", "mp3"}

@@ -3,14 +3,14 @@ import { useEffect, useState } from 'react';
 import { api, eventStream } from '../lib/api';
 import { useStore } from '../state/store';
 
-/** "This JARVIS is an older version -- want to update?" when JARVIS opens (3.0, idea 20).
+/** "This ORION is an older version -- want to update?" when ORION opens (3.0, idea 20).
  *
  * Shown once per opening when a newer release is out (and "tell me when a new version is out" is on). "Update" is
- * the same as saying "update JARVIS": it still asks on a card first, then downloads, checks and installs it. A copy
+ * the same as saying "update ORION": it still asks on a card first, then downloads, checks and installs it. A copy
  * that can't update itself from here (a git copy) says how it's updated instead of showing an Update button. */
 interface AtStart { show: boolean; current: string; latest: string; can_install: string; notes: string; page: string }
 
-const LATER = 'jarvis.update-later';           // this opening only: a new tab or a restart asks again
+const LATER = 'orion.update-later';           // this opening only: a new tab or a restart asks again
 const WAIT_MS = 4000;                          // after the opening animation
 
 export function UpdatePrompt() {
@@ -23,16 +23,16 @@ export function UpdatePrompt() {
     let cancelled = false;
     const timer = window.setTimeout(async () => {
       try {
-        const got = await api.get<AtStart>('/self/jarvis-update/at-start');
+        const got = await api.get<AtStart>('/self/orion-update/at-start');
         if (!cancelled && got.show && sessionStorage.getItem(LATER) !== got.latest) setShown(got);
-      } catch { /* not signed in yet, or JARVIS still starting: nothing to say */ }
+      } catch { /* not signed in yet, or ORION still starting: nothing to say */ }
     }, WAIT_MS);
-    // What came of "Update": cancelled on the card, or why it stopped (services/jarvis_update.py says it).
+    // What came of "Update": cancelled on the card, or why it stopped (services/orion_update.py says it).
     const unsubscribe = eventStream.subscribe((event) => {
-      if (event.type === 'self_release.said' && event.source === 'jarvis_update' && event.data?.text) {
+      if (event.type === 'self_release.said' && event.source === 'orion_update' && event.data?.text) {
         const text = String(event.data.text);
         setSaid(/did not approve|not performed|cancel/i.test(text)
-          ? 'Okay, not now. Nothing was changed; I’ll ask again the next time JARVIS opens.' : text);
+          ? 'Okay, not now. Nothing was changed; I’ll ask again the next time ORION opens.' : text);
       }
     });
     return () => { cancelled = true; window.clearTimeout(timer); unsubscribe(); };
@@ -47,7 +47,7 @@ export function UpdatePrompt() {
   const update = async () => {
     setWorking(true);
     try {
-      const done = await api.post<{ said?: string }>('/self/jarvis-update/install', {});
+      const done = await api.post<{ said?: string }>('/self/orion-update/install', {});
       setSaid(done.said || 'Asked: answer on the card.');
     } catch (error) {
       setSaid(`It didn't start: ${(error as Error).message}`);
@@ -57,10 +57,10 @@ export function UpdatePrompt() {
   };
 
   return (
-    <section className="update-prompt" role="dialog" aria-label="A newer JARVIS is out">
-      <div className="update-prompt__title">This JARVIS is an older version</div>
+    <section className="update-prompt" role="dialog" aria-label="A newer ORION is out">
+      <div className="update-prompt__title">This ORION is an older version</div>
       <div className="update-prompt__text">
-        JARVIS {shown.latest} is out. You have {shown.current}. {shown.can_install ? '' : 'Want to update?'}
+        ORION {shown.latest} is out. You have {shown.current}. {shown.can_install ? '' : 'Want to update?'}
       </div>
       {shown.notes && <div className="update-prompt__notes">{shown.notes}</div>}
       {shown.can_install && <div className="update-prompt__text">{shown.can_install}</div>}

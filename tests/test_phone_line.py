@@ -65,13 +65,13 @@ class _Notes:
     def __init__(self):
         self.made = []
 
-    async def create(self, title, body="", priority="normal", source="jarvis", action=None, say=""):
+    async def create(self, title, body="", priority="normal", source="orion", action=None, say=""):
         self.made.append((title, body, source))
         return {}
 
 
 class _Http:
-    """The pretend provider: what JARVIS asked, and canned answers."""
+    """The pretend provider: what ORION asked, and canned answers."""
 
     def __init__(self, incoming=None):
         self.asked = []
@@ -115,8 +115,8 @@ def test_numbers_and_the_words_it_uses():
     with pytest.raises(pl.PhoneLineError):
         pl.normal_number("555")
     assert pl.shown_number("+15551234567") == "•••4567"
-    assert pl.signed("On my way", "Alex").endswith("— JARVIS, Alex's AI assistant")
-    assert pl.signed("On my way", "").endswith("— JARVIS, an AI assistant")
+    assert pl.signed("On my way", "Alex").endswith("— ORION, Alex's AI assistant")
+    assert pl.signed("On my way", "").endswith("— ORION, an AI assistant")
     assert "an AI assistant calling for Alex" in pl.first_sentence("Alex")
     task = pl.call_task("Ask if they're open Saturday.", "Alex")
     assert "Start by saying you are an AI assistant" in task and "Never say or suggest that you are a person" in task
@@ -157,7 +157,7 @@ def test_texts_to_others_go_out_signed_and_to_the_owner_plain():
     method, path, headers, body, _ = http.sent()[0]
     assert method == "POST" and headers == {"authorization": f"Bearer {KEY}"}
     assert body == {"user_number": "+15551234567", "agent_number": "+15550001111",
-                    "agent_message": "Running 10 minutes late\n\n— JARVIS, Alex's AI assistant"}
+                    "agent_message": "Running 10 minutes late\n\n— ORION, Alex's AI assistant"}
     assert got["to"] == "Sam" and got["number"] == "•••4567" and got["owner"] is False
     _run(line.send_text("555-222-3333", "Remember the milk"))
     assert http.sent()[1][3]["agent_message"] == "Remember the milk"
@@ -185,11 +185,11 @@ def test_calls_say_its_an_ai_and_can_be_ended():
     placed = _run(line.place_call("Sam", "Ask if the shop is open Saturday."))
     _m, path, _h, body, _p = http.asked[0]
     assert path == "/v1/calls" and body["phone_number"] == "+15551234567"
-    assert body["first_sentence"] == "Hi, this is JARVIS, an AI assistant calling for Alex."
+    assert body["first_sentence"] == "Hi, this is ORION, an AI assistant calling for Alex."
     assert body["max_duration"] == pl.MAX_CALL_MINUTES == 5 and body["record"] is False
     assert "Ask if the shop is open Saturday." in body["task"] and "AI assistant" in body["task"]
     assert placed["id"] == "call_1" and line.status()["live_calls"][0]["to"] == "Sam"
-    with pytest.raises(pl.PhoneLineError, match="What should JARVIS say"):
+    with pytest.raises(pl.PhoneLineError, match="What should ORION say"):
         _run(line.place_call("Sam", "  "))
     assert _run(line.end_calls("screen")) == 1
     assert http.asked[-1][1] == "/v1/calls/call_1/stop" and line.status()["live_calls"] == []
@@ -236,7 +236,7 @@ def test_texts_coming_in():
     state["seen_until"] = "2026-12-23T15:00:00Z"
     counts = _run(line.check_incoming())
     assert counts == {"owner": 1, "shown": 1, "dropped": 1}
-    # The owner's text was a message to JARVIS, from a device that isn't paired, answered by text.
+    # The owner's text was a message to ORION, from a device that isn't paired, answered by text.
     assert seen["message"] == "what time is it?" and seen["source"] == "sms" and seen["local"] is False
     assert seen["origin"]["device"] == "text:owner" and not seen["origin"].get("authorized")
     replies = http.sent()
@@ -283,7 +283,7 @@ def test_the_tools_always_ask_and_show_the_real_text():
     text = registry.get("text_someone")
     settled = _run(text.prepare(registry.context, {"to": "Sam", "message": "On my way"}))
     card = text.confirm_summary(settled)
-    assert "Text Sam (•••4567)" in card and "On my way\n\n— JARVIS, Alex's AI assistant" in card
+    assert "Text Sam (•••4567)" in card and "On my way\n\n— ORION, Alex's AI assistant" in card
     call = registry.get("call_someone")
     settled = _run(call.prepare(registry.context, {"to": "Sam", "purpose": "Ask if they're open."}))
     card = call.confirm_summary(settled)

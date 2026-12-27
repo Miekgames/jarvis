@@ -10,11 +10,11 @@ from typing import Any, Dict, List, Optional
 
 from ..core.util import iso, parse_iso
 
-# Sources that aren't the owner asking (an AI app, an automation, people texting or in Discord, JARVIS itself).
+# Sources that aren't the owner asking (an AI app, an automation, people texting or in Discord, ORION itself).
 NOT_OWNER = ("connector", "automation", "loop", "offline_queue", "discord", "discord-call", "texts", "sms",
              "background", "system", "agent", "task")
 AGAIN_WITHIN_S = 30 * 60
-_AGAIN = re.compile(r"(?:(?:ok(?:ay)?|now|please|jarvis)[,\s]+)?(?:(?:do|run|try)\s+(?:that|it|the\s+last\s+(?:one|command|thing))\s+again"
+_AGAIN = re.compile(r"(?:(?:ok(?:ay)?|now|please|orion)[,\s]+)?(?:(?:do|run|try)\s+(?:that|it|the\s+last\s+(?:one|command|thing))\s+again"
                     r"|same\s+again|(?:run|repeat)\s+(?:my\s+|the\s+)?last\s+command(?:\s+again)?|repeat\s+that\s+command)"
                     r"(?:[,\s]+please)?", re.I)
 

@@ -1,4 +1,4 @@
-"""Bring your own AI: which cloud providers JARVIS can use, and their keys.
+"""Bring your own AI: which cloud providers ORION can use, and their keys.
 
 The owner chooses a provider in the setup screen (or Settings), pastes their
 own API key, and picks a model from the list the provider itself returns --
@@ -32,7 +32,7 @@ from .providers.anthropic_provider import AnthropicProvider
 from .providers.base import ProviderError
 from .providers.openai_compat_provider import OpenAICompatProvider, api_base
 
-logger = logging.getLogger("jarvis.ai.cloud")
+logger = logging.getLogger("orion.ai.cloud")
 
 KEY_FILE = "provider_keys.json"
 
@@ -146,9 +146,9 @@ class KeyStore:
         if sealed.startswith(secrets.PLAIN):
             # No sealing on this system: refuse rather than write it in clear.
             raise ValueError(
-                "This computer has no built-in way to seal a key (Windows does), so JARVIS "
+                "This computer has no built-in way to seal a key (Windows does), so ORION "
                 f"won't store it in a file. Put it in your .env file as "
-                f"{PROVIDERS[provider]['env']}=... and restart JARVIS instead.")
+                f"{PROVIDERS[provider]['env']}=... and restart ORION instead.")
         data = self._load()
         data[provider] = sealed
         self._write(data)

@@ -71,7 +71,7 @@ def about(settings_store, activity, audit, automations):
 
 
 class Talk:
-    """A conversation: what JARVIS said last is what `said` is shown."""
+    """A conversation: what ORION said last is what `said` is shown."""
 
     def __init__(self, about, name="conv"):
         self.about, self.name, self.last = about, name, ""
@@ -136,7 +136,7 @@ def test_only_real_https_sites():
 # -- the interview ------------------------------------------------------------------------------------
 async def test_the_whole_interview_sets_everything_up(about, settings_store, automations):
     talk = Talk(about)
-    first = await talk.say("Hey Jarvis, get to know me")
+    first = await talk.say("Hey Orion, get to know me")
     assert "What should I call you?" in first and "skip" in first and "stay on this PC" in first
     assert "Nice to meet you, Sam." in await talk.say("call me sam")
     assert (await settings_store.get("personality"))["address_user_as"] == "Sam"
@@ -422,7 +422,7 @@ async def test_suggestions_are_apps_they_really_use(about):
 
 # -- tools and phrases ------------------------------------------------------------------------------------------------
 @pytest.mark.parametrize("said,tool", [
-    ("start my day", "start_my_day"), ("Jarvis, let's start my day", "start_my_day"), ("open my usual things", "start_my_day"),
+    ("start my day", "start_my_day"), ("Orion, let's start my day", "start_my_day"), ("open my usual things", "start_my_day"),
     ("what's new for me?", "new_for_me"), ("anything interesting today?", "new_for_me"), ("show me my news", "new_for_me"),
     ("what do you know about me?", "about_me"), ("when I first get on my PC, open Discord and Spotify", "tell_about_me"),
     ("open Discord when I first use my computer each day", "tell_about_me"),
@@ -488,7 +488,7 @@ async def test_first_time_today_is_told_once(db, settings, settings_store, activ
     assert not await service._first_today(morning + timedelta(hours=5))
     assert not await service._first_today(datetime(2026, 12, 11, 2, 30))      # up late: still the 10th
     assert await service._first_today(datetime(2026, 12, 11, 7, 0))
-    again = AwarenessService(db, settings, settings_store, activity)        # JARVIS restarted
+    again = AwarenessService(db, settings, settings_store, activity)        # ORION restarted
     assert not await again._first_today(datetime(2026, 12, 11, 9, 0))
 
 
@@ -518,7 +518,7 @@ async def test_coming_back_counts_only_after_a_long_time_away(db, settings, sett
     await look(0, "LockApp.exe")
     assert not firsts                                       # at the lock screen isn't at the PC yet
     await look(0, "code.exe", 3)
-    assert len(firsts) == 1                                 # signed in: JARVIS had just started
+    assert len(firsts) == 1                                 # signed in: ORION had just started
     await look(200, "code.exe", 600)
     await look(0, "code.exe", 60)
     assert len(firsts) == 1                                 # a few minutes' break

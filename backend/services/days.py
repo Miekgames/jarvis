@@ -1,13 +1,13 @@
 """Earlier days (3.0): what was talked about and done on a day that's over.
 
 "What did we talk about yesterday?", "what did I get done on Monday?", "when did we last talk about the printer?"
-JARVIS kept every conversation and every command, but nothing could find a day in them: memory was facts about the
+ORION kept every conversation and every command, but nothing could find a day in them: memory was facts about the
 owner, and the recent conversations were only titles. So once a day is over, the first quiet moment writes it up:
 
   * a few lines on what was talked about, by the local AI, from only what was said that day (and when the AI isn't
     running, the conversations' names instead, said as such);
   * what was done: the commands that ran, from the history, word for word -- never the AI's idea of it;
-  * what the owner worked on: the documents, projects and pages they spent time on, from the window titles JARVIS
+  * what the owner worked on: the documents, projects and pages they spent time on, from the window titles ORION
     already notes (services/work_log.py), so "pick up where I left off" and "pull up the essay from Tuesday" work.
 
 That's kept in `days`, encrypted like the conversations. The day before is told to the AI with every request (a line
@@ -29,7 +29,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 from ..core.util import clock, iso, now_iso, truncate
 from ..db.database import dumps, loads
 
-logger = logging.getLogger("jarvis.days")
+logger = logging.getLogger("orion.days")
 
 LOOK_BACK_DAYS = 14          # days written up after the fact, at most this far back
 LOOK_EVERY_S = 20 * 60
@@ -37,14 +37,14 @@ MAX_CHARS = 9000             # of a day's talk, read by the AI for its summary
 MAX_DONE = 12
 SHOW_CHATS = "show_mode_chats"
 
-_SYSTEM = ("You write a short diary of one day between a person and their assistant, JARVIS, from what was said. "
+_SYSTEM = ("You write a short diary of one day between a person and their assistant, ORION, from what was said. "
            "Three to six short lines, each starting with '- ', past tense, in the second person ('You asked...', "
            "'We worked on...'). Only what's in the conversation: no guesses, no advice, no greeting. Leave out small talk.")
 _WEEKDAYS = {name: i for i, name in enumerate(calendar.day_name)}
 _WEEKDAYS.update({name[:3]: i for name, i in list(_WEEKDAYS.items())})
 _WEEKDAYS = {k.lower(): v for k, v in _WEEKDAYS.items()}
 _STOP = frozenset("the a an and or but to of in on at for with about from that this it is was were be been am are i "
-                  "you me my we our your jarvis what when did do does done have has had can could would will just "
+                  "you me my we our your orion what when did do does done have has had can could would will just "
                   "so then than there their they them how why who which yesterday today tomorrow last time again "
                   "talk talked talking said say asked ask".split())
 
@@ -111,7 +111,7 @@ def about_days(text: str) -> bool:
 
 
 def _talk_only(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """The rows without questions about earlier days and JARVIS's answers to them."""
+    """The rows without questions about earlier days and ORION's answers to them."""
     out, skip = [], set()
     for row in rows:
         conversation = row.get("conversation_id")
@@ -165,7 +165,7 @@ class Days:
             words = " ".join(str(row["text"] or "").split())
             if not words:
                 continue
-            said.append(("You" if row["role"] == "user" else "JARVIS", words, row["created_at"]))
+            said.append(("You" if row["role"] == "user" else "ORION", words, row["created_at"]))
             title = " ".join(str(row.get("title") or "").split())
             if title and title != "New conversation" and title not in titles and not about_days(title):
                 titles.append(title)

@@ -1,13 +1,13 @@
 """The DJ (3.0, the owner's list 32): "be my DJ", "DJ something chill", "play something for studying".
 
-JARVIS picks the mood (from what was said, else from what the owner is doing: a focus session, a game, a
+ORION picks the mood (from what was said, else from what the owner is doing: a focus session, a game, a
 workout, the time of day), builds a set of songs for it from Spotify's own search (by genre and mood words,
 no two by one artist back to back), and plays it. Every few songs it says what's on, like a radio DJ -- out
 loud by the same rules as everything it says by itself (not in calls, games, focus or quiet hours), and only
 the song and artist Spotify gives: nothing made up about them. "More like this" builds the next set around the
 song that's on; "change it up" moves to another mood; "stop the DJ" ends it (the music keeps playing).
 
-Only the Spotify permissions JARVIS already has (search, and controlling playback): nobody signs in again.
+Only the Spotify permissions ORION already has (search, and controlling playback): nobody signs in again.
 Spotify's own recommendations aren't open to apps like this one any more, so the set comes from search.
 """
 from __future__ import annotations
@@ -20,7 +20,7 @@ import time
 from datetime import datetime
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-logger = logging.getLogger("jarvis.dj")
+logger = logging.getLogger("orion.dj")
 
 SETTING = "dj"
 DEFAULTS = {"talk": True, "talk_every": 3}

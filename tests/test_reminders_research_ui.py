@@ -136,7 +136,7 @@ async def test_a_due_reminder_notifies_and_reaches_windows(monkeypatch, db, noti
     runner = ActionRunner({"notifications": notifications, "db": db})
     result = await runner.run({"kind": "notify", "title": "Reminder", "body": "call Dad",
                                "priority": "high", "desktop": True, "source": "reminder"}, {})
-    assert shown == [("JARVIS · Reminder", "call Dad")]
+    assert shown == [("ORION · Reminder", "call Dad")]
     stored = await notifications.list(limit=5)
     assert stored[0]["body"] == "call Dad" and stored[0]["priority"] == "high"
     assert result.get("windows_notification", (result.get("result") or {}).get("windows_notification"))
@@ -320,7 +320,7 @@ async def test_opening_says_so_only_when_a_screen_is_there():
     registry = ToolRegistry(ToolContext(hub=screens))
     ui_tools.register(registry)
     nobody = await registry.dispatch("open_panel", {"panel": "settings"})
-    assert not nobody.ok and "No JARVIS screen" in nobody.message
+    assert not nobody.ok and "No ORION screen" in nobody.message
     screens.count = 1
     opened = await registry.dispatch("open_panel", {"panel": "my reminders"})
     assert opened.ok and opened.data == {"panel": "reminders"}
@@ -413,7 +413,7 @@ def test_screen_counting_works_on_the_real_hub():
 
 @pytest.mark.parametrize("said, panel, reply", [
     ("open settings", "settings", "Opening Settings."),
-    ("Jarvis, please show me my reminders", "reminders", "Opening Reminders."),
+    ("Orion, please show me my reminders", "reminders", "Opening Reminders."),
     ("close that", None, "Closed."),
     ("open spotify", "-", None),                     # an app, not a panel: the model's job
     ("show me what's running", "-", None),
@@ -443,7 +443,7 @@ def test_opening_with_no_screen_says_so_instead_of_pretending():
     hub = SimpleNamespace(client_count=0)
     fake = SimpleNamespace(registry=SimpleNamespace(context=SimpleNamespace(get=lambda name: hub)))
     said = Orchestrator._open_or_close(fake, "open settings")
-    assert said.startswith("There's no JARVIS screen open") and "Settings" in said
+    assert said.startswith("There's no ORION screen open") and "Settings" in said
     assert Orchestrator._open_or_close(fake, "close that") is None
 
 
@@ -455,7 +455,7 @@ from backend.ai.tools import control_tools as ct  # noqa: E402
 
 @pytest.mark.parametrize("said, found", [
     ("turn on the wake word", ("wake word", "on")),
-    ("Jarvis, can you turn the wake word off please?", ("wake word", "off")),
+    ("Orion, can you turn the wake word off please?", ("wake word", "off")),
     ("make your answers shorter", ("answer length", "shorter")),
     ("switch to the ember theme", ("ember theme", "ember")),
     ("speak a bit slower", ("speaking speed", "slower")),
@@ -540,7 +540,7 @@ async def test_saying_a_setting_changes_it(registry, settings_store):
 
 @pytest.mark.parametrize("said, topic", [
     ("research switch 2 emulators for android", "switch 2 emulators for android"),
-    ("Jarvis, can you look into Switch 2 emulators please?", "Switch 2 emulators"),
+    ("Orion, can you look into Switch 2 emulators please?", "Switch 2 emulators"),
     ("do some research on solar panels for my roof", "solar panels for my roof"),
     ("find out everything you can about the Avengers Doomsday cast", "the Avengers Doomsday cast"),
     ("quick research on tide times", None),            # quick: the model's quick lookup
@@ -611,7 +611,7 @@ async def test_stopping_away_work_follows_the_owners_word(registry, said, how):
 
 
 @pytest.mark.parametrize("said, which", [
-    ("stop the research", "research"), ("Jarvis, cancel the research please", "research"),
+    ("stop the research", "research"), ("Orion, cancel the research please", "research"),
     ("stop researching", "research"), ("cancel that task", "task"),
     ("stop the switch 2 research", "switch 2 research"),
     ("stop the away work", None), ("stop the music", None), ("cancel my reminder", None),

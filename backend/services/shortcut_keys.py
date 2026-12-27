@@ -1,14 +1,14 @@
-"""Siri and the share sheet (3.0, ideas 13-14): asking JARVIS from outside the app.
+"""Siri and the share sheet (3.0, ideas 13-14): asking ORION from outside the app.
 
-* A key, made at the PC only and shown once, lets a Shortcut on the phone ask JARVIS (POST /api/phone/ask with the
-  header X-Jarvis-Device). It's a device like a paired phone: only its hash is kept, it has its own switches in
+* A key, made at the PC only and shown once, lets a Shortcut on the phone ask ORION (POST /api/phone/ask with the
+  header X-Orion-Device). It's a device like a paired phone: only its hash is kept, it has its own switches in
   Devices (no remote control), it expires unless used, and Disconnect turns it off at once.
-* "Ask JARVIS": Siri takes what's said, JARVIS answers, Siri says the answer.
-* "Share to JARVIS" (iPhone): the share sheet sends a link or some text with what to do with it. On Android, JARVIS
+* "Ask ORION": Siri takes what's said, ORION answers, Siri says the answer.
+* "Share to ORION" (iPhone): the share sheet sends a link or some text with what to do with it. On Android, ORION
   on the home screen is in the share menu by itself (the manifest's share_target; photos too) -- no key needed.
 * A home screen widget (idea 15): a widget key -- it can only read a short summary (GET /api/phone/widget), never
-  ask JARVIS things -- and a script for Scriptable (a free iPhone app, no account) that draws it as a widget.
-  A widget inside the JARVIS iPhone app itself would need WidgetKit, built on a Mac: not done.
+  ask ORION things -- and a script for Scriptable (a free iPhone app, no account) that draws it as a widget.
+  A widget inside the ORION iPhone app itself would need WidgetKit, built on a Mac: not done.
 Nothing here is signed or installed for the owner: the steps say how to build the two shortcuts in Shortcuts.
 """
 from __future__ import annotations
@@ -40,7 +40,7 @@ def shared_text(shared: Any) -> str:
 
 
 def compose(text: str, shared: Any = None) -> str:
-    """The message JARVIS gets: what was asked, then what was shared under it."""
+    """The message ORION gets: what was asked, then what was shared under it."""
     asked = (text or "").strip()
     sent = shared_text(shared)
     if not sent:
@@ -50,6 +50,7 @@ def compose(text: str, shared: Any = None) -> str:
 
 def speakable(text: str) -> str:
     """Markdown and links out, so Siri reads it like speech."""
+    text = re.sub(r"\bORION\b", "Orion", text or "")        # not spelled out letter by letter
     text = re.sub(r"\[([^\]]+)\]\(<?https?://[^)>]+>?\)", r"\1", text or "")
     text = re.sub(r"<?https?://\S+>?", "", text)
     text = re.sub(r"[*_`#>|~]+", "", text)
@@ -60,28 +61,28 @@ def speakable(text: str) -> str:
 def steps(address: str = "") -> Dict[str, Any]:
     """How to build the two shortcuts. The key itself isn't in here: the screen shows it once, next to these."""
     url = f"{address.rstrip('/')}/api/phone/ask" if address else ""
-    where = url or "your JARVIS address with /api/phone/ask on the end (the address your phone opens JARVIS at)"
+    where = url or "your ORION address with /api/phone/ask on the end (the address your phone opens ORION at)"
     return {
         "url": url,
         "siri": [
-            "On the iPhone, open Shortcuts, press +, and name the shortcut “Ask JARVIS”.",
+            "On the iPhone, open Shortcuts, press +, and name the shortcut “Ask ORION”.",
             "Add the action “Dictate Text”.",
             f"Add “Get Contents of URL”. Address: {where}. Method: POST.",
-            "Under Headers, add X-Jarvis-Device, with the key JARVIS showed you as its value.",
+            "Under Headers, add X-Orion-Device, with the key ORION showed you as its value.",
             "Under Request Body choose JSON and add text, set to Dictated Text.",
             "Add “Get Dictionary Value”: the value for said in Contents of URL.",
             "Add “Speak Text” with the Dictionary Value.",
-            "Done: say “Hey Siri, Ask JARVIS”.",
+            "Done: say “Hey Siri, Ask ORION”.",
         ],
         "share": [
-            "Make a second shortcut named “Share to JARVIS”; in its details turn on “Show in Share Sheet” (text and URLs).",
-            "Add “Ask for Input” with the question “What should JARVIS do with it?”.",
+            "Make a second shortcut named “Share to ORION”; in its details turn on “Show in Share Sheet” (text and URLs).",
+            "Add “Ask for Input” with the question “What should ORION do with it?”.",
             f"Add “Get Contents of URL” the same way ({where}, POST, the same header), with JSON text set to "
             "Provided Input and shared set to Shortcut Input.",
             "Add “Get Dictionary Value” for said, then “Show Result”.",
-            "Share a link or some text, and pick Share to JARVIS.",
+            "Share a link or some text, and pick Share to ORION.",
         ],
-        "android": "On Android there's nothing to build: put JARVIS on the home screen and it's in the share menu "
+        "android": "On Android there's nothing to build: put ORION on the home screen and it's in the share menu "
                    "(links, text and photos).",
     }
 
@@ -95,29 +96,29 @@ def widget_summary(card: Dict[str, Any], now: datetime) -> Dict[str, Any]:
         if text:
             lines.append({"icon": str(line.get("icon") or "•"), "text": text if len(text) <= 90 else text[:89] + "…"})
     clock = now.strftime("%I:%M %p").lstrip("0")
-    return {"title": "JARVIS", "lines": lines or [{"icon": "✓", "text": "Nothing coming up."}],
+    return {"title": "ORION", "lines": lines or [{"icon": "✓", "text": "Nothing coming up."}],
             "updated": now.isoformat(timespec="seconds"), "updated_label": f"Updated {clock}"}
 
 
 def widget_script(address: str, key: str) -> str:
     """The Scriptable script, with this phone's address and widget key in it (shown once, at the PC)."""
-    where = address.rstrip("/") if address else "http://YOUR-JARVIS-ADDRESS:8000"
-    return f"""// JARVIS on the home screen (Scriptable). Made by JARVIS; the key can only read this summary.
+    where = address.rstrip("/") if address else "http://YOUR-ORION-ADDRESS:8000"
+    return f"""// ORION on the home screen (Scriptable). Made by ORION; the key can only read this summary.
 const ADDRESS = {json.dumps(where)};
 const KEY = {json.dumps(key)};
 let data;
 try {{
   const request = new Request(ADDRESS + "/api/phone/widget");
-  request.headers = {{ "X-Jarvis-Device": KEY }};
+  request.headers = {{ "X-Orion-Device": KEY }};
   data = await request.loadJSON();
 }} catch (error) {{
-  data = {{ title: "JARVIS", lines: [{{ icon: "⚠️", text: "Couldn't reach JARVIS. Is Tailscale on?" }}] }};
+  data = {{ title: "ORION", lines: [{{ icon: "⚠️", text: "Couldn't reach ORION. Is Tailscale on?" }}] }};
 }}
-if (data.detail) data = {{ title: "JARVIS", lines: [{{ icon: "⚠️", text: String(data.detail) }}] }};
+if (data.detail) data = {{ title: "ORION", lines: [{{ icon: "⚠️", text: String(data.detail) }}] }};
 const widget = new ListWidget();
 widget.backgroundColor = new Color("#04070d");
 widget.url = ADDRESS;
-const title = widget.addText(data.title || "JARVIS");
+const title = widget.addText(data.title || "ORION");
 title.font = Font.boldSystemFont(14);
 title.textColor = new Color("#5ac8fa");
 widget.addSpacer(6);
@@ -142,12 +143,12 @@ Script.complete();
 def widget_steps(address: str = "") -> List[str]:
     out = [
         "On the iPhone, install Scriptable from the App Store (free, no account).",
-        "In Scriptable press +, paste the script, and name it “JARVIS”.",
+        "In Scriptable press +, paste the script, and name it “ORION”.",
         "On the home screen, hold an empty spot, press +, pick Scriptable, and add a small or medium widget.",
-        "Hold the widget, choose Edit Widget, and set Script to JARVIS. A tap on it opens JARVIS.",
+        "Hold the widget, choose Edit Widget, and set Script to ORION. A tap on it opens ORION.",
     ]
     if not address:
-        out.insert(2, "In the script, change YOUR-JARVIS-ADDRESS to the address your phone opens JARVIS at.")
+        out.insert(2, "In the script, change YOUR-ORION-ADDRESS to the address your phone opens ORION at.")
     return out
 
 

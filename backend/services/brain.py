@@ -28,10 +28,12 @@ from typing import Any, Dict, List, Optional
 
 from ..core.util import clock as say_clock, new_id, now_iso, parse_iso, truncate
 
-logger = logging.getLogger("jarvis.brain")
+logger = logging.getLogger("orion.brain")
 
 KINDS = ("note", "idea", "todo", "journal")
 DEFAULT_RHYTHM = {"morning": "08:00", "evening": "21:00", "weekly": "sun 18:00"}
+# A line in the journal, after its time as clock() writes it: "10:05 PM", "10 PM" on the hour, "noon", "22:05".
+_JOURNAL_LINE = re.compile(r"-\s+(?:noon|midnight|\d{1,2}:\d{2}(?:\s[AP]M)?|\d{1,2}\s[AP]M)\s+(.+)")
 LAST_EVENING = "brain_last_evening"            # what the last nightly brief said, for "only what changed"
 _STOP = {"the", "a", "an", "and", "or", "of", "to", "in", "on", "at", "for", "with", "about", "my", "me", "i",
          "what", "did", "do", "say", "said", "that", "this", "was", "is", "it", "you", "your", "we", "our",
@@ -451,7 +453,7 @@ class Brain:
                 await self.notes.journal_append(whole.replace("**", ""))
             except Exception:
                 logger.debug("journal not written", exc_info=True)
-            # What JARVIS picked up about the owner on its own, put to them in one short
+            # What ORION picked up about the owner on its own, put to them in one short
             # batch -- here, never in the middle of a conversation.
             asking = await self._assumptions_to_check()
             if asking:
@@ -487,7 +489,7 @@ class Brain:
             written: List[str] = []
             journal = await self.notes.by_title("Journal " + day) if hasattr(self.notes, "by_title") else None
             for line in ((journal or {}).get("body") or "").splitlines():
-                found = re.match(r"-\s+\d{1,2}:\d{2}\s+(.+)", line.strip())
+                found = _JOURNAL_LINE.match(line.strip())
                 if found and not found.group(1).startswith(("🌙", "🗓")):
                     written.append(found.group(1).strip())
             lines = [f"📓 {truncate(w, 120)}" for w in written[-3:]]

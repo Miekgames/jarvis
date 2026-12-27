@@ -90,7 +90,7 @@ def test_a_day_is_the_local_one():
 # -- the words ------------------------------------------------------------------------------------------------
 @pytest.mark.parametrize("words, tool, arguments", [
     ("what did we talk about yesterday?", "earlier_days", {"when": "yesterday"}),
-    ("Jarvis, what did we talk about on Monday", "earlier_days", {"when": "on Monday"}),
+    ("Orion, what did we talk about on Monday", "earlier_days", {"when": "on Monday"}),
     ("what did I do last week", "earlier_days", {"when": "last week"}),
     ("what did you do yesterday", "earlier_days", {"when": "yesterday"}),
     ("what did we get done on friday?", "earlier_days", {"when": "on friday"}),
@@ -287,7 +287,7 @@ async def test_other_people_s_questions_in_show_mode_are_left_out(world):
     await _say(db, "mine", yesterday, 10, "user", "my printer jammed")
     await _say(db, "shown", yesterday, 11, "user", "what's your secret recipe", title="Show mode")
     await _did(db, yesterday, 11, "Told a joke", conversation="shown")
-    await store.set("show_mode_chats", ["shown"], actor="jarvis")
+    await store.set("show_mode_chats", ["shown"], actor="orion")
     await world["days"].make(yesterday.isoformat())
     prompt = world["brain"].asked[0][0]
     assert "my printer jammed" in prompt and "secret recipe" not in prompt

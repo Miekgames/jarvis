@@ -7,7 +7,7 @@ works, rather than guessing at pixels: a button is found by its name, and
 pressed the way a screen reader presses it.
 
 What it can't reach, and says so: games and other apps that draw their own
-interface, and apps running as administrator while JARVIS isn't.
+interface, and apps running as administrator while ORION isn't.
 
 Safety, in this module rather than left to the model:
 
@@ -30,7 +30,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
 
-logger = logging.getLogger("jarvis.uia")
+logger = logging.getLogger("orion.uia")
 
 IS_WINDOWS = sys.platform == "win32"
 
@@ -229,7 +229,7 @@ class AppControl:
 
         user32 = ctypes.windll.user32
         found: List[Window] = []
-        own = {psutil.Process().pid}        # apps JARVIS opened are fair game; JARVIS isn't
+        own = {psutil.Process().pid}        # apps ORION opened are fair game; ORION isn't
 
         @ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
         def visit(hwnd, _):
@@ -429,7 +429,7 @@ class AppControl:
         U = self._automation() and self._module
         control = self._field(window, target)
         if control is not None and control.password:
-            raise PermissionError("That's a password field. JARVIS never types passwords.")
+            raise PermissionError("That's a password field. ORION never types passwords.")
         self._focus(window)
         if control is not None:
             try:
@@ -466,7 +466,7 @@ class AppControl:
             before = pyperclip.paste()
         except Exception:
             pass
-        marker = f"⁣jarvis-{time.time()}"
+        marker = f"⁣orion-{time.time()}"
         try:
             pyperclip.copy(marker)
         except Exception:
@@ -489,7 +489,7 @@ class AppControl:
 
         control = self._field(window, target) if target else None
         if control is not None and control.password:
-            raise PermissionError("That's a password field. JARVIS never types passwords.")
+            raise PermissionError("That's a password field. ORION never types passwords.")
         before = ""
         try:
             before = pyperclip.paste()
@@ -529,7 +529,7 @@ class AppControl:
             except Exception:
                 password = False
             if password:
-                raise PermissionError("That's a password field. JARVIS never types passwords.")
+                raise PermissionError("That's a password field. ORION never types passwords.")
             try:
                 into = focused.CurrentName or into
             except Exception:

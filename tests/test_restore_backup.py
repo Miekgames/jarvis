@@ -1,4 +1,4 @@
-"""Restoring JARVIS's data from one of its own backups (follows 2.0 stage 11).
+"""Restoring ORION's data from one of its own backups (follows 2.0 stage 11).
 
 Asking for it makes a checked copy of now first and leaves a note; the next start
 puts the chosen copy in place before the database opens -- only that exact file,
@@ -28,7 +28,7 @@ class Notes:
 
 @pytest.fixture
 async def rel(db, settings, settings_store, activity, audit, tmp_path, monkeypatch):
-    folder = tmp_path / "other drive" / "JARVIS Backups"
+    folder = tmp_path / "other drive" / "ORION Backups"
     await settings_store.set(SETTING, {"folder": str(folder)})
     monkeypatch.setattr(restoring, "supervised", lambda: False)     # never stop the test run
     made = Reliability(db, settings, settings_store, activity, Notes(), {"audit": audit})
@@ -60,13 +60,13 @@ async def test_asking_makes_a_copy_of_now_and_leaves_a_note(rel, db, settings):
     assert restoring.pending(settings.DATA_DIR) is None and (await rel.status())["restore_waiting"] is None
 
 
-async def test_only_jarvis_own_checked_copies_can_be_restored(rel, db, tmp_path):
-    elsewhere = tmp_path / "Downloads" / "jarvis_2026.db"
+async def test_only_orion_own_checked_copies_can_be_restored(rel, db, tmp_path):
+    elsewhere = tmp_path / "Downloads" / "orion_2026.db"
     elsewhere.parent.mkdir()
     await db.backup_to(elsewhere)
     await db.execute("INSERT INTO backups (id, ts, path, size, verified, note) VALUES (?,?,?,?,?,?)",
                      ("bkp_out", "2026-12-01T03:00:00+00:00", str(elsewhere), 1, 1, ""))
-    with pytest.raises(BackupError, match="Only JARVIS's own backups"):
+    with pytest.raises(BackupError, match="Only ORION's own backups"):
         await rel.restore("bkp_out")
 
     made = await rel.backup_now()
@@ -82,11 +82,11 @@ async def test_the_next_start_puts_the_copy_in_place(settings, tmp_path):
     live = Database(settings.DB_PATH)
     await live.connect()
     await _remember(live, "probe", '"then"')
-    copy = tmp_path / "jarvis_then.db"
+    copy = tmp_path / "orion_then.db"
     await live.backup_to(copy)
     await _remember(live, "probe", '"now"')
     await _remember(live, "added later", '"x"')
-    restoring.write_pending(settings.DATA_DIR, copy, str(tmp_path / "jarvis_before.db"), "the backup from then")
+    restoring.write_pending(settings.DATA_DIR, copy, str(tmp_path / "orion_before.db"), "the backup from then")
     # Left as a crash would leave it: the write-ahead log still holding the newest writes.
     await live.close()
 
@@ -109,7 +109,7 @@ async def test_a_changed_or_missing_copy_leaves_the_data_alone(settings, tmp_pat
     live = Database(settings.DB_PATH)
     await live.connect()
     await _remember(live, "probe", '"then"')
-    copy = tmp_path / "jarvis_then.db"
+    copy = tmp_path / "orion_then.db"
     await live.backup_to(copy)
     await _remember(live, "probe", '"now"')
     await live.close()
@@ -182,7 +182,7 @@ async def test_pruning_never_takes_the_copy_being_restored(rel, db, monkeypatch)
 
 @pytest.mark.parametrize("said,which", [
     ("restore yesterday's backup", "yesterday"),
-    ("Jarvis, go back to the backup from Monday morning", "Monday morning"),
+    ("Orion, go back to the backup from Monday morning", "Monday morning"),
     ("restore backup #3", "#3"),
     ("restore the backup", ""),
     ("restore your data from last night", "last night"),
@@ -194,7 +194,7 @@ def test_restore_is_understood(said, which):
 
 
 @pytest.mark.parametrize("said", ["restore my files from backup", "restore the project snapshot",
-                                  "restore my photos backup", "back up jarvis now"])
+                                  "restore my photos backup", "back up orion now"])
 def test_other_restores_are_left_alone(said):
     assert restore_said(said) is None
 

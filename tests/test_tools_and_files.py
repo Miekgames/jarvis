@@ -191,7 +191,7 @@ async def test_missing_integration_short_circuits(registry):
 @pytest.fixture
 def files(settings, tmp_path):
     (tmp_path / "docs").mkdir(exist_ok=True)
-    (tmp_path / "docs" / "notes.txt").write_text("hello jarvis", encoding="utf-8")
+    (tmp_path / "docs" / "notes.txt").write_text("hello orion", encoding="utf-8")
     return FileService(settings)
 
 
@@ -233,7 +233,7 @@ async def test_overwrite_keeps_the_previous_version(files, tmp_path):
     result = await files.write(target, "replaced")
 
     assert result["previous_version"], "an overwrite should be recoverable"
-    assert Path(result["previous_version"]).read_text(encoding="utf-8") == "hello jarvis"
+    assert Path(result["previous_version"]).read_text(encoding="utf-8") == "hello orion"
 
 
 @pytest.mark.asyncio
@@ -246,7 +246,7 @@ async def test_delete_moves_to_recoverable_trash(files, tmp_path):
     assert not target.exists()
     recovered = Path(result["recoverable_at"])
     assert recovered.exists()
-    assert recovered.read_text(encoding="utf-8") == "hello jarvis"
+    assert recovered.read_text(encoding="utf-8") == "hello orion"
 
 
 @pytest.mark.asyncio
@@ -288,9 +288,9 @@ async def test_unknown_tool_suggests_close_matches(registry):
 # ===========================================================================
 # an empty setting is not an empty list
 # ---------------------------------------------------------------------------
-# A bare `JARVIS_FILE_ROOTS=` line in .env -- the way anyone writes "leave this
+# A bare `ORION_FILE_ROOTS=` line in .env -- the way anyone writes "leave this
 # one alone" -- left zero permitted folders, and every file tool broke. Asked
-# over voice to write a file, JARVIS called write_file and got back
+# over voice to write a file, ORION called write_file and got back
 # "IndexError: list index out of range", which it reported to the user and
 # could do nothing with: nothing in that message points at a blank line in a
 # configuration file.
@@ -298,27 +298,27 @@ async def test_unknown_tool_suggests_close_matches(registry):
 def test_an_empty_env_var_falls_back_to_the_default(monkeypatch):
     from backend.config import _list
 
-    monkeypatch.setenv("JARVIS_TEST_LIST", "")
-    assert _list("JARVIS_TEST_LIST", "/home/someone") == ["/home/someone"]
+    monkeypatch.setenv("ORION_TEST_LIST", "")
+    assert _list("ORION_TEST_LIST", "/home/someone") == ["/home/someone"]
 
     # Whitespace-only counts as empty too -- a trailing space after the '='
     # is invisible and should not mean something different.
-    monkeypatch.setenv("JARVIS_TEST_LIST", "   ")
-    assert _list("JARVIS_TEST_LIST", "/home/someone") == ["/home/someone"]
+    monkeypatch.setenv("ORION_TEST_LIST", "   ")
+    assert _list("ORION_TEST_LIST", "/home/someone") == ["/home/someone"]
 
 
 def test_an_absent_env_var_still_falls_back(monkeypatch):
     from backend.config import _list
 
-    monkeypatch.delenv("JARVIS_TEST_LIST", raising=False)
-    assert _list("JARVIS_TEST_LIST", "/home/someone") == ["/home/someone"]
+    monkeypatch.delenv("ORION_TEST_LIST", raising=False)
+    assert _list("ORION_TEST_LIST", "/home/someone") == ["/home/someone"]
 
 
 def test_a_real_value_still_wins(monkeypatch):
     from backend.config import _list
 
-    monkeypatch.setenv("JARVIS_TEST_LIST", "/one, /two ,/three")
-    assert _list("JARVIS_TEST_LIST", "/default") == ["/one", "/two", "/three"]
+    monkeypatch.setenv("ORION_TEST_LIST", "/one, /two ,/three")
+    assert _list("ORION_TEST_LIST", "/default") == ["/one", "/two", "/three"]
 
 
 def test_no_roots_gives_a_readable_error_not_an_indexerror(tmp_path):
@@ -334,7 +334,7 @@ def test_no_roots_gives_a_readable_error_not_an_indexerror(tmp_path):
         service.resolve("some-file.txt")
 
     message = str(caught.value)
-    assert "JARVIS_FILE_ROOTS" in message, "it has to say which setting to change"
+    assert "ORION_FILE_ROOTS" in message, "it has to say which setting to change"
     assert "index" not in message.lower(), "an IndexError tells the user nothing"
 
 
@@ -346,5 +346,5 @@ def test_a_relative_path_lands_in_the_first_root(tmp_path):
         DATA_DIR = tmp_path
 
     service = FileService(_Settings())
-    assert service.resolve("JARVIS Capabilities.txt") == (
-        tmp_path.resolve() / "JARVIS Capabilities.txt")
+    assert service.resolve("ORION Capabilities.txt") == (
+        tmp_path.resolve() / "ORION Capabilities.txt")

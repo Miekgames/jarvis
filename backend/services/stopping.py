@@ -1,6 +1,6 @@
 """Stop, now (3.0, the owner's ask: "if its doing a task or thinking you can still stop it").
 
-One stop for whatever JARVIS is busy with: the screens' Stop button (it shows while JARVIS is thinking or working),
+One stop for whatever ORION is busy with: the screens' Stop button (it shows while ORION is thinking or working),
 Esc, POST /api/ai/stop, and saying "stop" / "stop that" / "never mind" while something is going on. It ends:
 
   * every reply in progress, wherever it is -- waiting on the model, or in the middle of a tool -- which then
@@ -17,21 +17,21 @@ import logging
 import re
 from typing import Any, Dict, Optional
 
-logger = logging.getLogger("jarvis.stopping")
+logger = logging.getLogger("orion.stopping")
 
 STOPPED = "Stopped."
 _GOING = ("queued", "running", "waiting")
 NOTHING = "Nothing was going on to stop."
 
-# Said on its own (with or without "JARVIS"), it's a stop -- but only while something is going on, so "stop" with
+# Said on its own (with or without "ORION"), it's a stop -- but only while something is going on, so "stop" with
 # nothing running still means what it meant before (the music, a timer...).
 _SAID = re.compile(
-    r"^(?:(?:hey|ok|okay)\s+)?(?:jarvis[,!.\s]+)?(?:"
+    r"^(?:(?:hey|ok|okay)\s+)?(?:orion[,!.\s]+)?(?:"
     r"stop(?:\s+(?:it|that|this|now|thinking|working|everything|all of it|what you'?re doing|right now|please))?"
     r"|(?:please\s+)?stop(?:\s+please)?"
     r"|cancel(?:\s+(?:it|that|this|everything))?"
     r"|never\s*mind|forget\s+it|hold\s+on,?\s+stop|abort(?:\s+(?:it|that))?"
-    r")(?:[,\s]+jarvis)?[.!\s]*$", re.I)
+    r")(?:[,\s]+orion)?[.!\s]*$", re.I)
 
 
 def said_stop(text: str) -> bool:
@@ -40,10 +40,10 @@ def said_stop(text: str) -> bool:
 
 # 3.0 (the owner's list 40): words that mean "stop talking" -- always, even with nothing else going on.
 _QUIET = re.compile(
-    r"^(?:(?:hey|ok|okay)[,\s]+)?(?:jarvis[,!.\s]+)?(?:(?:ok(?:ay)?|alright|please)[,\s]+)?(?:"
+    r"^(?:(?:hey|ok|okay)[,\s]+)?(?:orion[,!.\s]+)?(?:(?:ok(?:ay)?|alright|please)[,\s]+)?(?:"
     r"stop\s+(?:talking|speaking)|you\s+can\s+stop\s+(?:talking|speaking|now)|be\s+quiet|quiet|hush|shh+|"
     r"shut\s+up|silence|that'?s\s+enough(?:\s+talking)?|enough(?:\s+talking)?"
-    r")(?:[,\s]+(?:please|now|jarvis|thanks|thank\s+you))*[.!\s]*$", re.I)
+    r")(?:[,\s]+(?:please|now|orion|thanks|thank\s+you))*[.!\s]*$", re.I)
 QUIETED = "Okay."
 
 
@@ -115,7 +115,7 @@ async def stop_everything(services: Dict[str, Any], orchestrator: Any = None, ho
             stopped["agents"] = (await agents.stop_all()).get("count", 0)
         except Exception:
             logger.exception("stopping the agents failed")
-    phone = services.get("phone_line")                   # 3.0: a call JARVIS is making ends too
+    phone = services.get("phone_line")                   # 3.0: a call ORION is making ends too
     if phone is not None:
         try:
             stopped["calls"] = await phone.end_calls("stop")
@@ -133,7 +133,7 @@ async def stop_everything(services: Dict[str, Any], orchestrator: Any = None, ho
     audit = services.get("audit")
     if audit is not None:
         try:
-            await audit.record("jarvis.stop", detail={k: v for k, v in stopped.items() if k != "said"} | {"how": how})
+            await audit.record("orion.stop", detail={k: v for k, v in stopped.items() if k != "said"} | {"how": how})
         except Exception:
             logger.debug("couldn't log the stop", exc_info=True)
     logger.info("stop (%s): %s", how, {k: v for k, v in stopped.items() if k != "said"})

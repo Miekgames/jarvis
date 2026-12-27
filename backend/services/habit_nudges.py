@@ -12,7 +12,7 @@ import re
 from datetime import datetime
 from typing import Any, Callable, Dict, List, Optional
 
-logger = logging.getLogger("jarvis.habit_nudges")
+logger = logging.getLogger("orion.habit_nudges")
 
 SETTING = "habit_reminders"              # {habit_id: {"at": "HH:MM", "told": "YYYY-MM-DD"}}
 EVERY_S = 5 * 60
@@ -94,7 +94,7 @@ class HabitNudges:
                 except Exception:
                     logger.debug("couldn't send a habit reminder", exc_info=True)
         if changed:
-            await self.services["settings_store"].set(SETTING, kept, actor="jarvis")
+            await self.services["settings_store"].set(SETTING, kept, actor="orion")
         return said
 
     def start(self) -> None:

@@ -1,26 +1,26 @@
-"""The JARVIS browser extension's connections: pairing, and asking it things.
+"""The ORION browser extension's connections: pairing, and asking it things.
 
 The extension (in extensions/chrome, loaded by the owner into Chrome, Edge or
-both) connects to this PC's JARVIS over a WebSocket. JARVIS can then ask it
+both) connects to this PC's ORION over a WebSocket. ORION can then ask it
 for the current tab's address, title and text, the selected text, the open
 tabs, bookmarks, history and downloads, and to open a tab or add a bookmark --
 so "summarise the page I'm on", "find my bookmark about tax forms" and "what
 did I just download?" work on the owner's real browser.
 
 Each browser pairs on its own and keeps its own key; with both connected,
-JARVIS asks the one the owner used last, or every one of them for searches.
+ORION asks the one the owner used last, or every one of them for searches.
 
 Only a paired extension gets in:
 
-  * Pairing takes a 6-digit code shown by JARVIS, valid for 5 minutes, with
-    5 tries, or the owner's yes on JARVIS's own screen; the extension gets a
+  * Pairing takes a 6-digit code shown by ORION, valid for 5 minutes, with
+    5 tries, or the owner's yes on ORION's own screen; the extension gets a
     long random token, of which only a hash is kept here.
   * Pairing and the connection are refused unless they come from an
     extension origin, so a web page can't pose as the extension.
-  * The extension can't send JARVIS commands. It answers JARVIS's questions,
+  * The extension can't send ORION commands. It answers ORION's questions,
     and on its own says only three things: which browser the owner is using,
     that a big download finished, and (to have it checked) the address of a
-    page the owner opened. Each is handled here; none can make JARVIS act.
+    page the owner opened. Each is handled here; none can make ORION act.
 """
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ from typing import Any, Awaitable, Callable, Dict, List, Optional
 
 from ..core.util import new_id, now_iso
 
-logger = logging.getLogger("jarvis.extension")
+logger = logging.getLogger("orion.extension")
 
 CODE_SECONDS = 300
 MAX_TRIES = 5
@@ -119,13 +119,13 @@ class BrowserExtension:
 
     def pair(self, code: str, origin: Optional[str], name: str = "") -> str:
         if not origin_ok(origin):
-            raise PermissionError("Pairing only works from the JARVIS extension.")
+            raise PermissionError("Pairing only works from the ORION extension.")
         if not self._code or time.time() > self._code_until:
-            raise PermissionError("There's no pairing code right now. In JARVIS, say “pair the browser extension”.")
+            raise PermissionError("There's no pairing code right now. In ORION, say “pair the browser extension”.")
         self._tries += 1
         if self._tries > MAX_TRIES:
             self._code = ""
-            raise PermissionError("Too many wrong codes. Ask JARVIS for a new one.")
+            raise PermissionError("Too many wrong codes. Ask ORION for a new one.")
         if not pysecrets.compare_digest(str(code).strip(), self._code):
             raise PermissionError("That code isn't right.")
         token = self._add(origin, name)
@@ -134,13 +134,13 @@ class BrowserExtension:
 
     # -- pairing by asking: no code to type -------------------------------------
     #
-    # A freshly loaded extension asks to connect; JARVIS asks the owner (a
+    # A freshly loaded extension asks to connect; ORION asks the owner (a
     # confirmation on its own screen, always shown); on a yes the extension
     # collects its token once. Only an extension origin can ask, one request at
     # a time, and an unanswered one lapses after five minutes.
     def ask_to_pair(self, origin: Optional[str], name: str = "") -> Dict[str, Any]:
         if not origin_ok(origin):
-            raise PermissionError("Only the JARVIS extension can ask to connect.")
+            raise PermissionError("Only the ORION extension can ask to connect.")
         name = browser_name(name or "Chrome")
         current = getattr(self, "_ask", None)
         if (current and current["origin"] == origin and current["name"] == name and time.time() < current["until"]
@@ -285,13 +285,13 @@ class BrowserExtension:
 
     def _not_connected(self, browser: str = "") -> ConnectionError:
         if browser and self._links:
-            return ConnectionError(f"{browser_name(browser)} isn't connected to JARVIS right now"
+            return ConnectionError(f"{browser_name(browser)} isn't connected to ORION right now"
                                    f" ({', '.join(sorted(browser_name(l.label) for l in self._links.values()))} is).")
         if self.paired():
             names = sorted({p.get("name") or "Chrome" for p in self._pairings()})
-            return ConnectionError(f"The JARVIS browser extension isn't connected. Open {' or '.join(names)} "
+            return ConnectionError(f"The ORION browser extension isn't connected. Open {' or '.join(names)} "
                                    "(the extension connects by itself).")
-        return ConnectionError("The JARVIS browser extension isn't installed yet. Load it from the extensions/chrome "
+        return ConnectionError("The ORION browser extension isn't installed yet. Load it from the extensions/chrome "
                                "folder into Chrome or Edge and pair it: say “pair the browser extension”.")
 
     async def ask(self, op: str, browser: str = "", **args: Any) -> Dict[str, Any]:
@@ -312,7 +312,7 @@ class BrowserExtension:
         if not answer.get("ok"):
             if answer.get("error") == "Unknown request.":        # an extension from before this request existed
                 where = "edge://extensions" if link.kind == "edge" else "chrome://extensions"
-                raise RuntimeError(f"The JARVIS extension in {browser_name(link.label)} is an older version. "
+                raise RuntimeError(f"The ORION extension in {browser_name(link.label)} is an older version. "
                                    f"Reload it in {where} (and allow what it asks for), then ask again.")
             raise RuntimeError(answer.get("error") or "The extension couldn't do that.")
         if self.audit is not None:

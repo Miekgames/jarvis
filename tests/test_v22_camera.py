@@ -1,7 +1,7 @@
-"""2.2 camera mode: JARVIS looks through the camera with you and asks about what it sees.
+"""2.2 camera mode: ORION looks through the camera with you and asks about what it sees.
 
 From the owner: a new mode, like sleep mode -- the live camera fills the screen, the particles move to a
-corner, and when JARVIS is curious about something it asks ("what's that rectangle in the middle?" for a
+corner, and when ORION is curious about something it asks ("what's that rectangle in the middle?" for a
 keyboard); it can pull live info and videos about a thing. The camera, the vision model and the web are all
 stand-ins here: nothing real is opened, looked at or searched.
 """
@@ -159,7 +159,7 @@ def test_on_and_off_like_sleep_mode(events, clock):
 
 # -- looking, without asking --------------------------------------------------------------------------------------
 def test_it_never_asks_about_what_it_sees(events, clock):
-    """The owner, 2.5.1: "remove the fact that jarvis asks questions about whats on my desk"."""
+    """The owner, 2.5.1: "remove the fact that orion asks questions about whats on my desk"."""
     vision = _Vision()
     camera, orchestrator = _camera(vision)
     started = _run(camera.start())
@@ -315,7 +315,7 @@ def test_nothing_found_is_said_plainly(events, clock):
 # -- saying it ----------------------------------------------------------------------------------------------------
 @pytest.mark.parametrize("said, expected", [
     ("activate camera mode", ("camera_mode", {"on": True})),
-    ("Jarvis, camera mode", ("camera_mode", {"on": True})),
+    ("Orion, camera mode", ("camera_mode", {"on": True})),
     ("turn on camera mode please", ("camera_mode", {"on": True})),
     ("look through my camera", ("camera_mode", {"on": True})),
     ("stop camera mode", ("camera_mode", {"on": False})),
@@ -450,7 +450,7 @@ def test_the_screen_takes_over_and_lets_go():
 def test_the_screen_hears_about_camera_mode():
     store = _src("state/store.ts")
     assert "case 'camera.mode':" in store and "case 'camera.info':" in store
-    assert "if (event.data.speak && !via && !more) window.dispatchEvent(new CustomEvent('jarvis:speak'" in store
+    assert "if (event.data.speak && !via && !more) window.dispatchEvent(new CustomEvent('orion:speak'" in store
     assert "cameraOn: false" in store
     panels = _src("components/Panels.tsx")
     assert "Let a cloud model see the camera" in panels and "patch('camera', { cloud: v })" in panels
@@ -542,6 +542,7 @@ def test_a_tap_on_the_feed(events, clock):
     assert orchestrator.saved[-1][2] == asked, "said, and kept in the conversation"
     assert camera.pending["name"] == "coffee mug", "so 'look it up' works next"
     vision.answer = "Logitech MX Master 3"
+    camera.pending["asked"] -= camera_mode.POINT_GAP_S + 1     # 3.0: a point just after a question is the same one
     assert _run(camera.point(JPEG, [40, 40, 60, 60]))["message"] == \
         "Is that a Logitech MX Master 3 in the middle? If so, I can look it up."
     assert not _run(camera.point(b"nope", [10, 10, 40, 40]))["ok"]
@@ -587,9 +588,9 @@ def test_the_whole_picture_is_shown_not_cropped():
 
 def test_the_screen_draws_highlights_and_taps():
     view = _src("components/CameraMode.tsx")
-    assert "addEventListener('jarvis:camera-highlight'" in view and "'/camera/point'" in view
+    assert "addEventListener('orion:camera-highlight'" in view and "'/camera/point'" in view
     assert "object-fit: cover" in view or "pictureRect" in view
-    assert "ultron ? ULTRON_RED : mark.colour" in view, "all red in Ultron mode"
+    assert "['--mark' as string]: mark.colour" in view, "each its own colour"
     assert "camera-view__mark--rough" in view and "camera-view__mark--fading" in view
     assert "case 'camera.highlight':" in _src("state/store.ts")
     css = _src("styles/global.css")
@@ -653,7 +654,7 @@ def test_the_answer_to_it(events, clock):
     told = _run(camera.point(JPEG, [40, 40, 60, 60]))
     said = [d for kind, d in events if kind == "conversation.message"][-1]
     assert said["text"] == told["message"] and said["speak"] and said["answer"], "said out loud, and listened after"
-    for yes in ("yes", "Yeah.", "yep, look it up", "yes please", "that's right", "go ahead", "Jarvis, yes"):
+    for yes in ("yes", "Yeah.", "yep, look it up", "yes please", "that's right", "go ahead", "Orion, yes"):
         assert camera_answer(yes) == ("camera_learn_more", {"thing": "coffee mug"}), yes
     assert camera_answer("no, it's a pencil cup") == ("camera_learn_more", {"thing": "pencil cup"})
     assert camera_answer("nope, that's my travel mug") == ("camera_learn_more", {"thing": "travel mug"})
@@ -801,7 +802,7 @@ def test_a_question_says_why_when_it_cant_look(events, clock):
 @pytest.mark.parametrize("said", ["what am i pointing at?", "what kind of laptop am i holding up?", "what do you see?",
                                   "what am I holding", "what's this thing I'm holding", "what is in my hand",
                                   "how many fingers am I holding up?", "can you see my mug?", "what colour is this",
-                                  "what does this say?", "Jarvis, what am I wearing right now?", "can you tell me what you see"])
+                                  "what does this say?", "Orion, what am I wearing right now?", "can you tell me what you see"])
 def test_questions_about_the_picture_go_to_the_camera_while_its_on(said, events, monkeypatch):
     from backend.ai.tools.camera_tools import camera_said
 

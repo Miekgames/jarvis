@@ -4,7 +4,7 @@ MCP is the common plug-in format for AI tools: a server offers tools
 ("search my notes", "create a GitHub issue", "control the lights") and any
 assistant that speaks the protocol can use them. Two ways to reach one:
 
-  * **stdio** -- JARVIS starts the server as a program and talks to it over
+  * **stdio** -- ORION starts the server as a program and talks to it over
     its standard input and output, one JSON message per line;
   * **HTTP** -- the "streamable HTTP" transport: JSON-RPC posted to a URL,
     answered as JSON or as a short server-sent event stream.
@@ -26,10 +26,10 @@ import logging
 import os
 from typing import Any, Dict, List, Optional
 
-logger = logging.getLogger("jarvis.mcp")
+logger = logging.getLogger("orion.mcp")
 
 PROTOCOL_VERSION = "2025-03-26"
-CLIENT_INFO = {"name": "jarvis", "version": "1.0"}
+CLIENT_INFO = {"name": "orion", "version": "1.0"}
 REQUEST_TIMEOUT = 120.0
 START_TIMEOUT = 30.0
 # A line longer than this from a server is a fault, not a message.
@@ -70,7 +70,7 @@ class StdioTransport:
         self.args = list(args or [])
         self.env = env or {}
         self.cwd = cwd
-        # A plugin (3.0) gets a bare environment: none of JARVIS's keys, tokens or settings.
+        # A plugin (3.0) gets a bare environment: none of ORION's keys, tokens or settings.
         self.clean_env = clean_env
         self._process: Optional[asyncio.subprocess.Process] = None
         self._pending: Dict[Any, asyncio.Future] = {}

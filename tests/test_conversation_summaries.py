@@ -8,7 +8,7 @@ from backend.core.util import new_id
 
 
 class _Model:
-    def __init__(self, reply="The user and JARVIS agreed a budget of £400 for the trip."):
+    def __init__(self, reply="The user and ORION agreed a budget of £400 for the trip."):
         self.reply = reply
         self.prompts = []
 

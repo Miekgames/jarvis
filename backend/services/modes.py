@@ -1,5 +1,5 @@
 """
-JARVIS modes.
+ORION modes.
 
 A mode is a named bundle of overrides applied on top of the base settings:
 notification rules, voice, AI routing, permissions to soften or tighten,
@@ -16,7 +16,7 @@ from ..core.events import Events, bus
 from ..core.util import now_iso
 from ..db.database import dumps, loads
 
-logger = logging.getLogger("jarvis.modes")
+logger = logging.getLogger("orion.modes")
 
 
 BUILTIN_MODES: Dict[str, Dict[str, Any]] = {
@@ -148,7 +148,7 @@ class ModeService:
 
         previous = await self.active()
         if key == "sleep" and self.presence is not None:
-            # Choosing Sleep (a mode panel, an automation) puts JARVIS to sleep, like the button -- it used to
+            # Choosing Sleep (a mode panel, an automation) puts ORION to sleep, like the button -- it used to
             # only switch notifications to critical-only and say "Sleep mode active" with the screen still on.
             slept = await self.presence.sleep(reason="mode")
             return {**mode, "previous": previous, "action_results": [], "sleeping": True,

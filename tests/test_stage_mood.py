@@ -80,7 +80,7 @@ def test_describe_says_the_mood_and_the_pc_time(clock):
     assert said["voice"]["rate"] < 1
 
 
-# -- what JARVIS is told ----------------------------------------------------------------------------------
+# -- what ORION is told ----------------------------------------------------------------------------------
 class _Store:
     def __init__(self, data=None):
         self.data = data or {}
@@ -101,7 +101,7 @@ def _prompts(monkeypatch, data):
 
     monkeypatch.setattr(prompt, "_live_context", no_context)
     store = _Store(data)
-    settings = SimpleNamespace(ASSISTANT_NAME="JARVIS", OWNER_NAME="Sam", local_only=False)
+    settings = SimpleNamespace(ASSISTANT_NAME="ORION", OWNER_NAME="Sam", local_only=False)
     personality = {"tone": "composed", "response_length": "concise"}
     compact = _run(prompt.build_compact_prompt(settings, personality, None, store))
     full = _run(prompt.build_system_prompt(settings, personality, "", build_registry({"settings_store": store}),
@@ -118,15 +118,13 @@ def test_late_at_night_the_prompt_asks_for_a_sleepy_manner_and_keeps_every_rule(
     assert "NEVER invent numbers" in compact and "Operating rules:" in full, "the rules are untouched"
 
 
-def test_in_the_day_or_off_or_in_ultron_mode_there_is_no_mood_line(monkeypatch, clock):
+def test_in_the_day_or_off_there_is_no_mood_line(monkeypatch, clock):
     clock(13)
     compact, full = _prompts(monkeypatch, {})
     assert "late at night" not in compact + full and "It's morning" not in compact + full
     clock(23)
     compact, full = _prompts(monkeypatch, {"mood": {"mode": "off"}})
     assert "late at night" not in compact + full
-    compact, full = _prompts(monkeypatch, {"ultron": {"on": True}})
-    assert "late at night" not in compact + full, "Ultron's manner wins"
 
 
 def test_a_held_morning_is_bright(monkeypatch, clock):

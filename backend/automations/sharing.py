@@ -20,7 +20,7 @@ from ..security.device_permissions import unstamped
 from .actions import ACTION_KINDS, describe_action
 from .conditions import CONDITION_KINDS
 
-FORMAT = "jarvis-automation"
+FORMAT = "orion-automation"
 VERSION = 1
 MAX_BYTES = 64_000
 MAX_STEPS = 60
@@ -48,12 +48,12 @@ TEMPLATES: List[Dict[str, Any]] = [
         "key": "welcome_back",
         "name": "Welcome back",
         "description": "When you come back to the PC: the morning brief before noon, otherwise a summary of "
-                       "the alerts JARVIS raised while you were away.",
+                       "the alerts ORION raised while you were away.",
         "trigger": {"kind": "event", "event": "awareness.active"},
         "cooldown": 3600,
         "actions": [{"kind": "if", "conditions": [{"kind": "time_between", "start": "05:00", "end": "12:00"}],
                      "then": [{"kind": "brain", "which": "morning"}],
-                     "else": [{"kind": "command", "text": "summarise my unread JARVIS alerts"}]}],
+                     "else": [{"kind": "command", "text": "summarise my unread ORION alerts"}]}],
     },
     {
         "key": "updates_sunday",
@@ -166,7 +166,7 @@ def _strip(steps: Any, removed: List[str]) -> Any:
 # import
 # ---------------------------------------------------------------------------
 def check(file: Any, raw_size: int = 0) -> Dict[str, Any]:
-    """Is this a JARVIS automation file, and what would it do? Never saves anything.
+    """Is this an ORION automation file, and what would it do? Never saves anything.
 
     {"ok": bool, "errors": [...], "warnings": [...], "automation": {...}, "steps": [...]}"""
     errors: List[str] = []
@@ -175,9 +175,9 @@ def check(file: Any, raw_size: int = 0) -> Dict[str, Any]:
         return {"ok": False, "errors": [f"The file is too big ({raw_size // 1000} KB; the limit is "
                                         f"{MAX_BYTES // 1000} KB)."], "warnings": []}
     if not isinstance(file, dict) or file.get("format") != FORMAT:
-        return {"ok": False, "errors": ["This isn't a JARVIS automation file."], "warnings": []}
+        return {"ok": False, "errors": ["This isn't an ORION automation file."], "warnings": []}
     if int(file.get("version") or 0) > VERSION:
-        errors.append("It was made by a newer JARVIS; update this one first.")
+        errors.append("It was made by a newer ORION; update this one first.")
 
     trigger = file.get("trigger") if isinstance(file.get("trigger"), dict) else {}
     if trigger.get("kind") not in _TRIGGERS:
@@ -240,13 +240,13 @@ def _check_steps(steps: List[Any], depth: int, count: List[int], errors: List[st
             warnings.append(f"It runs the “{step.get('tool')}” tool directly. Your permissions and "
                             "confirmations still apply.")
         elif kind == "command":
-            warnings.append("It says things to JARVIS as if you said them (shown in the steps).")
+            warnings.append("It says things to ORION as if you said them (shown in the steps).")
         elif kind == "webhook":
             warnings.append(f"It sends a web request to {str(step.get('url'))[:120]}.")
         elif kind == "create_task":
             warnings.append("It starts background tasks.")
         elif kind in ("sleep", "set_mode"):
-            warnings.append("It changes JARVIS's mode or puts it to sleep.")
+            warnings.append("It changes ORION's mode or puts it to sleep.")
         for key in _NESTED:
             if key in step:
                 if not isinstance(step[key], list):

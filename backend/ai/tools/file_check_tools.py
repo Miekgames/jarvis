@@ -42,7 +42,7 @@ _SWITCH = re.compile(r"(?:turn|switch)\s+(?P<a>on|off)\s+(?:the\s+)?download\s+c
 
 def file_check_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
-    said = re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+", "", said, flags=re.I)
+    said = re.sub(r"^(?:hey\s+)?orion[,:]?\s+", "", said, flags=re.I)
     said = re.sub(r"^(?:please\s+|can\s+you\s+|could\s+you\s+)", "", said, flags=re.I)
     if _CHECK_LATEST.fullmatch(said):
         return "check_file", {"latest": True}
@@ -87,7 +87,7 @@ def _confine(ctx, path: Path) -> Path:
     service = ctx.get("files")
     if service is None:
         return path
-    return service.resolve(str(path))         # raises PathNotAllowed outside JARVIS's folders
+    return service.resolve(str(path))         # raises PathNotAllowed outside ORION's folders
 
 
 def _where(ctx, path: str, latest: bool) -> Path:
@@ -115,9 +115,9 @@ def checked_text(status: Dict[str, Any], on: bool) -> str:
             if on else "🔎 Download checks are **off**: new downloads aren't checked (Windows Defender still runs).")
     recent = status.get("recent") or []
     if not recent:
-        return head + " Nothing new has been checked since JARVIS started."
+        return head + " Nothing new has been checked since ORION started."
     icon = {"danger": "⛔", "caution": "⚠️", "fine": "✅"}
-    lines = [head, "Checked since JARVIS started:"]
+    lines = [head, "Checked since ORION started:"]
     lines += [f"- {icon.get(r.get('verdict'), '•')} {r.get('name')} ({r.get('verdict')})" for r in recent[:10]]
     return "\n".join(lines)
 
@@ -126,7 +126,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "check_file",
-        "Check whether a file is safe to open: Windows Defender scans it (report only), and JARVIS looks "
+        "Check whether a file is safe to open: Windows Defender scans it (report only), and ORION looks "
         "for a program dressed as a document, a download from a fake-looking site, a missing or broken "
         "signature, Office macros and risky zip files. Nothing is opened or run. With latest=true (or no "
         "path), the newest file in Downloads; a bare file name is looked for in Downloads, then the Desktop.",
@@ -160,7 +160,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "checked_downloads",
-        "Which new downloads JARVIS checked by itself, and what it found; and whether download checks are on.",
+        "Which new downloads ORION checked by itself, and what it found; and whether download checks are on.",
         {"type": "object", "properties": {}},
         permission="files.read",
         category="downloads checked safe virus scan suspicious",
@@ -193,7 +193,7 @@ def register(registry: ToolRegistry) -> None:
         prepare=_switch_prepare,
         risk_for=lambda ctx, args: Risk.LOW if args.get("on") else Risk.MEDIUM,
         confirm_summary=lambda args: ("Stop checking new downloads? Windows Defender still protects the PC, "
-                                      "but JARVIS won't warn about programs dressed as documents or files "
+                                      "but ORION won't warn about programs dressed as documents or files "
                                       "from fake sites."),
     )
     async def download_checks(ctx, on: bool = True):

@@ -51,7 +51,7 @@ async def undo_last(store) -> Tuple[bool, str]:
     if change["what"] == "theme":
         from ...services import themes
 
-        preset = change["before"].get("preset") or "arc_reactor"
+        preset = change["before"].get("preset") or "orion"
         name = themes.THEMES.get(preset, {}).get("name", preset.replace("_", " ").title())
         return True, f"Back to the {name} theme."
     name = change["what"]
@@ -84,14 +84,14 @@ def _shown(key: str, field: str, kind: str, value: Any) -> str:
 def plain_undo(message: str) -> bool:
     """True for a plain "undo that" / "change it back" when there's a change to undo."""
     said = " ".join((message or "").lower().strip(" .!?").replace("’", "'").split())
-    said = re.sub(r"^(?:jarvis,?\s+)?(?:can you\s+|could you\s+)?", "", said)
-    said = re.sub(r",?\s+(?:please|for me|now|jarvis)$", "", said)
+    said = re.sub(r"^(?:orion,?\s+)?(?:can you\s+|could you\s+)?", "", said)
+    said = re.sub(r",?\s+(?:please|for me|now|orion)$", "", said)
     return bool(_UNDO.fullmatch(said)) and last_change() is not None
 
 # name -> (settings key, field, kind, details, other names)
 SETTINGS: Dict[str, Tuple[str, str, str, Any, Tuple[str, ...]]] = {
     "wake word": ("voice", "wake_word_enabled", "bool", None,
-                  ("hey jarvis", "listening for my voice", "always listening", "hotword")),
+                  ("hey orion", "listening for my voice", "always listening", "hotword")),
     # On = the wake word waits. Only names that mean the pause itself: "turn off the wake word
     # during calls" would mean the opposite of switching this off.
     "pausing the wake word in calls": ("voice", "auto_pause_calls", "bool", None,
@@ -153,7 +153,7 @@ SETTINGS: Dict[str, Tuple[str, str, str, Any, Tuple[str, ...]]] = {
                                              "learning notification priorities")),
     "daily briefing": ("briefing", "enabled", "bool", None, ("morning briefing", "briefing")),
     # Last, so "learning notifications" and "notification sounds" are found before it.
-    "notifications": ("notifications", "enabled", "bool", None, ("all notifications", "jarvis notifications")),
+    "notifications": ("notifications", "enabled", "bool", None, ("all notifications", "orion notifications")),
 }
 
 _ON = re.compile(r"\b(on|yes|enable|enabled|start|true|activate|turn it on)\b", re.I)
@@ -274,8 +274,8 @@ def _holiday(words: str) -> bool:
 def plain_setting(message: str):
     """(setting, value) for a plainly worded settings request, else None."""
     said = " ".join((message or "").lower().strip(" .!?").replace("’", "'").split())
-    said = re.sub(r"^(?:jarvis,?\s+)?(?:can you\s+|could you\s+)?", "", said)
-    said = re.sub(r",?\s+(?:please|for me|now|jarvis)$", "", said)
+    said = re.sub(r"^(?:orion,?\s+)?(?:can you\s+|could you\s+)?", "", said)
+    said = re.sub(r",?\s+(?:please|for me|now|orion)$", "", said)
     m = re.fullmatch(r"(?:please\s+)?make\s+(?:my|the|your)\s+(?:mic|microphone)\s+(more|less)\s+sensitive", said)
     if m:
         return "hearing quiet talk", "on" if m.group(1) == "more" else "off"
@@ -339,7 +339,7 @@ _PERSONALITY_ASK = re.compile(
 def plain_personality(message: str) -> Optional[Tuple[str, str]]:
     """("set", words) / ("clear", "") / ("show", "") for a plainly said personality change."""
     said = " ".join((message or "").replace("’", "'").split()).strip(" .!?")
-    said = re.sub(r"^jarvis,?\s+(?:(?:can|could|would)\s+you\s+)?", "", said, flags=re.IGNORECASE)
+    said = re.sub(r"^orion,?\s+(?:(?:can|could|would)\s+you\s+)?", "", said, flags=re.IGNORECASE)
     low = said.lower()
     if _PERSONALITY_CLEAR.match(low):
         return "clear", ""
@@ -402,7 +402,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "change_setting",
-        "Change one of JARVIS's settings by saying so: " + ", ".join(SETTINGS) + ", or the theme "
+        "Change one of ORION's settings by saying so: " + ", ".join(SETTINGS) + ", or the theme "
         "(e.g. 'switch to the Ember theme'). Use for 'turn on the wake word', 'make your answers "
         "shorter', 'speak slower', 'turn off suggestions', 'more particles'.",
         {"type": "object", "properties": {
@@ -421,7 +421,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "undo_that",
-        "Undo the last thing JARVIS did, whatever it was: a reminder, something put on or ticked off a list, a page, a "
+        "Undo the last thing ORION did, whatever it was: a reminder, something put on or ticked off a list, a page, a "
         "countdown, an event, a light, the volume, a setting, a widget, the results cleared off the screen. For 'undo that', "
         "'take that back', 'put it back'. Says plainly when it can't be undone (a sent email). before=true skips the last "
         "thing when that one can't be undone: 'undo the one before'.",
@@ -438,7 +438,7 @@ def register(registry: ToolRegistry) -> None:
     @registry.add(
         "undo_setting",
         "Undo the last setting or theme change the owner asked for: 'undo the last setting', 'put the theme "
-        "back'. Only changes made by asking in the last hour. For anything else JARVIS did, use undo_that.",
+        "back'. Only changes made by asking in the last hour. For anything else ORION did, use undo_that.",
         {"type": "object", "properties": {}},
         category="setting settings undo revert back theme",
     )
@@ -451,9 +451,9 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "set_personality",
-        "Set how JARVIS comes across, described in the owner's own words: 'set your personality to calm, "
+        "Set how ORION comes across, described in the owner's own words: 'set your personality to calm, "
         "dry wit, a bit like a butler', 'from now on, be more upbeat'. Empty description: back to the "
-        "usual manner. It changes how JARVIS talks, never what it may do.",
+        "usual manner. It changes how ORION talks, never what it may do.",
         {"type": "object", "properties": {
             "description": {"type": "string", "description": "The personality, in the owner's words"},
         }, "required": ["description"]},
@@ -500,7 +500,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "stop_away_work",
-        "Stop the work JARVIS is doing while the owner is away: wrap up now ('stop the away work'), "
+        "Stop the work ORION is doing while the owner is away: wrap up now ('stop the away work'), "
         "or abandon it immediately ('cancel the away work').",
         {"type": "object", "properties": {
             "how": {"type": "string", "enum": ["wrap up", "cancel"]},
@@ -528,7 +528,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "stop_task",
-        "Stop something JARVIS is running in the background -- research, a build, any task: "
+        "Stop something ORION is running in the background -- research, a build, any task: "
         "'stop the research', 'cancel that task'. Not for the while-away work (stop_away_work).",
         {"type": "object", "properties": {
             "which": {"type": "string", "description": "Which one, in the owner's words "

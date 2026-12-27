@@ -3,7 +3,7 @@
 
 The chat turn hands these questions over on its own and says so; this tool is
 how it does it, so every hand-off goes through the same gate, audit and
-Security Guardian as anything else JARVIS runs. Nothing leaves the PC: the
+Security Guardian as anything else ORION runs. Nothing leaves the PC: the
 specialists are Ollama models on this machine.
 """
 from __future__ import annotations

@@ -75,7 +75,7 @@ HANDLERS: Dict[str, Dict[str, Any]] = {
         "handler": backup_handler,
         "resumable": False,
         "label": "Backup",
-        "description": "Verified backup of the JARVIS database. Params: keep (how many to retain).",
+        "description": "Verified backup of the ORION database. Params: keep (how many to retain).",
     },
     "organise_files": {
         "handler": organise_handler,

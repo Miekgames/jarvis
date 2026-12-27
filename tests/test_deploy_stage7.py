@@ -1,7 +1,7 @@
 """Stage 7: publishing to GitHub Pages, the GitHub token, and finding the project the owner means.
 
 The owner's choices (2026-12-05): GitHub Pages only; public repositories are fine for sites; every
-deploy asks first; nothing is published if a secret is found; JARVIS never signs in to GitHub -- the
+deploy asks first; nothing is published if a secret is found; ORION never signs in to GitHub -- the
 owner adds a token at the PC and it's kept sealed. No test here talks to the real GitHub.
 """
 from __future__ import annotations
@@ -36,7 +36,7 @@ def _site(root: Path) -> Path:
 
 def test_only_the_site_itself_is_published_and_secrets_are_found(tmp_path):
     site = _site(tmp_path)
-    assert pages_mod.repo_name(site) == "tip-calculator", "the date JARVIS adds to folders is dropped"
+    assert pages_mod.repo_name(site) == "tip-calculator", "the date ORION adds to folders is dropped"
     files = [p.relative_to(site).as_posix() for p in pages_mod.collect(site)]
     assert files == ["app.js", "index.html"], ".env, the project log and node_modules stay home"
     assert pages_mod.scan(site, pages_mod.collect(site)) == []
@@ -148,7 +148,7 @@ async def test_publishing_a_site_end_to_end(tmp_path):
     assert b"never-published" not in b"".join(fake.blobs.values())
     assert fake.refs["owner-test/tip-calculator"] == "commit1"
     assert done["url"] == "https://owner-test.github.io/tip-calculator/"
-    assert json.loads((site / ".jarvis-deploy.json").read_text())["repo"] == "owner-test/tip-calculator"
+    assert json.loads((site / ".orion-deploy.json").read_text())["repo"] == "owner-test/tip-calculator"
     assert audit.events[0][0] == "project.deploy"
 
     again = await service.plan(site)
@@ -266,7 +266,7 @@ async def test_an_iphone_app_is_pushed_built_and_its_ipa_found(tmp_path):
     assert b"runs-on: macos-latest" in workflow and b"CODE_SIGNING_ALLOWED=NO" in workflow
     assert b"tip-calculator.ipa" in workflow and b"uses: actions/checkout@v4" in workflow
     assert b"secrets." not in workflow, "only GitHub's own per-run token is used"
-    assert json.loads((site / ".jarvis-ios.json").read_text())["repo"] == "owner-test/tip-calculator-ios"
+    assert json.loads((site / ".orion-ios.json").read_text())["repo"] == "owner-test/tip-calculator-ios"
     assert audit.events[0][0] == "project.ios_build"
 
     fake.run = {"id": 7, "status": "in_progress", "html_url": "https://github.com/run/7"}
@@ -306,6 +306,6 @@ def test_the_iphone_wrapper_carries_names_and_addresses_safely():
     assert 'let startAddress = "https://example.invalid/a\\"b"' in swift
     assert "INFOPLIST_KEY_NSMicrophoneUsageDescription" in files["project.yml"].decode()
     assert 'CFBundleDisplayName: "Bob\'s Game"' in files["project.yml"].decode()
-    assert ios_build.bundle_id("Tip Calculator!") == "com.jarvis.tipcalculator"
+    assert ios_build.bundle_id("Tip Calculator!") == "com.orion.tipcalculator"
     with pytest.raises(ValueError):
         ios_build.app_files("x")

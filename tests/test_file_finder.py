@@ -105,7 +105,7 @@ async def test_a_folder_it_cant_look_in_is_said(tmp_path):
     home = tmp_path / "empty-home"
     home.mkdir()
     result = await _finder(home).find("photos in my OneDrive")
-    assert result["items"] == [] and "isn't one JARVIS can look in" in said_about(result)
+    assert result["items"] == [] and "isn't one ORION can look in" in said_about(result)
 
 
 async def test_the_tools_show_the_card_and_open_by_number(tmp_path, monkeypatch):
@@ -166,7 +166,7 @@ async def test_a_program_is_only_shown_and_a_dangerous_file_isnt_opened(tmp_path
 def test_the_screen_card_and_route():
     root = Path(__file__).resolve().parents[1]
     card = (root / "frontend/src/components/FilesCard.tsx").read_text(encoding="utf-8")
-    assert "/files/found/open" in card and "jarvis:files" in card and "{ number, show }" in card
+    assert "/files/found/open" in card and "orion:files" in card and "{ number, show }" in card
     assert "<FilesCard />" in (root / "frontend/src/App.tsx").read_text(encoding="utf-8")
     assert "case 'files.found':" in (root / "frontend/src/state/store.ts").read_text(encoding="utf-8")
     from backend.api import work_routes

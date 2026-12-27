@@ -20,7 +20,7 @@ def translate_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     from ...services.translate import language
 
     said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
-    said = re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+", "", said, flags=re.I)
+    said = re.sub(r"^(?:hey\s+)?orion[,:]?\s+", "", said, flags=re.I)
     said = re.sub(r"^(?:please\s+|can\s+you\s+|could\s+you\s+)", "", said, flags=re.I)
     if _STOP.fullmatch(said):
         return "live_translate", {"on": False}

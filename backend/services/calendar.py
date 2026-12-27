@@ -1,7 +1,7 @@
 """
 Calendar service.
 
-Local-first: events live in JARVIS's own database, so the calendar works with
+Local-first: events live in ORION's own database, so the calendar works with
 no accounts connected. Calendar files (.ics) and calendar addresses sync *into*
 this store (services/calendar_files.py), which keeps one query path for
 everything downstream -- the briefing, meeting prep, automations and the AI's
@@ -31,7 +31,7 @@ from ..core.util import iso, new_id, now_iso, parse_iso, utcnow
 from ..db.database import dumps, loads
 from . import calendar_repeat
 
-logger = logging.getLogger("jarvis.calendar")
+logger = logging.getLogger("orion.calendar")
 
 LEAD_TIMES = [60, 30, 15, 5, 1]  # minutes before an event that we announce
 ALERTS = [0, 5, 10, 15, 30, 60, 120, 1440, 2880]   # what "remind me … before" can be (0 = none)

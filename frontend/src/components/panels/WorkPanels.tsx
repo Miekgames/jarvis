@@ -66,7 +66,7 @@ export function GoalsPanel() {
       <div className="panel__section">
         <div className="panel__section-title">Set a goal</div>
         <p style={{ fontSize: '0.76rem', color: 'var(--ink-ghost)', marginBottom: '0.8rem' }}>
-          An objective, not a command. JARVIS estimates the size, asks anything genuinely
+          An objective, not a command. ORION estimates the size, asks anything genuinely
           blocking, then breaks it into milestones with dates.
         </p>
         <input className="text-input" style={{ maxWidth: '100%', width: '100%',
@@ -249,7 +249,7 @@ export function AgentsPanel() {
       <div className="panel__section">
         <div className="panel__section-title">Give them a job together</div>
         <p style={{ fontSize: '0.76rem', color: 'var(--ink-ghost)', marginBottom: '0.8rem' }}>
-          JARVIS Core splits it into parts, hands each to the right agent, runs the parts
+          ORION Core splits it into parts, hands each to the right agent, runs the parts
           that don't wait on each other side by side, checks the results and reports back
           in chat. Your own messages always go first; anything risky still asks you.
         </p>
@@ -431,7 +431,7 @@ export function AgentsPanel() {
             <div className="row" key={m.id}>
               <div className="row__head">
                 <span className="row__title" style={{ fontSize: '0.82rem' }}>
-                  {m.from_label || 'JARVIS'} → {m.to_label || 'JARVIS'}
+                  {m.from_label || 'ORION'} → {m.to_label || 'ORION'}
                 </span>
                 <span className="row__meta">{relative(m.ts)}</span>
               </div>
@@ -671,7 +671,7 @@ export function ResearchPanel() {
                   {open === project.id ? 'Collapse' : 'Open'}
                 </button>
                 {project.status === 'complete' && (
-                  <button className="mini-action" title="A Markdown file in Documents\JARVIS Research"
+                  <button className="mini-action" title="A Markdown file in Documents\ORION Research"
                           onClick={() => void saveAsFile(project.id)}>Save as file</button>
                 )}
                 <button className="mini-action" onClick={async () => {
@@ -721,7 +721,7 @@ export function SelfEditPanel() {
     return (
       <div className="panel__section">
         <p className="empty" style={{ textAlign: 'left', lineHeight: 1.7 }}>
-          The <strong>Edit its own code</strong> permission is off — JARVIS cannot modify its
+          The <strong>Edit its own code</strong> permission is off — ORION cannot modify its
           own source.
           <br /><br />
           Turn it on in Settings → Permissions if you want this. Every change is written by a

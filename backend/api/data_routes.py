@@ -39,7 +39,7 @@ async def list_memory(
     status: str = Query("current", pattern="^(current|assumed|history|all)$"),
     user: Dict[str, Any] = Depends(current_user),
 ):
-    """`status`: current (what JARVIS uses), assumed (picked up, not confirmed),
+    """`status`: current (what ORION uses), assumed (picked up, not confirmed),
     history (replaced, expired or said to be wrong), or all."""
     store = container.get("memory")
     return {"memories": await store.list(category, 500, search, status=None if status == "all" else status),
@@ -423,7 +423,7 @@ async def delete_event(event_id: str, which: str = Query("this"), user: Dict[str
 
 @router.get("/calendar/file.ics", tags=["calendar"])
 async def export_calendar(user: Dict[str, Any] = Depends(current_user)):
-    """Everything on JARVIS's own calendar as one .ics file (linked calendars aren't included: they're theirs)."""
+    """Everything on ORION's own calendar as one .ics file (linked calendars aren't included: they're theirs)."""
     from fastapi.responses import Response
 
     from ..services.calendar_files import write_ics
@@ -432,7 +432,7 @@ async def export_calendar(user: Dict[str, Any] = Depends(current_user)):
     rows = await service.db.fetch_all("SELECT id FROM calendar_events WHERE source NOT LIKE 'feed:%' ORDER BY start_at")
     events = [await service.get(row["id"]) for row in rows]
     return Response(write_ics(events), media_type="text/calendar; charset=utf-8",
-                    headers={"Content-Disposition": 'attachment; filename="JARVIS calendar.ics"'})
+                    headers={"Content-Disposition": 'attachment; filename="ORION calendar.ics"'})
 
 
 class CalendarFile(BaseModel):
@@ -715,7 +715,7 @@ async def universal_search(
     limit: int = Query(40, le=200),
     user: Dict[str, Any] = Depends(current_user),
 ):
-    """Search everything JARVIS holds: conversations, notes, memory, research, checklists,
+    """Search everything ORION holds: conversations, notes, memory, research, checklists,
     reminders, calendar, contacts, tasks, files and more (services/search.py). A source that
     couldn't be searched is named, never silently empty."""
     service = container.get("search")

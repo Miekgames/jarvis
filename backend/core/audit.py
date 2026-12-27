@@ -12,7 +12,7 @@ from typing import Any, Dict, List, Optional
 
 from .util import now_iso, redact
 
-logger = logging.getLogger("jarvis.audit")
+logger = logging.getLogger("orion.audit")
 
 SENSITIVE_EVENTS = {
     "auth.login",

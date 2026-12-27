@@ -4,7 +4,7 @@ import { api, ApiError } from '../../lib/api';
 import { useStore, type Panel } from '../../state/store';
 
 /**
- * The Command Center (2.0, spec section 18): every part of JARVIS on one page,
+ * The Command Center (2.0, spec section 18): every part of ORION on one page,
  * a live tile each. A tap opens that part's full panel.
  *
  * Each tile is read from the part itself when the page asks (every 10 s while

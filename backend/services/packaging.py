@@ -37,7 +37,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Awaitable, Callable, Dict, List, Optional
 
-logger = logging.getLogger("jarvis.packaging")
+logger = logging.getLogger("orion.packaging")
 
 _NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0
 _GUI = re.compile(r"^\s*(?:import|from)\s+(tkinter|pygame|PyQt[56]|PySide[26]|kivy|arcade|pyglet|wx|customtkinter"
@@ -70,7 +70,7 @@ def _vite(folder: Path) -> bool:
 # ======================================================================================================
 # phone web app
 # ======================================================================================================
-SW = """// Added by JARVIS: keeps this app working offline. The network comes first, so changes show
+SW = """// Added by ORION: keeps this app working offline. The network comes first, so changes show
 // straight away; what was fetched is kept for when there's no connection.
 const VERSION = '__VERSION__';
 const FILES = __FILES__;
@@ -157,7 +157,7 @@ def make_installable(folder: Path) -> Dict[str, Any]:
 
             files += [p.relative_to(folder).as_posix() for p in collect(folder)
                       if p.stat().st_size < 5 * 1024 * 1024 and p.name != "sw.js"]
-        sw = SW.replace("__VERSION__", "jarvis-" + datetime.now().strftime("%Y%m%d-%H%M%S")).replace(
+        sw = SW.replace("__VERSION__", "orion-" + datetime.now().strftime("%Y%m%d-%H%M%S")).replace(
             "__FILES__", json.dumps(sorted(set(files))))
         (static / "sw.js").write_text(sw, encoding="utf-8")
         added.append("sw.js")
@@ -204,7 +204,7 @@ def _serve(root: Path):
     return server
 
 
-NO_BROWSER = ("JARVIS's own browser isn't installed yet, so this check couldn't run. start.bat downloads it; "
+NO_BROWSER = ("ORION's own browser isn't installed yet, so this check couldn't run. start.bat downloads it; "
               "to get it now, run: python -m playwright install chromium")
 
 
@@ -279,7 +279,7 @@ async def check_installable(root: Path) -> Dict[str, Any]:
 # ======================================================================================================
 # Windows app
 # ======================================================================================================
-LAUNCHER = '''"""__NAME__: a web app in its own window. Made by JARVIS."""
+LAUNCHER = '''"""__NAME__: a web app in its own window. Made by ORION."""
 import functools
 import http.server
 import os
@@ -346,7 +346,7 @@ if __name__ == "__main__":
 # This PC's Python has the old `enum34` backport installed (nothing needs it), and PyInstaller refuses
 # to run while it's there. Its worry is the old `enum` being bundled; the standard library's comes first
 # on the path, and every .exe is started afterwards to prove it runs. So PyInstaller runs with only that
-# check skipped, rather than JARVIS uninstalling things from the Python it runs on.
+# check skipped, rather than ORION uninstalling things from the Python it runs on.
 RUNNER = '''import importlib.metadata as metadata
 import sys
 

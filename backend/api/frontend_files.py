@@ -46,8 +46,8 @@ def mount_interface(app: FastAPI, dist: Path) -> None:
 
     @app.post("/share-target", include_in_schema=False)
     async def share_missed():
-        """Share to JARVIS (3.0): the phone's service worker takes shares itself (sw.js). Reaching here means it
-        didn't -- JARVIS wasn't opened from the home screen yet. Nothing is kept; the page says so."""
+        """Share to ORION (3.0): the phone's service worker takes shares itself (sw.js). Reaching here means it
+        didn't -- ORION wasn't opened from the home screen yet. Nothing is kept; the page says so."""
         return RedirectResponse("/?open=share&missed=1", status_code=303)
 
     @app.get("/{full_path:path}", include_in_schema=False)

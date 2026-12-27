@@ -60,7 +60,7 @@ async def runs(user: Dict[str, Any] = Depends(current_user)):
     return {"runs": _service().runs()}
 
 
-# What a page JARVIS built is allowed to do when opened from here.
+# What a page ORION built is allowed to do when opened from here.
 #
 # It is served from this origin, which means its scripts would otherwise run
 # with the owner's session: a page written by a model, unsupervised, able to
@@ -94,10 +94,10 @@ APP_SUFFIXES = (".html", ".htm")
 
 # Each built app gets storage of its own.
 #
-# Opened from here, an app shares this origin's localStorage with JARVIS's
-# own interface and with every other app JARVIS has built. That goes wrong
+# Opened from here, an app shares this origin's localStorage with ORION's
+# own interface and with every other app ORION has built. That goes wrong
 # in ordinary ways: a habit tracker that lists "everything saved" lists
-# JARVIS's settings as habits, a "clear all data" button clears them, and
+# ORION's settings as habits, a "clear all data" button clears them, and
 # two apps that both keep their data under "items" overwrite each other.
 # None of it shows in testing, where the app has an empty store to itself.
 #
@@ -105,8 +105,8 @@ APP_SUFFIXES = (".html", ".htm")
 # as it is served -- the file on disk, and the one that is saved or sent,
 # stays exactly what was built.
 _OWN_STORAGE = """<script>
-/* Added by JARVIS when serving this page: keeps this app's saved data
-   separate from JARVIS's own and from other apps it has built. */
+/* Added by ORION when serving this page: keeps this app's saved data
+   separate from ORION's own and from other apps it has built. */
 (() => {
   let real;
   try { real = window.localStorage; } catch (error) { return; }
@@ -162,7 +162,7 @@ def with_own_storage(html: str, app: str) -> str:
     its keys are kept under. It is put into a script, so it is written as a
     JSON string with the one sequence that could end that script escaped.
     """
-    prefix = json.dumps(f"jarvis-app:{app}:").replace("<", "\\u003c")
+    prefix = json.dumps(f"orion-app:{app}:").replace("<", "\\u003c")
     shim = _OWN_STORAGE.replace("__PREFIX__", prefix)
     # Before any script of the page's own, so that nothing of the app's
     # ever sees the shared store.

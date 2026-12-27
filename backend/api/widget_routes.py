@@ -33,7 +33,7 @@ def _shelf() -> Any:
 def _context() -> Any:
     orchestrator = container.get("orchestrator")
     if orchestrator is None or orchestrator.registry is None:
-        raise HTTPException(503, "JARVIS isn't ready yet.")
+        raise HTTPException(503, "ORION isn't ready yet.")
     return orchestrator.registry.context
 
 
@@ -182,7 +182,7 @@ async def due_soon(user: Dict[str, Any] = Depends(current_user)):
     from ..services import school_due, show_mode
 
     if show_mode.is_on(container.get("settings_store")):
-        return {"ok": False, "message": "Hidden while you're showing JARVIS."}
+        return {"ok": False, "message": "Hidden while you're showing ORION."}
     if not container.get("permissions").allowed("email.read"):
         return {"ok": False, "message": "Reading email is off in Permissions, so I can't see what's due."}
     watch = container.get("mail_watch")

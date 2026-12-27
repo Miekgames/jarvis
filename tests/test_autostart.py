@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parent.parent
 def load_autostart(monkeypatch=None):
     """Import scripts/autostart.py by path -- it is a script, not a package."""
     spec = importlib.util.spec_from_file_location(
-        "jarvis_autostart", ROOT / "scripts" / "autostart.py")
+        "orion_autostart", ROOT / "scripts" / "autostart.py")
     module = importlib.util.module_from_spec(spec)
     assert spec.loader is not None
     spec.loader.exec_module(module)
@@ -35,18 +35,18 @@ def test_env_values_reads_pairs(autostart, tmp_path, monkeypatch):
     env.write_text(
         "# a comment\n"
         "\n"
-        "JARVIS_PORT=8123\n"
-        'JARVIS_PASSWORD="quoted value"\n'
-        "JARVIS_HOST = 0.0.0.0 \n"
+        "ORION_PORT=8123\n"
+        'ORION_PASSWORD="quoted value"\n'
+        "ORION_HOST = 0.0.0.0 \n"
         "MALFORMED_NO_EQUALS\n",
         encoding="utf-8")
     monkeypatch.setattr(autostart, "ROOT", tmp_path)
 
     values = autostart.env_values()
-    assert values["JARVIS_PORT"] == "8123"
-    assert values["JARVIS_PASSWORD"] == "quoted value"
+    assert values["ORION_PORT"] == "8123"
+    assert values["ORION_PASSWORD"] == "quoted value"
     # Whitespace either side of the '=' is how people actually write these.
-    assert values["JARVIS_HOST"] == "0.0.0.0"
+    assert values["ORION_HOST"] == "0.0.0.0"
     assert "MALFORMED_NO_EQUALS" not in values
     assert autostart.backend_port() == 8123
 
@@ -59,7 +59,7 @@ def test_env_values_survives_a_missing_file(autostart, tmp_path, monkeypatch):
 
 
 def test_a_nonsense_port_falls_back_rather_than_crashing(autostart, tmp_path, monkeypatch):
-    (tmp_path / ".env").write_text("JARVIS_PORT=notanumber\n", encoding="utf-8")
+    (tmp_path / ".env").write_text("ORION_PORT=notanumber\n", encoding="utf-8")
     monkeypatch.setattr(autostart, "ROOT", tmp_path)
     assert autostart.backend_port() == 8000
 
@@ -77,11 +77,11 @@ def readiness(autostart, tmp_path, monkeypatch, env_text, dist=True):
 
 def test_the_default_setup_is_reported_as_unreachable(autostart, tmp_path, monkeypatch):
     checks = readiness(autostart, tmp_path, monkeypatch,
-                       "JARVIS_HOST=127.0.0.1\nJARVIS_AUTH_MODE=local\n")
+                       "ORION_HOST=127.0.0.1\nORION_AUTH_MODE=local\n")
     assert [ok for ok, _, _ in checks] == [False, False, True]
     # And each failure says what to set, since that is the whole point.
-    assert any("JARVIS_HOST=0.0.0.0" in remedy for _, _, remedy in checks)
-    assert any("JARVIS_AUTH_MODE=password" in remedy for _, _, remedy in checks)
+    assert any("ORION_HOST=0.0.0.0" in remedy for _, _, remedy in checks)
+    assert any("ORION_AUTH_MODE=password" in remedy for _, _, remedy in checks)
 
 
 def test_no_env_file_at_all_is_also_unreachable(autostart, tmp_path, monkeypatch):
@@ -95,7 +95,7 @@ def test_no_env_file_at_all_is_also_unreachable(autostart, tmp_path, monkeypatch
 def test_password_mode_with_no_password_is_not_ready(autostart, tmp_path, monkeypatch):
     """The dangerous half-state: open to the network, nothing able to log in."""
     checks = readiness(autostart, tmp_path, monkeypatch,
-                       "JARVIS_HOST=0.0.0.0\nJARVIS_AUTH_MODE=password\nJARVIS_PASSWORD=\n")
+                       "ORION_HOST=0.0.0.0\nORION_AUTH_MODE=password\nORION_PASSWORD=\n")
     assert checks[0][0] is True
     assert checks[1][0] is False
     assert "no password" in checks[1][1]
@@ -104,24 +104,24 @@ def test_password_mode_with_no_password_is_not_ready(autostart, tmp_path, monkey
 def test_a_fully_configured_setup_reports_ready(autostart, tmp_path, monkeypatch):
     checks = readiness(
         autostart, tmp_path, monkeypatch,
-        "JARVIS_HOST=0.0.0.0\nJARVIS_AUTH_MODE=password\nJARVIS_PASSWORD=hunter2hunter2\n")
+        "ORION_HOST=0.0.0.0\nORION_AUTH_MODE=password\nORION_PASSWORD=hunter2hunter2\n")
     assert all(ok for ok, _, _ in checks)
 
 
 def test_an_unbuilt_interface_is_called_out(autostart, tmp_path, monkeypatch):
     checks = readiness(
         autostart, tmp_path, monkeypatch,
-        "JARVIS_HOST=0.0.0.0\nJARVIS_AUTH_MODE=password\nJARVIS_PASSWORD=hunter2hunter2\n",
+        "ORION_HOST=0.0.0.0\nORION_AUTH_MODE=password\nORION_PASSWORD=hunter2hunter2\n",
         dist=False)
     assert checks[2][0] is False
     assert "install --build" in checks[2][2]
 
 
 def test_localhost_by_name_counts_as_loopback(autostart, tmp_path, monkeypatch):
-    # Someone writing JARVIS_HOST=localhost has not opened anything up, and
+    # Someone writing ORION_HOST=localhost has not opened anything up, and
     # being told they have would send them hunting the wrong problem.
     for host in ("localhost", "::1", "127.0.0.1"):
-        checks = readiness(autostart, tmp_path, monkeypatch, f"JARVIS_HOST={host}\n")
+        checks = readiness(autostart, tmp_path, monkeypatch, f"ORION_HOST={host}\n")
         assert checks[0][0] is False, host
 
 

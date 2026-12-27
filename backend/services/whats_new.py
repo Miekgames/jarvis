@@ -1,5 +1,5 @@
 """What's new in this version, for people: the "New in 2.5" list of the guide that ships with this copy
-(docs/WHAT-JARVIS-CAN-DO.md), as a list to read and as a tour that shows one thing at a time (2.5).
+(docs/WHAT-ORION-CAN-DO.md), as a list to read and as a tour that shows one thing at a time (2.5).
 
 The guide is written for people and is the same in every copy, so nothing here is made up or kept twice.
 """
@@ -9,7 +9,7 @@ import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-GUIDE = Path("docs") / "WHAT-JARVIS-CAN-DO.md"
+GUIDE = Path("docs") / "WHAT-ORION-CAN-DO.md"
 _ITEM = re.compile(r"^- \*\*(.+?)\*\*: (.+)$", re.M)
 _SENTENCE = re.compile(r"(?<=[.!?])\s+(?=[A-Z“\"])")
 
@@ -41,7 +41,7 @@ def read(root: Any, version: str) -> Dict[str, Any]:
 
 async def tour(root: Any, version: str, context: Any = None) -> Dict[str, Any]:
     """The same list for the screen: a short sentence each, and something to say to try it. What to say is the first
-    phrase in quotes that JARVIS really has a command for, so the tour never offers words that do nothing."""
+    phrase in quotes that ORION really has a command for, so the tour never offers words that do nothing."""
     from ..ai.tools.assist_phrases import assist_said
 
     shown = read(root, version)

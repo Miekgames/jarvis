@@ -19,7 +19,7 @@ class ShipKey(BaseModel):
 def _eye() -> Any:
     eye = container.get("gods_eye")
     if eye is None:
-        raise HTTPException(503, "JARVIS isn't ready yet.")
+        raise HTTPException(503, "ORION isn't ready yet.")
     permissions = container.get("permissions")
     if permissions is not None and not permissions.allowed("web.fetch"):
         raise HTTPException(403, "Opening web pages is off in Permissions, so the globe can't fetch anything.")
@@ -45,7 +45,7 @@ async def globe_status(_user: Dict[str, Any] = Depends(current_user)):
 
     eye = container.get("gods_eye")
     if eye is None:
-        raise HTTPException(503, "JARVIS isn't ready yet.")
+        raise HTTPException(503, "ORION isn't ready yet.")
     return {**await eye.status(), "tiles": TILE_URL, "map_credit": ATTRIBUTION}
 
 
@@ -75,6 +75,6 @@ async def globe_ships(lat: float = Query(..., ge=-90, le=90), lon: float = Query
 async def globe_ship_key(payload: ShipKey, _user: Dict[str, Any] = Depends(current_user)):
     eye = container.get("gods_eye")
     if eye is None:
-        raise HTTPException(503, "JARVIS isn't ready yet.")
+        raise HTTPException(503, "ORION isn't ready yet.")
     await _do(eye.set_ship_key(payload.key))
     return {"has_ship_key": bool(payload.key.strip())}

@@ -7,7 +7,7 @@ Each piece uses what Windows itself offers, nothing downloaded:
   headphones and speakers connect and disconnect through their audio driver's
   one-shot reconnect / disconnect property -- the way the Settings app's own
   "Connect" button works for audio. Controllers, phones and keyboards connect
-  from their own side; for those JARVIS can say whether they're connected, and
+  from their own side; for those ORION can say whether they're connected, and
   turning Bluetooth off disconnects everything.
 - displays: DisplaySwitch.exe (extend / duplicate / one screen), and night
   light through its state in the registry.
@@ -28,7 +28,7 @@ import warnings
 from ctypes import POINTER, Structure, byref, c_int, c_uint, c_ulong, c_void_p, c_wchar_p, sizeof
 from typing import Any, Dict, List, Optional
 
-logger = logging.getLogger("jarvis.peripherals")
+logger = logging.getLogger("orion.peripherals")
 warnings.filterwarnings("ignore", module="pycaw")
 _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 

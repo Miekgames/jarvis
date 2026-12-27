@@ -26,12 +26,12 @@ _OFF = re.compile(r"^(?:stop|no\s+more)\s+ordering(?:\s+(?:on\s+your\s+own|by\s+
 
 def _plain(message: str) -> str:
     said = " ".join((message or "").lower().replace("’", "'").split()).strip(" .!?")
-    said = re.sub(r"^(?:jarvis,?\s+)?(?:(?:can|could|would)\s+you\s+)?(?:please\s+)?", "", said)
+    said = re.sub(r"^(?:orion,?\s+)?(?:(?:can|could|would)\s+you\s+)?(?:please\s+)?", "", said)
     return re.sub(r",?\s+(?:please|for\s+me|now)$", "", said)
 
 
 def shopping_said(message: str, shops: Any = None) -> Optional[Tuple[str, Dict[str, Any]]]:
-    """The words, without the model. "order X from Y" only when Y is a shop JARVIS knows (else it's left alone)."""
+    """The words, without the model. "order X from Y" only when Y is a shop ORION knows (else it's left alone)."""
     said = _plain(message)
     if _CANCEL.match(said):
         return "shop_cancel", {}
@@ -67,7 +67,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "shop_order",
-        "Order something from a shop JARVIS can order from (the practice shop, or a shop plugin). Inside the owner's "
+        "Order something from a shop ORION can order from (the practice shop, or a shop plugin). Inside the owner's "
         "ordering limits it goes on its own after an undo window; outside them it asks first. For 'order coffee pods "
         "from the practice shop', 'order more paper towels'.",
         {"type": "object", "properties": {
@@ -104,7 +104,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "shop_orders",
-        "Say what JARVIS has ordered lately (the order log). For 'what have you ordered?', 'show my orders'.",
+        "Say what ORION has ordered lately (the order log). For 'what have you ordered?', 'show my orders'.",
         {"type": "object", "properties": {}},
         category="shopping orders log history bought",
     )
@@ -121,7 +121,7 @@ def register(registry: ToolRegistry) -> None:
         {"type": "object", "properties": {"on": {"type": "boolean"}}, "required": ["on"]},
         risk=Risk.HIGH,
         risk_for=lambda _ctx, arguments: Risk.HIGH if arguments.get("on") else Risk.LOW,
-        confirm_summary=lambda _a: ("Let JARVIS order from your trusted shops on its own, inside your limits? Every "
+        confirm_summary=lambda _a: ("Let ORION order from your trusted shops on its own, inside your limits? Every "
                                     "order still waits out the undo window first."),
         category="shopping order alone permission off stop",
     )

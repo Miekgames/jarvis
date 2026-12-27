@@ -9,7 +9,7 @@ from typing import Any, Dict, Optional, Tuple
 
 from .registry import ToolRegistry, fail, ok
 
-_LEAD = re.compile(r"^(?:(?:hey|ok(?:ay)?)[,\s]+)?(?:jarvis[,:]?\s+)?(?:please\s+|(?:can|could|would)\s+you\s+"
+_LEAD = re.compile(r"^(?:(?:hey|ok(?:ay)?)[,\s]+)?(?:orion[,:]?\s+)?(?:please\s+|(?:can|could|would)\s+you\s+"
                    r"(?:please\s+)?)?", re.I)
 _VIDEO = re.compile(r"(?:break\s+down|summari[sz]e|sum\s+up|give\s+me\s+(?:a\s+)?(?:breakdown|summary)\s+of|"
                     r"what(?:'s|\s+is)(?:\s+in)?)\s+(?:this|that|the|a)\s+(?:youtube\s+)?(?:video|clip)"
@@ -37,7 +37,7 @@ def register(registry: ToolRegistry) -> None:
     @registry.add(
         "break_down_video",
         "Break a video down part by part, with the time each part starts. transcript: the video's transcript or "
-        "subtitles, if the owner pasted them. url: the video's link. JARVIS can't fetch YouTube captions itself "
+        "subtitles, if the owner pasted them. url: the video's link. ORION can't fetch YouTube captions itself "
         "(YouTube doesn't allow it): with only a link it opens the card, which says how to paste the transcript "
         "(or pick a subtitle or video file).",
         {"type": "object", "properties": {"url": {"type": "string"}, "transcript": {"type": "string"}}},

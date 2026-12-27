@@ -1,10 +1,10 @@
 import UIKit
 import UserNotifications
 
-/// JARVIS for iPhone: your own JARVIS's phone screen in an app, with the phone's
+/// ORION for iPhone: your own ORION's phone screen in an app, with the phone's
 /// microphone, location, camera and notifications handed to it natively.
 ///
-/// Nothing about your JARVIS is built in. On first launch you type its address
+/// Nothing about your ORION is built in. On first launch you type its address
 /// (for example http://100.64.0.10:8000 over Tailscale); it is kept on this phone only.
 @main
 final class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterDelegate {
@@ -21,14 +21,14 @@ final class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationC
         return true
     }
 
-    // Notifications JARVIS sends while the app is open still show as banners.
+    // Notifications ORION sends while the app is open still show as banners.
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                                 withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
         completionHandler([.banner, .sound, .list])
     }
 }
 
-/// Shows the address screen until there's an address, then JARVIS itself.
+/// Shows the address screen until there's an address, then ORION itself.
 final class RootViewController: UIViewController {
     private var current: UIViewController?
 
@@ -39,7 +39,7 @@ final class RootViewController: UIViewController {
         super.viewDidLoad()
         view.backgroundColor = .black
         if let address = Settings.address {
-            showJarvis(at: address)
+            showOrion(at: address)
         } else {
             showAddress()
         }
@@ -47,11 +47,11 @@ final class RootViewController: UIViewController {
 
     func showAddress() {
         let screen = AddressViewController()
-        screen.onConnected = { [weak self] address in self?.showJarvis(at: address) }
+        screen.onConnected = { [weak self] address in self?.showOrion(at: address) }
         swap(to: screen)
     }
 
-    func showJarvis(at address: URL) {
+    func showOrion(at address: URL) {
         let screen = WebViewController(address: address)
         screen.onChangeAddress = { [weak self] in self?.showAddress() }
         swap(to: screen)
@@ -73,9 +73,9 @@ final class RootViewController: UIViewController {
     }
 }
 
-/// The one thing this app remembers: where your JARVIS is.
+/// The one thing this app remembers: where your ORION is.
 enum Settings {
-    private static let key = "jarvis.address"
+    private static let key = "orion.address"
 
     static var address: URL? {
         get { UserDefaults.standard.string(forKey: key).flatMap(URL.init(string:)) }

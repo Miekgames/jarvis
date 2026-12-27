@@ -1,5 +1,5 @@
 """
-Vision — JARVIS can look at the screen.
+Vision — ORION can look at the screen.
 
 Capture, downscale, and hand an image to a vision-capable model with a task
 prompt. Powers "what am I looking at", explaining an on-screen error, reading
@@ -28,7 +28,7 @@ from ..core.util import new_id, now_iso, since, truncate
 from ..db.database import dumps, loads
 from ..systemmon import control
 
-logger = logging.getLogger("jarvis.vision")
+logger = logging.getLogger("orion.vision")
 
 # Anthropic downsamples above ~1568px on the long edge anyway; sending a raw 4K
 # PNG just wastes tokens and time.
@@ -78,7 +78,7 @@ class VisionService:
         """Choose who looks at the image.
 
         Local first when privacy mode is on -- a screenshot is the most
-        sensitive thing JARVIS handles, so 'stay on this machine' has to be a
+        sensitive thing ORION handles, so 'stay on this machine' has to be a
         real option, not a refusal."""
         privacy = await self.settings_store.get("privacy", {})
         spending = getattr(self.orchestrator, "spending", None)
@@ -103,7 +103,7 @@ class VisionService:
             if local_model:
                 return {"ok": True, "provider": ollama, "name": "ollama", "model": local_model,
                         "local": True}
-            why = ("JARVIS is running on local models only"
+            why = ("ORION is running on local models only"
                    if self.settings.local_only
                    else "This month's AI spending limit is reached, so only local models are used"
                    if over_limit
@@ -399,7 +399,7 @@ class VisionService:
         return rows
 
     async def purge(self, keep_days: int = 7) -> Dict[str, int]:
-        """Screenshots are the most sensitive thing JARVIS stores, so they are
+        """Screenshots are the most sensitive thing ORION stores, so they are
         pruned aggressively and the files are removed with the rows."""
         stale = await self.db.fetch_all(
             "SELECT id, path FROM observations WHERE ts < ?", (since(keep_days * 86400),))

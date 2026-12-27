@@ -62,7 +62,7 @@ class _Notes:
     def __init__(self):
         self.made = []
 
-    async def create(self, title, body="", priority="normal", source="jarvis", action=None, say=""):
+    async def create(self, title, body="", priority="normal", source="orion", action=None, say=""):
         self.made.append((title, priority))
 
 
@@ -137,7 +137,7 @@ def test_over_the_limit_only_local_models_answer():
     ("how much have I spent on AI this month", ("ai_spending", {})),
     ("what's my AI spending", ("ai_spending", {})),
     ("set my AI spending limit to $20", ("set_ai_spending_limit", {"amount": 20.0})),
-    ("Jarvis, set a monthly limit of 15 dollars on AI", ("set_ai_spending_limit", {"amount": 15.0})),
+    ("Orion, set a monthly limit of 15 dollars on AI", ("set_ai_spending_limit", {"amount": 15.0})),
     ("don't let me spend more than 7.50 a month on AI", ("set_ai_spending_limit", {"amount": 7.5})),
     ("remove my AI spending limit", ("set_ai_spending_limit", {"amount": 0})),
 ])
@@ -248,7 +248,7 @@ def test_a_long_prompt_and_a_dated_price_change(monkeypatch):
     assert pricing.price_for("gemini", "gemini-3.8-flash")[0] == (1.50, 7.50)
 
 
-def test_jarvis_says_once_when_its_price_table_is_over_90_days_old(db):
+def test_orion_says_once_when_its_price_table_is_over_90_days_old(db):
     settings, notes = _Settings(), _Notes()
     clock = {"now": datetime(2027, 3, 1, 12, 0)}                    # 75 days after the check: fine
     spending = Spending(db, settings, notes, clock=lambda: clock["now"])
@@ -259,7 +259,7 @@ def test_jarvis_says_once_when_its_price_table_is_over_90_days_old(db):
     assert _run_quiet(spending.tell_if_prices_old([])) is False      # only local AI used, no limit: not worth a ping
     settings.data["spending"] = {"monthly_limit": 10}
     assert _run_quiet(spending.tell_if_prices_old([])) is True
-    assert notes.made[-1][0] == "JARVIS's AI prices are over 90 days old"
+    assert notes.made[-1][0] == "ORION's AI prices are over 90 days old"
     assert _run_quiet(spending.tell_if_prices_old([])) is False      # once per price table
     status = _run_quiet(spending.status())
     assert status["prices_old"] and status["prices_age_days"] == 94 and status["prices_checked"] == "2026-12-16"

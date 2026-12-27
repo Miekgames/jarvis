@@ -18,7 +18,7 @@
  * not a broken page.
  */
 
-const KEY = 'jarvis.speaker';
+const KEY = 'orion.speaker';
 
 /** Renewed this often. */
 const RENEW_MS = 2000;
@@ -124,7 +124,7 @@ class SpeakerLease {
    * This browser's winner also asks the server, which settles it between
    * browsers at the same place: the desktop window (its own Edge profile) and
    * a browser tab on the same PC can't see each other's storage. No answer
-   * means keep speaking -- a doubled sentence beats a mute JARVIS.
+   * means keep speaking -- a doubled sentence beats a mute ORION.
    */
   private async askServer() {
     try {
@@ -192,7 +192,7 @@ export const speakerLease = new SpeakerLease();
    --------------------------------------------------------------------------- */
 
 const UTTERANCE_WINDOW_MS = 5000;
-const CHANNEL = 'jarvis.speech';
+const CHANNEL = 'orion.speech';
 
 /** Lines other tabs have announced recently, keyed by text. */
 const announced = new Map<string, number>();

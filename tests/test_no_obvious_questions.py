@@ -1,4 +1,4 @@
-"""v3 idea 54: no obvious questions (ai/obvious.py) -- JARVIS doesn't ask what it already knows or can plainly see."""
+"""v3 idea 54: no obvious questions (ai/obvious.py) -- ORION doesn't ask what it already knows or can plainly see."""
 from __future__ import annotations
 
 import asyncio
@@ -34,7 +34,7 @@ class _Db:
         return default
 
 
-SETTINGS = SimpleNamespace(ASSISTANT_NAME="JARVIS", OWNER_NAME="Sam", local_only=False)
+SETTINGS = SimpleNamespace(ASSISTANT_NAME="ORION", OWNER_NAME="Sam", local_only=False)
 
 
 def test_both_prompts_have_the_rule(monkeypatch):

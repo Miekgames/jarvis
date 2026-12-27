@@ -29,7 +29,7 @@ def test_the_sidebar_is_six_folding_groups():
     # Each heading folds its group, and says whether it's open.
     assert 'className="sidebar__item sidebar__group-toggle"' in sidebar and "aria-expanded={shown}" in sidebar
     # Remembered between visits, Today open the first time, and the group with the open screen never hidden.
-    assert "'jarvis.sidebar.open'" in sidebar and "new Set(['Today'])" in sidebar
+    assert "'orion.sidebar.open'" in sidebar and "new Set(['Today'])" in sidebar
     assert "const shown = here || openGroups.has(group.title);" in sidebar
     # A folded group still shows that something inside wants attention.
     assert "A closed group still shows what wants attention inside it." in sidebar
@@ -71,14 +71,14 @@ def test_a_job_done_has_its_own_look_in_the_particles():
     assert "this.target = { ...PROFILES[this.state] }" in field
     assert "if (this.state === 'sleep' || this.state === 'offline') return;" in field
     stage = _read("components/ParticleStage.tsx")
-    assert "window.addEventListener('jarvis:done', onDone)" in stage
-    assert "window.removeEventListener('jarvis:done', onDone)" in stage
+    assert "window.addEventListener('orion:done', onDone)" in stage
+    assert "window.removeEventListener('orion:done', onDone)" in stage
 
 
 def test_what_sets_off_the_done_moment():
     store = _read("state/store.ts")
-    assert "if (event.done) window.dispatchEvent(new CustomEvent('jarvis:done'));" in store
-    assert store.count("new CustomEvent('jarvis:done')") >= 3     # a reply, a task, a goal
+    assert "if (event.done) window.dispatchEvent(new CustomEvent('orion:done'));" in store
+    assert store.count("new CustomEvent('orion:done')") >= 3     # a reply, a task, a goal
     assert "done?: boolean;" in _read("lib/api.ts")
 
 

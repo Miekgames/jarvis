@@ -14,7 +14,7 @@ from typing import Any, Awaitable, Callable, Dict, List, Optional, Set
 
 from .util import now_iso
 
-logger = logging.getLogger("jarvis.events")
+logger = logging.getLogger("orion.events")
 
 Handler = Callable[["Event"], Awaitable[None]]
 
@@ -155,19 +155,19 @@ class Events:
     BOOT_COMPLETE = "boot.complete"
     SHUTDOWN = "system.shutdown"
 
-    # jarvis presence -- these drive the particle field
-    STATE_CHANGED = "jarvis.state"
-    SPEAKING_START = "jarvis.speaking.start"
-    SPEAKING_END = "jarvis.speaking.end"
-    SPEAKING_STOP = "jarvis.speaking.stop"   # stop talking, now
-    VOICE_HUSH = "jarvis.voice.hush"         # 3.0 one voice: {"speaker"} -- another place took over, stop
-    LISTENING_START = "jarvis.listening.start"
-    LISTENING_END = "jarvis.listening.end"
-    SLEEP = "jarvis.sleep"
-    WAKE_WORD = "jarvis.wakeword.detected"
-    WAKE_WORD_STATE = "jarvis.wakeword.state"
-    WAKE_COMMAND = "jarvis.wakeword.command"
-    WAKE = "jarvis.wake"
+    # orion presence -- these drive the particle field
+    STATE_CHANGED = "orion.state"
+    SPEAKING_START = "orion.speaking.start"
+    SPEAKING_END = "orion.speaking.end"
+    SPEAKING_STOP = "orion.speaking.stop"   # stop talking, now
+    VOICE_HUSH = "orion.voice.hush"         # 3.0 one voice: {"speaker"} -- another place took over, stop
+    LISTENING_START = "orion.listening.start"
+    LISTENING_END = "orion.listening.end"
+    SLEEP = "orion.sleep"
+    WAKE_WORD = "orion.wakeword.detected"
+    WAKE_WORD_STATE = "orion.wakeword.state"
+    WAKE_COMMAND = "orion.wakeword.command"
+    WAKE = "orion.wake"
 
     # conversation
     MESSAGE = "conversation.message"

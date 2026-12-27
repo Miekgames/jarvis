@@ -55,7 +55,7 @@ def test_closing_the_globe_needs_no_internet(monkeypatch):
     from backend.ai.tools.registry import ToolContext, ToolRegistry
     from backend.core import events
 
-    for said in ("close the globe", "exit god's eye view", "Jarvis, close god's eye view"):
+    for said in ("close the globe", "exit god's eye view", "Orion, close god's eye view"):
         assert globe_tools.globe_said(said) == ("close_gods_eye_view", {})
     published = []
     monkeypatch.setattr(events.bus, "publish", lambda kind, data=None, source="": published.append((kind, data)))
@@ -148,20 +148,21 @@ def test_a_blocked_dns_port_isnt_offline(monkeypatch):
 
 # -- 3. "back to normal" puts back whatever is on ------------------------------------------------------------------------
 def test_back_to_normal_after_a_style(monkeypatch):
-    from backend.ai.tools import ultron_tools
+    """Ultron mode answered "back to normal" until 3.0; the personality styles do now."""
+    from backend.ai.tools import personality_tools
     from backend.ai.tools.registry import ToolContext, ToolRegistry
     from backend.services import personality as styles
 
-    assert ultron_tools.ultron_said("back to normal") == ("ultron_mode", {"on": False, "normal": True})
+    assert personality_tools.style_said("back to normal") == ("style", "usual")
     store = Store(personality={**styles.STYLES["coach"]["set"]} if "coach" in styles.STYLES else {"tone": "playful"})
     registry = ToolRegistry(ToolContext(settings_store=store))
-    ultron_tools.register(registry)
-    tool = registry.get("ultron_mode")
-    result = _run(tool.handler(registry.context, on=False, normal=True))
-    assert result.ok and "Ultron mode wasn't on" not in result.message
+    personality_tools.register(registry)
+    tool = registry.get("personality_style")
+    result = _run(tool.handler(registry.context, style="usual"))
+    assert result.ok and "Ultron" not in result.message
     assert styles.style_of(store.kept["personality"]) == "usual"
-    again = _run(tool.handler(registry.context, on=False, normal=True))
-    assert "already normal" in again.message
+    again = _run(tool.handler(registry.context, style="usual"))
+    assert "already" in again.message
 
 
 # -- 4. "reset your personality" ------------------------------------------------------------------------------------------
@@ -201,7 +202,8 @@ def test_holiday_theme_words_go_to_holiday_themes(said, action):
         assert found[1]["action"] == action
 
 
-def test_the_cyan_theme_is_the_arc_reactor():
+def test_the_cyan_theme_is_the_blue_one_and_arc_reactor_is_orion():
+    """3.0: ORION is red, so "cyan" picks the blue theme (Abyss); the old Arc Reactor name means ORION's own."""
     from backend.ai.tools import control_tools
     from backend.ai.tools.control_tools import plain_setting
 
@@ -209,7 +211,11 @@ def test_the_cyan_theme_is_the_arc_reactor():
     found = plain_setting("switch to the cyan theme")
     assert found is not None
     done, said = _run(control_tools.apply(store, *found))
-    assert done and "Arc Reactor" in said
+    assert done and "Abyss" in said
+    found = plain_setting("switch to the arc reactor theme")
+    assert found is not None
+    done, said = _run(control_tools.apply(store, *found))
+    assert done and "orion" in said.lower()
 
 
 # -- 6. "what theme is on?" during a preview -----------------------------------------------------------------------------
@@ -255,13 +261,13 @@ def test_the_file_finder_doesnt_echo_the_sentence():
 
 
 # -- 9. backups by folder name, and what's backed up ---------------------------------------------------------------------
-def test_backing_up_the_jarvis_folder_every_night():
+def test_backing_up_the_orion_folder_every_night():
     from backend.ai.tools.upkeep_tools import upkeep_said
     from backend.services.folder_backups import named_folder
 
-    tool, args = upkeep_said("back up my JARVIS folder every night")
+    tool, args = upkeep_said("back up my ORION folder every night")
     assert tool == "folder_backups" and args["action"] == "add" and named_folder(args["path"]) == ROOT
-    assert named_folder("jarvis folder") == ROOT
+    assert named_folder("orion folder") == ROOT
     assert named_folder("my documents folder") == Path.home() / "Documents"
     assert named_folder("the tax stuff") is None
     for said in ("what backups do I have?", "list my backups", "which folders do you back up"):
@@ -362,7 +368,7 @@ def test_highlight_with_nothing_seen_says_why(monkeypatch):
     ("how's my PC doing", ("system_status", {"detail": "summary"})),
     ("what's my cpu usage", ("system_status", {"detail": "summary"})),
     ("check for updates", ("check_updates", {})),
-    ("is there an update", ("check_jarvis_update", {})),
+    ("is there an update", ("check_orion_update", {})),
     ("what's the weather", ("weather", {})),
     ("what's the weather in Springfield", ("weather", {"location": "Springfield"})),
     ("is it going to rain tomorrow", ("weather", {"include_forecast": True})),
@@ -461,7 +467,7 @@ def test_the_double_clap_words_work(monkeypatch):
     wake_up_tools.register(registry)
     result = _run(registry.get("wake_launch").handler(registry.context, action="claps_on"))
     assert result.ok and service.clap_only is True and "two claps" in result.message
-    assert "turn on wake up Jarvis" in result.message             # it only works with waking-while-closed on
+    assert "turn on wake up Orion" in result.message             # it only works with waking-while-closed on
 
 
 # -- the smaller things -------------------------------------------------------------------------------------------------
@@ -589,7 +595,7 @@ console.log(JSON.stringify({eve: m.newYearsEve(new Date(2026, 11, 31, 23, 50)), 
     seen = json.loads(ran.stdout.strip().splitlines()[-1])
     assert seen["eve"] and not seen["day"] and not seen["newYear"]
     assert seen["born"] == 36 and seen["alive"] > 0 and seen["gone"] == 0 and seen["fell"]
-    for colour in seen["colours"]:                           # red is only for Ultron mode
+    for colour in seen["colours"]:                           # red is ORION's own colour
         r, g, b = (int(colour[i:i + 2], 16) for i in (1, 3, 5))
         assert not (r > 180 and g < 120 and b < 120), colour
     source = (ROOT / "frontend/src/components/Christmas.tsx").read_text(encoding="utf-8")
@@ -680,8 +686,6 @@ async def test_cancelling_with_nothing_waiting_says_how_to_skip_the_nightly_one(
     ("Stop, turn on camera mode.", ("camera_mode", {"on": True})),
     ("what are you doing? Activate the virtual desk.", ("desk_mode", {"on": True})),
     ("time for some more testing, turn on camera mode.", ("camera_mode", {"on": True})),
-    ("No, but activate ultra mode.", ("ultron_mode", {"on": True})),
-    ("turn off ultra mode.", ("ultron_mode", {"on": False})),
     ("activate sleep.", ("sleep_mode", {"action": "sleep"})),
     ("Set the weather from Celsius to Fahrenheit.", ("weather_units", {"units": "fahrenheit"})),
 ])

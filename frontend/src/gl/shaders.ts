@@ -7,7 +7,7 @@
  * many thousands of particles are on screen.
  *
  * The state uniforms are continuous, not switches — the CPU eases them toward
- * whatever JARVIS is doing, so every transition between idle / listening /
+ * whatever ORION is doing, so every transition between idle / listening /
  * thinking / speaking / working is a smooth morph rather than a cut.
  */
 
@@ -230,7 +230,7 @@ export const LINE_VERT = /* glsl */ `#version 300 es
     if (aspect > 1.0) clip.x /= aspect; else clip.y *= aspect;
     gl_Position = vec4(clip, 0.0, 1.0);
 
-    // Links matter most when JARVIS is thinking or working — that's when the
+    // Links matter most when ORION is thinking or working — that's when the
     // field should read as a network rather than a drift.
     float activity = clamp(uEnergy * 0.9 + uOrbit * 0.7 + uConverge * 0.35, 0.0, 1.4);
     vAlpha = fade * uAlpha * (0.05 + activity * 0.22) * mix(0.4, 1.0, aDepths.x);

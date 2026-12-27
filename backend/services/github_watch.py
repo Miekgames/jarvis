@@ -1,11 +1,11 @@
 """GitHub watcher (3.0, the owner's list 76): tells the owner about new stars, new issues and failed builds on the
 repositories they name ("watch octocat/hello-world on GitHub" -- any owner/name).
 
-Read from GitHub's public REST API every 15 minutes. JARVIS never signs in to GitHub: public repositories need
+Read from GitHub's public REST API every 15 minutes. ORION never signs in to GitHub: public repositories need
 nothing, and a private one needs a read-only token the owner makes and pastes in themselves, at the PC (sealed with
 Windows' own encryption in data/vault/github-watch.token, like the other GitHub token; never in the settings, so it
 never reaches the screen). Without a token GitHub allows 60 requests an hour, so up to five repositories are
-watched; when GitHub says to slow down, JARVIS waits until it says it may.
+watched; when GitHub says to slow down, ORION waits until it says it may.
 
 The first look at a repository only notes where things stand, so adding one doesn't bring a flood of old issues.
 After that each new star count, issue and failed run is a notification (and, for a failed build, said out loud
@@ -23,12 +23,12 @@ from typing import Any, Callable, Dict, List, Optional
 
 import httpx
 
-logger = logging.getLogger("jarvis.github_watch")
+logger = logging.getLogger("orion.github_watch")
 
 SETTING = "github_watch"
 STATE = "github_watch_state"
-API = os.environ.get("JARVIS_GITHUB_API", "https://api.github.com")
-USER_AGENT = "JARVIS-github-watch/3.0 (personal assistant)"
+API = os.environ.get("ORION_GITHUB_API", "https://api.github.com")
+USER_AGENT = "ORION-github-watch/3.0 (personal assistant)"
 EVERY_S = 15 * 60
 MOST_WITHOUT_TOKEN = 5
 _REPO = re.compile(r"^(?:https?://github\.com/)?(?P<owner>[A-Za-z0-9](?:[A-Za-z0-9-]{0,38}))/(?P<name>[A-Za-z0-9._-]{1,100}?)"

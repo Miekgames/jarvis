@@ -1,6 +1,6 @@
 """Widgets: optional cards on the main screen, round the core (2.4).
 
-None are there until the owner asks for one, so a fresh JARVIS is the core, the clock and nothing else. Each is a
+None are there until the owner asks for one, so a fresh ORION is the core, the clock and nothing else. Each is a
 known kind -- a clock, the running timers, the weather -- or one of the owner's own pages (services/custom_pages.py),
 which is how "make me a widget that counts my pushups today" works: the model only ever chooses from fixed,
 checked parts, and no code it wrote runs.
@@ -26,7 +26,7 @@ from ..core.events import bus
 from ..core.util import new_id, now_iso
 from . import last_action, mood
 
-logger = logging.getLogger("jarvis.widgets")
+logger = logging.getLogger("orion.widgets")
 
 COLUMNS, ROWS = 12, 8
 CORE = (4, 8)                           # the core's columns: from the 5th up to and including the 8th

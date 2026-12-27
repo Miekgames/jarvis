@@ -2,23 +2,23 @@
  * Wake-word matching.
  *
  * Browser speech recognition is a general-purpose dictation engine, not a
- * keyword spotter. Asked to transcribe "Jarvis" it will happily return
+ * keyword spotter. Asked to transcribe "Orion" it will happily return
  * "Travis", "Javis", "service" or "drives". Requiring an exact string match is
  * why a wake word appears not to work at all: the loop is running, the audio is
  * arriving, and the one word it is waiting for almost never comes back verbatim.
  *
  * So we match tolerantly — exact word, a known mishearing, or an edit distance
  * of one on a long-enough word — and we return what came *after* the wake word
- * so "jarvis what's my CPU" is a single utterance rather than two steps.
+ * so "orion what's my CPU" is a single utterance rather than two steps.
  *
  * Deliberately dependency-free and pure, so it can be tested on its own.
  */
 
 /** Mishearings observed from Chrome's recogniser for common wake words. */
 const CONFUSIONS: Record<string, string[]> = {
-  jarvis: [
-    'travis', 'jarvis', 'javis', 'jervis', 'jarvus', 'garvis', 'darvis', 'harvis',
-    'jarviz', 'jarvi', 'charvis', 'jarvez', 'jarv', 'drives', 'jarvis.', 'jervais',
+  // 3.0: the name is Orion. (Jarvis's were "travis", "javis", "jervis"...)
+  orion: [
+    'orion', 'orions', 'oryan', 'orian', 'orien', 'oreon', 'orion.',
   ],
   friday: ['friday', 'fry day', 'fridays', 'friyay'],
   computer: ['computer', 'computers', 'compute'],
@@ -57,7 +57,7 @@ export function editDistance(a: string, b: string, cap = 3): number {
   return previous[b.length];
 }
 
-/** Strip punctuation and collapse whitespace, so "Jarvis," matches "jarvis". */
+/** Strip punctuation and collapse whitespace, so "Orion," matches "orion". */
 function normalise(text: string): string {
   return text
     .toLowerCase()
@@ -82,18 +82,19 @@ function tokenMatches(token: string, target: string, confusions: string[]): bool
 /**
  * Look for `wakeWord` in `transcript`.
  *
- * Multi-word wake words ("hey jarvis") are matched as a phrase. The search runs
+ * Multi-word wake words ("hey orion") are matched as a phrase. The search runs
  * over every position, so the wake word does not have to start the utterance —
  * recognisers routinely prepend filler like "um" or "so".
  */
 export function matchWakeWord(transcript: string, wakeWord: string): WakeMatch {
-  const text = normalise(transcript);
-  const target = normalise(wakeWord || 'jarvis');
+  // "O'Ryan" comes apart into two words without its apostrophe: put back together, it's a mishearing of the name.
+  const text = normalise(transcript).replace(/\bo ryan\b/g, 'oryan');
+  const target = normalise(wakeWord || 'orion');
   if (!text || !target) return NO_MATCH;
 
   const tokens = text.split(' ');
   const targetTokens = target.split(' ');
-  // Keyed by the distinctive final word, so "hey jarvis" gets jarvis's list.
+  // Keyed by the distinctive final word, so "hey orion" gets orion's list.
   const confusions = CONFUSIONS[targetTokens[targetTokens.length - 1]] ?? [];
 
   for (let i = 0; i + targetTokens.length <= tokens.length; i += 1) {

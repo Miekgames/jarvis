@@ -1,22 +1,22 @@
 """Calls and texts (3.0, idea 18), through a phone provider the owner signs up for themselves (Bland first).
 
 Off until the owner, at the PC, adds their own provider key -- sealed with Windows' DPAPI, never shown again and never
-sent to a screen -- JARVIS's number from that provider, and their own number. Then:
+sent to a screen -- ORION's number from that provider, and their own number. Then:
 
-* Calls only go out. Each asks first (the card says who, the number and what JARVIS will do), and every call opens
-  with "this is JARVIS, an AI assistant calling for ...". JARVIS never says it's a person or the owner; told to stop
+* Calls only go out. Each asks first (the card says who, the number and what ORION will do), and every call opens
+  with "this is ORION, an AI assistant calling for ...". ORION never says it's a person or the owner; told to stop
   calling, it apologises and hangs up. The owner can end a call from the screen, and Stop ends it too.
-* Texts with the owner go both ways: a text from the owner's own number is a message to JARVIS, answered by text.
+* Texts with the owner go both ways: a text from the owner's own number is a message to ORION, answered by text.
   It counts as a device away from the PC that isn't paired (a sender's number can be faked), so the risky things
   stay off unless the owner switches them on for "Other devices" in Devices.
-* Texts to anyone else only go out. Each asks first and says it's from JARVIS, the owner's AI assistant. Their
-  replies are dropped unless the owner allowed that number to reply; then the reply is shown to the owner -- JARVIS
+* Texts to anyone else only go out. Each asks first and says it's from ORION, the owner's AI assistant. Their
+  replies are dropped unless the owner allowed that number to reply; then the reply is shown to the owner -- ORION
   never takes orders from it.
 * Limits: at most MAX_TEXTS_PER_HOUR texts out an hour and MAX_CALLS_PER_DAY calls a day; calls end after
   MAX_CALL_MINUTES. Everything sent, received or dropped is in the audit log; texts and calls are kept in
   Communications.
 
-Incoming texts are fetched from the provider every minute while the line is on: JARVIS stays reachable only through
+Incoming texts are fetched from the provider every minute while the line is on: ORION stays reachable only through
 Tailscale, so there's no public address for a provider to post to. Nothing here signs up, buys a number or pays.
 """
 from __future__ import annotations
@@ -31,7 +31,7 @@ from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple
 
 from ..core.util import new_id, now_iso
 
-logger = logging.getLogger("jarvis.phone_line")
+logger = logging.getLogger("orion.phone_line")
 
 SETTING = "phone_line"
 MAX_TEXTS_PER_HOUR = 30
@@ -69,19 +69,19 @@ def shown_number(number: str) -> str:
 def signed(body: str, owner: str) -> str:
     """A text to someone else: it says who sent it, every time."""
     who = f"{owner}'s AI assistant" if owner else "an AI assistant"
-    return f"{body.strip()}\n\n— JARVIS, {who}"
+    return f"{body.strip()}\n\n— ORION, {who}"
 
 
 def first_sentence(owner: str) -> str:
-    return f"Hi, this is JARVIS, an AI assistant calling for {owner}." if owner else \
-        "Hi, this is JARVIS, an AI assistant."
+    return f"Hi, this is ORION, an AI assistant calling for {owner}." if owner else \
+        "Hi, this is ORION, an AI assistant."
 
 
 def call_task(purpose: str, owner: str) -> str:
     """What the provider's voice agent is told. The disclosure and the limits aren't the owner's to remove."""
     who = owner or "the person you work for"
     return (
-        f"You are JARVIS, an AI assistant phoning on behalf of {who}. Start by saying you are an AI assistant calling "
+        f"You are ORION, an AI assistant phoning on behalf of {who}. Start by saying you are an AI assistant calling "
         f"for {who}. Never say or suggest that you are a person, or that you are {who}. "
         f"Your task: {purpose.strip()} "
         "Be brief, polite and clear. Don't agree to pay, buy, sign up for or promise anything, and don't share any "
@@ -143,7 +143,7 @@ class Bland:
     async def call(self, to: str, task: str, opening: str, max_minutes: int) -> str:
         answer = await self._ask("POST", "/v1/calls", {
             "phone_number": to, "task": task, "first_sentence": opening, "max_duration": max_minutes,
-            "record": False, "wait_for_greeting": True, "metadata": {"from": "jarvis"}})
+            "record": False, "wait_for_greeting": True, "metadata": {"from": "orion"}})
         call_id = (answer or {}).get("call_id") if isinstance(answer, dict) else None
         if not call_id:
             raise PhoneLineError("Bland didn't say the call started.")
@@ -165,7 +165,7 @@ class Bland:
         return str(data.get("message_id") or data.get("conversation_id") or "")
 
     async def incoming_since(self, since: str, agent_number: str) -> List[Dict[str, str]]:
-        """Texts people sent to JARVIS's number after `since` (ISO time), oldest first."""
+        """Texts people sent to ORION's number after `since` (ISO time), oldest first."""
         filters = [{"field": "agent_number", "operator": "eq", "value": agent_number}]
         if since:
             filters.append({"field": "updated_at", "operator": "gt", "value": since})
@@ -217,7 +217,7 @@ class PhoneLine:
         """For the screen: never the key, and only the last digits of the numbers."""
         state = self._state()
         missing = [what for what, have in (("your provider key", state["secret"]),
-                                           ("JARVIS's number", state["agent_number"]),
+                                           ("ORION's number", state["agent_number"]),
                                            ("your number", state["owner_number"])) if not have]
         return {"on": bool(state["on"]) and not missing, "provider": state["provider"],
                 "providers": [{"name": k, "label": v.label} for k, v in PROVIDERS.items()],
@@ -241,7 +241,7 @@ class PhoneLine:
         said: List[str] = []
         if "provider" in changes:
             if changes["provider"] not in PROVIDERS:
-                raise PhoneLineError("JARVIS can call and text through Bland for now.")
+                raise PhoneLineError("ORION can call and text through Bland for now.")
             state["provider"] = changes["provider"]
         if "key" in changes:
             key = str(changes["key"] or "").strip()
@@ -256,8 +256,8 @@ class PhoneLine:
         for field in ("agent_number", "owner_number"):
             if field in changes:
                 state[field] = normal_number(changes[field]) if changes[field] else ""
-                said.append(("JARVIS's" if field == "agent_number" else "Your") + " number saved." if state[field]
-                            else ("JARVIS's" if field == "agent_number" else "Your") + " number removed.")
+                said.append(("ORION's" if field == "agent_number" else "Your") + " number saved." if state[field]
+                            else ("ORION's" if field == "agent_number" else "Your") + " number removed.")
         if changes.get("allow_reply"):
             number = normal_number(changes["allow_reply"])
             if number not in state["replies_from"]:
@@ -271,7 +271,7 @@ class PhoneLine:
         if "on" in changes:
             if changes["on"]:
                 missing = [what for what, have in (("your provider key", state["secret"]),
-                                                   ("JARVIS's number", state["agent_number"]),
+                                                   ("ORION's number", state["agent_number"]),
                                                    ("your number", state["owner_number"])) if not have]
                 if missing:
                     raise PhoneLineError("First add " + ", ".join(missing) + ".")
@@ -367,7 +367,7 @@ class PhoneLine:
         name, number = await self.who(to)
         purpose = (purpose or "").strip()
         if not purpose:
-            raise PhoneLineError("What should JARVIS say on the call?")
+            raise PhoneLineError("What should ORION say on the call?")
         owner = await self._owner()
         self._room(self._calls, MAX_CALLS_PER_DAY, 86400, "calls a day")
         call_id = await provider.call(number, call_task(purpose, owner), first_sentence(owner), MAX_CALL_MINUTES)
@@ -389,7 +389,7 @@ class PhoneLine:
         return {"id": call_id, **details}
 
     async def end_calls(self, why: str = "") -> int:
-        """Ends every call JARVIS has going (the screen's button, Stop, a lockdown)."""
+        """Ends every call ORION has going (the screen's button, Stop, a lockdown)."""
         if not self._live:
             return 0
         try:
@@ -411,7 +411,7 @@ class PhoneLine:
 
     # -- in -------------------------------------------------------------------------------------------------------
     async def check_incoming(self) -> Dict[str, int]:
-        """New texts: the owner's are messages to JARVIS (answered by text); allowed people's are shown to the
+        """New texts: the owner's are messages to ORION (answered by text); allowed people's are shown to the
         owner; everyone else's are dropped."""
         provider, state = self._provider()
         texts = await provider.incoming_since(state["seen_until"], state["agent_number"])

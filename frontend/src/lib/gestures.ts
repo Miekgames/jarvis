@@ -2,9 +2,9 @@
  * 3.0 camera mode's gestures (idea 5): what a hand on the camera is doing, and when that counts.
  *
  *   point   -- the index finger out, the other three folded in: held still for POINT_MS, it's the same as tapping the
- *              feed just past the fingertip (JARVIS outlines the thing and says what it is)
+ *              feed just past the fingertip (ORION outlines the thing and says what it is)
  *   thumbs  -- a thumbs up, the four fingers folded in: held for THUMBS_MS, "look up what I'm pointing at" (the last
- *              thing pointed at, tapped or talked about; with none, JARVIS says how)
+ *              thing pointed at, tapped or talked about; with none, ORION says how)
  *   open    -- an open hand, all five out: held for OPEN_MS, clears the outlines and the side panel
  *
  * A gesture fires once; the hand has to change (or go) before the same one can fire again, and nothing fires for
@@ -28,7 +28,7 @@ export const OPEN_MS = 900;
 export const COOL_MS = 2500;
 export const GRACE_MS = 300;        // a pose may drop out this long without its hold starting again
 export const STILL = 0.08;          // a point stays on one spot: it may wander this much (share of the picture)
-export const GESTURES_KEY = 'jarvis.camera-gestures';
+export const GESTURES_KEY = 'orion.camera-gestures';
 
 const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
 /** In 3D when the points have depth (the tracker's real-size hand), else across the picture. */
@@ -138,7 +138,7 @@ export function pickHand(hands?: Landmark[][], worlds?: Landmark[][], holding: P
 /** Gestures are on unless switched off on this screen; a phone (a touch screen) taps instead. */
 export function gesturesWanted(): boolean {
   if (typeof window === 'undefined') return false;
-  if ((window as any).JarvisNative || window.matchMedia?.('(pointer: coarse)').matches) return false;
+  if ((window as any).OrionNative || window.matchMedia?.('(pointer: coarse)').matches) return false;
   try {
     return window.localStorage.getItem(GESTURES_KEY) !== '0';
   } catch {

@@ -1,7 +1,7 @@
 {
   "title": "Dice",
   "version": "1.0.0",
-  "author": "JARVIS example",
+  "author": "ORION example",
   "description": "Rolls dice and flips coins. An example of a plugin.",
   "server": "server.py",
   "needs": [],

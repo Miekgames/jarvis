@@ -1,14 +1,14 @@
-"""Waits for "wake up, Jarvis" while JARVIS is closed, and opens it in the browser (2.4).
+"""Waits for "wake up, Orion" while ORION is closed, and opens it in the browser (2.4).
 
     pythonw -m backend.voice.wake_listener --config data/wake_listener.json
 
 A small program of its own, started when you sign in to Windows and only when it's switched on (Settings -> Voice).
 
-  * While JARVIS is running it does nothing but look, every few seconds, whether JARVIS is still there: the
-    microphone stays closed, because JARVIS listens for itself.
-  * While JARVIS is closed it listens for the name on this PC. Nothing is recorded or kept, and it never uses the
+  * While ORION is running it does nothing but look, every few seconds, whether ORION is still there: the
+    microphone stays closed, because ORION listens for itself.
+  * While ORION is closed it listens for the name on this PC. Nothing is recorded or kept, and it never uses the
     network: the last seconds of sound are in memory only and are thrown away.
-  * Switched off, or JARVIS's listening paused: it stops, or keeps the microphone closed until the pause is over.
+  * Switched off, or ORION's listening paused: it stops, or keeps the microphone closed until the pause is over.
 """
 from __future__ import annotations
 
@@ -28,13 +28,13 @@ from typing import Any, Callable, Dict, Optional
 from .claps import CLAP_LOOK_AFTER_S, CLAP_WINDOW_S, CLAPPED_CANDIDATE, ClapDetector
 from .wake_phrase import AFTER_S, BEFORE_S, CANDIDATE, EVERY_S, is_wake_phrase
 
-logger = logging.getLogger("jarvis.wake_listener")
+logger = logging.getLogger("orion.wake_listener")
 ROOT = Path(__file__).resolve().parents[2]
 
 SAMPLE_RATE, FRAME = 16000, 1280
-LOOK_EVERY_S = 4.0            # is JARVIS running, and what does the settings file say?
+LOOK_EVERY_S = 4.0            # is ORION running, and what does the settings file say?
 GONE_AFTER = 2                # looks in a row without an answer before the microphone opens
-OPEN_WITHIN_S = 240.0         # how long JARVIS gets to start before this listens again
+OPEN_WITHIN_S = 240.0         # how long ORION gets to start before this listens again
 OPEN_MIC_AGAIN_S = 15.0
 
 
@@ -52,7 +52,7 @@ def paused(config: Dict[str, Any], now: float) -> bool:
     return until == -1.0 or until > now
 
 
-def jarvis_is_up(port: int) -> bool:
+def orion_is_up(port: int) -> bool:
     try:
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         with opener.open(f"http://127.0.0.1:{port}/api/health", timeout=2) as answer:
@@ -70,26 +70,33 @@ def on_a_call() -> bool:
         return False
 
 
-def open_jarvis(config: Dict[str, Any]) -> None:
-    """Start JARVIS the way signing in to Windows does (scripts/autostart.py): it opens in the browser once it's up."""
+def open_orion(config: Dict[str, Any]) -> None:
+    """Start ORION the way signing in to Windows does (scripts/autostart.py): it opens in the browser once it's up."""
     flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
     subprocess.Popen([sys.executable, str(ROOT / "scripts" / "autostart.py"), "run", "--delay", "0"],
                      cwd=str(ROOT), creationflags=flags, close_fds=True)
 
 
 class Ears:
-    """The models and the microphone. Made only when JARVIS is closed, so this costs next to nothing otherwise."""
+    """The models and the microphone. Made only when ORION is closed, so this costs next to nothing otherwise."""
 
     def __init__(self, config: Dict[str, Any]):
         from .hotword import MODELS
         from .light_imports import wake_word
 
+        self.config = config
+        self._whisper = None
+        key = config.get("model") or "orion"
+        if key not in MODELS or MODELS[key] is None:
+            # "Orion" (3.0): no model knows the name, so the words are looked at whenever something short was said.
+            from .name_spotter import SpeechEnds
+
+            self.model = SpeechEnds()
+            return
         wake_word()
         from openwakeword.model import Model
 
-        self.config = config
-        self.model = Model(wakeword_models=[MODELS[config.get("model") or "hey_jarvis"]], inference_framework="onnx")
-        self._whisper = None
+        self.model = Model(wakeword_models=[MODELS[key]], inference_framework="onnx")
 
     def score(self, frame) -> float:
         return float(max(self.model.predict(frame).values()))
@@ -108,7 +115,7 @@ class Ears:
                                                           compute_type="int8", local_files_only=True)
         segments, _ = self._whisper.transcribe(samples.astype(np.float32) / 32768.0, language="en", beam_size=1,
                                                vad_filter=False, condition_on_previous_text=False,
-                                               initial_prompt="Jarvis.")
+                                               initial_prompt="Orion.")
         return " ".join(s.text for s in segments).strip()
 
     def microphone(self):
@@ -127,14 +134,14 @@ class Ears:
 
 class Listener:
     def __init__(self, config_path: Path, *, ears: Callable[[Dict[str, Any]], Any] = Ears,
-                 is_up: Callable[[int], bool] = jarvis_is_up, launch: Callable[[Dict[str, Any]], None] = open_jarvis,
+                 is_up: Callable[[int], bool] = orion_is_up, launch: Callable[[Dict[str, Any]], None] = open_orion,
                  busy: Callable[[], bool] = on_a_call, look_every: float = LOOK_EVERY_S):
         self.path = Path(config_path)
         self.config = read_config(self.path)
         self.status_path = self.path.with_suffix(".status.json")
         self._make_ears, self._is_up, self._launch, self._busy = ears, is_up, launch, busy
         self.look_every = look_every
-        self.misses = 0               # looks in a row that found JARVIS closed
+        self.misses = 0               # looks in a row that found ORION closed
         self.calling = False
         self._said: Dict[str, Any] = {}
         self._stop = threading.Event()
@@ -153,13 +160,13 @@ class Listener:
             pass
 
     def look(self) -> None:
-        """The settings file, whether JARVIS is running, and whether a call has the microphone."""
+        """The settings file, whether ORION is running, and whether a call has the microphone."""
         self.config = read_config(self.path)
         if self._is_up(int(self.config.get("port") or 8000)):
             self.misses = 0
         else:
             self.misses += 1
-        # Only when it would listen: while JARVIS runs, who has the microphone is JARVIS's business.
+        # Only when it would listen: while ORION runs, who has the microphone is ORION's business.
         self.calling = self.misses >= GONE_AFTER and bool(self.config.get("pause_calls", True)) and self._busy()
 
     def wanted(self) -> bool:
@@ -171,14 +178,14 @@ class Listener:
 
     # -- the loop -----------------------------------------------------------------------------
     def run(self) -> str:
-        """Returns "off" (switched off) or "opened" (JARVIS is running again: start fresh, to give the memory back)."""
+        """Returns "off" (switched off) or "opened" (ORION is running again: start fresh, to give the memory back)."""
         while True:
             self.look()
             if not self.wanted():
                 self.say("off")
                 return "off"
             if not self.may_listen():
-                self.say("waiting", "JARVIS is running" if self.misses == 0 else "on a call" if self.calling
+                self.say("waiting", "ORION is running" if self.misses == 0 else "on a call" if self.calling
                          else "paused" if self.misses >= GONE_AFTER else "")
                 time.sleep(self.look_every)
                 continue
@@ -196,7 +203,7 @@ class Listener:
             if self._is_up(int(self.config.get("port") or 8000)):
                 return True
             time.sleep(min(2.0, self.look_every))
-        logger.info("JARVIS didn't start in time")
+        logger.info("ORION didn't start in time")
         return False
 
     def listen(self) -> str:
@@ -214,12 +221,12 @@ class Listener:
             while not done.wait(self.look_every):
                 self.look()
 
-        watcher = threading.Thread(target=watch, name="jarvis-look", daemon=True)
+        watcher = threading.Thread(target=watch, name="orion-look", daemon=True)
         recent: deque = deque(maxlen=int((BEFORE_S + AFTER_S) * SAMPLE_RATE / FRAME))
         tail = int(AFTER_S * SAMPLE_RATE / FRAME)
         left, checked_at, best = 0, 0.0, 0.0
         # 3.0 (82): two claps first make the name easier to hear for a few seconds, and the words are looked at
-        # once even if it scored low. With "only after two claps", nothing else opens JARVIS.
+        # once even if it scored low. With "only after two claps", nothing else opens ORION.
         claps, clapped_at, clap_looked, clap_best = ClapDetector(SAMPLE_RATE), -1e9, True, 0.0
         try:
             with ears.microphone() as stream:
@@ -247,7 +254,7 @@ class Listener:
                         ears.forget()
                     elif left == 0 and score >= (CLAPPED_CANDIDATE if armed else CANDIDATE) \
                             and now - checked_at >= EVERY_S:
-                        left = tail                       # "Jarvis, …": the rest of it, then look closer
+                        left = tail                       # "Orion, …": the rest of it, then look closer
                     elif left > 0:
                         left -= 1
                         if left == 0:
@@ -283,7 +290,7 @@ def _only_one(path: Path):
 
 
 def main(argv: Optional[list] = None) -> int:
-    parser = argparse.ArgumentParser(description='Opens JARVIS when you say "wake up, Jarvis".')
+    parser = argparse.ArgumentParser(description='Opens ORION when you say "wake up, Orion".')
     parser.add_argument("--config", required=True)
     args = parser.parse_args(argv)
     config_path = Path(args.config)

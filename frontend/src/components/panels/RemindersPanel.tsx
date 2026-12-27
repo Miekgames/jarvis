@@ -43,8 +43,8 @@ export function RemindersPanel() {
   // A reminder set by asking appears here too.
   useEffect(() => {
     const again = () => void load();
-    window.addEventListener('jarvis:reminders', again);
-    return () => window.removeEventListener('jarvis:reminders', again);
+    window.addEventListener('orion:reminders', again);
+    return () => window.removeEventListener('orion:reminders', again);
   }, [load]);
 
   // How the "when" is read, as it is typed.

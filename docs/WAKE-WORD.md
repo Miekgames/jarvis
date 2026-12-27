@@ -1,6 +1,6 @@
 # Wake word
 
-Say **"Hey Jarvis"** and it starts listening.
+Say **"Hey Orion"** and it starts listening.
 
 It runs entirely on this machine. No audio leaves the computer, nothing is
 recorded, and it costs about 2.6% of one CPU core.
@@ -15,7 +15,7 @@ Three separate causes, and the last one was the real killer.
 
 The wake word used to run in the browser on the Web Speech API. That is a
 general-purpose dictation engine: it uploads audio to Google, returns free
-text, and stops itself after about a minute. Asked to transcribe "Jarvis" it
+text, and stops itself after about a minute. Asked to transcribe "Orion" it
 returns "Travis", "Javis", "Jervis" or "drives" — rarely the literal word.
 
 Matching tolerantly enough to catch the real word also catches words that
@@ -55,7 +55,7 @@ microphone --> 80ms frames --> melspectrogram --> embedding --> classifier
                                                                     |
                                             score >= threshold for 2 frames
                                                                     |
-                                     jarvis.wakeword.detected on the event bus
+                                     orion.wakeword.detected on the event bus
                                                                     |
                                    websocket --> the page opens a command session
 ```
@@ -68,10 +68,10 @@ Two things used to go wrong when you weren't close to the microphone.
   detection misses quiet talk. Now what it judges is first made as loud as
   talk close by, going by how loud the name was. Only the judging: what's
   written down is the sound as it came in.
-- The name by itself ("Jarvis, ..." without "hey") often scores just under the
+- The name by itself ("Orion, ..." without "hey") often scores just under the
   threshold. Now a score that low makes it look closer: the last few seconds
   are turned into words on this PC, and it counts when the name opens a
-  sentence. "I was telling Jarvis about it" doesn't. What you say meanwhile is
+  sentence. "I was telling Orion about it" doesn't. What you say meanwhile is
   kept, so the command can follow in the same breath.
 
 Measured on 16 commands said quietly in eight computer voices, with the room's
@@ -93,9 +93,9 @@ Scored against speech synthesised in two voices
 
 | Phrase | Score |
 | --- | --- |
-| "Hey Jarvis" | 0.998 |
-| "Hey Jarvis, what is my CPU usage?" | 0.998 |
-| "Jarvis" (bare, no "hey") | 0.984 |
+| "Hey Orion" | 0.998 |
+| "Hey Orion, what is my CPU usage?" | 0.998 |
+| "Orion" (bare, no "hey") | 0.984 |
 | "The service was marvellous, and Travis agreed." | 0.004 |
 | "Hey Google, what is the weather?" | 0.000 |
 | "What is my CPU usage?" | 0.000 |
@@ -103,7 +103,7 @@ Scored against speech synthesised in two voices
 | **"Hey, drive us to the shop."** | **0.992 / 0.076** |
 
 That last row is the honest limitation. "Hey, drive us" is phonetically almost
-"hey jarvis", and it fires in one synthetic voice while scoring 0.076 in the
+"hey orion", and it fires in one synthetic voice while scoring 0.076 in the
 other. Keyword spotters have near-homophones; pretending otherwise would be
 the dishonest option. It is kept as a test fixture rather than deleted, the
 threshold is a setting, and every detection is logged.
@@ -135,7 +135,7 @@ So the detector keeps the same stream open and records the command itself:
    no page open at all. Because `chat()` publishes to the event bus, every
    open page still shows the whole exchange.
 
-Measured end to end: `"Hey Jarvis, what is my CPU usage?"` -> detected at
+Measured end to end: `"Hey Orion, what is my CPU usage?"` -> detected at
 0.98 -> 3.2s captured -> transcribed to `"What is my CPU usage?"` in about a
 second -> `system_status` -> `"Your CPU usage is currently at 62.1%."`
 
@@ -208,10 +208,10 @@ bar that never moves names the problem.
 
 ---
 
-## "Wake up, Jarvis" (2.4)
+## "Wake up, Orion" (2.4)
 
-"Wake up, Jarvis" and "Jarvis, wake up" wake JARVIS and put it on this PC's
-screen. The wake-word model only knows "Hey Jarvis". On a bare "Jarvis" its
+"Wake up, Orion" and "Orion, wake up" wake ORION and put it on this PC's
+screen. The wake-word model only knows "Hey Orion". On a bare "Orion" its
 score runs from 0.04 to 1.0 depending on the voice, while ordinary talk scores
 0.000. So there are two steps, both on this PC:
 
@@ -220,26 +220,26 @@ score runs from 0.04 to 1.0 depending on the voice, while ordinary talk scores
 2. The last 3.7 seconds are turned into words by the offline speech model, and
    only the phrase itself counts
    ([`wake_phrase.py`](../backend/voice/wake_phrase.py)). "I had to wake up
-   Jarvis at six" doesn't.
+   Orion at six" doesn't.
 
 Measured on 54 recordings made with two of Windows' own voices at three speeds: 53 were
-judged right. None opened JARVIS by mistake, and one "wake up, Jarvis" was
+judged right. None opened ORION by mistake, and one "wake up, Orion" was
 missed because the name scored 0.035. These are synthetic voices in a quiet
 recording, so a real room will do somewhat worse.
 
-**While JARVIS runs**, its own wake word does this, so the wake word has to be
-on. JARVIS wakes, the monitor comes on, and JARVIS comes forward in your
+**While ORION runs**, its own wake word does this, so the wake word has to be
+on. ORION wakes, the monitor comes on, and ORION comes forward in your
 browser, or opens there when no page was open.
 
-**While JARVIS is closed**, a separate small listener
-([`wake_listener.py`](../backend/voice/wake_listener.py)) hears it, starts JARVIS
-the way signing in to Windows does, and JARVIS opens in your browser. It's there
-only when you switch it on: Settings > Voice > **Open with "Wake up, Jarvis"**,
-or say "turn on wake up Jarvis".
+**While ORION is closed**, a separate small listener
+([`wake_listener.py`](../backend/voice/wake_listener.py)) hears it, starts ORION
+the way signing in to Windows does, and ORION opens in your browser. It's there
+only when you switch it on: Settings > Voice > **Open with "Wake up, Orion"**,
+or say "turn on wake up Orion".
 
 - It starts when you sign in to Windows (the shortcut is in your Startup
   folder, and Task Manager > Startup apps can switch it off).
-- It keeps the microphone closed while JARVIS is running, while listening is
+- It keeps the microphone closed while ORION is running, while listening is
   paused, and during calls.
 - It writes no sound and no words anywhere. Its log, `data/logs/wake_listener.log`,
   only says what it's doing.
@@ -251,10 +251,10 @@ or say "turn on wake up Jarvis".
 - The PC has to be on and signed in. It can't hear you while the PC sleeps.
 
 From the last word to the page in the browser took 10 seconds, measured with a
-recording and a test copy of JARVIS.
+recording and a test copy of ORION.
 
 Version 2.4.0 did this with a program, `JARVIS.exe`. That's gone since 2.4.1, and
-JARVIS takes it off your PC the next time it starts.
+ORION takes it off your PC the next time it starts.
 
 ---
 
@@ -264,7 +264,7 @@ Continuous microphone capture is the most invasive thing in this application,
 so:
 
 - It is **off until you switch it on** (Settings → Voice → Wake word).
-- It **stops immediately** when switched off, and while JARVIS is asleep.
+- It **stops immediately** when switched off, and while ORION is asleep.
 - **No audio is written to disk**, ever. Nothing is kept beyond the 80 ms
   frame being scored.
 - **No audio leaves the machine.** The model is local; there is no network
@@ -314,7 +314,7 @@ The models download on first use.
 
 ### One voice, one tab
 
-With several JARVIS tabs open, every one of them used to answer out loud. The
+With several ORION tabs open, every one of them used to answer out loud. The
 effect was a room full of assistants replying at once, in voices that did not
 even match -- a tab using the server voice sounds British, one that had fallen
 back to the browser sounds like whatever Windows offers.
@@ -335,12 +335,12 @@ Three things fixed it:
 
 ### Interrupting a reply
 
-Say the wake word over the top of JARVIS speaking and it stops and listens.
+Say the wake word over the top of ORION speaking and it stops and listens.
 
 The detector used to go completely deaf while a reply played -- it stopped
 scoring for the duration -- so you had to wait for a sentence to finish
 before it would hear you at all. Telling "the user spoke over it" from
-"JARVIS heard its own voice" needs no echo cancellation, because the backend
+"ORION heard its own voice" needs no echo cancellation, because the backend
 knows exactly what is coming out of the speakers:
 
 * **If the reply does not contain the name**, a wake word arriving at the
@@ -348,7 +348,7 @@ knows exactly what is coming out of the speakers:
 * **The bar is raised, not lowered.** Speech competing with playback is a
   harder signal, so an interruption needs 0.7 rather than the usual 0.5. The
   conservative direction is deliberate: a missed interruption costs a few
-  seconds of waiting, a false one cuts JARVIS off mid-answer to listen to
+  seconds of waiting, a false one cuts ORION off mid-answer to listen to
   nothing.
 
 Pressing the microphone button while it talks means the same thing, and
@@ -358,7 +358,7 @@ takes the same path.
 
 The spotter can only recognise the wake word once it has heard all of it, and
 its score stays high for several frames after, so by the time a detection
-fires you are already into the next word. "Hey Jarvis, what is my CPU usage?"
+fires you are already into the next word. "Hey Orion, what is my CPU usage?"
 was being recorded as "My CPU usage."
 
 A second of audio is therefore kept at all times and prepended to the

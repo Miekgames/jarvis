@@ -17,7 +17,7 @@ from typing import Any, Dict, List, Optional
 
 from ..core.util import clock as say_clock, truncate
 
-logger = logging.getLogger("jarvis.clashes")
+logger = logging.getLogger("orion.clashes")
 
 SETTING = "clash_watch"
 GAP_MINUTES = 15
@@ -130,7 +130,7 @@ class ClashWatch:
         new = [c for c in clashes if c["key"] not in told]
         if not new:
             return []
-        await self.settings_store.patch(SETTING, {"told": (told + [c["key"] for c in new])[-300:]}, actor="jarvis")
+        await self.settings_store.patch(SETTING, {"told": (told + [c["key"] for c in new])[-300:]}, actor="orion")
         notifications = self.services.get("notifications")
         if notifications is not None:
             for clash in new[:5]:

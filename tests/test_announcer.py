@@ -1,4 +1,4 @@
-"""JARVIS speaking up by itself: an important email, a meeting about to start (services/announcer.py)."""
+"""ORION speaking up by itself: an important email, a meeting about to start (services/announcer.py)."""
 from __future__ import annotations
 
 import asyncio
@@ -31,7 +31,7 @@ class Speaker:
 
 
 class Heard:
-    """What went to the JARVIS pages (the phone)."""
+    """What went to the ORION pages (the phone)."""
 
     def __init__(self):
         self.events: List[Dict[str, Any]] = []
@@ -72,7 +72,7 @@ def test_what_is_said():
     assert line_for(MAIL, on) == "You've got an important email from Sam: the lease."
     assert line_for(MAIL, {**on, "details": False}) == "You've got an important email.", "who it's from stays private"
     assert line_for(MAIL, {**on, "mail": False}) == ""
-    assert line_for({**MAIL, "source": "jarvis"}, on) == "", "only the kinds that are meant to speak"
+    assert line_for({**MAIL, "source": "orion"}, on) == "", "only the kinds that are meant to speak"
     assert line_for({**MAIL, "say": ""}, on) == "", "a notification with no line to say stays a notification"
 
 
@@ -109,7 +109,7 @@ async def test_away_the_phone_says_it(settings_store, heard):
     await settle()
     assert services["pc_speaker"].said == [], "nobody's at the desk"
     assert heard.events == [{"text": MAIL["say"], "where": "app", "pc_too": False, "id": "ntf_1"}], \
-        "a JARVIS page left open on the PC stays quiet"
+        "an ORION page left open on the PC stays quiet"
 
 
 async def test_no_speakers_on_the_pc_and_the_page_there_says_it(settings_store, heard):
@@ -162,7 +162,7 @@ async def test_a_notification_with_a_line_is_said_as_it_arrives(settings_store, 
     try:
         await notifications.create(title="📬 Important email", body="• Sam: “the lease”", source="mail",
                                    say=MAIL["say"])
-        await notifications.create(title="Backup finished", source="jarvis")
+        await notifications.create(title="Backup finished", source="orion")
         await settle()
         assert services["pc_speaker"].said == [MAIL["say"]], "only the one with a line to say"
         listed = await notifications.list()

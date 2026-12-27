@@ -67,7 +67,7 @@ def register(registry: ToolRegistry) -> None:
             return fail("System monitoring isn't running.")
         samples = await metrics.history(hours=min(hours, 48), max_points=80)
         if not samples:
-            return ok({"samples": [], "note": "No history recorded yet -- JARVIS may have just started."})
+            return ok({"samples": [], "note": "No history recorded yet -- ORION may have just started."})
 
         def series(key):
             values = [s[key] for s in samples if s.get(key) is not None]
@@ -263,7 +263,7 @@ def register(registry: ToolRegistry) -> None:
     # ==================================================================
     @registry.add(
         "run_diagnostics",
-        "Run a full self-check of every JARVIS subsystem plus the network and AI providers.",
+        "Run a full self-check of every ORION subsystem plus the network and AI providers.",
         {"type": "object", "properties": {}},
         permission="system.info",
         category="system",

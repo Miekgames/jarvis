@@ -19,7 +19,7 @@ from typing import Any, Dict, Optional
 from ..core.util import now_iso, parse_iso, utcnow
 from . import timers
 
-logger = logging.getLogger("jarvis.study")
+logger = logging.getLogger("orion.study")
 
 SETTING = "study"                    # {"on", "timer_id", "minutes", "label", "since"}
 PLAYLIST = "study_playlist"
@@ -89,7 +89,7 @@ class Study:
 
     # -- noticing that the timer ended ------------------------------------------------------------------
     def watch(self) -> None:
-        """Also at the start of JARVIS, when study mode was on as it closed."""
+        """Also at the start of ORION, when study mode was on as it closed."""
         if self.on and (self._watching is None or self._watching.done()):
             self._watching = asyncio.ensure_future(self._watch())
 

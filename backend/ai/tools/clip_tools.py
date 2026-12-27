@@ -1,4 +1,4 @@
-"""Clip that (3.0, the owner's list 73): "Jarvis, clip that" -- services/game_clips.py presses Windows' (or
+"""Clip that (3.0, the owner's list 73): "Orion, clip that" -- services/game_clips.py presses Windows' (or
 NVIDIA's) own "save the last 30 seconds" shortcut and says where the clip went."""
 from __future__ import annotations
 
@@ -8,9 +8,9 @@ from typing import Any, Dict, Optional, Tuple
 from ...services.dictation import owner_speaking
 from .registry import ToolRegistry, fail, ok
 
-_LEAD = re.compile(r"^(?:(?:hey|ok(?:ay)?)[,\s]+)?(?:jarvis[,:]?\s+)?(?:please\s+|(?:can|could|would)\s+you\s+"
+_LEAD = re.compile(r"^(?:(?:hey|ok(?:ay)?)[,\s]+)?(?:orion[,:]?\s+)?(?:please\s+|(?:can|could|would)\s+you\s+"
                    r"(?:please\s+)?)?", re.I)
-_TAIL = re.compile(r"(?:\s+(?:please|for\s+me|jarvis|now|quick|real\s+quick))+$", re.I)
+_TAIL = re.compile(r"(?:\s+(?:please|for\s+me|orion|now|quick|real\s+quick))+$", re.I)
 _SECONDS = r"(?:\d{1,3}|thirty|fifteen|sixty|few)\s+(?:seconds?|secs?)"
 _CLIP = re.compile(r"clip\s+(?:that|it|this)(?:\s+(?:moment|play|bit))?|"
                    r"clip\s+(?:the\s+)?last\s+(?:" + _SECONDS + r"|bit|moment|minute)|"
@@ -38,7 +38,7 @@ def register(registry: ToolRegistry) -> None:
     async def clip_that(ctx):
         clips = ctx.get("game_clips")
         if clips is None:
-            return fail("Clipping only works on the PC running JARVIS (Windows).")
+            return fail("Clipping only works on the PC running ORION (Windows).")
         if not owner_speaking():
             return fail("Only you can clip on your PC, at it or from a device allowed to control it.")
         result = await clips.clip()

@@ -151,9 +151,9 @@ def register(registry: ToolRegistry) -> None:
     # ==================================================================
     @registry.add(
         "run_agent",
-        "Hand one job to one of JARVIS's agents, which works on it in the background and reports back: "
+        "Hand one job to one of ORION's agents, which works on it in the background and reports back: "
         "developer (code, apps, sites), research (web, sources, fact-checking), computer (this PC: apps, "
-        "files, settings, devices, updates, fixing problems), memory (what JARVIS knows), manager (calendar, "
+        "files, settings, devices, updates, fixing problems), memory (what ORION knows), manager (calendar, "
         "reminders, to-dos, messages). Omit 'agent' and the best one is chosen. For a job that needs more "
         "than one of them, use team_task instead.",
         {"type": "object", "properties": {
@@ -184,7 +184,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "team_task",
-        "Have JARVIS's agents work on a job together: JARVIS Core splits it into parts, gives each to the "
+        "Have ORION's agents work on a job together: ORION Core splits it into parts, gives each to the "
         "right agent (developer, research, computer, memory, manager), runs parts that don't wait on each "
         "other at the same time, then checks the results and reports back in this chat. Use for a job with "
         "several different parts: 'research the best budget GPUs and add a reminder to buy one Friday', "
@@ -200,12 +200,12 @@ def register(registry: ToolRegistry) -> None:
         if orchestrator is None:
             return fail("The agents aren't available here.")
         started = await orchestrator.team(objective, conversation_id=ctx.get("conversation_id"))
-        return ok(started, "🤝 Your agents are on it: JARVIS Core is splitting the job between them. Watch them "
+        return ok(started, "🤝 Your agents are on it: ORION Core is splitting the job between them. Watch them "
                            "in the Agents panel; the report comes back here when they're done.")
 
     @registry.add(
         "agent_status",
-        "Which of JARVIS's agents are working, on what, how far along, and how each has been doing.",
+        "Which of ORION's agents are working, on what, how far along, and how each has been doing.",
         {"type": "object", "properties": {"run_id": {"type": "string", "description": "Omit for all agents"}}},
         category="agents status running progress",
     )
@@ -230,7 +230,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "stop_agent",
-        "Stop one agent's work, or all of them, without touching anything else JARVIS is doing: "
+        "Stop one agent's work, or all of them, without touching anything else ORION is doing: "
         "'stop the agents', 'stop the research agent'.",
         {"type": "object", "properties": {
             "run_id": {"type": "string", "description": "A run id, or an agent's name"},
@@ -261,7 +261,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "agent_permissions",
-        "What each of JARVIS's agents is allowed to do, and changing it: 'what can the research agent do?', "
+        "What each of ORION's agents is allowed to do, and changing it: 'what can the research agent do?', "
         "'don't let the computer agent delete files', 'let the developer agent use the terminal'. Taking a "
         "permission away works from anywhere; giving one works only at the PC. for_run gives it for one "
         "running job only.",
@@ -567,7 +567,7 @@ def register(registry: ToolRegistry) -> None:
     @registry.add(
         "resolve_reference",
         "Work out what an ambiguous reference points to ('this', 'that project', 'what I was "
-        "doing yesterday'). Returns the candidates JARVIS can actually see. Use before acting on "
+        "doing yesterday'). Returns the candidates ORION can actually see. Use before acting on "
         "a vague command.",
         {"type": "object", "properties": {
             "command": {"type": "string", "description": "The user's exact words"},

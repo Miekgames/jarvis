@@ -2,7 +2,7 @@
 
 The owner's choice (2026-12-05): safe defaults per device, adjustable in the
 Devices panel. Away from the PC the riskiest things -- shutting the PC down,
-deleting files, the terminal, changing JARVIS's own code -- are off until the
+deleting files, the terminal, changing ORION's own code -- are off until the
 owner allows them for that device. Taking a permission away works from
 anywhere; giving one only at the PC itself, so a lost phone can't hand itself
 more.
@@ -13,9 +13,9 @@ Who "a device" is, for the request being handled (security.context):
   * a paired device (its token: phone, the iPhone app, an
     authorized Discord account)                          -> its own switches;
   * Discord before it's authorized as a device           -> the "discord" switches;
-  * anything else reaching JARVIS (a browser on another
+  * anything else reaching ORION (a browser on another
     device that was never paired)                        -> the "unpaired" switches;
-  * JARVIS's own background work, started by nobody     -> no device limits.
+  * ORION's own background work, started by nobody     -> no device limits.
 
 Work a device starts and that runs later (a background task) carries the
 device with it, so it can't be used to get around these switches.
@@ -51,8 +51,8 @@ GROUPS: List[Group] = [
     Group("delete", "Delete files", "Moving files to the recoverable trash.", frozenset({"files.delete"}), False),
     Group("terminal", "Run terminal commands", "Any command in a terminal, even look-only ones.",
           frozenset({"shell.execute"}), False),
-    Group("self_edit", "Change JARVIS's own code",
-          "Editing, applying and rolling back changes to JARVIS itself, and publishing its updates. "
+    Group("self_edit", "Change ORION's own code",
+          "Editing, applying and rolling back changes to ORION itself, and publishing its updates. "
           "Reading its code is always fine.",
           frozenset({"code.self_modify"}), False),
     Group("apps", "Use and close other apps",
@@ -60,21 +60,21 @@ GROUPS: List[Group] = [
     Group("email", "Send email", "Sending mail and replies (each one still asks you first).",
           frozenset({"email.send"}), True),
     Group("phone", "Call and text people",
-          "Calls and texts through your phone provider (each one still asks you first). Your replies to JARVIS's "
+          "Calls and texts through your phone provider (each one still asks you first). Your replies to ORION's "
           "texts always work.", frozenset({"phone.send"}), False),
     Group("home_security", "Locks and cameras", "Smart-home locks, alarms and cameras.",
           frozenset({"smarthome.security"}), True),
     Group("coding", "Build and test projects",
           "Running builds and tests, Claude Code projects, git and GitHub changes.",
           frozenset({"dev.execute", "code.delegate", "dev.git_write", "github.write"}), True),
-    # By tool, not permission: restoring replaces everything JARVIS keeps and restarts it.
-    Group("restore", "Restore JARVIS's data from a backup",
-          "Putting JARVIS's data back as one of its backups had it, which restarts JARVIS. Each one still "
+    # By tool, not permission: restoring replaces everything ORION keeps and restarts it.
+    Group("restore", "Restore ORION's data from a backup",
+          "Putting ORION's data back as one of its backups had it, which restarts ORION. Each one still "
           "asks you first, and a copy of how things were is kept.", frozenset(), False),
 ]
 BY_KEY: Dict[str, Group] = {g.key: g for g in GROUPS}
 _GROUP_OF: Dict[str, Group] = {p: g for g in GROUPS for p in g.permissions}
-# Publishing JARVIS itself is changing JARVIS: off for phones until allowed at the PC.
+# Publishing ORION itself is changing ORION: off for phones until allowed at the PC.
 _GROUP_OF_TOOL: Dict[str, Group] = {"restore_backup": BY_KEY["restore"], "publish_update": BY_KEY["self_edit"]}
 
 # Tools that carry a risky permission but only look, and actions that only make the PC safer.

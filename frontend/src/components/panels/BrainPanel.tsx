@@ -5,7 +5,7 @@ import { api, ApiError } from '../../lib/api';
 /**
  * The second brain: put anything in, find it again, keep track of what's on
  * your plate, and read today's brief. All of it can also be said, from
- * anywhere JARVIS listens: "note: …", "I need to …", "what did I say about …?",
+ * anywhere ORION listens: "note: …", "I need to …", "what did I say about …?",
  * "what's on my plate?", "good morning".
  */
 

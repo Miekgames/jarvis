@@ -6,7 +6,7 @@ import { useStore } from '../state/store';
 /**
  * The password screen.
  *
- * Only ever seen when JARVIS is reachable from somewhere other than the
+ * Only ever seen when ORION is reachable from somewhere other than the
  * machine it runs on. In local mode the backend issues a session to loopback
  * requests transparently and this never appears.
  *
@@ -51,7 +51,7 @@ export function Login() {
   return (
     <div className="login">
       <form className="login__box" onSubmit={submit}>
-        <div className="login__mark">JARVIS</div>
+        <div className="login__mark">ORION</div>
         <p className="login__hint">
           This assistant is reachable from another device, so it asks for a password.
         </p>

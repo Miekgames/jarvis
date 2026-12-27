@@ -142,7 +142,7 @@ async def test_search_identifies_the_app_and_nothing_else():
     assert places == [{"name": "Berlin Hauptbahnhof", "label": NOMINATIM_ROWS[0]["display_name"],
                        "lat": 52.525084, "lon": 13.369402, "kind": "station"}]   # the broken row is dropped
     request = recorder.requests[0]
-    assert request.headers["user-agent"] == "JARVIS-directions/2.0"
+    assert request.headers["user-agent"] == "ORION-directions/2.0"
     assert "@" not in request.headers["user-agent"]
     assert request.url.path == "/search"
     assert request.url.params["format"] == "jsonv2"
@@ -227,7 +227,7 @@ async def test_a_route_with_every_turn():
     # OSRM wants longitude first.
     assert osrm.url.path == "/routed-car/route/v1/driving/13.37770,52.51627;13.36940,52.52508"
     assert osrm.url.params["steps"] == "true" and osrm.url.params["geometries"] == "geojson"
-    assert osrm.headers["user-agent"] == "JARVIS-directions/2.0"
+    assert osrm.headers["user-agent"] == "ORION-directions/2.0"
     # The destination was looked up near the start.
     assert "viewbox" in [r for r in recorder.requests if r.url.host.startswith("nominatim")][0].url.params
     assert route["distance_text"] == "2.9 km (1.8 miles)"
@@ -299,10 +299,10 @@ async def test_switched_off_servers_say_so(monkeypatch):
 
 
 def test_off_in_env_means_off(monkeypatch):
-    monkeypatch.setenv("JARVIS_TEST_SERVER", "off")
-    assert dirs._server("JARVIS_TEST_SERVER", "https://example.org") == ""
-    monkeypatch.setenv("JARVIS_TEST_SERVER", "https://other.example/")
-    assert dirs._server("JARVIS_TEST_SERVER", "https://example.org") == "https://other.example"
+    monkeypatch.setenv("ORION_TEST_SERVER", "off")
+    assert dirs._server("ORION_TEST_SERVER", "https://example.org") == ""
+    monkeypatch.setenv("ORION_TEST_SERVER", "https://other.example/")
+    assert dirs._server("ORION_TEST_SERVER", "https://example.org") == "https://other.example"
 
 
 # -- what the owner says ---------------------------------------------------------
@@ -310,7 +310,7 @@ def test_off_in_env_means_off(monkeypatch):
     ("directions to Heathrow Airport", ("get_directions", {"destination": "Heathrow Airport"})),
     ("Give me directions to the Eiffel Tower please", ("get_directions", {"destination": "the Eiffel Tower"})),
     ("navigate to 10 Downing Street, London", ("get_directions", {"destination": "10 Downing Street, London"})),
-    ("Hey Jarvis, take me to Central Park", ("get_directions", {"destination": "Central Park"})),
+    ("Hey Orion, take me to Central Park", ("get_directions", {"destination": "Central Park"})),
     ("can you navigate me to the nearest Tesco?", ("get_directions", {"destination": "the nearest Tesco"})),
     ("how do I drive to Bath", ("get_directions", {"destination": "Bath"})),
     ("directions to the airport from here", ("get_directions", {"destination": "the airport", "start": "here"})),
@@ -427,7 +427,7 @@ async def test_from_here_opens_navigation_with_gps():
 async def test_from_here_with_no_screen_says_so():
     svc = service(Recorder())
     result = await tools(svc, screens=0).dispatch("get_directions", {"destination": "Heathrow", "start": "here"})
-    assert not result.ok and "No JARVIS screen" in result.message
+    assert not result.ok and "No ORION screen" in result.message
     await svc.close()
 
 
@@ -493,7 +493,7 @@ async def test_stop_and_open():
     await svc.close()
 
 
-def test_directions_is_a_part_of_jarvis_not_a_place():
+def test_directions_is_a_part_of_orion_not_a_place():
     from backend.ai.tools.ui_tools import which_panel
 
     # "Go to directions" reaches the view through the open-panel path; it is never looked up as a place.

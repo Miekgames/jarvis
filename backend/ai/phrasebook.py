@@ -1,6 +1,6 @@
 """Everyday words and the command each one means, kept in one place so they can be checked (2.4).
 
-JARVIS has rules that stop the model running a command nobody asked for. A rule that's too strict stops a
+ORION has rules that stop the model running a command nobody asked for. A rule that's too strict stops a
 command somebody did ask for: "put that away" did nothing, because it doesn't say "screen" or "board". So:
 
   * SAID    -- words that must be let through to their command;
@@ -18,8 +18,8 @@ from typing import Any, Dict, List, Tuple
 SAID: Tuple[Tuple[str, str], ...] = (
     ("put that away", "screen_view"), ("get rid of that", "screen_view"), ("bring that back", "screen_view"),
     ("take that down", "screen_view"), ("close that", "screen_view"), ("tidy up", "screen_view"),
-    ("stop being so sleepy", "jarvis_mood"), ("act like it's morning", "jarvis_mood"), ("be sleepy", "jarvis_mood"),
-    ("night mode", "jarvis_mood"), ("cheer up", "jarvis_mood"),
+    ("stop being so sleepy", "orion_mood"), ("act like it's morning", "orion_mood"), ("be sleepy", "orion_mood"),
+    ("night mode", "orion_mood"), ("cheer up", "orion_mood"),
     ("anything new from Sam?", "summarise_inbox"), ("did anyone write to me today?", "summarise_inbox"),
     ("what's in my inbox", "summarise_inbox"), ("do I have any new mail", "summarise_inbox"),
     ("show me what you drew", "my_images"), ("show me my pictures", "my_images"),
@@ -29,7 +29,7 @@ SAID: Tuple[Tuple[str, str], ...] = (
     ("I'm allergic to peanuts", "tell_about_me"),
     ("write me a story and put it on my desktop", "create_document"), ("make a word document about otters", "create_document"),
     ("make me a habit app", "make_page"), ("make me a page to track my water", "make_page"),
-    ("stop telling me about new jarvis stuff", "jarvis_update_alerts"),
+    ("stop telling me about new orion stuff", "orion_update_alerts"),
     ("play some music", "spotify_play"), ("put on some jazz", "spotify_play_music"), ("turn it down", "spotify_volume"),
     ("set a timer for ten minutes", "timer"), ("how much time is left", "timer"), ("pause the timer", "timer"),
     ("how long until Christmas", "how_long_until"), ("count down to my birthday", "add_countdown"),
@@ -42,10 +42,10 @@ SAID: Tuple[Tuple[str, str], ...] = (
     ("could you make me a little toy robot", "make_3d_model"), ("I want a keychain with my name on it", "make_3d_word"),
     ("make me a blue aurora for my phone", "make_images"), ("start Ollama", "start_ollama"),
     ("why didn't you do that?", "why_not"), ("download the coding model", "get_coding_model"),
-    ("wake up, jarvis", "sleep_mode"), ("jarvis, wake up", "sleep_mode"), ("turn on wake up jarvis", "wake_launch"),
-    ("show my mum how you work", "show_how_it_works"), ("how does jarvis work?", "show_how_it_works"),
-    ("my friends are here, I'm showing them jarvis", "show_mode"), ("I need to study for an hour", "study_mode"),
-    ("what homework is due", "due_soon"), ("what's new in jarvis?", "whats_new"), ("is everything set up right?", "check_setup"),
+    ("wake up, orion", "sleep_mode"), ("orion, wake up", "sleep_mode"), ("turn on wake up orion", "wake_launch"),
+    ("show my mum how you work", "show_how_it_works"), ("how does orion work?", "show_how_it_works"),
+    ("my friends are here, I'm showing them orion", "show_mode"), ("I need to study for an hour", "study_mode"),
+    ("what homework is due", "due_soon"), ("what's new in orion?", "whats_new"), ("is everything set up right?", "check_setup"),
     ("my city is Chicago", "weather_place"), ("turn on the local ai", "start_ollama"),
     ("turn the volume up", "volume_control"), ("it's too dark in here", "smart_home_control"),
     ("what did we talk about yesterday?", "earlier_days"), ("when did we last talk about the printer?", "when_we_talked"),
@@ -58,20 +58,20 @@ AT_ONCE: Tuple[Tuple[str, str], ...] = (
     ("what routines do I have?", "list_chains"), ("stop the routine", "stop_chain"),
     ("what plugins do I have?", "list_plugins"), ("add the dice example plugin", "add_example_plugin"),
     ("turn on the virtual desk", "desk_mode"), ("stop watching my hands", "desk_mode"),
-    ("put JARVIS online", "online_link_on"), ("take JARVIS offline", "online_link_off"),
-    ("is JARVIS online?", "online_status"),
+    ("put ORION online", "online_link_on"), ("take ORION offline", "online_link_off"),
+    ("is ORION online?", "online_status"),
     ("cancel that order", "shop_cancel"), ("what have you ordered?", "shop_orders"),
     ("stop ordering on your own", "shop_alone"),
     ("which AI apps are connected?", "ai_apps_status"), ("disconnect the AI apps", "ai_apps_disconnect"),
     ("what's on my desk menu?", "desk_menu"),
     ("turn off the dice plugin", "plugin_off"),
     ("clear the view", "screen_view"), ("hide the results", "screen_view"), ("bring the results back", "screen_view"),
-    ("stop being so sleepy", "jarvis_mood"), ("act like it's morning", "jarvis_mood"), ("set the mood to evening", "jarvis_mood"),
+    ("stop being so sleepy", "orion_mood"), ("act like it's morning", "orion_mood"), ("set the mood to evening", "orion_mood"),
     ("add a weather widget", "add_widget"), ("put my timers on the screen", "add_widget"),
     ("make me a widget that counts my pushups today", "add_widget"), ("edit my widgets", "my_widgets"),
     ("remove the weather widget", "remove_widget"), ("make the clock widget bigger", "change_widget"),
     ("save my widgets as school day", "widget_preset"), ("pause the pasta timer", "timer"),
-    ("wake up, jarvis", "sleep_mode"), ("open when I say wake up jarvis", "wake_launch"),
+    ("wake up, orion", "sleep_mode"), ("open when I say wake up orion", "wake_launch"),
     ("show people a diagram of how you work", "show_how_it_works"),
     ("show mode", "show_mode"), ("I'm done showing", "show_mode"), ("study mode for 45 minutes", "study_mode"),
     ("done studying", "study_mode"), ("my study playlist is lo-fi beats", "study_playlist"), ("what's due this week?", "due_soon"),
@@ -124,8 +124,8 @@ AT_ONCE: Tuple[Tuple[str, str], ...] = (
 NOT: Tuple[Tuple[str, str], ...] = (
     ("what's the capital of France", "summarise_inbox"), ("how far is the moon", "navigation_view"),
     ("how far along is the download", "navigation_view"), ("what's a good habit to have", "make_page"),
-    ("tell me a story", "create_document"), ("what's new in the news", "jarvis_update_alerts"),
-    ("what time is it", "timer"), ("my favourite colour is green", "about_me"), ("tell me a joke", "jarvis_mood"),
+    ("tell me a story", "create_document"), ("what's new in the news", "orion_update_alerts"),
+    ("what time is it", "timer"), ("my favourite colour is green", "about_me"), ("tell me a joke", "orion_mood"),
     ("make me laugh", "make_3d_model"), ("what's a good name for a dog", "make_3d_word"), ("make a plan for my day", "make_images"),
     ("plan a fun saturday in chicago", "timer"), ("what's the weather", "add_widget"), ("I'm done with my homework", "remove_widget"),
     ("show me a picture of a cat", "show_mode"), ("what does this study say", "study_mode"), ("the rent is due friday", "due_soon"),

@@ -1,4 +1,4 @@
-"""JARVIS about itself, and its own updates -- the "JARVIS itself" panel (2026-12-09).
+"""ORION about itself, and its own updates -- the "ORION itself" panel (2026-12-09).
 
 Everything that does something goes through the tool runner, as asking in chat does: the same
 permission, device switch, Security Guardian and -- for publishing -- the owner's yes every time.
@@ -17,7 +17,7 @@ from ..services.self_release import ReleaseError
 from .deps import current_user
 from .device_guard import device_may
 
-logger = logging.getLogger("jarvis.self_routes")
+logger = logging.getLogger("orion.self_routes")
 router = APIRouter()
 _running: set = set()
 
@@ -25,14 +25,14 @@ _running: set = set()
 def _service():
     service = container.get("self_release")
     if service is None:
-        raise HTTPException(503, "JARVIS can't look at itself here.")
+        raise HTTPException(503, "ORION can't look at itself here.")
     return service
 
 
 async def _tool(name: str, arguments: Dict[str, Any]) -> Dict[str, Any]:
     orchestrator = container.get("orchestrator")
     if orchestrator is None or orchestrator.registry is None:
-        raise HTTPException(503, "JARVIS isn't ready yet.")
+        raise HTTPException(503, "ORION isn't ready yet.")
     result = await orchestrator.registry.dispatch(name, arguments)
     if not result.ok:
         raise HTTPException(400, result.message or "That couldn't be done.")
@@ -159,7 +159,7 @@ async def publish(payload: UpdateRequest, user: Dict[str, Any] = Depends(current
     panel follows it by its events, not by waiting on this request."""
     orchestrator = container.get("orchestrator")
     if orchestrator is None or orchestrator.registry is None:
-        raise HTTPException(503, "JARVIS isn't ready yet.")
+        raise HTTPException(503, "ORION isn't ready yet.")
 
     async def run() -> None:
         try:
@@ -213,14 +213,14 @@ class AlertsRequest(BaseModel):
 
 
 def _updater():
-    service = container.get("jarvis_update")
+    service = container.get("orion_update")
     if service is None:
-        raise HTTPException(503, "Looking for JARVIS updates isn't running.")
+        raise HTTPException(503, "Looking for ORION updates isn't running.")
     return service
 
 
-@router.get("/self/jarvis-update", tags=["self"])
-async def jarvis_update(fresh: bool = False, user: Dict[str, Any] = Depends(current_user)):
+@router.get("/self/orion-update", tags=["self"])
+async def orion_update(fresh: bool = False, user: Dict[str, Any] = Depends(current_user)):
     """This copy's version, the newest one on GitHub (public data, no sign-in), and whether it can update itself."""
     service = _updater()
     settings = await service.settings()
@@ -230,7 +230,7 @@ async def jarvis_update(fresh: bool = False, user: Dict[str, Any] = Depends(curr
                                                     "files": last["files"]} if last else None)(service.last_update()),
                              "latest": "", "newer": False, "release": None, "problem": ""}
     if fresh:
-        from ..services.jarvis_update import UpdateError, unchecked_why
+        from ..services.orion_update import UpdateError, unchecked_why
 
         try:
             result = await service.check(fresh=True)
@@ -250,37 +250,37 @@ async def jarvis_update(fresh: bool = False, user: Dict[str, Any] = Depends(curr
     return state
 
 
-@router.get("/self/jarvis-update/at-start", tags=["self"])
-async def jarvis_update_at_start(user: Dict[str, Any] = Depends(current_user)):
-    """When a screen opens (3.0): "This JARVIS is an older version -- want to update?" if a newer one is out.
+@router.get("/self/orion-update/at-start", tags=["self"])
+async def orion_update_at_start(user: Dict[str, Any] = Depends(current_user)):
+    """When a screen opens (3.0): "This ORION is an older version -- want to update?" if a newer one is out.
     Offline or GitHub busy: nothing is shown, rather than a card that's wrong."""
     try:
         return await _updater().at_start()
     except HTTPException:
         raise
     except Exception as exc:
-        logger.info("couldn't look for a newer JARVIS at start: %s", exc)
+        logger.info("couldn't look for a newer ORION at start: %s", exc)
         return {"show": False, "problem": f"GitHub couldn't be reached ({type(exc).__name__})."}
 
 
-@router.post("/self/jarvis-update/undo", tags=["self"], dependencies=[device_may("self_edit")])
-async def jarvis_update_undo(user: Dict[str, Any] = Depends(current_user)):
+@router.post("/self/orion-update/undo", tags=["self"], dependencies=[device_may("self_edit")])
+async def orion_update_undo(user: Dict[str, Any] = Depends(current_user)):
     """The same as saying "undo the last update": it asks the owner first, on every screen (2.1.1)."""
     why = _updater().can_undo()
     if why:
         raise HTTPException(409, why)
     orchestrator = container.get("orchestrator")
     if orchestrator is None or orchestrator.registry is None:
-        raise HTTPException(503, "JARVIS isn't ready yet.")
+        raise HTTPException(503, "ORION isn't ready yet.")
 
     async def run() -> None:
         try:
-            result = await orchestrator.registry.dispatch("undo_jarvis_update", {})
+            result = await orchestrator.registry.dispatch("undo_orion_update", {})
             from ..core.events import bus
 
-            bus.publish("self_release.said", {"text": result.message, "ok": result.ok}, source="jarvis_update")
+            bus.publish("self_release.said", {"text": result.message, "ok": result.ok}, source="orion_update")
         except Exception:
-            logger.exception("undoing the JARVIS update from the panel failed")
+            logger.exception("undoing the ORION update from the panel failed")
 
     task = asyncio.ensure_future(run())
     _running.add(task)
@@ -288,29 +288,29 @@ async def jarvis_update_undo(user: Dict[str, Any] = Depends(current_user)):
     return {"started": True, "said": "I've asked you to confirm undoing the update -- answer on the card."}
 
 
-@router.put("/self/jarvis-update/alerts", tags=["self"])
-async def jarvis_update_alerts(payload: AlertsRequest, user: Dict[str, Any] = Depends(current_user)):
-    return await _tool("jarvis_update_alerts", {"on": payload.on})
+@router.put("/self/orion-update/alerts", tags=["self"])
+async def orion_update_alerts(payload: AlertsRequest, user: Dict[str, Any] = Depends(current_user)):
+    return await _tool("orion_update_alerts", {"on": payload.on})
 
 
-@router.post("/self/jarvis-update/install", tags=["self"], dependencies=[device_may("self_edit")])
-async def jarvis_update_install(user: Dict[str, Any] = Depends(current_user)):
-    """The same as saying "update JARVIS": it asks the owner first, on every screen, so this only starts it."""
+@router.post("/self/orion-update/install", tags=["self"], dependencies=[device_may("self_edit")])
+async def orion_update_install(user: Dict[str, Any] = Depends(current_user)):
+    """The same as saying "update ORION": it asks the owner first, on every screen, so this only starts it."""
     why = _updater().can_install()
     if why:
         raise HTTPException(409, why)
     orchestrator = container.get("orchestrator")
     if orchestrator is None or orchestrator.registry is None:
-        raise HTTPException(503, "JARVIS isn't ready yet.")
+        raise HTTPException(503, "ORION isn't ready yet.")
 
     async def run() -> None:
         try:
-            result = await orchestrator.registry.dispatch("update_jarvis", {})
+            result = await orchestrator.registry.dispatch("update_orion", {})
             from ..core.events import bus
 
-            bus.publish("self_release.said", {"text": result.message, "ok": result.ok}, source="jarvis_update")
+            bus.publish("self_release.said", {"text": result.message, "ok": result.ok}, source="orion_update")
         except Exception:
-            logger.exception("updating JARVIS from the panel failed")
+            logger.exception("updating ORION from the panel failed")
 
     task = asyncio.ensure_future(run())
     _running.add(task)

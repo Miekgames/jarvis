@@ -1,6 +1,6 @@
 """Video breakdown (3.0, idea 70): the card's paste box, subtitle files and video files from this PC.
 
-A video file is sent from the screen to JARVIS on this PC (raw body, like /voice/transcribe), kept in a temporary
+A video file is sent from the screen to ORION on this PC (raw body, like /voice/transcribe), kept in a temporary
 file only while it's heard, then deleted."""
 from __future__ import annotations
 

@@ -32,7 +32,7 @@ MAX_OPEN = 4                          # "open everything I worked on yesterday":
 _STATE: Dict[str, Dict[str, Any]] = {}   # conversation -> {"listed": [...], "current": {...}, "at": monotonic}
 
 _WHEN = r"(?P<when>(?:on\s+|from\s+|over\s+|during\s+|in\s+)?(?:the\s+)?[a-z0-9' ,-]{3,30}?)"
-_LEAD = (r"^(?:(?:hey|ok|okay|so|alright)[,\s]+)?(?:jarvis[,:]?\s+)?(?:(?:please|can\s+you|could\s+you|would\s+you|"
+_LEAD = (r"^(?:(?:hey|ok|okay|so|alright)[,\s]+)?(?:orion[,:]?\s+)?(?:(?:please|can\s+you|could\s+you|would\s+you|"
          r"will\s+you|let'?s|i\s+want\s+to|i'?d\s+like\s+to)\s+)*")
 _OPEN = (r"(?:open(?:\s+up)?|pull\s+up|bring\s+up|re-?open|get|load|show\s+me|go\s+back\s+to|get\s+back\s+to|"
          r"jump\s+back\s+into|back\s+to)")
@@ -289,7 +289,7 @@ def register(registry: ToolRegistry) -> None:
     @registry.add(
         "worked_on",
         "What the owner worked on: the documents, projects and pages they spent time on, by day, from the window titles "
-        "JARVIS notes. Use for 'what was I working on yesterday?', 'what have I been working on?', 'what did I work on "
+        "ORION notes. Use for 'what was I working on yesterday?', 'what have I been working on?', 'what did I work on "
         "last week?'. Numbered, so 'open the second one' works next.",
         {"type": "object", "properties": {
             "when": {"type": "string", "description": "yesterday, Monday, last week, today; empty for the last week"},
@@ -330,7 +330,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "open_worked_on",
-        "Open something the owner worked on before, found in what JARVIS remembers of their days: the last thing ('pick "
+        "Open something the owner worked on before, found in what ORION remembers of their days: the last thing ('pick "
         "up where I left off', 'open what I was working on'), one by name and day ('pull up the essay I worked on "
         "Tuesday'), or a day's main things ('open everything I worked on yesterday'). Files open in their program, "
         "projects in their editor, work pages in the browser.",

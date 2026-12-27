@@ -2,8 +2,8 @@
 
 Measured on this PC, with everything already in memory: `faster_whisper` took 4.2 s and 186 MB, because its engine
 (ctranslate2) also loads PyTorch and transformers when they happen to be installed -- only for converting models, which
-JARVIS never does. `openwakeword` took 1.2 s and 75 MB, because it also loads its training part, with scikit-learn and
-SciPy. At sign-in, with the disk busy, that was most of the 40 seconds before anyone could reach JARVIS. Without them:
+ORION never does. `openwakeword` took 1.2 s and 75 MB, because it also loads its training part, with scikit-learn and
+SciPy. At sign-in, with the disk busy, that was most of the 40 seconds before anyone could reach ORION. Without them:
 0.6 s and 43 MB, 0.2 s and 20 MB, and the same words from the same recording.
 
 They work without those libraries by design (both are optional there), and anything else that wants PyTorch later still
@@ -17,7 +17,7 @@ import threading
 import types
 from typing import Any
 
-logger = logging.getLogger("jarvis.voice")
+logger = logging.getLogger("orion.voice")
 
 _LOCK = threading.RLock()
 _NOT_NEEDED = ("torch", "transformers")
@@ -43,7 +43,7 @@ def speech_to_text() -> Any:
 
 
 def _no_training(*_args: Any, **_kwargs: Any) -> None:
-    raise RuntimeError("JARVIS loads openwakeword without its training part")
+    raise RuntimeError("ORION loads openwakeword without its training part")
 
 
 def wake_word() -> Any:

@@ -1,11 +1,11 @@
 """Smart plugs: the owner's Smart Life / Tuya plugs (Aoycocr and other own-brand Wi-Fi plugs), on and off by asking.
 
 Connected once in Integrations → Smart plugs with the Access ID and Access Secret of a free Tuya cloud project
-the owner makes themselves (JARVIS never signs up or signs in anywhere). Both are checked with Tuya first, then
+the owner makes themselves (ORION never signs up or signs in anywhere). Both are checked with Tuya first, then
 sealed on this PC (core/secrets.py); the screen only ever learns whether they're set.
 
 The plug list (names as they are in the Smart Life app) is kept, so "turn off the desk lamp" is understood without
-asking Tuya first. Every switch is in the audit log, and what a plug says afterwards is what JARVIS reports: a plug
+asking Tuya first. Every switch is in the audit log, and what a plug says afterwards is what ORION reports: a plug
 that didn't change is said not to have.
 """
 from __future__ import annotations
@@ -22,7 +22,7 @@ from ..core.events import bus
 from ..core.util import new_id
 from ..integrations.tuya import REGIONS, TuyaCloud, TuyaError, switch_code
 
-logger = logging.getLogger("jarvis.smart_plugs")
+logger = logging.getLogger("orion.smart_plugs")
 
 SETTING = "smart_plugs"
 EVENT = "smartplugs.changed"
@@ -81,9 +81,9 @@ HOT = re.compile(r"\b(?:heater|heat|radiator|iron|stove|oven|hob|kettle|hot\s*pl
 VIEW_S = 60                  # plug states, kept for the card and the widget
 LIST_S = 15 * 60             # the device list
 _SCENEWORD = re.compile(r"\b(?:scene|mode)s?\b", re.I)
-# Things JARVIS already does when they're said on their own: a scene can't take one of these names.
-RESERVED = {"goodnight", "good night", "im leaving", "i am leaving", "im back", "i am back", "wake up", "wake up jarvis",
-            "stop", "sleep", "cancel", "yes", "no", "help", "start my day", "ultron", "christmas", "camera", "globe",
+# Things ORION already does when they're said on their own: a scene can't take one of these names.
+RESERVED = {"goodnight", "good night", "im leaving", "i am leaving", "im back", "i am back", "wake up", "wake up orion",
+            "stop", "sleep", "cancel", "yes", "no", "help", "start my day", "christmas", "camera", "globe",
             "night", "morning", "focus", "quiet", "music", "pause", "play"}
 
 
@@ -485,13 +485,13 @@ class SmartPlugs:
             keep += [{**j, "at": next_run(now, j["hhmm"], "", j["repeat"]).isoformat(timespec="seconds")}
                      for j in due if j.get("repeat")]
             config["jobs"] = keep
-            await self._save(config, actor="jarvis")
+            await self._save(config, actor="orion")
         said = []
         for job in due:
             late = (now - datetime.fromisoformat(job["at"])).total_seconds() > LATE_S
             verb = "on" if job["on"] else "off"
             if late:
-                line = f"I missed the {job['plug']} timer ({verb} at {when_words(datetime.fromisoformat(job['at']), now)}): JARVIS wasn't running then, so I left it as it is."
+                line = f"I missed the {job['plug']} timer ({verb} at {when_words(datetime.fromisoformat(job['at']), now)}): ORION wasn't running then, so I left it as it is."
             elif not self.allowed():
                 line = f"The {job['plug']} timer didn't switch it {verb}: “Control smart home” is off in Settings → Permissions."
             else:
@@ -565,7 +565,7 @@ class SmartPlugs:
         return [p["name"] for p in view["plugs"] if p.get("on")]
 
     async def check_hot(self, now: Optional[datetime] = None) -> List[str]:
-        """Says, once each time, when a plug that heats has been on for HOT_HOURS (or the owner's choice). JARVIS
+        """Says, once each time, when a plug that heats has been on for HOT_HOURS (or the owner's choice). ORION
         counts from when it first saw it on, so it's "at least" that long."""
         now = now or self.clock()
         hours = (await self._config()).get("hot_hours", HOT_HOURS)

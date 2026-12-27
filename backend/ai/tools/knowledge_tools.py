@@ -39,7 +39,7 @@ def knowledge_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     from ...intelligence.graph import link_said
 
     raw = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
-    raw = re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+", "", raw, flags=re.I)
+    raw = re.sub(r"^(?:hey\s+)?orion[,:]?\s+", "", raw, flags=re.I)
     said = re.sub(r"^(?:please\s+|can\s+you\s+|could\s+you\s+)", "", raw, flags=re.I)
     for action, pattern in _SAID:
         m = pattern.fullmatch(said)
@@ -78,7 +78,7 @@ def knowledge_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
 
 
 async def _remembered(ctx, name: str) -> List[str]:
-    """What JARVIS was told to remember that names this person or thing."""
+    """What ORION was told to remember that names this person or thing."""
     memory = ctx.get("memory")
     wanted = [w for w in re.findall(r"[\w'-]+", (name or "").lower()) if len(w) > 2]
     if memory is None or not wanted:
@@ -101,7 +101,7 @@ def register(registry: ToolRegistry) -> None:
     # -- the knowledge graph ------------------------------------------------
     @registry.add(
         "knowledge_about",
-        "What JARVIS knows about a person, project, place, organisation or event, and how it's "
+        "What ORION knows about a person, project, place, organisation or event, and how it's "
         "connected to everything else: 'what do you know about Sam?', 'how is Brightwater connected?'.",
         {"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]},
         category="knowledge graph about who person project connected related know memory",
@@ -197,7 +197,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "list_research_watches",
-        "The topics JARVIS researches on a schedule.",
+        "The topics ORION researches on a schedule.",
         {"type": "object", "properties": {}},
         category="research watch watching topics list schedule",
     )
@@ -309,7 +309,7 @@ def register(registry: ToolRegistry) -> None:
     # -- handing a conversation between devices -----------------------------
     @registry.add(
         "continue_on_phone",
-        "Carry this conversation on from the phone: JARVIS calls the owner on Discord and the "
+        "Carry this conversation on from the phone: ORION calls the owner on Discord and the "
         "call continues this same conversation. 'continue this on my phone'.",
         {"type": "object", "properties": {}},
         permission="discord.chat",
@@ -331,7 +331,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "continue_on_computer",
-        "Carry this conversation on at the computer: the JARVIS screen on the PC switches to it and "
+        "Carry this conversation on at the computer: the ORION screen on the PC switches to it and "
         "listens (any call hangs up). 'continue on my computer'.",
         {"type": "object", "properties": {}},
         category="continue computer pc desktop handoff hand over move conversation",
@@ -352,8 +352,8 @@ def register(registry: ToolRegistry) -> None:
         bus.publish("conversation.handoff", {"conversation_id": conversation, "listen": True,
                                              "say": "I'm here. Carry on."}, source="handoff")
         return ok({"conversation_id": conversation},
-                  "💻 Over to your computer: the JARVIS screen there has this conversation and is "
-                  "listening. If it isn't open, say “Jarvis” there and carry on.")
+                  "💻 Over to your computer: the ORION screen there has this conversation and is "
+                  "listening. If it isn't open, say “Orion” there and carry on.")
 
 
 def _when(iso: Optional[str]) -> str:

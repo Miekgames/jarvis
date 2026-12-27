@@ -33,7 +33,7 @@ def doer_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     from ...services.plan_time import plan_said
 
     said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
-    said = re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+", "", said, flags=re.I)
+    said = re.sub(r"^(?:hey\s+)?orion[,:]?\s+", "", said, flags=re.I)
     which = plan_said(said)
     if which is not None:
         return "plan_my_time", {"which": which}
@@ -80,7 +80,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "follow_ups",
-        "What JARVIS plans to ask the owner about later ('how did the quiz go?'): list them, forget one, or turn "
+        "What ORION plans to ask the owner about later ('how did the quiz go?'): list them, forget one, or turn "
         "following up off or on. Use for 'what are you going to ask me about', 'don't ask about the quiz', "
         "'stop following up'.",
         {"type": "object", "properties": {

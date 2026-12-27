@@ -26,7 +26,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 from ..core.events import bus
 from ..core.util import now_iso, truncate
 
-logger = logging.getLogger("jarvis.pictures")
+logger = logging.getLogger("orion.pictures")
 
 EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif"}
 MIN_BYTES = 8_000
@@ -214,7 +214,7 @@ class PictureIndex:
         await self.halt()
 
     async def halt(self) -> None:
-        """JARVIS shutting down: stop for now, carry on at the next start."""
+        """ORION shutting down: stop for now, carry on at the next start."""
         if self._task is not None:
             self._task.cancel()
             try:

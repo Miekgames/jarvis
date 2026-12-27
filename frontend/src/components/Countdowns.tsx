@@ -36,8 +36,8 @@ export function useCountdowns() {
   useEffect(() => { void load(); }, [load, connected]);
   useEffect(() => {
     const onChange = () => void load();
-    window.addEventListener('jarvis:countdowns', onChange);
-    return () => window.removeEventListener('jarvis:countdowns', onChange);
+    window.addEventListener('orion:countdowns', onChange);
+    return () => window.removeEventListener('orion:countdowns', onChange);
   }, [load]);
 
   return { items, limit, load };

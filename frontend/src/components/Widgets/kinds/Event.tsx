@@ -25,7 +25,7 @@ export function EventWidget(_props: KindProps) {
       setProblem(said(error));
     }
   }, []);
-  useFresh(load, ['jarvis:calendar'], 5 * 60_000);
+  useFresh(load, ['orion:calendar'], 5 * 60_000);
 
   if (problem && !events) return <p className="w-empty">{problem}</p>;
   if (!events) return <p className="w-empty">Looking…</p>;

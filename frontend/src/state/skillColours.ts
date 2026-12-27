@@ -1,11 +1,11 @@
 /**
- * Skill colours: the screen fades to the colour of the skill JARVIS is using.
+ * Skill colours: the screen fades to the colour of the skill ORION is using.
  *
  * The backend says which skills are in use ("skills.active"): one for the
  * reply, if it uses a skill, and one for each long piece of work (research
  * keeps its orange until the report). The reply's skill shows first; without
- * one, the newest long task's; without either, the chosen theme -- blue and
- * violet for Arc Reactor -- exactly as before.
+ * one, the newest long task's; without either, the chosen theme -- red and
+ * orange for ORION's own (3.0) -- exactly as before.
  *
  * Nothing here is saved: the chosen theme in Settings never changes.
  */
@@ -29,13 +29,8 @@ export const FADE_MS = 1400;
 /** A skill's colour stays at least this long, so a quick one still shows. */
 export const MIN_SHOW_MS = 4000;
 
-const ARC_REACTOR: Palette = {
-  accent: '#5ad2ff', accent_secondary: '#7b6cff',
-  particle_near: '#3890d9', particle_far: '#17336b', backdrop: '#071322',
-};
-
-/** 2.2 Ultron mode: the whole screen fades from the theme's blue to this. */
-export const ULTRON: Palette = {
+/** ORION's own colours (3.0): red, with orange edges. What was Ultron mode's is everyone's now. */
+const ORION_RED: Palette = {
   accent: '#ff3b30', accent_secondary: '#ff7a1a',
   particle_near: '#d61f2a', particle_far: '#4d0710', backdrop: '#140306',
 };
@@ -43,15 +38,15 @@ export const ULTRON: Palette = {
 /** The chosen theme's colours, from settings. */
 export function basePalette(theme: Record<string, any>): Palette {
   return {
-    accent: theme.accent ?? ARC_REACTOR.accent,
-    accent_secondary: theme.accent_secondary ?? ARC_REACTOR.accent_secondary,
-    particle_near: theme.particle_near ?? ARC_REACTOR.particle_near,
-    particle_far: theme.particle_far ?? ARC_REACTOR.particle_far,
-    backdrop: theme.backdrop ?? ARC_REACTOR.backdrop,
+    accent: theme.accent ?? ORION_RED.accent,
+    accent_secondary: theme.accent_secondary ?? ORION_RED.accent_secondary,
+    particle_near: theme.particle_near ?? ORION_RED.particle_near,
+    particle_far: theme.particle_far ?? ORION_RED.particle_far,
+    backdrop: theme.backdrop ?? ORION_RED.backdrop,
   };
 }
 
-/** Red on the screen means Ultron mode and nothing else: a red skill shows as pink or orange, whichever it's nearer. */
+/** Red is ORION's own colour: a red skill shows as pink or orange, whichever it's nearer, so it's seen to change. */
 export function offRed(hue: number): number {
   if (hue >= 338) return 322;
   return hue < 22 ? 28 : hue;
@@ -89,7 +84,7 @@ export function mixPalette(from: Palette, to: Palette, t: number): Palette {
 // -- the palette the screen is showing right now ---------------------------
 // The fade writes here every frame; the particle field listens, so nothing
 // re-renders through React sixty times a second.
-let shown: Palette = ARC_REACTOR;
+let shown: Palette = ORION_RED;
 const listeners = new Set<(palette: Palette) => void>();
 
 export const shownPalette = {

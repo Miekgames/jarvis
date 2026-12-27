@@ -1,8 +1,8 @@
-"""JARVIS's own mailbox, by saying it.
+"""ORION's own mailbox, by saying it.
 
 "Any replies waiting?", "show me the waiting replies", "send the reply to
 Sam" (always asks, showing the exact text), "discard the reply to the
-landlord", "make the reply to Sam shorter", "check JARVIS's mail".
+landlord", "make the reply to Sam shorter", "check ORION's mail".
 """
 from __future__ import annotations
 
@@ -21,13 +21,13 @@ _SAID: List[Tuple[str, "re.Pattern[str]"]] = [
     ("discard", re.compile(rf"(?:discard|delete|drop|don'?t\s+send|skip)\s+{_WHO}", re.I)),
     ("redraft", re.compile(rf"(?:make|rewrite|change)\s+{_WHO.replace('(?P<who>.+)', '(?P<who>.+?)')}\s+(?P<how>shorter|longer|"
                            r"friendlier|more\s+formal|more\s+casual|warmer|politer|more\s+polite|firmer|simpler)", re.I)),
-    ("check", re.compile(r"check\s+(?:jarvis'?s?|your|the\s+assistant'?s?)\s+(?:own\s+)?(?:mail|email|inbox)", re.I)),
+    ("check", re.compile(r"check\s+(?:orion'?s?|your|the\s+assistant'?s?)\s+(?:own\s+)?(?:mail|email|inbox)", re.I)),
 ]
 
 
 def mail_assistant_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
-    said = re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+", "", said, flags=re.I)
+    said = re.sub(r"^(?:hey\s+)?orion[,:]?\s+", "", said, flags=re.I)
     said = re.sub(r"^(?:please\s+|can\s+you\s+|could\s+you\s+)", "", said, flags=re.I)
     for action, pattern in _SAID:
         m = pattern.fullmatch(said)
@@ -60,7 +60,7 @@ async def _prepare_send(context, arguments: Dict[str, Any]):
     """Before asking: which reply, and its exact text, so the yes is to that text."""
     mail = context.get("assistant_mail")
     if mail is None:
-        return fail("JARVIS's own mailbox isn't set up.")
+        return fail("ORION's own mailbox isn't set up.")
     item = await mail.get(arguments["draft_id"]) if arguments.get("draft_id") else await mail.find(arguments.get("who", ""))
     if not item or item.get("status") != "waiting":
         waiting = await mail.drafts()
@@ -78,14 +78,14 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "mail_replies_waiting",
-        "Replies JARVIS drafted to mail forwarded to its own mailbox, waiting for the owner's approval.",
+        "Replies ORION drafted to mail forwarded to its own mailbox, waiting for the owner's approval.",
         {"type": "object", "properties": {}},
         category="mail email replies drafts waiting approve assistant mailbox",
     )
     async def mail_replies_waiting(ctx):
         mail = _mail(ctx)
         if mail is None or not mail.account.connected:
-            return fail("JARVIS's own mailbox isn't connected. Set it up in the Assistant panel.")
+            return fail("ORION's own mailbox isn't connected. Set it up in the Assistant panel.")
         waiting = await mail.drafts()
         if not waiting:
             return ok({"drafts": []}, "No replies are waiting.")
@@ -96,7 +96,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "send_mail_reply",
-        "Send a reply JARVIS drafted, from JARVIS's own mailbox. Always shows the owner the exact text and "
+        "Send a reply ORION drafted, from ORION's own mailbox. Always shows the owner the exact text and "
         "waits for their yes, whatever the settings: 'send the reply to Sam'.",
         {"type": "object", "properties": {
             "who": {"type": "string", "description": "Who the reply is to, or its subject"},
@@ -105,7 +105,7 @@ def register(registry: ToolRegistry) -> None:
         permission="email.send",
         risk=Risk.CRITICAL,
         prepare=_prepare_send,
-        confirm_summary=lambda a: f"Send this from JARVIS's mailbox to {a.get('to')} (re: {a.get('subject')}):\n\n{a.get('text')}",
+        confirm_summary=lambda a: f"Send this from ORION's mailbox to {a.get('to')} (re: {a.get('subject')}):\n\n{a.get('text')}",
         category="mail email send reply approve assistant mailbox",
     )
     async def send_mail_reply(ctx, who: str = "", draft_id: str = "", text: str = "", to: str = "", subject: str = ""):
@@ -125,7 +125,7 @@ def register(registry: ToolRegistry) -> None:
     async def discard_mail_reply(ctx, who: str = ""):
         mail = _mail(ctx)
         if mail is None:
-            return fail("JARVIS's own mailbox isn't set up.")
+            return fail("ORION's own mailbox isn't set up.")
         item = await mail.find(who)
         if item is None:
             return fail("Which reply? Say “show me the waiting replies”.")
@@ -143,7 +143,7 @@ def register(registry: ToolRegistry) -> None:
     async def redraft_mail_reply(ctx, how: str, who: str = ""):
         mail = _mail(ctx)
         if mail is None:
-            return fail("JARVIS's own mailbox isn't set up.")
+            return fail("ORION's own mailbox isn't set up.")
         item = await mail.find(who)
         if item is None:
             return fail("Which reply? Say “show me the waiting replies”.")
@@ -155,7 +155,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "check_assistant_mail",
-        "Check JARVIS's own mailbox now for new forwarded mail and draft replies.",
+        "Check ORION's own mailbox now for new forwarded mail and draft replies.",
         {"type": "object", "properties": {}},
         category="mail email check inbox assistant mailbox",
         timeout=300.0,
@@ -163,9 +163,9 @@ def register(registry: ToolRegistry) -> None:
     async def check_assistant_mail(ctx):
         mail = _mail(ctx)
         if mail is None or not mail.account.connected:
-            return fail("JARVIS's own mailbox isn't connected. Set it up in the Assistant panel.")
+            return fail("ORION's own mailbox isn't connected. Set it up in the Assistant panel.")
         if not (await mail.config())["on"]:
-            return fail("JARVIS's mailbox is switched off in the Assistant panel.")
+            return fail("ORION's mailbox is switched off in the Assistant panel.")
         made = await mail.check()
         waiting = await mail.drafts()
         return ok({"new": made, "waiting": waiting},

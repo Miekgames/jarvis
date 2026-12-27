@@ -1,4 +1,4 @@
-"""JARVIS 2.0, stage 2: the Remote Control Engine.
+"""ORION 2.0, stage 2: the Remote Control Engine.
 
 Only for a task the owner started; a banner and Ctrl+Alt+End while in control;
 paused the moment the owner touches the mouse; stopping always works; other
@@ -273,7 +273,7 @@ class _Pad:
     """A fake desktop with one window: a Name field and a Say hello button."""
 
     def __init__(self):
-        self.name, self.status, self.window = "", "nothing pressed yet", _Window("JARVIS Test Pad")
+        self.name, self.status, self.window = "", "nothing pressed yet", _Window("ORION Test Pad")
 
     async def windows(self):
         return [self.window]

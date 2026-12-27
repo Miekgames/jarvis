@@ -1,4 +1,4 @@
-"""The security check-up, the permission report and what JARVIS keeps, by saying it.
+"""The security check-up, the permission report and what ORION keeps, by saying it.
 
 "run a security check", "permission report", "who can do what", "what data do you keep",
 "keep my chats for a year", "turn on tidying", "remove the keys from my chats", "seal the keys in .env".
@@ -20,9 +20,9 @@ _UNITS = {"day": 1, "week": 7, "month": 30, "year": 365}
 
 _CHECKUP = re.compile(
     r"(?:run|do|start|give\s+me)\s+(?:a\s+|the\s+|my\s+|your\s+)?security\s+(?:check(?:\s*-?\s*up)?|scan|audit|review)"
-    r"|security\s+check(?:\s*-?\s*up)?|check\s+(?:my|your|jarvis'?s?)\s+security"
-    r"|how\s+secure\s+(?:am\s+i|are\s+you|is\s+(?:jarvis|everything|my\s+(?:pc|setup|data)))"
-    r"|(?:is|are)\s+(?:jarvis|you|everything|my\s+data)\s+(?:secure|safe)", re.I)
+    r"|security\s+check(?:\s*-?\s*up)?|check\s+(?:my|your|orion'?s?)\s+security"
+    r"|how\s+secure\s+(?:am\s+i|are\s+you|is\s+(?:orion|everything|my\s+(?:pc|setup|data)))"
+    r"|(?:is|are)\s+(?:orion|you|everything|my\s+data)\s+(?:secure|safe)", re.I)
 _REPORT = re.compile(
     r"(?:show\s+(?:me\s+)?|give\s+me\s+|make\s+|run\s+|open\s+)?(?:a\s+|the\s+|my\s+)?permissions?\s+(?:audit\s+)?report"
     r"|who\s+(?:can|may)\s+do\s+what|what\s+(?:can|may)\s+(?:each\s+of\s+)?(?:my\s+)?(?:devices?|agents?)\s+do"
@@ -33,7 +33,7 @@ _SAVE_REPORT = re.compile(
 _KEPT = re.compile(
     r"what\s+(?:data|records|information|stuff)\s+do\s+you\s+(?:keep|store)"
     r"|how\s+long\s+do\s+you\s+keep\s+(?:my\s+|your\s+|the\s+)?(?:data|things|records|stuff|chats|logs|history)"
-    r"|(?:show\s+(?:me\s+)?)?(?:my\s+|the\s+)?data\s+retention(?:\s+settings)?|what\s+does\s+jarvis\s+keep", re.I)
+    r"|(?:show\s+(?:me\s+)?)?(?:my\s+|the\s+)?data\s+retention(?:\s+settings)?|what\s+does\s+orion\s+keep", re.I)
 _LIMIT = re.compile(r"keep\s+(?P<what>.+?)\s+(?P<how>for\s+.+|forever|for\s*ever|always|indefinitely)", re.I)
 _TIDY = re.compile(
     r"(?:turn|switch)\s+(?P<a>on|off)\s+(?:the\s+)?(?:data\s+|record\s+|automatic\s+)?tidying"
@@ -48,7 +48,7 @@ _SEAL = re.compile(r"seal\s+(?:the\s+|my\s+)?(?:keys|secrets|passwords|tokens)(?
 
 _SIGN_OUT = re.compile(
     r"(?:sign|log)\s+(?:me\s+|everyone\s+|every\s?one\s+|every\s+(?:browser|device)\s+)?out\s+"
-    r"(?:of\s+jarvis\s+)?(?:everywhere|on\s+every\s+(?:browser|device)|of\s+every\s+(?:browser|session))"
+    r"(?:of\s+orion\s+)?(?:everywhere|on\s+every\s+(?:browser|device)|of\s+every\s+(?:browser|session))"
     r"|(?:sign|log)\s+out\s+(?:all|every)\s+(?:browsers?|sessions?)"
     r"|(?:end|revoke|kill|close)\s+(?:all|every)\s+(?:(?:my|the)\s+)?(?:browser\s+)?(?:sessions?|sign[- ]?ins?|logins?)",
     re.I)
@@ -88,7 +88,7 @@ def recovery_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     if _CODE_SHAPE.search(message or "") and re.search(r"recovery|code|unlock", message or "", re.I):
         return "recovery_code", {"action": "use", "typed": True}
     said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
-    said = re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+", "", said, flags=re.I)
+    said = re.sub(r"^(?:hey\s+)?orion[,:]?\s+", "", said, flags=re.I)
     said = re.sub(r"^(?:please\s+|can\s+you\s+|could\s+you\s+|i\s+want\s+to\s+|i'?d\s+like\s+to\s+)", "", said, flags=re.I)
     if not re.search(r"recovery|back|unlock", said, re.I):
         return None
@@ -108,7 +108,7 @@ def privacy_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     if found is not None:
         return found
     said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
-    said = re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+", "", said, flags=re.I)
+    said = re.sub(r"^(?:hey\s+)?orion[,:]?\s+", "", said, flags=re.I)
     said = re.sub(r"^(?:please\s+|can\s+you\s+|could\s+you\s+)", "", said, flags=re.I)
     if _SAVE_REPORT.fullmatch(said):
         return "permission_report", {"save": True}
@@ -159,8 +159,8 @@ def checkup_text(result: Dict[str, Any]) -> str:
 
 
 def kept_text(view: Dict[str, Any]) -> str:
-    lines = [("🧹 Tidying is **on**: past their limits, JARVIS's own records are removed each day, after the "
-              "backup." if view["on"] else "🧹 Tidying is **off**: JARVIS keeps all its records for ever.")
+    lines = [("🧹 Tidying is **on**: past their limits, ORION's own records are removed each day, after the "
+              "backup." if view["on"] else "🧹 Tidying is **off**: ORION keeps all its records for ever.")
              + (f" {view['would_remove']} are past their limits." if not view["on"] and view["would_remove"] else "")]
     for k in view["kinds"]:
         past = f", {k['past_limit']} past it" if k["past_limit"] else ""
@@ -204,7 +204,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "recovery_code",
-        "The recovery code for JARVIS's encrypted data (conversations, memories, notes): whether there is one, "
+        "The recovery code for ORION's encrypted data (conversations, memories, notes): whether there is one, "
         "making one, or using one after Windows was reset. The code is only ever shown and typed on the Security "
         "screen at the PC -- never in the chat -- so this opens that screen and says what to do there.",
         {"type": "object", "properties": {
@@ -219,7 +219,7 @@ def register(registry: ToolRegistry) -> None:
 
         store = ctx.get("settings_store")
         if store is None:
-            return fail("JARVIS's settings aren't available.")
+            return fail("ORION's settings aren't available.")
         status = await vault.recovery_status(store)
         bus.publish("ui.open_panel", {"panel": "security"}, source="ui")
         where = "Security → Recovery code (I've opened it), at the PC itself"
@@ -247,12 +247,12 @@ def register(registry: ToolRegistry) -> None:
             return ok(status, "Your data opens fine on this Windows account, so the recovery code isn't needed. "
                               "Keep it safe for if Windows is ever reset.")
         made = status["made"][:10] if status["made"] else "earlier"
-        return ok(status, f"You have a recovery code (made {made}). It isn't kept anywhere by JARVIS, so it's wherever "
+        return ok(status, f"You have a recovery code (made {made}). It isn't kept anywhere by ORION, so it's wherever "
                           f"you saved it. You can make a new one under {where} (the old one then stops working).")
 
     @registry.add(
         "sign_out_everywhere",
-        "Sign out every browser signed in to JARVIS's page, this one included (session revocation). Paired "
+        "Sign out every browser signed in to ORION's page, this one included (session revocation). Paired "
         "phones and Discord are separate: 'disconnect all devices' does those. 'sign out everywhere', "
         "'end all sessions'.",
         {"type": "object", "properties": {}},
@@ -272,7 +272,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "security_checkup",
-        "Run JARVIS's security check-up: personal text encrypted, keys sealed (in .env and its files), no keys "
+        "Run ORION's security check-up: personal text encrypted, keys sealed (in .env and its files), no keys "
         "left in chats, who can get in, paired devices and what they may do, remote control, the browser "
         "extension, Discord, the Guardian, permissions, the web filter, backups, the audit log, record tidying "
         "and Windows' antivirus. 'run a security check', 'how secure am I?'.",
@@ -289,9 +289,9 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "permission_report",
-        "The permission report: what JARVIS may do at all, what each paired device and each agent may do, what "
+        "The permission report: what ORION may do at all, what each paired device and each agent may do, what "
         "is connected, what risky actions and approvals happened in the last 30 days, and every change to who "
-        "may do what. save=true also writes it to Documents\\JARVIS Reports. 'permission report', "
+        "may do what. save=true also writes it to Documents\\ORION Reports. 'permission report', "
         "'who can do what'.",
         {"type": "object", "properties": {"save": {"type": "boolean"}, "days": {"type": "integer"}}},
         category="security permissions report audit devices agents who can do what",
@@ -313,7 +313,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "data_kept",
-        "What JARVIS keeps and for how long: each kind of its own records (activity log, finished tasks, read "
+        "What ORION keeps and for how long: each kind of its own records (activity log, finished tasks, read "
         "notifications, approvals, agent and automation runs, remote sessions, usage, timings, Guardian events, "
         "audit log, conversations), how many there are, and whether old ones are tidied away. "
         "'what data do you keep', 'how long do you keep my data'.",
@@ -356,11 +356,11 @@ def register(registry: ToolRegistry) -> None:
 
         kind = BY_KEY[arguments["what"]]
         return (f"Keep the {kind.label.lower()} for {describe_days(int(arguments.get('days') or 0))}? That removes "
-                f"{arguments.get('_removes', 0)} older ones now. They stay in JARVIS's backups for 14 days.")
+                f"{arguments.get('_removes', 0)} older ones now. They stay in ORION's backups for 14 days.")
 
     @registry.add(
         "set_data_limit",
-        "How long JARVIS keeps one kind of its records: what = activity, tasks, notifications, approvals, "
+        "How long ORION keeps one kind of its records: what = activity, tasks, notifications, approvals, "
         "agents, automation_runs, remote, usage, timings, guardian, audit or chats; days = how long (0 = for "
         "ever). The audit log and Guardian events are kept 90 days at least. Asks first when it would remove "
         "records now. 'keep the activity log for 30 days', 'keep my chats for a year'.",
@@ -396,13 +396,13 @@ def register(registry: ToolRegistry) -> None:
     def _tidy_summary(arguments):
         from ...security.retention import removal_line
 
-        return ("Turn on tidying? Past their limits, JARVIS's own records are removed each day, after the "
+        return ("Turn on tidying? Past their limits, ORION's own records are removed each day, after the "
                 f"backup. Right now that removes: {removal_line(arguments.get('_waiting') or {})}. They stay in "
-                "JARVIS's backups for 14 days. Your chats are kept for ever unless you set a limit.")
+                "ORION's backups for 14 days. Your chats are kept for ever unless you set a limit.")
 
     @registry.add(
         "data_tidying",
-        "Turn tidying of JARVIS's own old records on or off. On: each day, after the backup, records past their "
+        "Turn tidying of ORION's own old records on or off. On: each day, after the backup, records past their "
         "limits are removed (asks first when that removes some now). 'turn on tidying', 'tidy old records'.",
         {"type": "object", "properties": {"on": {"type": "boolean"}}, "required": ["on"]},
         category="privacy data retention tidy records clean up old",
@@ -416,7 +416,7 @@ def register(registry: ToolRegistry) -> None:
         retention = ctx.get("retention")
         if not on:
             await retention.switch(False)
-            return ok({"on": False}, "Tidying is off: JARVIS keeps all its records until you turn it on again.")
+            return ok({"on": False}, "Tidying is off: ORION keeps all its records until you turn it on again.")
         await retention.switch(True)
         removed = await retention.run()
         said = "Tidying is on: old records are removed each day after the backup."
@@ -474,7 +474,7 @@ def register(registry: ToolRegistry) -> None:
     @registry.add(
         "seal_env_secrets",
         "Move keys kept in plain text in .env (…_KEY, …_TOKEN, …_SECRET, …PASSWORD) into .env.sealed, "
-        "encrypted for this Windows account; JARVIS reads them from there. At the PC only; asks first. "
+        "encrypted for this Windows account; ORION reads them from there. At the PC only; asks first. "
         "'seal the keys in .env'.",
         {"type": "object", "properties": {}},
         category="security keys secrets env seal encrypt plain text",

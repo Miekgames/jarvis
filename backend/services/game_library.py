@@ -16,7 +16,7 @@ import time
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Optional
 
-logger = logging.getLogger("jarvis.game_library")
+logger = logging.getLogger("orion.game_library")
 
 CACHE_S = 600
 EPIC_MANIFESTS = Path(os.environ.get("ProgramData", "C:/ProgramData")) / "Epic/EpicGamesLauncher/Data/Manifests"

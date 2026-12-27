@@ -1,8 +1,8 @@
-"""Skills: SKILL.md files JARVIS reads when a request calls for one.
+"""Skills: SKILL.md files ORION reads when a request calls for one.
 
 The parsing rules are the agentskills.io ones OpenJarvis enforces. The part
 that matters most for safety is the import: a skill is instructions the model
-will follow, so one that tries to override JARVIS's rules must not run
+will follow, so one that tries to override ORION's rules must not run
 unless the owner chooses.
 """
 from __future__ import annotations

@@ -29,8 +29,8 @@ _SLOW = re.compile(r"^(?:why\s+is|why'?s|how\s+come)\s+" + _PC + r"(?:\s+is)?\s+
 def pc_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     """The plain ways of asking, run straight away (tools/assist_phrases.py)."""
     said = " ".join((message or "").lower().replace("’", "'").split()).strip(" .!?")
-    said = re.sub(r"^(?:jarvis,?\s+)?(?:(?:can|could|would)\s+you\s+)?(?:please\s+)?", "", said)
-    said = re.sub(r",?\s+(?:please|now|for\s+me|jarvis)$", "", said)
+    said = re.sub(r"^(?:orion,?\s+)?(?:(?:can|could|would)\s+you\s+)?(?:please\s+)?", "", said)
+    said = re.sub(r",?\s+(?:please|now|for\s+me|orion)$", "", said)
     if _SHOW.match(said):
         return "pc_stats_panel", {"on": True}
     if _HIDE.match(said):
@@ -66,7 +66,7 @@ def register(registry: ToolRegistry) -> None:
     @registry.add(
         "pc_stats_panel",
         "Show or hide the live PC stats panel on the side of the PC's screen (processor, graphics card, video "
-        "memory, memory, drive, temperatures, uptime, JARVIS's version): 'show my PC stats', 'open the stats "
+        "memory, memory, drive, temperatures, uptime, ORION's version): 'show my PC stats', 'open the stats "
         "panel', 'hide the stats'. on=false hides it.",
         {"type": "object", "properties": {"on": {"type": "boolean", "description": "true shows it, false hides it"}}},
         permission="system.info",

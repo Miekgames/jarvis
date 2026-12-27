@@ -30,8 +30,8 @@ _SHELF = re.compile(r"(?:(?:show|open)\s+(?:me\s+)?)?(?:the\s+|my\s+)?(?:phone\s
 
 def drop_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
-    said = re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+|^(?:please|can\s+you|could\s+you)\s+", "", said, flags=re.I)
-    said = re.sub(r",?\s+(?:please|jarvis|for\s+me)$", "", said, flags=re.I)
+    said = re.sub(r"^(?:hey\s+)?orion[,:]?\s+|^(?:please|can\s+you|could\s+you)\s+", "", said, flags=re.I)
+    said = re.sub(r",?\s+(?:please|orion|for\s+me)$", "", said, flags=re.I)
     if not said:
         return None
     if _SHOT.fullmatch(said):
@@ -54,7 +54,7 @@ def drop_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
 def _how_to_see(item: Dict[str, Any], what: str) -> str:
     if item.get("pushed"):
         return f"Sent {what} to your phone: tap the notification to see it."
-    return (f"{what[0].upper() + what[1:]} is waiting for your phone: open JARVIS there and it's under “From your "
+    return (f"{what[0].upper() + what[1:]} is waiting for your phone: open ORION there and it's under “From your "
             "PC” (or say “show the phone drop”). Turn on notifications on the phone to be told next time.")
 
 
@@ -67,7 +67,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "screenshot_to_phone",
-        "Take a screenshot of the PC's screens and send it to the owner's phone (the JARVIS app there): 'send a "
+        "Take a screenshot of the PC's screens and send it to the owner's phone (the ORION app there): 'send a "
         "screenshot to my phone', 'send my screen to my phone'.",
         {"type": "object", "properties": {}},
         permission="system.screenshot",
@@ -87,9 +87,9 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "file_to_phone",
-        "Send a file from the PC to the owner's phone (the JARVIS app there, which downloads it). `number` is its "
+        "Send a file from the PC to the owner's phone (the ORION app there, which downloads it). `number` is its "
         "number in the last find_files list ('send number 2 to my phone'; 0 for 'send that'); `name` a file to look "
-        "for ('send budget.xlsx to my phone'); or `path`. Only files in the folders JARVIS may use.",
+        "for ('send budget.xlsx to my phone'); or `path`. Only files in the folders ORION may use.",
         {"type": "object", "properties": {
             "number": {"type": "integer"},
             "name": {"type": "string"},

@@ -5,7 +5,7 @@ import { useStore } from '../state/store';
 /**
  * The HUD.
  *
- * The screen furniture that makes this read as JARVIS rather than as a web app:
+ * The screen furniture that makes this read as ORION rather than as a web app:
  * concentric rings around the core, segmented block arcs, radial spokes, a
  * hexagonal inner frame, bezel ticks, corner brackets and edge ladders. Vector,
  * not bitmap -- crisp at any resolution, and next to nothing for the GPU
@@ -19,7 +19,7 @@ import { useStore } from '../state/store';
  *     The ornamental rings are obviously ornamental: constant rate, no units.
  *   * **It reacts to state.** Ring speed, sweep and tone follow the same eight
  *     states as the field, so the furniture and the particles always agree
- *     about what JARVIS is doing.
+ *     about what ORION is doing.
  */
 
 const VIEW = 1000;
@@ -285,7 +285,7 @@ export function HudFrame() {
           );
         })}
 
-        {/* Sweep, only while JARVIS is actually doing something. */}
+        {/* Sweep, only while ORION is actually doing something. */}
         {style.sweep && !still && (
           <g className="hud__sweep"
              style={{ animationDuration: `${3.2 / Math.max(0.2, speed)}s` }}>

@@ -2,7 +2,7 @@
 Bulk file operations: duplicates, disk usage, bulk rename, tags, content search.
 
 Everything here is confined to the same authorised roots as the rest of the file
-system (`JARVIS_FILE_ROOTS`), checked by resolving the path and comparing against
+system (`ORION_FILE_ROOTS`), checked by resolving the path and comparing against
 each root -- so a symlink or `..` cannot walk out.
 
 Anything destructive is a two-step: you get a plan you can read, and nothing is
@@ -104,7 +104,7 @@ class FileOpsService:
 
         roots = self._roots()
         if not roots:
-            raise PermissionError("No file roots are configured (JARVIS_FILE_ROOTS).")
+            raise PermissionError("No file roots are configured (ORION_FILE_ROOTS).")
         for root in roots:
             try:
                 resolved.relative_to(root)
@@ -112,7 +112,7 @@ class FileOpsService:
             except ValueError:
                 continue
         raise PermissionError(
-            "{} is outside the folders JARVIS may read. Allowed: {}".format(
+            "{} is outside the folders ORION may read. Allowed: {}".format(
                 resolved, ", ".join(str(r) for r in roots)))
 
     def _walk(self, root: Path, max_files: int = MAX_SCAN_FILES):
@@ -304,7 +304,7 @@ class FileOpsService:
 
     async def recent_files(self, hours: int = 24, limit: int = 40, seconds: float = 0.0) -> Dict[str, Any]:
         """Recently modified files across every authorised root. The walk runs in a thread (a big
-        folder takes a while and used to hold up all of JARVIS); `seconds` stops it when time's up,
+        folder takes a while and used to hold up all of ORION); `seconds` stops it when time's up,
         with "partial": True, rather than leaving it walking after the caller gave up."""
         return await asyncio.to_thread(self._recent_files, hours, limit, seconds)
 
@@ -336,7 +336,7 @@ class FileOpsService:
 
     def find_named(self, name: str, folder: bool = False, seconds: float = 8.0) -> Optional[str]:
         """3.0: the newest file called `name` ("essay" also finds "essay.docx"), or with `folder`, the folder of that
-        name, in the folders JARVIS may look in; None when there's none, or time's up first."""
+        name, in the folders ORION may look in; None when there's none, or time's up first."""
         wanted = " ".join(str(name or "").lower().split())
         if not wanted:
             return None

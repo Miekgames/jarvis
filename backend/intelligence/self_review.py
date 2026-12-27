@@ -6,12 +6,12 @@
   * tools that errored, which ones, how often, and the latest reason
   * replies that claimed something happened when nothing ran (caught and replaced)
   * steps of a longer request that never ran ("Not done: ...")
-  * times the owner corrected JARVIS ("no, ...", "that's not what I meant")
+  * times the owner corrected ORION ("no, ...", "that's not what I meant")
   * self-edits the code model declined
 
 Each kind comes with the requests it happened on, so a pattern can be seen
 ("the wake word keeps mishearing", "email isn't connected"), and with what
-would fix it. Nothing is changed by looking: fixing JARVIS's own code still
+would fix it. Nothing is changed by looking: fixing ORION's own code still
 goes through a self-edit the owner reviews and applies.
 """
 from __future__ import annotations

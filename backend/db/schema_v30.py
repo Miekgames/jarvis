@@ -1,4 +1,4 @@
-"""v30 -- what JARVIS did each day, counted (3.0, the owner's list 80: the weekly JARVIS report).
+"""v30 -- what ORION did each day, counted (3.0, the owner's list 80: the weekly ORION report).
 
   * tool_tally -- for each day and command (tool), how many times it ran for the owner and how many of those
                   failed. Only counts: never what was asked or what came back.

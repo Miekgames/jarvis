@@ -1,4 +1,4 @@
-"""Showing, updating and hiding the "JARVIS is in control" banner (banner_app.py, its own process)."""
+"""Showing, updating and hiding the "ORION is in control" banner (banner_app.py, its own process)."""
 from __future__ import annotations
 
 import logging
@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 from typing import Optional
 
-logger = logging.getLogger("jarvis.remote.banner")
+logger = logging.getLogger("orion.remote.banner")
 
 APP = Path(__file__).with_name("banner_app.py")
 

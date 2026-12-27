@@ -1,6 +1,6 @@
 """The speaking face (3.0, idea 59): "show your face", "show your face when you talk", "hide your face".
 The face itself is the screen's (components/SpeakingFace.tsx, inside the core); this keeps the owner's choice
-as the "speaking_face" setting: "on", "talking" (only while JARVIS speaks) or "off"."""
+as the "speaking_face" setting: "on", "talking" (only while ORION speaks) or "off"."""
 from __future__ import annotations
 
 import re
@@ -11,10 +11,10 @@ from .registry import ToolRegistry, fail, ok
 SETTING = "speaking_face"
 MODES = ("on", "talking", "off")
 
-_LEAD = re.compile(r"^(?:(?:hey|ok(?:ay)?)[,\s]+)?(?:jarvis[,:]?\s+)?(?:please\s+|(?:can|could|would)\s+you\s+"
+_LEAD = re.compile(r"^(?:(?:hey|ok(?:ay)?)[,\s]+)?(?:orion[,:]?\s+)?(?:please\s+|(?:can|could|would)\s+you\s+"
                    r"(?:please\s+)?)?", re.I)
 _TAIL = re.compile(r"(?:\s+(?:please|now|for\s+me|again))+$", re.I)
-_FACE = r"(?:your|the|a|jarvis'?s?)\s+(?:speaking\s+|particle\s+|talking\s+)?face"
+_FACE = r"(?:your|the|a|orion'?s?)\s+(?:speaking\s+|particle\s+|talking\s+)?face"
 _TALKING = re.compile(rf"(?:show|use|put\s+on)\s+(?:me\s+)?{_FACE}\s+(?:only\s+)?(?:when|while)\s+you(?:'re|\s+are)?\s+"
                       r"(?:talk(?:ing)?|speak(?:ing)?)", re.I)
 _ON = re.compile(rf"(?:show|use|put\s+on|turn\s+on)\s+(?:me\s+)?{_FACE}|(?:turn\s+on\s+)?(?:the\s+)?speaking\s+face(?:\s+on)?",
@@ -38,7 +38,7 @@ def face_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
 def register(registry: ToolRegistry) -> None:
     @registry.add(
         "speaking_face",
-        "Show JARVIS's speaking face, a face of particles inside the core whose mouth moves with JARVIS's voice. "
+        "Show ORION's speaking face, a face of particles inside the core whose mouth moves with ORION's voice. "
         "mode: on (always), talking (only while speaking) or off (the hexagon). 'show your face', "
         "'show your face when you talk', 'hide your face'.",
         {"type": "object", "properties": {"mode": {"type": "string", "enum": list(MODES)}}, "required": ["mode"]},

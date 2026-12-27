@@ -32,7 +32,7 @@ export function SetupCheckPanel() {
   const look = useCallback(async () => {
     setProblem('');
     try { setCheck(await api.get<Check>('/setup-check')); }
-    catch (error) { setProblem((error as Error)?.message || 'JARVIS isn’t answering.'); }
+    catch (error) { setProblem((error as Error)?.message || 'ORION isn’t answering.'); }
   }, []);
   useEffect(() => { void look(); }, [look]);
 

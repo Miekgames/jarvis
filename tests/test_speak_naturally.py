@@ -22,11 +22,11 @@ from backend.ai.understand import allowed
 @pytest.mark.parametrize("said, bare", [
     ("Um, can you go ahead and turn off the lamp for me, thanks", "turn off the lamp"),
     ("turn on, turn on the lamp", "turn on the lamp"),
-    ("uh jarvis could you please activate camera mode real quick", "activate camera mode"),
+    ("uh orion could you please activate camera mode real quick", "activate camera mode"),
     ("okay so, um, what is the weather", "what is the weather"),
     ("I want you to remember that my locker is 42", "remember that my locker is 42"),
     ("if you could add a weather widget that would be great", "add a weather widget"),
-    ("hey Jarvis, I need you to set a timer for 5 minutes please", "set a timer for 5 minutes"),
+    ("hey Orion, I need you to set a timer for 5 minutes please", "set a timer for 5 minutes"),
     ("do me a favor and close spotify", "close spotify"),
     ("turn off the, uh, lamp", "turn off the lamp"),
     ("play my, like, workout playlist", "play my workout playlist"),

@@ -99,7 +99,7 @@ async def test_a_plate_prints_lying_down(shelf):
     assert made["spec"]["flat"] and z < min(x, y) and abs(corners[:, 2].min()) < 0.01
 
 
-async def test_my_name_comes_from_what_they_told_jarvis(registry, shelf, audit, settings_store, everything_granted):
+async def test_my_name_comes_from_what_they_told_orion(registry, shelf, audit, settings_store, everything_granted):
     registry.context._services.update({"models3d": shelf, "audit": audit, "settings": settings_store})
     m3t.register(registry)
     assert m3t.model_said("make my name in 3D") == ("make_3d_word", {"text": "", "kind": "standing", "my_name": True})

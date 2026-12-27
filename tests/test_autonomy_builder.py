@@ -1096,7 +1096,7 @@ async def test_it_stops_adding_when_the_file_is_as_big_as_it_can_safely_be(
     await runner.run()
 
     assert "Stopped adding features at" in session.report
-    assert "JARVIS_OLLAMA_NUM_CTX" in session.report
+    assert "ORION_OLLAMA_NUM_CTX" in session.report
     assert "Not reached" in session.report
     # With nothing more it could add, it reviewed and tidied instead --
     # once each, not for the rest of the day.
@@ -1685,7 +1685,7 @@ async def test_coming_back_to_a_build_is_told_about_the_app(tmp_path, passing):
 
 @pytest.mark.asyncio
 async def test_a_built_page_is_fenced_off_from_this_server(delivered, monkeypatch):
-    """It is served from JARVIS's own origin, so without this its scripts
+    """It is served from ORION's own origin, so without this its scripts
     would run with the owner's session and could call any endpoint."""
     from backend.api import autonomy_routes
 
@@ -1703,8 +1703,8 @@ async def test_a_built_page_is_fenced_off_from_this_server(delivered, monkeypatc
     # Served with storage of its own, named for its run and its file, and
     # put in place before any script of the page's.
     served = response.body.decode("utf-8")
-    assert '"jarvis-app:20261114-120000/index.html:"' in served
-    assert served.index("jarvis-app:") < served.index("let n = 0;")
+    assert '"orion-app:20261114-120000/index.html:"' in served
+    assert served.index("orion-app:") < served.index("let n = 0;")
     assert "document.getElementById('up')" in served, "the app itself is all there"
 
     # A picture is not a page and needs no policy; it must not be cached
@@ -1717,7 +1717,7 @@ async def test_a_built_page_is_fenced_off_from_this_server(delivered, monkeypatc
                                        download=True, user={})
     assert "attachment" in saved.headers["content-disposition"]
     # What is saved is the file that was built, byte for byte: nothing of
-    # JARVIS's is added to the copy the owner takes away.
+    # ORION's is added to the copy the owner takes away.
     assert Path(saved.path).read_text(encoding="utf-8") == FIRST
 
 
@@ -1725,8 +1725,8 @@ def test_the_storage_shim_goes_in_ahead_of_the_apps_own_code():
     from backend.api.autonomy_routes import with_own_storage
 
     served = with_own_storage(FIRST, "run/index.html")
-    assert served.index("<head>") < served.index("jarvis-app:") < served.index("<title>")
-    assert served.replace(served[served.index("<script>\n/* Added by JARVIS"):
+    assert served.index("<head>") < served.index("orion-app:") < served.index("<title>")
+    assert served.replace(served[served.index("<script>\n/* Added by ORION"):
                                  served.index("</script>") + len("</script>")], "") \
         .replace("<head>\n\n", "<head>\n") == FIRST
 
@@ -1739,9 +1739,9 @@ def test_the_storage_shim_goes_in_ahead_of_the_apps_own_code():
 
 @needs_browser
 def test_a_served_app_has_storage_of_its_own():
-    """Opened from JARVIS, an app shares that origin's storage with
-    JARVIS's own interface and every other app it has built. One that lists
-    "everything saved" would list JARVIS's settings; one with a "clear all"
+    """Opened from ORION, an app shares that origin's storage with
+    ORION's own interface and every other app it has built. One that lists
+    "everything saved" would list ORION's settings; one with a "clear all"
     button would clear them. None of that shows in testing, where the app
     has an empty store to itself."""
     from playwright.sync_api import sync_playwright
@@ -1753,7 +1753,7 @@ def test_a_served_app_has_storage_of_its_own():
         "localStorage.theme = 'dark';\n"
         "window.result = {\n"
         "  keys: Object.keys(localStorage).sort(), length: localStorage.length,\n"
-        "  foreign: localStorage.getItem('jarvis.speaker'),\n"
+        "  foreign: localStorage.getItem('orion.speaker'),\n"
         "  items: localStorage.getItem('items'), theme: localStorage.theme,\n"
         "  listed: [localStorage.key(0), localStorage.key(1), localStorage.key(2)].sort(),\n"
         "  json: JSON.parse(JSON.stringify(localStorage)),\n"
@@ -1776,7 +1776,7 @@ def test_a_served_app_has_storage_of_its_own():
         tab = context.new_page()
 
         tab.goto("http://apps.test/seed")
-        tab.evaluate("localStorage.setItem('jarvis.speaker', 'on');"
+        tab.evaluate("localStorage.setItem('orion.speaker', 'on');"
                      " localStorage.setItem('items', 'not-yours');")
 
         tab.goto("http://apps.test/a")
@@ -1798,6 +1798,6 @@ def test_a_served_app_has_storage_of_its_own():
     assert before == {"items": None, "keys": []}
     # ...and its "clear everything" cleared only what was its own.
     assert after == 0
-    assert left["jarvis.speaker"] == "on" and left["items"] == "not-yours"
-    assert left["jarvis-app:run-a/index.html:items"] == "from-a"
-    assert not any(key.startswith("jarvis-app:run-b/") for key in left)
+    assert left["orion.speaker"] == "on" and left["items"] == "not-yours"
+    assert left["orion-app:run-a/index.html:items"] == "from-a"
+    assert not any(key.startswith("orion-app:run-b/") for key in left)

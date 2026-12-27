@@ -8,11 +8,11 @@ import { Confirmation } from './components/Confirmation';
 import { Conversation } from './components/Conversation';
 import { AtmosphereFX } from './components/AtmosphereFX';
 import { DoneBurst } from './components/DoneBurst';
-import { UltronBadge } from './components/UltronBadge';
 import { ChristmasLights, ChristmasSnow } from './components/Christmas';
 import { DictationPill } from './components/DictationPill';
 import { HolidayTheme } from './components/HolidayTheme';
 import { WakeCard } from './components/WakeCard';
+import { SoundFX } from './components/SoundFX';
 import { WeeklyCard } from './components/WeeklyCard';
 import { ModeBadges } from './components/ModeBadges';
 import { HudFrame } from './components/HudFrame';
@@ -75,7 +75,7 @@ const CameraMode = later('Camera mode', () => import('./components/CameraMode').
 const VirtualDesk = later('The virtual desk', () => import('./components/VirtualDesk').then((m) => m.VirtualDesk));
 
 const WhatsNew = later('What’s new', () => import('./components/WhatsNew').then((m) => m.WhatsNew));
-const HowItWorks = later('How JARVIS works', () => import('./components/HowItWorks').then((m) => m.HowItWorks));
+const HowItWorks = later('How ORION works', () => import('./components/HowItWorks').then((m) => m.HowItWorks));
 
 /** Camera mode, once it's on. On a reload while it was on, the PC says so and it's picked up again. */
 function Camera() {
@@ -177,7 +177,7 @@ export default function App() {
         event.preventDefault();
         useStore.getState().setPanel('history');
       } else if (combo === (shortcuts.command_center ?? 'ctrl+shift+j')) {
-        // While the JARVIS tab is in front (the owner's choice, 2026-12-05). setPanel toggles it.
+        // While the ORION tab is in front (the owner's choice, 2026-12-05). setPanel toggles it.
         event.preventDefault();
         useStore.getState().setPanel('command');
       }
@@ -203,7 +203,6 @@ export default function App() {
           <Camera />
           <Desk />
           <Dashboard />
-          <UltronBadge />
           <ModeBadges />
           <DoneBurst />
           <Moments />
@@ -266,6 +265,7 @@ export default function App() {
           <Confirmation />
           <SleepVeil />
           <WakeCard />
+          <SoundFX />
           <BootSequence />
           <SetupScreen />
         </>
@@ -277,7 +277,7 @@ export default function App() {
       {stale && (
         <div className="stale-bar" role="alert">
           <span>
-            JARVIS restarted since this page was opened, so it is running an older
+            ORION restarted since this page was opened, so it is running an older
             version.
           </span>
           <button className="btn btn--small" onClick={() => window.location.reload()}>

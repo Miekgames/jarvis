@@ -1,4 +1,4 @@
-"""Where Santa is, from Google's Santa Tracker (the owner, 2026-12-24: "when i ask jarvis where santa is, it checks
+"""Where Santa is, from Google's Santa Tracker (the owner, 2026-12-24: "when i ask orion where santa is, it checks
 santa tracker on google and tells me").
 
 Google's tracker runs on two public files: the info (``santa-api.appspot.com/info``: the time now, this year's takeoff,
@@ -19,14 +19,14 @@ from urllib.parse import urlparse
 
 from ..core.util import clock
 
-logger = logging.getLogger("jarvis.santa")
+logger = logging.getLogger("orion.santa")
 
 INFO_URL = "https://santa-api.appspot.com/info?client=web&language=en&fingerprint=&routeOffset=0&streamOffset=0"
 # The route is only fetched from Google's own hosts, whatever the info says.
 ROUTE_HOSTS = frozenset({"firebasestorage.googleapis.com", "storage.googleapis.com", "santa-api.appspot.com",
                          "santatracker.google.com"})
 ROUTE_KEEP_S = 6 * 3600
-AGENT = "JARVIS home assistant (asks where Santa is)"
+AGENT = "ORION home assistant (asks where Santa is)"
 UNREACHABLE = "I couldn't reach Google's Santa Tracker just now, so I can't say where Santa is."
 
 Fetch = Callable[[str], Awaitable[Any]]

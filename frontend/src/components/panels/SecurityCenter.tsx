@@ -9,7 +9,7 @@ import {
 /**
  * The Security Center (2.0 Command Center): the Guardian's state, the check-up, what it
  * blocked or asked about, Lock down, every paired device with Revoke, the permission report
- * and what JARVIS keeps (SecurityExtras.tsx).
+ * and what ORION keeps (SecurityExtras.tsx).
  *
  * The owner's answer (2026-12-05): see and act. Locking down and taking
  * access away work from anywhere; unlocking (and giving anything back) only
@@ -178,7 +178,7 @@ export function SecurityCenter() {
 
       <RecoverySection />
 
-      <CheckupSection onOpenKept={() => document.getElementById('jarvis-kept')
+      <CheckupSection onOpenKept={() => document.getElementById('orion-kept')
         ?.scrollIntoView({ behavior: 'smooth', block: 'start' })} />
 
       <div className="panel__section">
@@ -219,7 +219,7 @@ export function SecurityCenter() {
               <div style={{ display: 'flex', gap: '0.4rem' }}>
                 <button className="btn btn--danger btn--small" disabled={!!busy}
                         onClick={() => void act(`revoke:${device.id}`, () => api.del(`/devices/${device.id}`),
-                          `${device.name} can't reach JARVIS any more.`)}>
+                          `${device.name} can't reach ORION any more.`)}>
                   {busy === `revoke:${device.id}` ? 'Revoking…' : 'Revoke'}
                 </button>
                 <button className="btn btn--small" onClick={() => setConfirmRevoke('')}>Keep</button>

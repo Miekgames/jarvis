@@ -1,13 +1,13 @@
 """Running external commands without a console window flashing up.
 
 On Windows, starting a console program from a process that has no console of
-its own gives it a brand new one. JARVIS normally runs under `pythonw.exe`
+its own gives it a brand new one. ORION normally runs under `pythonw.exe`
 precisely so it has no window, so every such call opened a console, drew it,
 and closed it again.
 
 That is invisible for a one-off command and intolerable for a repeating one.
 GPU metrics shell out to `nvidia-smi` every three seconds, which meant a
-window flashing on the desktop every three seconds for as long as JARVIS was
+window flashing on the desktop every three seconds for as long as ORION was
 running -- reported, reasonably, as "the terminal keeps opening and closing
 really fast".
 

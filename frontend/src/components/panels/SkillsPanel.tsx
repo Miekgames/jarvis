@@ -4,15 +4,15 @@ import { api, ApiError } from '../../lib/api';
 import { useStore } from '../../state/store';
 
 /**
- * Skills: written know-how JARVIS picks up when a request calls for it.
+ * Skills: written know-how ORION picks up when a request calls for it.
  *
  * Each is a SKILL.md -- a name, a one-line "when to use this", and plain
  * instructions -- in the agentskills.io format, so skills written for other
- * assistants work here too. JARVIS reads one when your request matches it,
+ * assistants work here too. ORION reads one when your request matches it,
  * or straight away when you start a message with /its-name.
  *
  * Imported skills are screened as they come in: one whose instructions try
- * to override JARVIS's rules is saved switched off, with the reason shown,
+ * to override ORION's rules is saved switched off, with the reason shown,
  * and runs only if you turn it on.
  */
 
@@ -74,7 +74,7 @@ export function SkillsPanel() {
     <>
       <div className="panel__section">
         <div className="control__help">
-          JARVIS reads a skill when your request fits it. To use one directly, start your
+          ORION reads a skill when your request fits it. To use one directly, start your
           message with its name — for example <code>/meeting-notes</code> followed by your notes.
         </div>
         <div className="control__buttons">
@@ -272,7 +272,7 @@ function ImportSkill({ onDone }: { onDone: (name?: string) => void }) {
       <div className="control__label">Import a skill</div>
       <div className="control__help">
         Give the address of a SKILL.md (a GitHub link works), or paste one. It is checked as it
-        comes in, and one whose instructions try to override JARVIS's rules is kept switched off.
+        comes in, and one whose instructions try to override ORION's rules is kept switched off.
       </div>
       <input className="text-input" style={{ maxWidth: 'none', width: '100%' }} placeholder="https://github.com/…/SKILL.md" value={url}
              onChange={(event) => setUrl(event.target.value)} aria-label="Skill address" />

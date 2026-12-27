@@ -3,9 +3,9 @@ RETIRED (2.0 stage 8): no longer wired in. The one device registry is
 remote/devices.py, with per-device switches in security/device_permissions.py.
 This module only stays for its history and tests.
 
-Connected JARVIS — the device mesh.
+Connected ORION — the device mesh.
 
-One machine runs the JARVIS backend; every other device (phone, laptop, tablet)
+One machine runs the ORION backend; every other device (phone, laptop, tablet)
 pairs with it and talks to the same brain. That keeps state genuinely shared:
 one task list, one memory, one conversation history, visible from anywhere.
 
@@ -30,7 +30,7 @@ from ..core.security import token_hash
 from ..core.util import ahead, new_id, now_iso, parse_iso, since, truncate, utcnow
 from ..db.database import dumps, loads
 
-logger = logging.getLogger("jarvis.devices")
+logger = logging.getLogger("orion.devices")
 
 PAIRING_TTL_SECONDS = 300
 PRESENCE_TIMEOUT_SECONDS = 120
@@ -38,7 +38,7 @@ PRESENCE_TIMEOUT_SECONDS = 120
 # What a paired device may do. Deliberately narrower than the host's own
 # permissions -- a lost phone should not be able to shut down the desktop.
 DEVICE_PERMISSIONS = {
-    "ask": "Talk to JARVIS and read its replies",
+    "ask": "Talk to ORION and read its replies",
     "tasks.read": "See background tasks and their progress",
     "tasks.create": "Start background tasks",
     "status": "See system status and notifications",

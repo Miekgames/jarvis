@@ -56,7 +56,7 @@ export function DeveloperPanel() {
       <div className="panel__section">
         <div className="panel__section-title">Add a workspace</div>
         <p style={{ fontSize: '0.78rem', color: 'var(--ink-ghost)', marginBottom: '0.9rem' }}>
-          Point JARVIS at a project folder. It must be inside the folders JARVIS is already
+          Point ORION at a project folder. It must be inside the folders ORION is already
           allowed to read.
         </p>
         <div style={{ display: 'flex', gap: '0.5rem' }}>

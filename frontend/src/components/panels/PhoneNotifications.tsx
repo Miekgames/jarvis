@@ -12,11 +12,11 @@ interface RulesReply { rules: PhoneRules; groups: { key: string; label: string }
 
 /** The morning card on this phone (3.0): on unless "Don’t show it in the mornings" was pressed. */
 function MorningCardSwitch() {
-  const [off, setOff] = useState(() => localStorage.getItem('jarvis.morning-card-off') === '1');
+  const [off, setOff] = useState(() => localStorage.getItem('orion.morning-card-off') === '1');
   return (
     <label className="row__sub" style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', marginTop: '0.3rem' }}>
       <input type="checkbox" checked={!off} onChange={() => {
-        if (off) localStorage.removeItem('jarvis.morning-card-off'); else localStorage.setItem('jarvis.morning-card-off', '1');
+        if (off) localStorage.removeItem('orion.morning-card-off'); else localStorage.setItem('orion.morning-card-off', '1');
         setOff(!off);
       }} />
       The morning card on this phone (your day, until noon)
@@ -24,8 +24,8 @@ function MorningCardSwitch() {
   );
 }
 
-/** Which notifications come to the phones, quiet hours there, only while away (3.0). Saved on JARVIS, so it's
- * the same on every phone; JARVIS's own list still has everything. */
+/** Which notifications come to the phones, quiet hours there, only while away (3.0). Saved on ORION, so it's
+ * the same on every phone; ORION's own list still has everything. */
 function PhoneRulesPart() {
   const [shown, setShown] = useState<RulesReply | null>(null);
   const [note, setNote] = useState('');
@@ -74,7 +74,7 @@ function PhoneRulesPart() {
         Only while I’m away from the PC
       </label>
       <div className="row__sub">
-        Critical ones always come through. A tap opens what it’s about. The rest stays in JARVIS’s list.
+        Critical ones always come through. A tap opens what it’s about. The rest stays in ORION’s list.
       </div>
       <MorningCardSwitch />
       {note && <div className="row__sub">{note}</div>}
@@ -121,7 +121,7 @@ export function PhoneNotifications() {
         <span className="row__title">{state.subscribed ? 'On for this device' : 'Off for this device'}</span>
       </div>
       <div className="row__sub">
-        Reminders, “Rest's up” and other notifications from JARVIS arrive here even when the app is closed.
+        Reminders, “Rest's up” and other notifications from ORION arrive here even when the app is closed.
       </div>
       <div className="row__actions">
         {!state.subscribed && (
@@ -132,7 +132,7 @@ export function PhoneNotifications() {
                   onClick={() => void run(async () => {
                     const result = await sendTest();
                     return result.ok ? 'Sent. It should appear in a moment.'
-                      : 'JARVIS couldn\'t reach this device. Turn it off and on again.';
+                      : 'ORION couldn\'t reach this device. Turn it off and on again.';
                   })}>
             Send a test
           </button>

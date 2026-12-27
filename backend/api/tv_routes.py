@@ -39,7 +39,7 @@ class ChannelAdd(BaseModel):
 def _tv() -> Any:
     tv = container.get("live_tv")
     if tv is None:
-        raise HTTPException(503, "JARVIS isn't ready yet.")
+        raise HTTPException(503, "ORION isn't ready yet.")
     return tv
 
 

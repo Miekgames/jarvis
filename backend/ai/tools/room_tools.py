@@ -14,15 +14,15 @@ from ...core.events import bus
 from ...services.dictation import NOT_OWNER, owner_speaking
 from .registry import ToolRegistry, fail, ok
 
-_LEAD = re.compile(r"^(?:(?:hey|ok(?:ay)?|so|um)[,\s]+)?(?:jarvis[,:]?\s+)?(?:please\s+|(?:can|could|would)\s+you\s+"
+_LEAD = re.compile(r"^(?:(?:hey|ok(?:ay)?|so|um)[,\s]+)?(?:orion[,:]?\s+)?(?:please\s+|(?:can|could|would)\s+you\s+"
                    r"(?:please\s+)?)?", re.I)
-_TAIL = re.compile(r"(?:\s+(?:please|for\s+me|jarvis|thanks|thank\s+you|again|anywhere|today|at\s+all))+$", re.I)
+_TAIL = re.compile(r"(?:\s+(?:please|for\s+me|orion|thanks|thank\s+you|again|anywhere|today|at\s+all))+$", re.I)
 _ITEM = r"(?P<item>[a-z][a-z' -]{1,30}?)"
 _FIND = re.compile(
     r"(?:where\s+(?:are|is|'re|'s)|where'?s|where\s+did\s+i\s+(?:leave|put|drop|set\s+down)|have\s+you\s+seen|"
     r"did\s+you\s+see|(?:help\s+me\s+)?find|i\s+can'?t\s+find|i\s+lost|i'?ve\s+lost|i\s+don'?t\s+know\s+where\s+i\s+"
     r"(?:left|put))\s+my\s+" + _ITEM + r"(?:\s+(?:is|are|went|at))?", re.I)
-# Things that aren't lying about the room: other parts of JARVIS answer these.
+# Things that aren't lying about the room: other parts of ORION answer these.
 _NOT_THINGS = re.compile(
     r"\b(?:files?|documents?|docs?|pdfs?|folders?|downloads?|photos?|pictures?|screenshots?|videos?|songs?|music|"
     r"playlists?|notes?|reminders?|emails?|mail|messages?|texts?|passwords?|accounts?|orders?|packages?|parcels?|"

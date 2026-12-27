@@ -14,7 +14,7 @@ from backend.security import device_permissions as dp
 
 # -- who is asking ------------------------------------------------------------------------------------
 @pytest.mark.parametrize("origin,expected", [
-    (None, None),                                                         # nobody: JARVIS's own work
+    (None, None),                                                         # nobody: ORION's own work
     ({}, None),
     ({"local": True, "device": ""}, None),                                # at the PC
     ({"local": False, "device": ""}, None),                               # background turn, no device

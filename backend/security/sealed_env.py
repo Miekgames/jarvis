@@ -11,7 +11,7 @@ Only names that look like secrets are offered (…_KEY, …_TOKEN, …_SECRET, �
 value is shown or logged, and nothing is changed unless the owner says so.
 
 Old copies of .env beside it (".env.backup", ".env.old", "backup.env") hold the same kind of keys
-in plain text, and JARVIS never reads them, so they are easy to forget. They are found too, and
+in plain text, and ORION never reads them, so they are easy to forget. They are found too, and
 sealing cleans them without losing anything: a key that is the same as the one in use is taken out
 of the copy, and a different (older) one is moved into a sealed file beside it ("<copy>.sealed").
 """
@@ -60,7 +60,7 @@ def plain_secrets(env_path: Path) -> List[str]:
 
 _NOT_COPIES = (".env", SEALED_NAME, SEALED_NAME + ".tmp", ".env.tmp")
 _EXAMPLE_WORDS = ("example", "sample", "template", "dist")
-COPY_NOTE_SAME = "# {name} was taken out of this old copy: it's the same as the one JARVIS uses."
+COPY_NOTE_SAME = "# {name} was taken out of this old copy: it's the same as the one ORION uses."
 COPY_NOTE_SEALED = "# {name} (not the one in use) is sealed in {sealed} (Windows DPAPI)."
 
 
@@ -91,7 +91,7 @@ def env_copies(root: Path) -> Dict[str, List[str]]:
 
 
 def _in_use(env_path: Path) -> Dict[str, str]:
-    """The values JARVIS uses now (.env, then .env.sealed), only to compare with in memory."""
+    """The values ORION uses now (.env, then .env.sealed), only to compare with in memory."""
     from ..core import secrets
 
     values: Dict[str, str] = {}
@@ -243,8 +243,11 @@ def load(env_path: Path) -> List[str]:
         return []
     from ..core import secrets
 
+    from ..core.rebrand import new_name
+
     loaded = []
     for name, stored in store.items():
+        name = new_name(name)                 # sealed while it was JARVIS: JARVIS_PASSWORD is ORION_PASSWORD now
         if os.environ.get(name):
             continue
         try:

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../state/store';
 
-/** 3.0 (the owner's list 57): the brain view. A glowing map of JARVIS, side on, whose parts light up only when
+/** 3.0 (the owner's list 57): the brain view. A glowing map of ORION, side on, whose parts light up only when
  *  that really happens: listening (the microphone is taking words), thinking (an answer is being worked out),
  *  doing (a tool is running), speaking (a reply is being said), seeing (camera mode or the virtual desk is on),
  *  remembering (memories, notes, documents or earlier talks were brought into an answer: the "brain.recalled"
@@ -56,11 +56,11 @@ export function BrainView() {
       setRecalled({ at: Date.now(), from });
       setLog((now) => [`${clock()} remembered: ${from.join(', ') || 'something'}`, ...now].slice(0, 6));
     };
-    window.addEventListener('jarvis:brainview', opened);
-    window.addEventListener('jarvis:brain-recalled', remembered);
+    window.addEventListener('orion:brainview', opened);
+    window.addEventListener('orion:brain-recalled', remembered);
     return () => {
-      window.removeEventListener('jarvis:brainview', opened);
-      window.removeEventListener('jarvis:brain-recalled', remembered);
+      window.removeEventListener('orion:brainview', opened);
+      window.removeEventListener('orion:brain-recalled', remembered);
     };
   }, []);
 
@@ -101,9 +101,9 @@ export function BrainView() {
            aria-label={glowing.length ? `Lit: ${glowing.map((p) => p.label).join(', ')}` : 'Resting'}>
         <defs>
           <radialGradient id="bv-glow">
-            <stop offset="0%" stopColor="#bff1ff" stopOpacity="0.95" />
-            <stop offset="55%" stopColor="#5ac8fa" stopOpacity="0.55" />
-            <stop offset="100%" stopColor="#5ac8fa" stopOpacity="0" />
+            <stop offset="0%" stopColor="#ffc0bf" stopOpacity="0.95" />
+            <stop offset="55%" stopColor="#fa625a" stopOpacity="0.55" />
+            <stop offset="100%" stopColor="#fa625a" stopOpacity="0" />
           </radialGradient>
         </defs>
         <path d={OUTLINE} className="brainview__outline" />

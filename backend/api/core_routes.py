@@ -100,7 +100,7 @@ async def client_error(payload: ClientError, request: Request, user: Dict[str, A
         _client_errors.clear()
     _client_errors[key] = now
     stack = " | ".join(line.strip() for line in payload.stack.splitlines()[:8] if line.strip())
-    logging.getLogger("jarvis.client").warning(
+    logging.getLogger("orion.client").warning(
         "a screen broke: %s: %s (page %s, from %s) %s", " ".join(payload.where.split())[:60] or "?",
         " ".join(payload.message.split())[:300], " ".join(payload.page.split())[:60] or "?", client_ip(request),
         stack[:900])
@@ -111,7 +111,7 @@ async def client_error(payload: ClientError, request: Request, user: Dict[str, A
 async def health_public():
     """Unauthenticated liveness probe -- deliberately reveals nothing beyond
     whether the process is up."""
-    return {"ok": container.started, "service": "jarvis"}
+    return {"ok": container.started, "service": "orion"}
 
 
 @router.get("/health/full", tags=["system"])
@@ -238,7 +238,7 @@ async def night_restart_change(payload: NightRestartChange, user: Dict[str, Any]
         raise HTTPException(503, "The nightly restart isn't running.")
     permissions = container.get("permissions")
     if payload.on and permissions is not None and not permissions.allowed("system.power"):
-        raise HTTPException(403, "Power control is off in Security, so JARVIS can't restart the PC.")
+        raise HTTPException(403, "Power control is off in Security, so ORION can't restart the PC.")
     try:
         await service.change(on=payload.on, at=payload.at)
     except ValueError as exc:
@@ -275,7 +275,8 @@ async def websocket_endpoint(websocket: WebSocket):
         await websocket.close(code=1011)
         return
 
-    token = websocket.cookies.get(SESSION_COOKIE) or websocket.query_params.get("token")
+    token = (websocket.cookies.get(SESSION_COOKIE) or websocket.cookies.get("jarvis_session")
+             or websocket.query_params.get("token"))
     ip = websocket.client.host if websocket.client else ""
     user = await auth.resolve(token, ip=ip, client="websocket")
     if user is None:

@@ -11,7 +11,7 @@ from .registry import ToolRegistry, fail, ok
 CATEGORY = "tv live television channel stream news watch movie film show netflix disney streaming"
 
 
-_LEAD = re.compile(r"^(?:(?:hey|ok(?:ay)?)[,\s]+)?(?:jarvis[,:]?\s+)?(?:please\s+|(?:can|could|would)\s+you\s+(?:please\s+)?)?", re.I)
+_LEAD = re.compile(r"^(?:(?:hey|ok(?:ay)?)[,\s]+)?(?:orion[,:]?\s+)?(?:please\s+|(?:can|could|would)\s+you\s+(?:please\s+)?)?", re.I)
 _TAIL = re.compile(r"(?:\s+(?:please|now|for\s+me))+$", re.I)
 
 
@@ -35,7 +35,7 @@ _NOT_TITLES = re.compile(r"(?:my|me|this|that|it|for|out|over|the\s+(?:time|cloc
 
 
 def tv_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
-    """"show my channels", "put on the news", "turn on NASA TV" -- only JARVIS's own channel names, so "turn on the
+    """"show my channels", "put on the news", "turn on NASA TV" -- only ORION's own channel names, so "turn on the
     lights" is never TV."""
     from ...services.live_tv import channel_for
 

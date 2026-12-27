@@ -1,4 +1,4 @@
-"""The doctor: what's broken in JARVIS's own setup, why, and how to fix it.
+"""The doctor: what's broken in ORION's own setup, why, and how to fix it.
 
 The health monitor answers "is each part running?". This goes further, into
 the things that quietly stop working: a model named in .env that isn't
@@ -24,7 +24,7 @@ from typing import Any, Dict, List, Optional
 
 from ..core.util import now_iso, parse_iso, truncate, utcnow
 
-logger = logging.getLogger("jarvis.doctor")
+logger = logging.getLogger("orion.doctor")
 
 SWEEP_S = 30 * 60
 
@@ -76,10 +76,10 @@ class Doctor:
         found = []
         bare = {m.split(":")[0] for m in installed}
         for purpose in ("conversation", "fast", "reasoning", "coding", "vision"):
-            wanted = os.getenv(f"JARVIS_OLLAMA_{purpose.upper()}", "").strip()
+            wanted = os.getenv(f"ORION_OLLAMA_{purpose.upper()}", "").strip()
             if wanted and wanted not in installed and wanted not in bare and f"{wanted}:latest" not in installed:
                 found.append(finding("local AI", f"The {purpose} model in .env, {wanted}, isn't installed.",
-                                     f"Run `ollama pull {wanted}`, or change JARVIS_OLLAMA_{purpose.upper()} "
+                                     f"Run `ollama pull {wanted}`, or change ORION_OLLAMA_{purpose.upper()} "
                                      f"in .env to one you have ({', '.join(sorted(installed)[:5])})."))
         try:
             if not await ollama.vision_model():
@@ -164,7 +164,7 @@ class Doctor:
             import nacl  # noqa: F401
         except ImportError:
             return [finding("Discord calls", "The voice-call extra (PyNaCl) isn't installed, so calls can't connect.",
-                            "Run `pip install -r requirements-voice.txt` in the JARVIS folder, then restart.")], ""
+                            "Run `pip install -r requirements-voice.txt` in the ORION folder, then restart.")], ""
         try:
             from importlib.metadata import version
 
@@ -201,7 +201,7 @@ class Doctor:
         if str(result).lower() != "ok":
             return [finding("database", f"The database check reported: {truncate(str(result), 200)}",
                             "Say “back up the database” now, then tell me: it may need repairing.", "error")], ""
-        path = Path(getattr(self.settings, "DATA_DIR", ".")) / "jarvis.db"
+        path = Path(getattr(self.settings, "DB_PATH", "") or Path(getattr(self.settings, "DATA_DIR", ".")) / "orion.db")
         size = path.stat().st_size / 1e6 if path.exists() else 0
         if size > 2000:
             return [finding("database", f"The database is {size:.0f} MB.", "Say “run housekeeping” to prune old "
@@ -210,7 +210,7 @@ class Doctor:
 
     async def _storage(self, repair: bool):
         found = []
-        places = {"JARVIS's data": Path(getattr(self.settings, "DATA_DIR", "."))}
+        places = {"ORION's data": Path(getattr(self.settings, "DATA_DIR", "."))}
         models = os.getenv("OLLAMA_MODELS", "")
         if models:
             places["the local models"] = Path(models)
@@ -266,9 +266,9 @@ class Doctor:
         if mail is None or not mail.account.connected or not (await mail.config())["on"]:
             return [], ""
         if mail.last_error:
-            return [finding("JARVIS's mailbox", f"Checking it failed: {mail.last_error}",
-                            "If the password changed, connect JARVIS's mailbox again in the Assistant panel.")], ""
-        return [], f"JARVIS's mailbox connected ({mail.account.address})"
+            return [finding("ORION's mailbox", f"Checking it failed: {mail.last_error}",
+                            "If the password changed, connect ORION's mailbox again in the Assistant panel.")], ""
+        return [], f"ORION's mailbox connected ({mail.account.address})"
 
     async def _phone_https(self, repair: bool):
         """The phone's microphone needs an https page; Tailscale can give one."""
@@ -285,7 +285,7 @@ class Doctor:
             return [], ""
         if "https://" in (result.stdout or ""):
             return [], "Phone voice works over https (Tailscale)"
-        return [finding("phone voice", "Your phone reaches JARVIS over plain http, where phones block the "
+        return [finding("phone voice", "Your phone reaches ORION over plain http, where phones block the "
                         "microphone, so voice mode on the phone can't listen.",
                         "Turn on HTTPS Certificates in the Tailscale admin console (DNS page), then say "
                         "“set up https for my phone”.", "info")], ""
@@ -303,13 +303,13 @@ class Doctor:
             told.append(f)
             if notifications is not None:
                 await notifications.create(
-                    title=f"JARVIS check: {f['area']}",
+                    title=f"ORION check: {f['area']}",
                     body=(f"{f['repaired']} ({f['problem']})" if f["repaired"] else f"{f['problem']} Fix: {f['fix']}"),
                     priority="high" if f["severity"] == "error" else "normal", source="doctor",
                     action={"panel": "system"})
         for key, f in self._known.items():
             if key not in current and not f["repaired"] and notifications is not None:
-                await notifications.create(title=f"JARVIS check: {f['area']} fixed",
+                await notifications.create(title=f"ORION check: {f['area']} fixed",
                                            body=f"No longer a problem: {f['problem']}", priority="low",
                                            source="doctor")
         self._known = {k: v for k, v in current.items() if not v["repaired"]}

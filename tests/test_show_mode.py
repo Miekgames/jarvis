@@ -72,8 +72,8 @@ def services(db, settings_store, notifications, audit, monkeypatch):
 
 # -- the words -------------------------------------------------------------------------------------------------
 @pytest.mark.parametrize("words, on", [
-    ("show mode", True), ("turn on show mode", True), ("Jarvis, I'm showing someone", True), ("I’m showing you to my friends", True),
-    ("I'm going to show my mom how you work", True), ("I'm showing Jarvis to some people", True), ("guest mode", True),
+    ("show mode", True), ("turn on show mode", True), ("Orion, I'm showing someone", True), ("I’m showing you to my friends", True),
+    ("I'm going to show my mom how you work", True), ("I'm showing Orion to some people", True), ("guest mode", True),
     ("hide my private stuff", True), ("I'm showing you off", True),
     ("I'm done showing", False), ("done showing", False), ("I'm done showing you off", False), ("turn off show mode", False),
     ("exit show mode", False), ("show mode off", False), ("we're done showing people", False), ("show my stuff again", False),
@@ -127,7 +127,7 @@ async def test_the_commands_that_read_private_things_say_so(services, settings_s
     assert (await registry.dispatch("flip_coin_roll_dice", {"what": "coin"})).ok, "what isn't private still works"
 
 
-async def test_discord_and_jarvis_by_itself_are_not_held_back(services, settings_store):
+async def test_discord_and_orion_by_itself_are_not_held_back(services, settings_store):
     await show_mode.turn(services, True)
     assert show_mode.refuses("check_email", settings_store)
     with context.acting_for("discord"):

@@ -1,4 +1,4 @@
-"""v22 -- the digital twin (2.0 stage 10): what JARVIS has learned about how you work.
+"""v22 -- the digital twin (2.0 stage 10): what ORION has learned about how you work.
 
 `twin_items` is the "You" page. One row per thing learned:
 
@@ -8,7 +8,7 @@
   * source     -- where it came from: commands, apps, projects, calendar, email.
   * kind       -- favourite_app, app_routine, app_pair, command_routine, ...
   * text       -- the sentence shown ("You usually open Spotify around 9:00").
-  * evidence   -- why JARVIS thinks so, in words.
+  * evidence   -- why ORION thinks so, in words.
   * data       -- the details it was worked out from (JSON).
   * status     -- active, corrected (owner_text holds the owner's own words) or
                   deleted (kept only so it is never learned again).

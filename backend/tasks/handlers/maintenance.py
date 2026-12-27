@@ -14,7 +14,7 @@ from typing import Any, Dict, List
 from ...core.util import humanize_duration, new_id, now_iso, since, truncate
 from ..engine import TaskContext
 
-logger = logging.getLogger("jarvis.tasks.maintenance")
+logger = logging.getLogger("orion.tasks.maintenance")
 
 
 # ---------------------------------------------------------------------------
@@ -156,7 +156,7 @@ async def backup_handler(ctx: TaskContext) -> Dict[str, Any]:
 
     await ctx.progress(0.1, "Preparing")
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    destination = Path(settings.BACKUP_DIR) / f"jarvis_backup_{stamp}.db"
+    destination = Path(settings.BACKUP_DIR) / f"orion_backup_{stamp}.db"
 
     await ctx.progress(0.4, "Copying the database")
     size = await db.backup_to(destination)

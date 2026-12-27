@@ -11,7 +11,7 @@ written for the old ones into a 400:
     unchanged while a tool loop is running.
   * **Thinking is tied to the conversation that produced it.** A thinking
     block's signature records the system prompt, the tools and every message
-    before it. JARVIS rebuilds its system prompt each turn (the time, the
+    before it. ORION rebuilds its system prompt each turn (the time, the
     owner's memories), so a block from an earlier turn would fail that check
     with a 400. Blocks from earlier turns are therefore removed (removing all
     of them is allowed), the current turn's are kept, and as a safety net the
@@ -30,7 +30,7 @@ from typing import Any, AsyncIterator, Dict, List, Optional, Tuple
 
 from .base import Completion, Provider, ProviderError, RateLimited, normalise_content
 
-logger = logging.getLogger("jarvis.ai.anthropic")
+logger = logging.getLogger("orion.ai.anthropic")
 
 DEFAULT_MODEL = "claude-opus-5-5"
 

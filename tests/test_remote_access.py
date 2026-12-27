@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parent.parent
 @pytest.fixture
 def ra(tmp_path, monkeypatch):
     spec = importlib.util.spec_from_file_location(
-        "jarvis_remote_access", ROOT / "scripts" / "remote_access.py")
+        "orion_remote_access", ROOT / "scripts" / "remote_access.py")
     module = importlib.util.module_from_spec(spec)
     assert spec.loader is not None
     spec.loader.exec_module(module)
@@ -56,72 +56,72 @@ def test_a_v4_mapped_v6_address_does_not_raise(ra):
 # ------------------------------------------------------------- env rewriting
 def test_writing_preserves_everything_it_was_not_asked_to_change(ra):
     ra.ENV.write_text(
-        "# JARVIS configuration\n"
+        "# ORION configuration\n"
         "ANTHROPIC_API_KEY=sk-secret-value\n"
-        "JARVIS_HOST=127.0.0.1\n"
+        "ORION_HOST=127.0.0.1\n"
         "\n"
         "# voice\n"
-        "JARVIS_TTS_VOICE=en-GB-RyanNeural\n",
+        "ORION_TTS_VOICE=en-GB-RyanNeural\n",
         encoding="utf-8")
 
-    ra.write_env({"JARVIS_HOST": "0.0.0.0"})
+    ra.write_env({"ORION_HOST": "0.0.0.0"})
     text = ra.ENV.read_text(encoding="utf-8")
 
-    assert "JARVIS_HOST=0.0.0.0" in text
-    assert "JARVIS_HOST=127.0.0.1" not in text
+    assert "ORION_HOST=0.0.0.0" in text
+    assert "ORION_HOST=127.0.0.1" not in text
     # The things it was not asked about, including the comments and the key.
     assert "ANTHROPIC_API_KEY=sk-secret-value" in text
-    assert "# JARVIS configuration" in text
+    assert "# ORION configuration" in text
     assert "# voice" in text
-    assert "JARVIS_TTS_VOICE=en-GB-RyanNeural" in text
+    assert "ORION_TTS_VOICE=en-GB-RyanNeural" in text
 
 
 def test_a_backup_is_taken_before_touching_it(ra):
     ra.ENV.write_text("ANTHROPIC_API_KEY=sk-secret-value\n", encoding="utf-8")
-    backup = ra.write_env({"JARVIS_HOST": "0.0.0.0"})
+    backup = ra.write_env({"ORION_HOST": "0.0.0.0"})
     assert backup.exists()
     # The backup is the file as it was, not as it became.
     saved = backup.read_text(encoding="utf-8")
     assert "sk-secret-value" in saved
-    assert "JARVIS_HOST" not in saved
+    assert "ORION_HOST" not in saved
 
 
 def test_missing_keys_are_appended_not_dropped(ra):
-    ra.ENV.write_text("JARVIS_PORT=8000\n", encoding="utf-8")
-    ra.write_env({"JARVIS_AUTH_MODE": "password", "JARVIS_PASSWORD": "a" * 14})
+    ra.ENV.write_text("ORION_PORT=8000\n", encoding="utf-8")
+    ra.write_env({"ORION_AUTH_MODE": "password", "ORION_PASSWORD": "a" * 14})
     values = ra.read_env()
-    assert values["JARVIS_AUTH_MODE"] == "password"
-    assert values["JARVIS_PASSWORD"] == "a" * 14
-    assert values["JARVIS_PORT"] == "8000"
+    assert values["ORION_AUTH_MODE"] == "password"
+    assert values["ORION_PASSWORD"] == "a" * 14
+    assert values["ORION_PORT"] == "8000"
 
 
 def test_a_key_is_changed_once_not_duplicated(ra):
-    ra.ENV.write_text("JARVIS_HOST=127.0.0.1\n", encoding="utf-8")
-    ra.write_env({"JARVIS_HOST": "0.0.0.0"})
-    ra.write_env({"JARVIS_HOST": "0.0.0.0"})
+    ra.ENV.write_text("ORION_HOST=127.0.0.1\n", encoding="utf-8")
+    ra.write_env({"ORION_HOST": "0.0.0.0"})
+    ra.write_env({"ORION_HOST": "0.0.0.0"})
     text = ra.ENV.read_text(encoding="utf-8")
-    assert text.count("JARVIS_HOST=") == 1
+    assert text.count("ORION_HOST=") == 1
 
 
 def test_it_works_with_no_env_file_at_all(ra):
     assert not ra.ENV.exists()
-    ra.write_env({"JARVIS_HOST": "0.0.0.0"})
-    assert ra.read_env()["JARVIS_HOST"] == "0.0.0.0"
+    ra.write_env({"ORION_HOST": "0.0.0.0"})
+    assert ra.read_env()["ORION_HOST"] == "0.0.0.0"
 
 
 def test_a_commented_out_key_is_not_treated_as_set(ra):
-    ra.ENV.write_text("#JARVIS_PASSWORD=old\n", encoding="utf-8")
-    assert "JARVIS_PASSWORD" not in ra.read_env()
+    ra.ENV.write_text("#ORION_PASSWORD=old\n", encoding="utf-8")
+    assert "ORION_PASSWORD" not in ra.read_env()
     # ...and setting it adds a live line rather than editing the comment.
-    ra.write_env({"JARVIS_PASSWORD": "b" * 14})
+    ra.write_env({"ORION_PASSWORD": "b" * 14})
     text = ra.ENV.read_text(encoding="utf-8")
-    assert "#JARVIS_PASSWORD=old" in text
-    assert ra.read_env()["JARVIS_PASSWORD"] == "b" * 14
+    assert "#ORION_PASSWORD=old" in text
+    assert ra.read_env()["ORION_PASSWORD"] == "b" * 14
 
 
 # ---------------------------------------------------------------- passwords
 def test_short_and_obvious_passwords_are_refused(ra):
-    for bad in ("", "short", "password", "jarvis", "123456789012345", "changeme"):
+    for bad in ("", "short", "password", "orion", "123456789012345", "changeme"):
         assert ra.choose_password(bad) is None, bad
 
 
@@ -145,41 +145,41 @@ def test_it_never_invents_a_password(ra, monkeypatch):
 
 
 def test_turning_it_on_refuses_to_change_anything_without_a_password(ra):
-    ra.ENV.write_text("JARVIS_HOST=127.0.0.1\nJARVIS_AUTH_MODE=local\n", encoding="utf-8")
+    ra.ENV.write_text("ORION_HOST=127.0.0.1\nORION_AUTH_MODE=local\n", encoding="utf-8")
     assert ra.turn_on("tooshort") == 1
     # Crucially it must not have opened the port and left the password unset.
     values = ra.read_env()
-    assert values["JARVIS_HOST"] == "127.0.0.1"
-    assert values["JARVIS_AUTH_MODE"] == "local"
+    assert values["ORION_HOST"] == "127.0.0.1"
+    assert values["ORION_AUTH_MODE"] == "local"
 
 
 def test_turning_it_on_sets_all_three_together(ra):
-    ra.ENV.write_text("JARVIS_HOST=127.0.0.1\nJARVIS_AUTH_MODE=local\n", encoding="utf-8")
+    ra.ENV.write_text("ORION_HOST=127.0.0.1\nORION_AUTH_MODE=local\n", encoding="utf-8")
     assert ra.turn_on("a-good-long-password") == 0
     values = ra.read_env()
-    assert values["JARVIS_HOST"] == "0.0.0.0"
-    assert values["JARVIS_AUTH_MODE"] == "password"
-    assert values["JARVIS_PASSWORD"] == "a-good-long-password"
+    assert values["ORION_HOST"] == "0.0.0.0"
+    assert values["ORION_AUTH_MODE"] == "password"
+    assert values["ORION_PASSWORD"] == "a-good-long-password"
 
 
 def test_turning_it_off_closes_the_port_and_restores_local_mode(ra):
-    ra.ENV.write_text("JARVIS_HOST=0.0.0.0\nJARVIS_AUTH_MODE=password\n"
-                      "JARVIS_PASSWORD=a-good-long-password\n", encoding="utf-8")
+    ra.ENV.write_text("ORION_HOST=0.0.0.0\nORION_AUTH_MODE=password\n"
+                      "ORION_PASSWORD=a-good-long-password\n", encoding="utf-8")
     assert ra.turn_off() == 0
     values = ra.read_env()
-    assert values["JARVIS_HOST"] == "127.0.0.1"
-    assert values["JARVIS_AUTH_MODE"] == "local"
+    assert values["ORION_HOST"] == "127.0.0.1"
+    assert values["ORION_AUTH_MODE"] == "local"
     # The password survives, so turning it back on needs no new one.
-    assert values["JARVIS_PASSWORD"] == "a-good-long-password"
+    assert values["ORION_PASSWORD"] == "a-good-long-password"
 
 
 def test_forget_clears_the_password_as_well(ra):
-    ra.ENV.write_text("JARVIS_HOST=0.0.0.0\nJARVIS_AUTH_MODE=password\n"
-                      "JARVIS_PASSWORD=a-good-long-password\n", encoding="utf-8")
+    ra.ENV.write_text("ORION_HOST=0.0.0.0\nORION_AUTH_MODE=password\n"
+                      "ORION_PASSWORD=a-good-long-password\n", encoding="utf-8")
     assert ra.forget_password() == 0
     values = ra.read_env()
-    assert values["JARVIS_HOST"] == "127.0.0.1"
-    assert values.get("JARVIS_PASSWORD", "") == ""
+    assert values["ORION_HOST"] == "127.0.0.1"
+    assert values.get("ORION_PASSWORD", "") == ""
 
 
 # --------------------------------------------------------- firewall analysis

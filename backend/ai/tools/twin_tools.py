@@ -1,4 +1,4 @@
-"""Tools for the You page (2.0 stage 10): what JARVIS has learned about the owner."""
+"""Tools for the You page (2.0 stage 10): what ORION has learned about the owner."""
 from __future__ import annotations
 
 import re
@@ -55,7 +55,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "about_me",
-        "What JARVIS has learned about the owner on their You page: the apps they use and when, what they "
+        "What ORION has learned about the owner on their You page: the apps they use and when, what they "
         "ask often, their projects, calendar and email rhythms, each with where it came from; plus questions "
         "waiting for an answer and the rules they said yes to. Use for 'what have you learned about me', "
         "'what are my habits', 'what do you know about my routine'.",
@@ -95,7 +95,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "change_about_me",
-        "Change what JARVIS has learned about the owner. action 'forget' deletes a learned item for good "
+        "Change what ORION has learned about the owner. action 'forget' deletes a learned item for good "
         "(say which, in the owner's words, as `what`); 'correct' replaces an item with the owner's own words "
         "(`what` names it, `text` is the correction); 'stop_learning' / 'start_learning' switch off or on a "
         "whole kind of learning (`what` is commands, apps, projects, calendar or email; switching off also "

@@ -14,7 +14,7 @@ from typing import Any, Dict, Iterable, Optional
 
 from ..core.util import as_float
 
-logger = logging.getLogger("jarvis.automations")
+logger = logging.getLogger("orion.automations")
 
 CONDITION_KINDS = {
     "time_between": "Local time is between start and end (HH:MM)",
@@ -23,7 +23,7 @@ CONDITION_KINDS = {
     "metric_above": "A live metric is above a value",
     "metric_below": "A live metric is below a value",
     "field": "A field of the triggering event compares as specified",
-    "not_sleeping": "JARVIS is awake",
+    "not_sleeping": "ORION is awake",
 }
 
 _DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
@@ -107,7 +107,7 @@ def describe(condition: Dict[str, Any]) -> str:
     elif kind == "field":
         text = f"{c.get('field', '?')} {_OPS.get(c.get('op', 'eq'), c.get('op', 'eq'))} {c.get('value')}"
     elif kind == "not_sleeping":
-        text = "JARVIS is awake"
+        text = "ORION is awake"
     else:
         text = f"condition '{kind}'"
     return f"not ({text})" if c.get("negate") else text

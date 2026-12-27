@@ -8,9 +8,9 @@ from typing import Optional, Tuple
 from ...services import personality as styles
 from .registry import ToolRegistry, fail, ok
 
-_LEAD = re.compile(r"^(?:jarvis,?\s+)?(?:(?:can|could|would)\s+you\s+)?(?:please\s+)?(?:from\s+now\s+on,?\s+)?"
+_LEAD = re.compile(r"^(?:orion,?\s+)?(?:(?:can|could|would)\s+you\s+)?(?:please\s+)?(?:from\s+now\s+on,?\s+)?"
                    r"(?:i\s+want\s+you\s+to\s+)?")
-_TAIL = re.compile(r",?\s+(?:please|from\s+now\s+on|for\s+me|jarvis|again|for\s+a\s+while)$")
+_TAIL = re.compile(r",?\s+(?:please|from\s+now\s+on|for\s+me|orion|again|for\s+a\s+while)$")
 
 _STYLES_ASK = re.compile(
     r"^(?:what|which)\s+(?:personality\s+styles|personalities|styles|personality\s+options)\s+"
@@ -25,8 +25,10 @@ _STYLE_SAID = (
     re.compile(r"^(?:be|get)\s+(.+)$"),                    # "be straight to the point", "be direct"
 )
 _USUAL_SAID = re.compile(
-    r"^(?:be\s+(?:yourself|your\s+usual\s+self|normal)|go\s+back\s+to\s+(?:being\s+yourself|your\s+usual"
-    r"(?:\s+(?:personality|style|self))?|(?:your\s+)?normal\s+(?:personality|style)))$")
+    r"^(?:be\s+(?:yourself|your\s+usual\s+self|normal|orion\s+again)|go\s+back\s+to\s+(?:being\s+yourself|your\s+usual"
+    r"(?:\s+(?:personality|style|self))?|(?:your\s+)?normal\s+(?:personality|style))"
+    # "back to normal" after "be my coach" (the tester); Ultron mode used to answer it, and it's gone (3.0).
+    r"|(?:go\s+)?back\s+to\s+(?:normal|orion|your\s+usual\s+self)(?:\s+mode)?|normal\s+mode)$")
 
 # "be ___": the step it means.
 _NUDGE_AFTER_BE = (
@@ -104,9 +106,9 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "personality_style",
-        "Talk in one of JARVIS's personality styles from now on: usual (composed, polite), friend (warm, casual), "
+        "Talk in one of ORION's personality styles from now on: usual (composed, polite), friend (warm, casual), "
         "coach (upbeat, encouraging) or straight (straight to the point). For 'be my coach', 'talk like a friend', "
-        "'use the straight to the point style', 'be yourself again'. It changes how JARVIS talks, never what it may do.",
+        "'use the straight to the point style', 'be yourself again'. It changes how ORION talks, never what it may do.",
         {"type": "object", "properties": {
             "style": {"type": "string", "description": "usual, friend, coach or straight"},
         }, "required": ["style"]},
@@ -121,7 +123,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "personality_adjust",
-        "Move one part of how JARVIS talks a step: knob humour (more = more jokes), formality (more = more formal, "
+        "Move one part of how ORION talks a step: knob humour (more = more jokes), formality (more = more formal, "
         "less = more casual) or length (more = longer answers, less = talk less). For 'be more playful', 'fewer "
         "jokes', 'be more casual', 'talk less'.",
         {"type": "object", "properties": {
@@ -139,7 +141,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "personality_styles",
-        "List JARVIS's personality styles and say which one it's in: 'what personality styles do you have?'.",
+        "List ORION's personality styles and say which one it's in: 'what personality styles do you have?'.",
         {"type": "object", "properties": {}},
         category="personality styles list which what",
     )

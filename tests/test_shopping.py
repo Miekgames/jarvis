@@ -111,7 +111,7 @@ async def settle():
 # -- the words -------------------------------------------------------------------------------------------
 @pytest.mark.parametrize("said, tool, arguments", [
     ("order coffee pods from the practice shop", "shop_order", {"shop": "the practice shop", "item": "coffee pods"}),
-    ("Jarvis, could you order 2 packs of paper towels from practice shop please", "shop_order",
+    ("Orion, could you order 2 packs of paper towels from practice shop please", "shop_order",
      {"shop": "practice shop", "item": "paper towels", "quantity": "2"}),
     ("buy some dish soap from the practice shop", "shop_order", {"item": "dish soap", "quantity": "some"}),
     ("order more coffee pods", "shop_order", {"shop": "", "item": "coffee pods"}),
@@ -278,13 +278,13 @@ async def test_a_lockdown_cancels_waiting_orders_and_stops_ordering(tmp_path, ev
     assert shopping.log()[0]["note"] == "cancelled (lockdown)"
 
 
-async def test_stopping_jarvis_never_sends_a_half_waited_order(tmp_path, events):
+async def test_stopping_orion_never_sends_a_half_waited_order(tmp_path, events):
     shopping, _ = world(tmp_path)
     await set_up(shopping)
     plan, _ = await shopping.plan("practice", "pens")
     await shopping.hold(plan["id"])
     await shopping.close()
-    assert shopping.log()[0]["status"] == "cancelled" and "JARVIS stopped" in shopping.log()[0]["note"]
+    assert shopping.log()[0]["status"] == "cancelled" and "ORION stopped" in shopping.log()[0]["note"]
 
 
 async def test_order_more_uses_the_shop_it_came_from(tmp_path, events):
@@ -364,7 +364,7 @@ class FakePlugins:
         return False, "no"
 
 
-async def test_a_shop_plugin_is_priced_checked_and_ordered_through_jarvis(tmp_path, events):
+async def test_a_shop_plugin_is_priced_checked_and_ordered_through_orion(tmp_path, events):
     fake = FakePlugins()
     shopping, _ = world(tmp_path, plugins=fake)
     await shopping.configure({"trusted": ["corner"], "card": {"label": "c", "last4": "4242"}, "alone": True})

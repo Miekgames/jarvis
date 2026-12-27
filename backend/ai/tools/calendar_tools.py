@@ -6,7 +6,7 @@
   "move the dentist to 4pm", "cancel football this week", "cancel football for good".
 
 Adding, moving and cancelling go through the registry like any other change: calendar.write isn't on by default,
-so JARVIS shows exactly what it will do and asks first. A phrase about an event by name is only taken as one when
+so ORION shows exactly what it will do and asks first. A phrase about an event by name is only taken as one when
 an event by that name is on the calendar ("cancel the build" is something else). Events from a calendar address
 (Google, Outlook, iCloud) are read-only here: they're changed where they came from.
 """
@@ -548,7 +548,7 @@ _NOT_EVENTS = re.compile(r"\b(?:reminder|timer|alarm|countdown|list|checklist|no
 
 def _said(message: str) -> str:
     said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
-    said = re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+", "", said, flags=re.I)
+    said = re.sub(r"^(?:hey\s+)?orion[,:]?\s+", "", said, flags=re.I)
     said = re.sub(r"^(?:please\s+|can\s+you\s+|could\s+you\s+|would\s+you\s+|will\s+you\s+)+", "", said, flags=re.I)
     return re.sub(r"\s+(?:please|for\s+me)$", "", said, flags=re.I)
 

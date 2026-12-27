@@ -1,6 +1,6 @@
-"""Telling JARVIS you're leaving (2.0.2), and what it does while you're gone.
+"""Telling ORION you're leaving (2.0.2), and what it does while you're gone.
 
-  "I'm leaving", "I'm heading out for 2 hours", "bye Jarvis, I'm off", "leaving now"
+  "I'm leaving", "I'm heading out for 2 hours", "bye Orion, I'm off", "leaving now"
       -> pause what's playing and lock the PC, a backup, checking itself for bugs, research
          watches, GitHub, the next thing on the leaving list, alerts to the phone.
   "I'm leaving, build me a habit tracker" -> the same, building that instead.
@@ -30,7 +30,7 @@ _GOING = (r"(?:(?:going|off|heading)\s+to\s+(?:work|school|college|uni|class|the
           r"run\s+(?:some\s+)?errands)|"
           r"leaving|heading\s+out|going\s+out|stepping\s+out|popping\s+out|nipping\s+out|taking\s+off|"
           r"off\s+out|out\s+of\s+here|off|out)")
-_LEAVE = re.compile(r"^(?:(?:ok(?:ay)?|alright|right|well|so|hey)[,\s]+)?(?:jarvis[,\s]+)?"
+_LEAVE = re.compile(r"^(?:(?:ok(?:ay)?|alright|right|well|so|hey)[,\s]+)?(?:orion[,\s]+)?"
                     r"(?:i'?m|i\s+am|we'?re|we\s+are)\s+" + _GOING +
                     r"(?:\s+now)?(?:\s+for\s+(?P<duration>" + _DURATION + r"))?(?:\s+now)?(?P<rest>.*)$", re.I | re.S)
 _LEAVING_NOW = re.compile(r"^(?:(?:ok(?:ay)?|alright|right)[,\s]+)?(?:leaving|heading\s+out|off\s+out|off)\s+now"
@@ -80,30 +80,30 @@ def _until(at: str) -> int:
     return max(1, int((best - now).total_seconds() // 60)) if best else 0
 
 
-_BYE_FIRST = re.compile(r"^(?:bye|goodbye|see\s+(?:you|ya)(?:\s+later|\s+soon)?|later)(?:\s+jarvis)?[,.!\s]+", re.I)
+_BYE_FIRST = re.compile(r"^(?:bye|goodbye|see\s+(?:you|ya)(?:\s+later|\s+soon)?|later)(?:\s+orion)?[,.!\s]+", re.I)
 _FAREWELL = re.compile(r"^[\s,.!-]*(?:(?:bye|goodbye|see\s+(?:you|ya)(?:\s+later|\s+soon|\s+in\s+a\s+bit)?|later|"
-                       r"cya|ttyl|take\s+care)(?:\s+jarvis)?[\s,.!]*)*$", re.I)
+                       r"cya|ttyl|take\s+care)(?:\s+orion)?[\s,.!]*)*$", re.I)
 _TASK = re.compile(r"^[\s,.;:!-]*(?:and\s+)?(?:(?:can|could|would|will)\s+you\s+|please\s+|"
                    r"while\s+i'?m\s+(?:gone|out|away)[,\s]+(?:can\s+you\s+|please\s+)?)?"
                    r"(?P<task>(?:build|make|create|code|write|design|put\s+together|work\s+on|finish)\s+.{3,}?)"
                    r"[\s?.!]*(?:please)?[\s?.!]*$", re.I | re.S)
 
-_BACK = re.compile(r"^(?:(?:ok(?:ay)?|hey|hi|hello|right|so)[,\s]+)?(?:jarvis[,\s]+)?"
+_BACK = re.compile(r"^(?:(?:ok(?:ay)?|hey|hi|hello|right|so)[,\s]+)?(?:orion[,\s]+)?"
                    r"(?:(?:i'?m|i\s+am|we'?re|we\s+are)\s+(?:back|home|back\s+home)(?:\s+now)?"
-                   r"|(?:i'?ve|i\s+have)\s+(?:returned|got\s+back|come\s+back|got\s+home))(?:[,\s]+jarvis)?[.!]*$", re.I)
+                   r"|(?:i'?ve|i\s+have)\s+(?:returned|got\s+back|come\s+back|got\s+home))(?:[,\s]+orion)?[.!]*$", re.I)
 
 _CALL_OFF = re.compile(
     r"^(?:(?:never\s*mind|actually|nope|no|oh|ok(?:ay)?|wait|sorry|scratch\s+that|change\s+of\s+plans?)[,.!\s]+)*"
-    r"(?:jarvis[,\s]+)?(?:"
+    r"(?:orion[,\s]+)?(?:"
     r"(?:i'?m|i\s+am|we'?re|we\s+are)\s+(?:not\s+(?:leaving|going\s+(?:out|anywhere)|heading\s+out)"
     r"|staying(?:\s+(?:in|home|here|put))?)(?:\s+after\s+all)?(?:\s+now)?"
     r"|(?:i|we)\s+(?:changed\s+(?:my|our)\s+minds?|decided\s+to\s+stay)(?:[,.\s]+(?:i'?m|we'?re)\s+staying)?"
     r"|(?:cancel|call\s+off|forget)\s+(?:the\s+|my\s+)?(?:leaving|i'?m\s+leaving|away\s+mode|trip))"
-    r"(?:[,\s]+jarvis)?[.!]*$", re.I)
+    r"(?:[,\s]+orion)?[.!]*$", re.I)
 
-_WHAT_HAPPENED = re.compile(r"^(?:(?:ok(?:ay)?|so|hey|right)[,\s]+)?(?:jarvis[,\s]+)?(?:what\s+(?:happened|did\s+you\s+do|"
+_WHAT_HAPPENED = re.compile(r"^(?:(?:ok(?:ay)?|so|hey|right)[,\s]+)?(?:orion[,\s]+)?(?:what\s+(?:happened|did\s+you\s+do|"
                             r"went\s+on|did\s+i\s+miss|came\s+in)|anything\s+(?:happen|new))\s+(?:while|when)\s+i\s+(?:was|were)\s+"
-                            r"(?:out|gone|away)(?:[,\s]+jarvis)?\??$", re.I)
+                            r"(?:out|gone|away)(?:[,\s]+orion)?\??$", re.I)
 
 _NEXT_TIME = re.compile(r"^(?:(?:the\s+)?next\s+time\s+(?:i\s+(?:leave|go\s+out|head\s+out)|i'?m\s+(?:out|gone|away|"
                         r"leaving))|when\s+i\s+(?:next\s+leave|leave\s+next))[,\s]+(?:(?:can|could|would)\s+you\s+|"
@@ -228,7 +228,7 @@ def register(registry: ToolRegistry) -> None:
     @registry.add(
         "im_leaving",
         "The owner is leaving now ('I'm leaving', 'I'm heading out for 2 hours', 'bye, I'm off'): pause what's "
-        "playing and lock the PC, do JARVIS's upkeep (backup, test itself, research watches, GitHub), build "
+        "playing and lock the PC, do ORION's upkeep (backup, test itself, research watches, GitHub), build "
         "the next thing on the leaving list (or `task` if they said one), and send alerts to their phone. "
         "Not for leaving at some later time.",
         {"type": "object", "properties": {
@@ -249,7 +249,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "leaving_list",
-        "What JARVIS will do when the owner says they're leaving, and the leaving list of things to build "
+        "What ORION will do when the owner says they're leaving, and the leaving list of things to build "
         "then.",
         {"type": "object", "properties": {}},
         category="leaving list away todo queue",
@@ -356,7 +356,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "leaving_setting",
-        "Switch a part of what JARVIS does when the owner leaves on or off. part: secure (lock the PC, pause "
+        "Switch a part of what ORION does when the owner leaves on or off. part: secure (lock the PC, pause "
         "what's playing), upkeep (backup, testing itself, research watches, GitHub), todo (build from the "
         "leaving list), watch (alerts to the phone, catch-up on return).",
         {"type": "object", "properties": {

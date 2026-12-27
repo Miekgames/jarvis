@@ -7,7 +7,7 @@ Everything comes from open sources that allow this use, with no account and no k
 - **What's there**: one OpenStreetMap Overpass query for named restaurants, bars, pubs, cafés, cinemas and theatres
   around it. What OpenStreetMap knows is shown as it is: the opening hours as mapped ("OpenStreetMap says: Mo-Su
   12:00-23:00"), the cuisine, the street, the website. There are no ratings or reviews: OpenStreetMap has none, and
-  JARVIS doesn't make them up.
+  ORION doesn't make them up.
 - **Photos**: Wikimedia Commons pictures taken near the first stop, each with its author and licence. They're photos of
   the area, and the card says so: they may not show the place itself.
 - **The plan**: dinner, then the nearest bar or pub, then a film or a show if there's one close by -- with the walk
@@ -15,7 +15,7 @@ Everything comes from open sources that allow this use, with no account and no k
 
 What leaves the PC: the place name asked for (to OpenStreetMap) and that spot, to about 100 metres, to Overpass and
 Wikimedia Commons. Nothing that names the owner; nothing written to disk. Each source can be switched off in .env:
-JARVIS_OVERPASS_URL or JARVIS_COMMONS_URL = off.
+ORION_OVERPASS_URL or ORION_COMMONS_URL = off.
 """
 from __future__ import annotations
 
@@ -28,9 +28,9 @@ import re
 import time
 from typing import Any, Dict, List, Optional, Tuple
 
-logger = logging.getLogger("jarvis.outings")
+logger = logging.getLogger("orion.outings")
 
-USER_AGENT = "JARVIS-outings/3.0"
+USER_AGENT = "ORION-outings/3.0"
 
 
 def _server(name: str, default: str) -> str:
@@ -38,8 +38,8 @@ def _server(name: str, default: str) -> str:
     return "" if value.lower() in ("off", "none", "disabled", "0", "false") else value.rstrip("/")
 
 
-OVERPASS_URL = _server("JARVIS_OVERPASS_URL", "https://overpass-api.de/api/interpreter")
-COMMONS_URL = _server("JARVIS_COMMONS_URL", "https://commons.wikimedia.org/w/api.php")
+OVERPASS_URL = _server("ORION_OVERPASS_URL", "https://overpass-api.de/api/interpreter")
+COMMONS_URL = _server("ORION_COMMONS_URL", "https://commons.wikimedia.org/w/api.php")
 RADIUS_M = 1500
 WALK_M_PER_MIN = 80
 CREDITS = ("Places © OpenStreetMap contributors (openstreetmap.org/copyright), found with Overpass. "
@@ -221,7 +221,7 @@ class Outings:
             from .directions import DirectionsError, personal_place
 
             if personal_place(where):
-                raise OutingError("Say the town or area: JARVIS doesn't send where you live to the map.")
+                raise OutingError("Say the town or area: ORION doesn't send where you live to the map.")
             try:
                 found = await self.directions.place(where)
             except DirectionsError as exc:
@@ -237,7 +237,7 @@ class Outings:
 
     async def places(self, lat: float, lon: float, kinds: Tuple[str, ...]) -> List[Dict[str, Any]]:
         if not OVERPASS_URL:
-            raise OutingError("Finding places is switched off (JARVIS_OVERPASS_URL is off in .env).")
+            raise OutingError("Finding places is switched off (ORION_OVERPASS_URL is off in .env).")
         key = ("places", round(lat, 3), round(lon, 3), kinds)
         cached = self._cached(key)
         if cached is not None:

@@ -86,14 +86,14 @@ def test_research_keeps_its_colour_while_it_runs(library):
     assert activity.current() == []
 
 
-def test_the_reply_colour_goes_when_jarvis_goes_idle(library):
-    from backend.ai.orchestrator import JarvisState, Orchestrator
+def test_the_reply_colour_goes_when_orion_goes_idle(library):
+    from backend.ai.orchestrator import OrionState, Orchestrator
     from backend.skills.activity import skill_activity
 
     skill_activity.replying_with(library.get("countdown"))
-    fake = SimpleNamespace(_state=JarvisState.WORKING, _state_detail="")
+    fake = SimpleNamespace(_state=OrionState.WORKING, _state_detail="")
     try:
-        Orchestrator.set_state(fake, JarvisState.IDLE)
+        Orchestrator.set_state(fake, OrionState.IDLE)
         assert skill_activity.current() == []
     finally:
         skill_activity.reply_done()

@@ -57,7 +57,7 @@ class Servers:
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         self.asked.append(request)
-        assert request.headers["user-agent"] == "JARVIS-outings/3.0"
+        assert request.headers["user-agent"] == "ORION-outings/3.0"
         if "overpass" in request.url.host:
             body = parse_qs(request.content.decode("utf-8"))["data"][0]
             assert "around:1500,53.800,-1.549" in body, "the spot, to about 100 metres"
@@ -173,7 +173,7 @@ def test_said_and_shown(monkeypatch):
     from backend.core.events import bus
 
     assert outing_said("plan a night out in Leeds") == ("plan_outing", {"where": "Leeds"})
-    assert outing_said("Jarvis, plan us a night out") == ("plan_outing", {"where": ""})
+    assert outing_said("Orion, plan us a night out") == ("plan_outing", {"where": ""})
     assert outing_said("plan a date night near York tonight") == ("plan_outing", {"where": "York"})
     assert outing_said("find somewhere for dinner near York") == ("plan_outing", {"where": "York", "what": "dinner"})
     assert outing_said("where should we go for drinks in Bath?") == ("plan_outing", {"where": "Bath", "what": "drinks"})

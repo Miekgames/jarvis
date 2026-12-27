@@ -2,7 +2,7 @@
 Goal-based execution — agent 2.0.
 
 You state an outcome ("get me ready for the product review on Thursday") and
-JARVIS decomposes it into concrete steps, works out which steps depend on which,
+ORION decomposes it into concrete steps, works out which steps depend on which,
 picks the right specialist agent for each, and runs them through the existing
 task engine — so every step inherits checkpointing, retries, cancellation and
 crash recovery for free.
@@ -20,7 +20,7 @@ from ..core.util import new_id, now_iso, truncate
 from ..db.database import dumps, loads
 from ..tasks.handlers.agent import AGENT_PROFILES
 
-logger = logging.getLogger("jarvis.goals")
+logger = logging.getLogger("orion.goals")
 
 MAX_STEPS = 8
 

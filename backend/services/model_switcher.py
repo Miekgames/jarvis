@@ -21,7 +21,7 @@ import shutil
 import time
 from typing import Any, Dict, List, Optional, Tuple
 
-logger = logging.getLogger("jarvis.models")
+logger = logging.getLogger("orion.models")
 
 TALKING = ("conversation", "fast", "reasoning")
 ROLES = {"talking": "Talking to you", "coding": "Writing code"}
@@ -202,7 +202,7 @@ async def switcher_view(services: Dict[str, Any]) -> Dict[str, Any]:
         if "vision" in caps:
             good.append("sees pictures")
         if "tools" in caps:
-            good.append("uses JARVIS's tools")
+            good.append("uses ORION's tools")
         if "thinking" in caps:
             good.append("thinks first")
         models.append({
@@ -304,7 +304,7 @@ async def switch(services: Dict[str, Any], role: str, model: str = "") -> Dict[s
                 raise ValueError(message)
         now = await ollama.resolve_for("conversation") or ""
         if wanted and "tools" not in ((await ollama.capabilities()).get(now) or {}).get("capabilities", []):
-            note = (f" {short(now)} can't use JARVIS's tools, so things like the calendar or email "
+            note = (f" {short(now)} can't use ORION's tools, so things like the calendar or email "
                     "will be answered from what it knows rather than looked up.")
         else:
             note = ""
@@ -323,7 +323,7 @@ async def switch(services: Dict[str, Any], role: str, model: str = "") -> Dict[s
             await store.set(specialists.SETTING, picked)
             await store.patch("selfedit", {"model": wanted, "provider": "ollama" if wanted else ""})
         now = await ollama.resolve_for("coding") or ""
-        said = (f"Code now goes to {short(now)}: coding questions, the coding specialist and changes to JARVIS itself."
+        said = (f"Code now goes to {short(now)}: coding questions, the coding specialist and changes to ORION itself."
                 if wanted else f"Coding is back to automatic: {short(now)}.")
 
     await _audit(services, "models.switch", ROLES[role], {"role": role, "from": before, "to": now,

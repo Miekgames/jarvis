@@ -65,15 +65,15 @@ def _call_said(said: str) -> Optional[Tuple[str, Dict[str, Any]]]:
 def discord_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     """(tool, arguments) for a plainly worded Discord request, else None."""
     plain = " ".join((message or "").strip(" .!?").replace("’", "'").split())
-    plain = re.sub(r"^(?:hey\s+)?jarvis,?\s+", "", plain, flags=re.I)
+    plain = re.sub(r"^(?:hey\s+)?orion,?\s+", "", plain, flags=re.I)
     plain = re.sub(r"^(?:can you\s+|could you\s+|please\s+)", "", plain, flags=re.I)
-    plain = re.sub(r",?\s+(?:please|jarvis)$", "", plain, flags=re.I)
+    plain = re.sub(r",?\s+(?:please|orion)$", "", plain, flags=re.I)
     called = _call_said(plain)
     if called is not None:
         return called
     said = " ".join((message or "").lower().strip(" .!?").replace("’", "'").split())
-    said = re.sub(r"^(?:jarvis,?\s+)?(?:can you\s+|could you\s+|please\s+)?", "", said)
-    said = re.sub(r",?\s+(?:please|for me|now|jarvis)$", "", said)
+    said = re.sub(r"^(?:orion,?\s+)?(?:can you\s+|could you\s+|please\s+)?", "", said)
+    said = re.sub(r",?\s+(?:please|for me|now|orion)$", "", said)
     for action, pattern in _SAID:
         if pattern.fullmatch(said):
             if action == "pair":
@@ -108,7 +108,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "discord_pair",
-        "Pair the owner's Discord account with JARVIS's Discord bot, so they can chat with JARVIS "
+        "Pair the owner's Discord account with ORION's Discord bot, so they can chat with ORION "
         "on Discord: 'pair Discord', 'connect Discord'. Gives a code to DM the bot.",
         {"type": "object", "properties": {}},
         permission="discord.chat",
@@ -138,7 +138,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "discord_switch",
-        "Turn JARVIS's Discord bot on or off: 'turn off Discord', 'start the Discord bot'.",
+        "Turn ORION's Discord bot on or off: 'turn off Discord', 'start the Discord bot'.",
         {"type": "object", "properties": {"on": {"type": "boolean"}}, "required": ["on"]},
         category="discord bot on off start stop",
     )
@@ -155,10 +155,10 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "discord_unpair",
-        "Unpair every Discord account from JARVIS's bot: 'unpair Discord'.",
+        "Unpair every Discord account from ORION's bot: 'unpair Discord'.",
         {"type": "object", "properties": {}},
         risk="high",
-        confirm_summary=lambda a: "Unpair every Discord account from JARVIS's bot? It won't answer anyone until you pair again.",
+        confirm_summary=lambda a: "Unpair every Discord account from ORION's bot? It won't answer anyone until you pair again.",
         category="discord bot unpair unlink forget",
     )
     async def discord_unpair(ctx):
@@ -170,7 +170,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "discord_notify",
-        "Whether JARVIS's notifications (reminders going off, research finishing) are also sent "
+        "Whether ORION's notifications (reminders going off, research finishing) are also sent "
         "to the owner's Discord DMs: 'send my notifications to Discord'.",
         {"type": "object", "properties": {"on": {"type": "boolean"}}, "required": ["on"]},
         permission="discord.chat",
@@ -187,7 +187,7 @@ def register(registry: ToolRegistry) -> None:
         return ok({"notify": bool(on)},
                   "Your notifications will come to you on Discord too: reminders, finished research "
                   "and the rest, as a DM from your bot." if on else
-                  "Notifications stay on the JARVIS screen and in Windows, not Discord.")
+                  "Notifications stay on the ORION screen and in Windows, not Discord.")
 
     @registry.add(
         "discord_call",
@@ -245,7 +245,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "discord_send_project",
-        "Send a project JARVIS built (a zip of its files, and screenshots) to the owner's Discord "
+        "Send a project ORION built (a zip of its files, and screenshots) to the owner's Discord "
         "DMs: 'send me the tip calculator on Discord', 'send it to my Discord'.",
         {"type": "object", "properties": {
             "what": {"type": "string", "description": "Which project, in the owner's words ('it' for the latest)"},
@@ -276,7 +276,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "discord_servers",
-        "Whether JARVIS's Discord bot also answers @mentions in servers (replies there are "
+        "Whether ORION's Discord bot also answers @mentions in servers (replies there are "
         "visible to everyone in the channel), or only direct messages.",
         {"type": "object", "properties": {"on": {"type": "boolean"}}, "required": ["on"]},
         permission="discord.chat",

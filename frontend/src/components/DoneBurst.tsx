@@ -6,7 +6,7 @@ import { useStore } from '../state/store';
  * 2.2: the small celebration when a job finishes -- a ring that opens out from
  * the core and a check mark that fades, about a second, then gone.
  *
- * Fired by the 'jarvis:done' window event: a task or goal finished, or a reply
+ * Fired by the 'orion:done' window event: a task or goal finished, or a reply
  * that got something done (made, set, sent) or finished a job of several steps.
  * CSS only (transform and opacity), so it costs next to nothing on a slow PC;
  * nothing at all with Settings → Reduce motion or the system's reduced motion.
@@ -27,11 +27,11 @@ export function DoneBurst() {
     };
     // A message that went out has an animation of its own (Moments.tsx): not both at once.
     const onMoment = () => { last.current = Date.now(); };
-    window.addEventListener('jarvis:done', onDone);
-    window.addEventListener('jarvis:moment', onMoment);
+    window.addEventListener('orion:done', onDone);
+    window.addEventListener('orion:moment', onMoment);
     return () => {
-      window.removeEventListener('jarvis:done', onDone);
-      window.removeEventListener('jarvis:moment', onMoment);
+      window.removeEventListener('orion:done', onDone);
+      window.removeEventListener('orion:moment', onMoment);
     };
   }, [reduced]);
 

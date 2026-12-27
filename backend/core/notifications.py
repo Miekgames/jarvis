@@ -17,7 +17,7 @@ from ..db.database import dumps, loads
 from .events import Events, bus
 from .util import ahead, new_id, now_iso, utcnow
 
-logger = logging.getLogger("jarvis.notifications")
+logger = logging.getLogger("orion.notifications")
 
 PRIORITIES = ["low", "normal", "high", "critical"]
 _RANK = {name: index for index, name in enumerate(PRIORITIES)}
@@ -40,7 +40,7 @@ def kind_of(source: str, title: str) -> str:
     shape = re.split(r":|\s[—–-]\s", (title or "").lower(), maxsplit=1)[0]
     shape = re.sub(r"[\d\"'“”‘’()\[\]#%$£€]+", " ", shape)
     words = shape.split()[:5]
-    return f"{(source or 'jarvis').lower()}:{' '.join(words) or 'untitled'}"
+    return f"{(source or 'orion').lower()}:{' '.join(words) or 'untitled'}"
 
 
 def _said_kind(kind: str) -> str:
@@ -88,11 +88,11 @@ class NotificationService:
         title: str,
         body: str = "",
         priority: str = "normal",
-        source: str = "jarvis",
+        source: str = "orion",
         action: Optional[Dict[str, Any]] = None,
         say: str = "",
     ) -> Dict[str, Any]:
-        """`say` is how to put it out loud, for JARVIS speaking up by itself (services/announcer.py). It goes out
+        """`say` is how to put it out loud, for ORION speaking up by itself (services/announcer.py). It goes out
         with the notification and isn't stored."""
         priority = priority if priority in _RANK else "normal"
         title, body = _without_marks(title), _without_marks(body)

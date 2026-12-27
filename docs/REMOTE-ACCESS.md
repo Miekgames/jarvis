@@ -1,6 +1,6 @@
-# Reaching JARVIS from your phone
+# Reaching ORION from your phone
 
-JARVIS runs on one machine. Reaching it from another is three separate
+ORION runs on one machine. Reaching it from another is three separate
 changes, and each is useless or unsafe without the others. Two scripts do the
 work:
 
@@ -16,7 +16,7 @@ python scripts/autostart.py status        will it be running at all?
 
 ### 1. It has to be running
 
-JARVIS is a program someone started, not a service. Close the terminal and it
+ORION is a program someone started, not a service. Close the terminal and it
 stops — and an assistant you can reach only while you are sitting at the
 machine is not worth reaching.
 
@@ -41,12 +41,12 @@ that keeps dying immediately is left dead with a line in
 
 ### 2. It has to listen beyond this machine
 
-By default JARVIS binds to `127.0.0.1`, which no other device can reach. That
-is the right default. Changing it is `JARVIS_HOST=0.0.0.0`.
+By default ORION binds to `127.0.0.1`, which no other device can reach. That
+is the right default. Changing it is `ORION_HOST=0.0.0.0`.
 
 ### 3. It has to let another machine log in
 
-This is the one that surprises people. `JARVIS_AUTH_MODE=local` does not
+This is the one that surprises people. `ORION_AUTH_MODE=local` does not
 merely *skip* the password — it actively **refuses any request that did not
 come from this machine**, and refuses to let it log in either. Opening the
 port without also switching to `password` mode gets you a phone that connects
@@ -68,7 +68,7 @@ the three settings to `.env`, and backs the old `.env` up to `backups/` first
 — that file holds API keys, and rewriting it without a copy would be an
 unkind way to lose them.
 
-Then restart JARVIS and open the address it prints.
+Then restart ORION and open the address it prints.
 
 ---
 
@@ -89,7 +89,7 @@ stable `100.x.y.z` address that works from anywhere.
 
 ## The firewall caveat
 
-`JARVIS_HOST=0.0.0.0` means JARVIS listens on *every* network interface, not
+`ORION_HOST=0.0.0.0` means ORION listens on *every* network interface, not
 only the Tailscale one — so on whatever wifi you happen to join, the port is
 there too, with only the password in front of it.
 
@@ -120,7 +120,7 @@ The full interface, phone-shaped: the particle field, the command bar at the
 bottom, and the sidebar behind a button in the top right rather than pinned to
 the edge. Everything works — chat, tasks, panels, live updates.
 
-The one thing that stays on the computer is the **wake word**. "Hey JARVIS"
+The one thing that stays on the computer is the **wake word**. "Hey ORION"
 listens through the computer's microphone; the phone is a window onto the same
 assistant, not a second pair of ears.
 
@@ -139,8 +139,8 @@ websocket started reading the session cookie — before that, the event stream
 accepted a token only from the query string, which a browser cannot supply
 because the session cookie is deliberately unreadable from script.
 
-**It asks for a password and will not take it.** Check `JARVIS_AUTH_MODE` is
-actually `password` and that JARVIS was restarted after the change. In `local`
+**It asks for a password and will not take it.** Check `ORION_AUTH_MODE` is
+actually `password` and that ORION was restarted after the change. In `local`
 mode the login endpoint itself refuses anything that is not this machine, so a
 correct password is still rejected.
 

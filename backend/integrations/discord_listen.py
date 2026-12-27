@@ -11,7 +11,7 @@ discord.py can speak in voice but not listen, so this is the listening half:
    Only the owner's audio comes out of that; anyone else in the channel stays
    unheard, by construction rather than by filtering.
 4. Opus is decoded to PCM and gathered until the owner pauses (~0.8 s).
-5. The sentence is transcribed by JARVIS's own speech recognition, on this PC,
+5. The sentence is transcribed by ORION's own speech recognition, on this PC,
    from memory: nothing is written to disk, nothing is kept.
 """
 from __future__ import annotations
@@ -29,7 +29,7 @@ OPUS_PAYLOAD = 120
 MODE = "aead_xchacha20_poly1305_rtpsize"
 PAUSE_S = 1.2                 # a pause this long ends a sentence (0.8 cut people off mid-thought)
 MIN_SPEECH_S = 0.4            # shorter is a cough or a click
-BARGE_IN_S = 0.4              # the owner talking this long over JARVIS stops it
+BARGE_IN_S = 0.4              # the owner talking this long over ORION stops it
 BARGE_LEVEL = 600             # int16 RMS: talking, not breathing or a fan
 MAX_SPEECH_S = 30.0           # a monologue is cut into pieces this long
 SILENCE_FRAME = b"\xf8\xff\xfe"
@@ -89,9 +89,9 @@ class CallListener:
         self.transcribe = transcribe
         self.heard = heard
         self.loop = loop or asyncio.get_event_loop()
-        # Talking over JARVIS stops it (barge-in); what was said is the next request.
+        # Talking over ORION stops it (barge-in); what was said is the next request.
         self.on_interrupt = on_interrupt
-        self._paused = False                                # while JARVIS itself is talking
+        self._paused = False                                # while ORION itself is talking
         self._barge = 0.0
         self._barged = False
         self._lock = threading.Lock()
@@ -140,7 +140,7 @@ class CallListener:
         self._barge, self._barged = 0.0, False
 
     def hear_over(self, pcm: bytes) -> None:
-        """The owner's voice while JARVIS talks: loud enough for long enough stops it.
+        """The owner's voice while ORION talks: loud enough for long enough stops it.
         Only the owner's own (decrypted) audio ever gets here."""
         if not self._paused or self._barged or self.on_interrupt is None:
             return
@@ -214,7 +214,7 @@ class CallListener:
                     if now - speech["last"] >= PAUSE_S or long_enough >= MAX_SPEECH_S:
                         done.append(bytes(self._speech.pop(ssrc)["pcm"]))
             for pcm in done:
-                # Said over JARVIS without stopping it (a murmur): dropped. Said to
+                # Said over ORION without stopping it (a murmur): dropped. Said to
                 # interrupt it: kept, it's the next thing asked.
                 if len(pcm) / BYTES_PER_SECOND >= MIN_SPEECH_S and (not self._paused or self._barged):
                     self.loop.create_task(self._sentence(pcm))

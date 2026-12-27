@@ -3,8 +3,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from '../lib/api';
 
 /** 3.0 (the owner's list 67): self-upgrade. While Claude Code builds an add-on, a floating window shows the eight real
- *  steps (each moves when Claude Code or JARVIS actually gets there), a Stop button, the files written so far, and
- *  Claude Code's version, model, the time and the cost it reports. When JARVIS has tested and checked it: "Built and
+ *  steps (each moves when Claude Code or ORION actually gets there), a Stop button, the files written so far, and
+ *  Claude Code's version, model, the time and the cost it reports. When ORION has tested and checked it: "Built and
  *  tested. Not installed yet." -- what it does, where it goes, what it can read, write and reach, and the words to say.
  *  Install is the owner's yes (or saying "yep"); Not now keeps it for later. Nothing here is pretend: with no build,
  *  the window isn't there. */
@@ -54,8 +54,8 @@ export function AddonBuilder() {
       if (view && 'job' in view) setJob(view.job);
       setHidden(false);
     };
-    window.addEventListener('jarvis:addon', changed);
-    return () => window.removeEventListener('jarvis:addon', changed);
+    window.addEventListener('orion:addon', changed);
+    return () => window.removeEventListener('orion:addon', changed);
   }, [load]);
 
   // The time keeps counting on the screen while it builds.

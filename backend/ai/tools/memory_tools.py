@@ -3,7 +3,7 @@
 * restore_memory   -- "put it back": a replaced or expired memory is current again
                       (whatever had replaced it goes to history; nothing is deleted).
 * confirm_memories -- the owner's answer to the evening "are these right?" batch.
-* memory_history   -- what JARVIS used to remember and why it stopped.
+* memory_history   -- what ORION used to remember and why it stopped.
 * timeline / add_to_timeline -- the owner's important events.
 """
 from __future__ import annotations
@@ -80,7 +80,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "confirm_memories",
-        "The owner's answer to JARVIS's question \"I picked up N things about you — are these right?\": "
+        "The owner's answer to ORION's question \"I picked up N things about you — are these right?\": "
         "which numbers are right and which are wrong. 'those are right' = all_right; '2 is wrong' = wrong [2] "
         "(the rest are then right).",
         {"type": "object", "properties": {
@@ -108,7 +108,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "memory_history",
-        "What JARVIS used to remember and why it stopped: facts replaced by newer ones, temporary ones that "
+        "What ORION used to remember and why it stopped: facts replaced by newer ones, temporary ones that "
         "ran out, and assumptions the owner said were wrong. 'what did you used to know about me', "
         "'what did you forget', 'where did I used to live'.",
         {"type": "object", "properties": {

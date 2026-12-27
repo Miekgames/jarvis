@@ -195,7 +195,7 @@ def test_status_counts_steps_inside_ifs():
 def test_steps_read_as_words():
     words = describe_action({"kind": "if", "match": "any", "conditions": [{"kind": "not_sleeping"},
                              {"kind": "day_of_week", "days": [5, 6]}], "then": [_note("x")], "else": [{"kind": "wait", "seconds": 120}]})
-    assert words.startswith("If JARVIS is awake or it's Saturday, Sunday:") and "otherwise: Wait 2 minutes" in words
+    assert words.startswith("If ORION is awake or it's Saturday, Sunday:") and "otherwise: Wait 2 minutes" in words
     assert "a no stops it" in describe_action({"kind": "approve", "question": "Go?"})
 
 
@@ -241,7 +241,7 @@ def test_export_takes_out_what_belongs_to_this_pc():
 
 
 @pytest.mark.parametrize("file,why", [
-    ({"format": "something else"}, "isn't a JARVIS automation"),
+    ({"format": "something else"}, "isn't an ORION automation"),
     ({"format": sharing.FORMAT, "trigger": {"kind": "manual"}, "actions": [{"kind": "format_disk"}]}, "Unknown step"),
     ({"format": sharing.FORMAT, "trigger": {"kind": "telepathy"}, "actions": [_note("x")]}, "Unknown trigger"),
     ({"format": sharing.FORMAT, "trigger": {"kind": "schedule", "cron": "nonsense"}, "actions": [_note("x")]},
@@ -337,7 +337,7 @@ async def test_a_no_to_automating_a_routine_is_kept(db, settings_store, activity
 
 
 # ---------------------------------------------------------------------------
-# asking JARVIS about automations
+# asking ORION about automations
 # ---------------------------------------------------------------------------
 async def test_found_by_name_and_explained_step_by_step(flows):
     from backend.ai.tools.work_tools import _find_automation, _trace
@@ -349,5 +349,5 @@ async def test_found_by_name_and_explained_step_by_step(flows):
     assert await _find_automation(flows, "nothing like it") is None
     done = await flows.fire(record)                 # no modes service here: the step fails, and says why
     lines = _trace(done["results"])
-    assert lines[0].startswith("✗ If JARVIS is awake") and "went the “if” way" in lines[0]
+    assert lines[0].startswith("✗ If ORION is awake") and "went the “if” way" in lines[0]
     assert lines[1].startswith("  ✗ Switch to gaming mode") and "modes" in lines[1]

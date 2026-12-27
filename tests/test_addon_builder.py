@@ -1,7 +1,7 @@
-"""Self-upgrade (3.0, idea 67): Claude Code builds an add-on, JARVIS tests and checks it, and only the owner's yes installs it.
+"""Self-upgrade (3.0, idea 67): Claude Code builds an add-on, ORION tests and checks it, and only the owner's yes installs it.
 
 A pretend Claude Code stands in for the real one (which never runs here): it writes a small add-on into the folder
-it's given and reports the way `claude -p --output-format stream-json` does. JARVIS's own checks are real: it runs
+it's given and reports the way `claude -p --output-format stream-json` does. ORION's own checks are real: it runs
 the add-on's tests and starts it to see its tools."""
 import asyncio
 import json
@@ -81,7 +81,7 @@ class PretendClaude:
         self.calls.append(list(args))
         folder = Path(cwd)
         manifest = json.loads((EXAMPLES / "dice" / "plugin.json").read_text(encoding="utf-8"))
-        manifest["author"] = "Built by Claude Code for JARVIS"
+        manifest["author"] = "Built by Claude Code for ORION"
         if self.words is not None:
             manifest["says"] = self.words
         (folder / "PLAN.md").write_text("Dice: roll and flip.\n", encoding="utf-8")
@@ -157,7 +157,7 @@ def test_the_brief_and_what_claude_code_may_do():
     assert name_for("!!!") == "my-add-on"
     said = brief("tells me the moon phase")
     for words in ("moon phase", "standard library", "plugin.json", "test_addon.py", "PLAN.md", "stay in this folder",
-                  "install nothing", "never read or write jarvis"):
+                  "install nothing", "never read or write orion"):
         assert words.lower() in said.lower(), words
     args = command(Path("C:/pretend/claude.exe"), "x")
     allowed = args[args.index("--allowedTools") + 1].split(",")
@@ -187,7 +187,7 @@ def test_built_tested_and_waiting_for_a_yes(tmp_path):
     assert folder.parent == tmp_path / "data" / "addon_builds", "built in a folder of its own, not in plugins"
     assert claude.calls and claude.calls[0][1] == "-p"
     card = job["card"]
-    assert card["tests"] == "2 tests passed", "JARVIS ran its tests itself"
+    assert card["tests"] == "2 tests passed", "ORION ran its tests itself"
     assert {t["name"] for t in card["preview"]} == {"roll", "flip"}, "it was started and asked for its tools"
     assert card["grid"]["internet"] == "No" and card["grid"]["can_write"] == "Nothing on this PC"
     assert "Not touched" in card["grid"]["my_code"]
@@ -335,7 +335,7 @@ def test_said_words(tmp_path):
     builder, _, _ = _builder(tmp_path)
     assert addon_said("build an add-on that tells me the moon phase", builder) == \
         ("build_addon", {"ask": "tells me the moon phase"})
-    assert addon_said("Jarvis, teach yourself to convert recipes to metric", builder) == \
+    assert addon_said("Orion, teach yourself to convert recipes to metric", builder) == \
         ("build_addon", {"ask": "convert recipes to metric"})
     assert addon_said("stop the add-on", builder) == ("stop_addon", {})
     assert addon_said("remove the moon phase add-on", builder) == ("remove_addon", {"name": "moon-phase"})
@@ -414,7 +414,7 @@ def test_screen_and_wiring():
                   "Can read", "Can write", "Internet", "My code", "You can say", "Live preview", "/addons/build/"):
         assert words in window, words
     store = (ROOT / "frontend/src/state/store.ts").read_text(encoding="utf-8")
-    assert "case 'addon.progress'" in store and "jarvis:addon" in store
+    assert "case 'addon.progress'" in store and "orion:addon" in store
     assert "<AddonBuilder />" in (ROOT / "frontend/src/App.tsx").read_text(encoding="utf-8")
     app = (ROOT / "backend/app.py").read_text(encoding="utf-8")
     assert app.count("addon_routes") == 2
@@ -426,7 +426,7 @@ def test_screen_and_wiring():
     assert "addon_said" in (ROOT / "backend/ai/tools/assist_phrases.py").read_text(encoding="utf-8")
 
 
-def test_said_through_jarvis():
+def test_said_through_orion():
     from backend.ai.tools.assist_phrases import assist_said
 
     assert _run(assist_said("build an add-on that tells me the moon phase", None)) == \

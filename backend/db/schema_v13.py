@@ -1,6 +1,6 @@
-"""v13 -- photos: pictures the owner sends JARVIS, and ones JARVIS shows them.
+"""v13 -- photos: pictures the owner sends ORION, and ones ORION shows them.
 
-A photo is shown or sent by its id only; the file behind it is one JARVIS
+A photo is shown or sent by its id only; the file behind it is one ORION
 itself registered (an upload, a screenshot, a picture it found), never a
 path a reply asked for.
 

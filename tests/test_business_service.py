@@ -128,7 +128,7 @@ def test_sizes_by_name(said, size):
 
 @pytest.mark.parametrize("said, tool, arguments", [
     ("make me an image", "make_images", {"count": 1}),
-    ("Jarvis, make me three blue wallpapers for my phone", "make_images",
+    ("Orion, make me three blue wallpapers for my phone", "make_images",
      {"count": 3, "palette": "midnight-harbour", "size": "phone"}),
     ("can you generate some abstract art", "make_images", {"count": 3}),
     ("make me 2 aurora pictures", "make_images", {"count": 2, "style": "aurora"}),

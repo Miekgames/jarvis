@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 /**
- * 3.0 (the owner's list 80): the weekly JARVIS report -- what the owner used JARVIS for most, their top commands,
+ * 3.0 (the owner's list 80): the weekly ORION report -- what the owner used ORION for most, their top commands,
  * the busiest day, and anything that failed. Counts only; nothing leaves the PC.
  */
 
@@ -21,8 +21,8 @@ export function WeeklyCard() {
       const next = (event as CustomEvent<Report>).detail;
       if (next && Array.isArray(next.top)) setReport(next);
     };
-    window.addEventListener('jarvis:weekly', shown);
-    return () => window.removeEventListener('jarvis:weekly', shown);
+    window.addEventListener('orion:weekly', shown);
+    return () => window.removeEventListener('orion:weekly', shown);
   }, []);
 
   if (!report) return null;
@@ -30,7 +30,7 @@ export function WeeklyCard() {
   return (
     <section className="weekly" aria-label="Weekly report">
       <div className="vnote-card__head">
-        <span className="vnote-card__title">Your week with JARVIS</span>
+        <span className="vnote-card__title">Your week with ORION</span>
         <button type="button" className="vnote-card__close" aria-label="Close" onClick={() => setReport(null)}>×</button>
       </div>
       <p className="weekly__sub">

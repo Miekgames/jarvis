@@ -11,8 +11,8 @@ kept here:
 - Places are searched only when asked, never while typing (Nominatim forbids
   autocomplete), and only one at a time.
 - Attribution goes with every map: see ATTRIBUTION.
-- Each server can be switched off without an update: set JARVIS_NOMINATIM_URL,
-  JARVIS_OSRM_URL or JARVIS_TILE_URL to "off" (or to another server) in .env.
+- Each server can be switched off without an update: set ORION_NOMINATIM_URL,
+  ORION_OSRM_URL or ORION_TILE_URL to "off" (or to another server) in .env.
 
 What leaves the PC: the place names asked for, a rough area box (about 100 km
 across, to two decimals) to find the right "Tesco", and the start and end
@@ -31,9 +31,9 @@ import time
 from collections import OrderedDict
 from typing import Any, Dict, List, Optional, Tuple
 
-logger = logging.getLogger("jarvis.directions")
+logger = logging.getLogger("orion.directions")
 
-USER_AGENT = "JARVIS-directions/2.0"
+USER_AGENT = "ORION-directions/2.0"
 
 
 def _server(name: str, default: str) -> str:
@@ -42,9 +42,9 @@ def _server(name: str, default: str) -> str:
     return "" if value.lower() in ("off", "none", "disabled", "0", "false") else value.rstrip("/")
 
 
-NOMINATIM_URL = _server("JARVIS_NOMINATIM_URL", "https://nominatim.openstreetmap.org")
-ROUTER_URL = _server("JARVIS_OSRM_URL", "https://routing.openstreetmap.de/routed-car")
-TILE_URL = (os.environ.get("JARVIS_TILE_URL") or "https://tile.openstreetmap.org/{z}/{x}/{y}.png").strip()
+NOMINATIM_URL = _server("ORION_NOMINATIM_URL", "https://nominatim.openstreetmap.org")
+ROUTER_URL = _server("ORION_OSRM_URL", "https://routing.openstreetmap.de/routed-car")
+TILE_URL = (os.environ.get("ORION_TILE_URL") or "https://tile.openstreetmap.org/{z}/{x}/{y}.png").strip()
 if TILE_URL.lower() in ("off", "none", "disabled", "0", "false"):
     TILE_URL = ""
 
@@ -65,7 +65,7 @@ HERE_WORDS = {
 }
 
 
-# Places only the owner's memory could pin down. JARVIS never sends what it
+# Places only the owner's memory could pin down. ORION never sends what it
 # remembers about them to the map servers, so these are asked for in words.
 _PERSONAL = {"home", "my home", "my house", "my place", "our house", "our place", "the house", "work", "my work",
              "the office", "my office", "my job", "my workplace", "my school", "school", "my parents",
@@ -83,7 +83,7 @@ class DirectionsError(Exception):
 
 
 class _NoPlacesInLogs(logging.Filter):
-    """httpx logs every request's full address at INFO. JARVIS keeps httpx at
+    """httpx logs every request's full address at INFO. ORION keeps httpx at
     WARNING (core/logs.py), but a route's address holds both ends of the trip,
     so these requests are dropped from its log whatever the level."""
 
@@ -335,7 +335,7 @@ class DirectionsService:
         if not wanted:
             raise DirectionsError("Say which place.")
         if not NOMINATIM_URL:
-            raise DirectionsError("Place search is switched off (JARVIS_NOMINATIM_URL is off in .env).")
+            raise DirectionsError("Place search is switched off (ORION_NOMINATIM_URL is off in .env).")
         limit = max(1, min(int(limit or 5), 10))
         params: Dict[str, Any] = {"q": wanted, "format": "jsonv2", "limit": limit, "addressdetails": 0}
         box = None
@@ -419,7 +419,7 @@ class DirectionsService:
         if a is None or b is None:
             raise DirectionsError("A route needs a real start and end.")
         if not ROUTER_URL:
-            raise DirectionsError("Routing is switched off (JARVIS_OSRM_URL is off in .env).")
+            raise DirectionsError("Routing is switched off (ORION_OSRM_URL is off in .env).")
         a = (round(a[0], 5), round(a[1], 5))
         b = (round(b[0], 5), round(b[1], 5))
         if a == b:

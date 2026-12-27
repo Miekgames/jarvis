@@ -194,7 +194,7 @@ async def test_at_night_the_call_waits_for_the_morning(make_reach, bridge, setti
 async def test_switches_and_a_lockdown_stop_calls(make_reach, bridge):
     reach = make_reach(14, guardian=SimpleNamespace(locked=True))
     told = await reach.tell("x", urgent=True)
-    assert told["call"] == "not called: JARVIS is locked down" and bridge.texts == ["x"]
+    assert told["call"] == "not called: ORION is locked down" and bridge.texts == ["x"]
     reach = make_reach(14)
     await reach.change(calls=False)
     assert (await reach.tell("y", urgent=True))["call"] == "not called: calls are switched off"
@@ -203,9 +203,9 @@ async def test_switches_and_a_lockdown_stop_calls(make_reach, bridge):
 
 
 async def test_a_failed_call_is_said_honestly(make_reach, bridge):
-    bridge.fail_call = "JARVIS's voice isn't available, so there's nothing to call with."
+    bridge.fail_call = "ORION's voice isn't available, so there's nothing to call with."
     told = await make_reach(14).tell("x", urgent=True)
-    assert told["call"] == "not called: JARVIS's voice isn't available, so there's nothing to call with."
+    assert told["call"] == "not called: ORION's voice isn't available, so there's nothing to call with."
 
 
 async def test_the_same_thing_is_not_sent_twice(make_reach, bridge):
@@ -276,9 +276,9 @@ async def test_deploys_and_lockdowns_are_texts(make_reach, bridge):
     reach = make_reach(14)
     await reach._on_deploy(SimpleNamespace(data={"name": "Site: tip", "text": "🌐 tip is live: https://x.github.io/tip", "ok": True}))
     assert bridge.texts[-1].startswith("🌐 tip is live")
-    await reach._on_notification(SimpleNamespace(data={"source": "guardian", "title": "🛡️ JARVIS is locked down",
+    await reach._on_notification(SimpleNamespace(data={"source": "guardian", "title": "🛡️ ORION is locked down",
                                                        "body": "12 risky actions", "id": "n1"}))
-    assert bridge.texts[-1].startswith("🛡️ JARVIS is locked down") and bridge.rang == []
+    assert bridge.texts[-1].startswith("🛡️ ORION is locked down") and bridge.rang == []
 
 
 async def test_a_job_waiting_for_the_owner_is_stuck(make_reach, bridge, monkeypatch):
@@ -300,8 +300,8 @@ async def test_what_the_bridge_leaves_to_reach_out(make_reach):
                           ({"source": "deploy", "title": "Site: x"}, True),
                           ({"source": "research", "title": "Research finished: x"}, True),
                           ({"source": "research", "title": "Research watch: x"}, False),
-                          ({"source": "guardian", "title": "🛡️ JARVIS is locked down"}, True),
-                          ({"source": "guardian", "title": "🛡️ JARVIS is unlocked"}, False),
+                          ({"source": "guardian", "title": "🛡️ ORION is locked down"}, True),
+                          ({"source": "guardian", "title": "🛡️ ORION is unlocked"}, False),
                           ({"source": "tasks", "title": "Task failed: x", "action": {"task_id": "w"}}, True),
                           ({"source": "tasks", "title": "Task failed: y", "action": {"task_id": "m"}}, False),
                           ({"source": "reminder", "title": "Reminder"}, False)):
@@ -343,7 +343,7 @@ async def test_through_the_bus(make_reach, bridge):
 async def test_status_says_why_discord_isnt_ready(settings_store):
     reach = ReachOut({"discord": Bridge(ready=False)}, settings_store)
     state = await reach.status()
-    assert state["discord"] == {"ready": False, "why": "JARVIS's Discord bot isn't connected."}
+    assert state["discord"] == {"ready": False, "why": "ORION's Discord bot isn't connected."}
     assert state["quiet"] == "22:00–08:00" and state["enabled"] and state["calls"]
     assert (await reach.tell("x"))["texted"] == 0
     assert reach.recent[-1]["texted"] is False

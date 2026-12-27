@@ -1,6 +1,6 @@
 """Working unattended.
 
-JARVIS can be given a job and left to it for hours. That is a genuinely
+ORION can be given a job and left to it for hours. That is a genuinely
 different situation from a conversation, and the difference is not the
 length -- it is that **nobody is there to say no**.
 

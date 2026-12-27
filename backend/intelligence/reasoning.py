@@ -3,7 +3,7 @@ Adaptive personality and transparency.
 
 Three jobs:
 
-  * **Adapt.** Shape how JARVIS answers based on real context -- what you are
+  * **Adapt.** Shape how ORION answers based on real context -- what you are
     doing, what mode you are in, the time, and whether the last few exchanges
     went badly.
   * **Notice confusion.** If you re-ask, contradict, or say "that's not what I
@@ -21,7 +21,7 @@ from typing import Any, Dict, List, Optional
 from ..core.util import new_id, now_iso, since, truncate, utcnow
 from ..db.database import dumps, loads
 
-logger = logging.getLogger("jarvis.reasoning")
+logger = logging.getLogger("orion.reasoning")
 
 
 # ---------------------------------------------------------------------------

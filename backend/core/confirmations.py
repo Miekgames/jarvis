@@ -19,7 +19,7 @@ from .events import Events, bus
 from .permissions import Risk
 from .util import new_id, now_iso
 
-logger = logging.getLogger("jarvis.confirm")
+logger = logging.getLogger("orion.confirm")
 
 DEFAULT_TIMEOUT = 180.0
 

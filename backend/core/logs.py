@@ -52,7 +52,7 @@ class ConsoleFormatter(logging.Formatter):
 
     def format(self, record: logging.LogRecord) -> str:
         stamp = self.formatTime(record, "%H:%M:%S")
-        name = record.name.replace("jarvis.", "")
+        name = record.name.replace("orion.", "")
         message = redact(record.getMessage())
         line = f"{stamp}  {record.levelname:<7} {name:<18} {message}"
         if record.exc_info:
@@ -93,7 +93,7 @@ def setup_logging(level: str = "INFO", log_dir: Optional[Path] = None) -> None:
     if log_dir:
         log_dir.mkdir(parents=True, exist_ok=True)
         file_handler = logging.handlers.RotatingFileHandler(
-            log_dir / "jarvis.log", maxBytes=5_000_000, backupCount=5, encoding="utf-8"
+            log_dir / "orion.log", maxBytes=5_000_000, backupCount=5, encoding="utf-8"
         )
         file_handler.setFormatter(JsonFormatter())
         root.addHandler(file_handler)
@@ -115,7 +115,7 @@ class ActivityLog:
         self,
         message: str,
         level: str = "info",
-        source: str = "jarvis",
+        source: str = "orion",
         meta: Optional[Dict[str, Any]] = None,
         task_id: Optional[str] = None,
     ) -> None:

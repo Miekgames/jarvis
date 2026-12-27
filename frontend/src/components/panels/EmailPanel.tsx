@@ -4,7 +4,7 @@ import { api, ApiError } from '../../lib/api';
 import { useStore } from '../../state/store';
 
 /**
- * Your email, inside JARVIS.
+ * Your email, inside ORION.
  *
  * Connected with an app password -- the separate password Gmail, iCloud and
  * Yahoo let you make for one app -- over IMAP and SMTP. Looking never changes
@@ -12,7 +12,7 @@ import { useStore } from '../../state/store';
  * The password is sealed on this PC and only ever goes to the provider.
  *
  * Sending from here is your own click (with a final "are you sure"). When
- * JARVIS sends on your behalf from chat, the confirmation dialog shows you the
+ * ORION sends on your behalf from chat, the confirmation dialog shows you the
  * exact message first, and nothing is ever sent while you're away.
  */
 
@@ -89,7 +89,7 @@ const DOMAINS: Record<string, string> = {
 
 /** Tell the sidebar how many are unread, wherever we learned it. */
 export function announceUnread(unread: number | null) {
-  window.dispatchEvent(new CustomEvent('jarvis:email', { detail: { unread } }));
+  window.dispatchEvent(new CustomEvent('orion:email', { detail: { unread } }));
 }
 
 function errorText(exc: unknown) {
@@ -172,7 +172,7 @@ function ConnectForm({ providers, onConnected }: {
     <>
       <div className="panel__section">
         <div className="control__help">
-          Connect your mailbox and JARVIS can tell you what's new, find things in your email,
+          Connect your mailbox and ORION can tell you what's new, find things in your email,
           read messages to you, and — only after you approve each one — send email for you.
           Looking never changes your mailbox: nothing is marked as read.
         </div>
@@ -203,7 +203,7 @@ function ConnectForm({ providers, onConnected }: {
               <li>
                 Open <a href="https://myaccount.google.com/apppasswords" target="_blank"
                         rel="noreferrer">myaccount.google.com/apppasswords</a>, type
-                <strong> JARVIS</strong> as the name, and press Create.
+                <strong> ORION</strong> as the name, and press Create.
               </li>
               <li>Paste the 16-letter password below — the spaces don't matter.</li>
             </ol>
@@ -248,7 +248,7 @@ function ConnectForm({ providers, onConnected }: {
           {error && <div className="control__help control__help--bad">{error}</div>}
 
           <div className="control__help">
-            JARVIS signs in for real before saving anything. The password is encrypted with
+            ORION signs in for real before saving anything. The password is encrypted with
             Windows on this PC, never shown again, and only ever sent to
             {provider === 'other' ? ' the servers above' : ` ${preset?.imap_host} and ${preset?.smtp_host}`}.
             Remove it any time with Disconnect{provider === 'gmail'
@@ -322,13 +322,13 @@ function Mailbox({ status, onDisconnected }: { status: Status; onDisconnected: (
   };
 
   const disconnect = async () => {
-    if (!window.confirm(`Disconnect ${status.address}? JARVIS deletes the saved password and `
+    if (!window.confirm(`Disconnect ${status.address}? ORION deletes the saved password and `
       + 'can no longer read or send your email. Your mailbox itself is not touched.')) return;
     await api.del('/email');
     onDisconnected();
   };
 
-  const askJarvis = (message: Full) => {
+  const askOrion = (message: Full) => {
     setPanel(null);
     void send(`Read my email "${message.subject}" from ${message.from} (id ${message.id}) `
       + 'and tell me what it says and whether it needs a reply.');
@@ -365,7 +365,7 @@ function Mailbox({ status, onDisconnected }: { status: Status; onDisconnected: (
               to: open.reply_to, cc: '', reply_to: open.id, body: '',
               subject: /^re:/i.test(open.subject) ? open.subject : `Re: ${open.subject}`,
             })}>Reply</button>
-            <button className="btn btn--small" onClick={() => askJarvis(open)}>Ask JARVIS about it</button>
+            <button className="btn btn--small" onClick={() => askOrion(open)}>Ask ORION about it</button>
             {open.web && <a className="mini-action" href={open.web} target="_blank" rel="noreferrer">
               Open {status.provider_label}</a>}
           </div>
@@ -464,7 +464,7 @@ function Mailbox({ status, onDisconnected }: { status: Status; onDisconnected: (
         </div>
         <div className="control__help">
           In chat, try “any new emails?”, “find the email about my flight”, or “reply to Sam
-          saying Friday works” — JARVIS shows you any email before it is sent.
+          saying Friday works” — ORION shows you any email before it is sent.
         </div>
       </div>
     </>

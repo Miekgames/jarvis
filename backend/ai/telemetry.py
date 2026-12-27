@@ -16,7 +16,7 @@ moment the answer finished.
 
 Ported idea: OpenJarvis's per-message "X-ray" telemetry and its insistence
 that energy and cost be measured alongside the answer (Stanford Hazy
-Research, Apache-2.0). Implementation is JARVIS's own.
+Research, Apache-2.0). Implementation is ORION's own.
 """
 from __future__ import annotations
 

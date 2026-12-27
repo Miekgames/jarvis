@@ -1,6 +1,6 @@
 """2.0 follow-up: the last plain-text copies are encrypted too.
 
-The activity log, the command patterns JARVIS learns from, and research
+The activity log, the command patterns ORION learns from, and research
 (questions, reports, sources, watched topics) were still plain text in the
 database. They're now encrypted like conversations; the one column that's looked
 up by exact value (a command's normalised form) holds a keyed fingerprint.

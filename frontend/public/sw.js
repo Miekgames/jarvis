@@ -1,18 +1,18 @@
-/* JARVIS's service worker: notifications on the phone, and a quick start.
+/* ORION's service worker: notifications on the phone, and a quick start.
  *
- * - push: JARVIS's notifications (reminders, "Rest's up", "JARVIS answered")
+ * - push: ORION's notifications (reminders, "Rest's up", "ORION answered")
  *   arrive even with the app closed. Turned on from the Notifications panel.
- * - Opening the app: always the page JARVIS serves now, so an update is used
+ * - Opening the app: always the page ORION serves now, so an update is used
  *   at once. The last page is kept only for when the PC can't be reached.
  *   (It used to show the kept page first and fetch a new one for next time,
  *   which a phone often stopped before it was saved: the phone then ran an
  *   old version for days, asking for screen files an update had removed.)
  *   The built files (named by their contents) are kept once fetched.
  *   Nothing from /api is ever cached: it's always live.
- * - Share to JARVIS (3.0): on Android, JARVIS on the home screen is in the share menu. What's shared is kept
+ * - Share to ORION (3.0): on Android, ORION on the home screen is in the share menu. What's shared is kept
  *   here on the phone (sent nowhere) and the page asks what to do with it (components/ShareCard.tsx).
  */
-const CACHE = 'jarvis-v2';
+const CACHE = 'orion-v2';
 const WAIT_MS = 6000;   // how long to wait for the PC before showing the kept page
 
 self.addEventListener('install', () => self.skipWaiting());
@@ -83,7 +83,7 @@ self.addEventListener('fetch', (event) => {
 self.addEventListener('push', (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch (e) { data = { body: event.data ? event.data.text() : '' }; }
-  event.waitUntil(self.registration.showNotification(data.title || 'JARVIS', {
+  event.waitUntil(self.registration.showNotification(data.title || 'ORION', {
     body: data.body || '',
     icon: '/icon-192.png',
     badge: '/icon-192.png',
@@ -100,7 +100,7 @@ self.addEventListener('notificationclick', (event) => {
     for (const client of windows) {
       if ('focus' in client) {
         // The open window opens the panel itself (lib/notificationOpen.ts) rather than reloading.
-        if (url !== '/') client.postMessage({ type: 'jarvis:open', url });
+        if (url !== '/') client.postMessage({ type: 'orion:open', url });
         return client.focus();
       }
     }

@@ -25,7 +25,7 @@ from typing import Any, Callable, Dict, List, Optional
 
 from ..core.util import clock
 
-logger = logging.getLogger("jarvis.room")
+logger = logging.getLogger("orion.room")
 
 SETTING = "room_memory"                 # {"on": False, "every_min": 5, "keep_days": 7}
 EVERY_MIN = 5                           # one still kept this often while camera mode is on ...

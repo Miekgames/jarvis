@@ -31,7 +31,7 @@ from typing import Any, Dict, List, Optional
 from ..core.events import bus
 from ..core.util import new_id, now_iso, truncate, utcnow
 
-logger = logging.getLogger("jarvis.screenwatch")
+logger = logging.getLogger("orion.screenwatch")
 
 TICK_S = 4.0
 LOOK_EVERY_S = 600.0               # the vision model shares the graphics card with the chat model

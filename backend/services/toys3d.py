@@ -1,8 +1,8 @@
-"""Toys JARVIS already knows how to build (2.0.3).
+"""Toys ORION already knows how to build (2.0.3).
 
 Three ways to a toy, best first:
 
-  * one JARVIS knows by heart -- "a toy dinosaur", "a blue dragon": no AI, at once;
+  * one ORION knows by heart -- "a toy dinosaur", "a blue dragon": no AI, at once;
   * a kit (toykits3d.py) with the choices picked by the AI -- "a dragon with a crown and butterfly wings";
   * a free design by the AI (models3d.py), shown the nearest design here because a small model copies good
     proportions far better than it invents them.

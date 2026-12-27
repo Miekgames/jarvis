@@ -50,7 +50,7 @@ class Health:
 
 @pytest.fixture
 async def rel(db, settings, settings_store, activity, audit, tmp_path):
-    folder = tmp_path / "other drive" / "JARVIS Backups"
+    folder = tmp_path / "other drive" / "ORION Backups"
     await settings_store.set(SETTING, {"folder": str(folder)})
     services = {"audit": audit, "discord": Discord()}
     made = Reliability(db, settings, settings_store, activity, Notes(), services)
@@ -70,7 +70,7 @@ async def test_a_backup_is_a_checked_copy_in_the_backup_folder(rel, db):
     await db.execute("INSERT INTO settings (key, value, updated_at) VALUES ('probe', '1', 'x')")
     result = await rel.backup_now(note="manual")
     path = Path(result["path"])
-    assert path.parent == rel.backup_folder and path.name.startswith("jarvis_") and path.suffix == ".db"
+    assert path.parent == rel.backup_folder and path.name.startswith("orion_") and path.suffix == ".db"
     assert result["verified"] and "sound" in result["detail"]
     assert sorted(p.name for p in path.parent.iterdir()) == [path.name], "one file: no -wal or -shm beside it"
     copy = sqlite3.connect(str(path))
@@ -88,9 +88,9 @@ async def test_a_backup_is_a_checked_copy_in_the_backup_folder(rel, db):
 
 @pytest.mark.windows            # drive letters: C: and M: are Windows'
 def test_it_goes_to_another_drive_by_default():
-    """JARVIS's data is on M:, so the default folder is in the Windows home folder on C:."""
-    assert default_folder() == Path.home() / "JARVIS Backups"
-    assert _drive(Path("C:/Users/someone/JARVIS Backups")) == "C:"
+    """ORION's data is on M:, so the default folder is in the Windows home folder on C:."""
+    assert default_folder() == Path.home() / "ORION Backups"
+    assert _drive(Path("C:/Users/someone/ORION Backups")) == "C:"
     assert _drive(Path("M:/somewhere/data")) == "M:"
 
 
@@ -103,7 +103,7 @@ async def test_the_status_says_whether_the_copies_are_on_another_drive(rel, monk
 
 
 def test_a_broken_copy_fails_its_check(tmp_path):
-    broken = tmp_path / "jarvis_broken.db"
+    broken = tmp_path / "orion_broken.db"
     broken.write_bytes(b"this is not a database" * 100)
     good, detail = verify(broken)
     assert not good and detail
@@ -112,13 +112,13 @@ def test_a_broken_copy_fails_its_check(tmp_path):
 async def test_only_the_newest_14_checked_copies_are_kept(rel, db, tmp_path):
     rel.backup_folder.mkdir(parents=True)
     for n in range(16):
-        old = rel.backup_folder / f"jarvis_old_{n:02d}.db"
+        old = rel.backup_folder / f"orion_old_{n:02d}.db"
         old.write_bytes(b"x")
         await db.execute("INSERT INTO backups (id, ts, path, size, verified, note) VALUES (?,?,?,?,1,'')",
                          (f"old{n}", iso(NOW - timedelta(days=30 - n)), str(old), 1))
-    failed = rel.backup_folder / "jarvis_failed.db"
+    failed = rel.backup_folder / "orion_failed.db"
     failed.write_bytes(b"x")
-    (rel.backup_folder / "jarvis_old_00.db-wal").write_bytes(b"x")
+    (rel.backup_folder / "orion_old_00.db-wal").write_bytes(b"x")
     await db.execute("INSERT INTO backups (id, ts, path, size, verified, note) VALUES (?,?,?,?,0,'')",
                      ("bad", iso(NOW - timedelta(days=1)), str(failed), 1))
     someone_elses = tmp_path / "notes.db"
@@ -130,11 +130,11 @@ async def test_only_the_newest_14_checked_copies_are_kept(rel, db, tmp_path):
     rows = await db.fetch_all("SELECT id FROM backups")
     assert len(rows) == KEEP, "the new copy and the 13 newest old ones"
     assert result["pruned"] == 16 + 1 + 1 - (KEEP - 1)
-    on_disk = sorted(p.name for p in rel.backup_folder.glob("jarvis*.db"))
-    assert len(on_disk) == KEEP and "jarvis_failed.db" not in on_disk
-    assert "jarvis_old_00.db" not in on_disk and "jarvis_old_15.db" in on_disk
-    assert not (rel.backup_folder / "jarvis_old_00.db-wal").exists(), "its leftovers go with it"
-    assert someone_elses.exists(), "only JARVIS's own backup files are ever deleted"
+    on_disk = sorted(p.name for p in rel.backup_folder.glob("orion*.db"))
+    assert len(on_disk) == KEEP and "orion_failed.db" not in on_disk
+    assert "orion_old_00.db" not in on_disk and "orion_old_15.db" in on_disk
+    assert not (rel.backup_folder / "orion_old_00.db-wal").exists(), "its leftovers go with it"
+    assert someone_elses.exists(), "only ORION's own backup files are ever deleted"
 
 
 async def test_no_room_means_no_backup_and_a_clear_reason(rel, monkeypatch):
@@ -161,8 +161,8 @@ async def test_a_failed_backup_is_said_once_retried_in_an_hour_then_cleared(rel,
     monkeypatch.setattr(rel, "backup_now", broken)
     assert await rel._backup_if_due(NOW) == "failed"
     titles, dms = _said(rel)
-    assert titles == ["JARVIS's daily backup failed"]
-    assert len(dms) == 1 and dms[0].startswith("⚠️ **JARVIS's daily backup failed**")
+    assert titles == ["ORION's daily backup failed"]
+    assert len(dms) == 1 and dms[0].startswith("⚠️ **ORION's daily backup failed**")
     assert "try again in an hour" in dms[0] and str(rel.backup_folder) in dms[0]
     assert rel.notifications.made[0]["priority"] == "high" and rel.notifications.made[0]["source"] == "reliability"
 
@@ -174,7 +174,7 @@ async def test_a_failed_backup_is_said_once_retried_in_an_hour_then_cleared(rel,
     rel._backup_failed_at = time.time() - 3700
     monkeypatch.setattr(rel, "backup_now", real)
     assert await rel._backup_if_due(NOW) == "done"
-    assert _said(rel)[1][-1] == "✅ JARVIS's backups are working again."
+    assert _said(rel)[1][-1] == "✅ ORION's backups are working again."
     assert (await rel.status())["problems"] == []
 
 
@@ -190,7 +190,7 @@ async def test_a_damaged_database_is_said_with_the_last_good_backup(rel, monkeyp
     monkeypatch.setattr(rel.db, "integrity_check", damaged)
     assert await rel._integrity_if_due(NOW) == "damaged"
     titles, dms = _said(rel)
-    assert titles == ["JARVIS's database is damaged"]
+    assert titles == ["ORION's database is damaged"]
     assert "Page 7 is never used" in dms[0] and "last good backup is from" in dms[0]
     assert str(rel.backup_folder) in dms[0]
     assert await rel._integrity_if_due(NOW) == "not due", "once a day"
@@ -268,7 +268,7 @@ async def test_the_ai_being_down_says_what_it_means(rel):
     await rel._parts_down()
     rel._down_since["ai"] -= 700
     await rel._parts_down()
-    assert "No AI provider is reachable. Is Ollama running? JARVIS can't answer until it's running again." \
+    assert "No AI provider is reachable. Is Ollama running? ORION can't answer until it's running again." \
         in _said(rel)[1][0]
 
 
@@ -307,7 +307,7 @@ async def test_dying_right_after_starting_twice_is_said_once(rel, settings, db, 
     _log(settings, *RESTARTS, *CRASHES)
     assert await rel._crash_loop(NOW) == 2
     titles, dms = _said(rel)
-    assert titles == ["JARVIS keeps crashing"] and "the last at 13:52" in dms[0]
+    assert titles == ["ORION keeps crashing"] and "the last at 13:52" in dms[0]
     assert await rel._crash_loop(NOW) == 2
     assert len(_said(rel)[1]) == 1
 
@@ -322,14 +322,14 @@ async def test_old_crashes_are_left_alone(rel, settings):
     assert _said(rel) == ([], [])
 
 
-async def test_the_supervisor_giving_up_is_said_when_jarvis_is_back(rel, settings):
+async def test_the_supervisor_giving_up_is_said_when_orion_is_back(rel, settings):
     _log(settings, *[f"2026-12-05 09:0{n}:00  backend exited with code 1 after 9s (crash {n}/6) -- retrying"
                      for n in range(1, 7)],
          "2026-12-05 09:06:30  ! the backend has died 6 times in a row within 120s each. Giving up rather than looping.",
          "2026-12-05 13:58:00  --- autostart: waiting 8s for the desktop to settle")
     assert await rel._crash_loop(NOW) == 6
     titles, dms = _said(rel)
-    assert titles == ["JARVIS kept crashing and stopped"]
+    assert titles == ["ORION kept crashing and stopped"]
     assert "died 6 times in a row" in dms[0] and "09:06" in dms[0]
     await rel._crash_loop(NOW)
     assert len(_said(rel)[1]) == 1
@@ -420,7 +420,7 @@ def test_the_routes(monkeypatch, tmp_path):
         async def backup_now(self, note=""):
             if self.fail:
                 raise BackupError("There isn't room on C: for a backup: 0.1 GB free.")
-            return {"path": "C:/backups/jarvis_1.db", "size": 10, "verified": True}
+            return {"path": "C:/backups/orion_1.db", "size": 10, "verified": True}
 
     fake = Fake()
     monkeypatch.setattr(reliability_routes.container, "get",
@@ -444,7 +444,7 @@ async def test_the_tools(rel, registry):
     registry.context._services["reliability"] = rel
     told = await registry.dispatch("backups", {})
     assert told.ok and "no checked backup yet" in told.message and "No problems right now." in told.message
-    made = await registry.dispatch("backup_jarvis", {})
+    made = await registry.dispatch("backup_orion", {})
     assert made.ok and "Backed up and checked" in made.message
     told = await registry.dispatch("backups", {})
     assert "Last backup:" in told.message and "1 checked copy on disk" in told.message
@@ -465,11 +465,11 @@ async def test_the_backup_task_uses_the_same_folder(rel):
 
 
 @pytest.mark.parametrize("said, tool", [
-    ("back up jarvis", "backup_jarvis"),
-    ("make a backup of your data", "backup_jarvis"),
-    ("back up everything now", "backup_jarvis"),
+    ("back up orion", "backup_orion"),
+    ("make a backup of your data", "backup_orion"),
+    ("back up everything now", "backup_orion"),
 ])
-def test_back_up_jarvis_means_its_own_data(said, tool):
+def test_back_up_orion_means_its_own_data(said, tool):
     from backend.ai.orchestrator import _OWN_DATA
     from backend.ai.tools.dev_tools import dev_said
 
@@ -497,11 +497,11 @@ def test_help_lists_them():
     from backend.services import help as help_module
 
     section = next(s for s in help_module.SECTIONS if s.key == "backups")
-    assert {line.tool for line in section.lines} == {"backups", "backup_jarvis", "restore_backup",
+    assert {line.tool for line in section.lines} == {"backups", "backup_orion", "restore_backup",
                                                      "restore_settings_files", "open_panel"}
 
 
-async def test_saying_back_up_jarvis_runs_the_backup_not_a_code_snapshot():
+async def test_saying_back_up_orion_runs_the_backup_not_a_code_snapshot():
     from backend.ai.orchestrator import Orchestrator
 
     class Registry:
@@ -519,5 +519,5 @@ async def test_saying_back_up_jarvis_runs_the_backup_not_a_code_snapshot():
 
     brain = Orchestrator.__new__(Orchestrator)
     brain.registry = Registry()
-    assert await brain._plain_dev("back up JARVIS now") == "Backed up and checked."
-    assert brain.registry.calls == [("backup_jarvis", {})]
+    assert await brain._plain_dev("back up ORION now") == "Backed up and checked."
+    assert brain.registry.calls == [("backup_orion", {})]

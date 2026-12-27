@@ -14,6 +14,13 @@ router = APIRouter()
 
 class FrameRequest(BaseModel):
     image: str                       # base64 JPEG (or PNG), about 640 px wide
+    snap: bool = False               # 3.0: the sharper still sent for a question just asked
+
+
+class WatchSeenRequest(BaseModel):
+    id: str
+    what: str                        # stopped | moved | still | lost | timeout
+    sure: bool = False               # the screen saw it sharp again, not only quiet (3.0)
 
 
 class LearnRequest(BaseModel):
@@ -75,7 +82,13 @@ async def frame(payload: FrameRequest, _user: Dict[str, Any] = Depends(current_u
 
     if len(payload.image) > MAX_FRAME_BYTES * 4 // 3 + 64:
         raise HTTPException(status_code=413, detail="That still is too big.")
-    return await _camera().look(decode_frame(payload.image))
+    return await _camera().look(decode_frame(payload.image), snap=payload.snap)
+
+
+@router.post("/camera/watch/seen", tags=["camera"])
+async def watch_seen(payload: WatchSeenRequest, _user: Dict[str, Any] = Depends(current_user)) -> Dict[str, Any]:
+    """3.0: the screen saw what it was watching for ("the fidget spinner stopped"), or gave up."""
+    return await _camera().watch_seen(payload.id[:60], payload.what[:20], sure=payload.sure)
 
 
 @router.post("/camera/point", tags=["camera"])
@@ -138,10 +151,10 @@ async def desk_everywhere(payload: DeskEverywhereRequest, request: Request,
     from .security_routes import at_the_pc
 
     if payload.on and not at_the_pc(request):
-        raise HTTPException(status_code=403, detail="Only the JARVIS screen on the PC itself can make your hand "
+        raise HTTPException(status_code=403, detail="Only the ORION screen on the PC itself can make your hand "
                                                     "its mouse.")
     result = await _desk().set_everywhere(payload.on, via="screen",
-                                          screen=request.headers.get("x-jarvis-screen", ""))
+                                          screen=(request.headers.get("x-orion-screen") or request.headers.get("x-jarvis-screen", "")))
     if not result.get("ok"):
         raise HTTPException(status_code=403, detail=result["message"])
     return result
@@ -150,17 +163,17 @@ async def desk_everywhere(payload: DeskEverywhereRequest, request: Request,
 @router.post("/desk/pointer", tags=["camera"])
 async def desk_pointer(payload: DeskPointerRequest, request: Request,
                       _user: Dict[str, Any] = Depends(current_user)) -> Dict[str, Any]:
-    """3.0 the hand as the mouse: only the PC's own JARVIS screen may move the PC's pointer -- never a phone or the
+    """3.0 the hand as the mouse: only the PC's own ORION screen may move the PC's pointer -- never a phone or the
     tailnet -- and only with "Remote control" allowed."""
     from .security_routes import at_the_pc
 
     if not at_the_pc(request):
-        raise HTTPException(status_code=403, detail="Only the JARVIS screen on the PC itself can move its mouse.")
+        raise HTTPException(status_code=403, detail="Only the ORION screen on the PC itself can move its mouse.")
     desk = _desk()
     if not desk.mouse_allowed():
         raise HTTPException(status_code=403, detail="“Remote control” is off in Permissions.")
     return await desk.pointer(payload.x, payload.y, click=payload.click, engage=payload.engage,
-                              screen=request.headers.get("x-jarvis-screen", ""))
+                              screen=(request.headers.get("x-orion-screen") or request.headers.get("x-jarvis-screen", "")))
 
 
 @router.post("/camera/learn", tags=["camera"])

@@ -1,9 +1,9 @@
-"""JARVIS's own mailbox: mail forwarded to it gets a drafted reply the owner approves.
+"""ORION's own mailbox: mail forwarded to it gets a drafted reply the owner approves.
 
 Optional, and separate from the owner's own email. The owner makes an email
-account for JARVIS (JARVIS can't make accounts), connects it here with an
+account for ORION (ORION can't make accounts), connects it here with an
 app password, and forwards mail to it -- one message at a time, or all of it
-with their mail provider's forwarding setting. For each message JARVIS:
+with their mail provider's forwarding setting. For each message ORION:
 
   1. works out who it's really from (the original sender of a forward),
   2. leaves alone what needs no answer (no-reply senders, newsletters, its
@@ -27,7 +27,7 @@ from typing import Any, Dict, List, Optional
 
 from ..core.util import new_id, now_iso, parse_iso, truncate
 
-logger = logging.getLogger("jarvis.assistant_mail")
+logger = logging.getLogger("orion.assistant_mail")
 
 ACCOUNT_FILE = "assistant_email.json"
 CHECK_EVERY_S = 60                # codes expire in minutes: look every minute
@@ -35,7 +35,7 @@ _FORWARD_MARK = re.compile(r"-{2,}\s*(?:Forwarded message|Original Message)\s*-{
 _NO_REPLY = re.compile(r"no-?reply|do-?not-?reply|mailer-daemon|postmaster|notifications?@|bounce|newsletter", re.I)
 _FORWARD_CONFIRM = re.compile(r"forwarding confirmation|confirm(?:ation)? (?:of )?forwarding|verify.*forward", re.I)
 DRAFT = (
-    "You are JARVIS, an AI assistant answering email on behalf of {owner}. Write a reply to the "
+    "You are ORION, an AI assistant answering email on behalf of {owner}. Write a reply to the "
     "email below, from {owner}'s assistant. Rules: be brief and polite; answer only what you can from "
     "the email and what's known about {owner}; never promise, agree to, pay for or schedule anything "
     "-- say {owner} will confirm; never claim to be {owner}; don't invent facts. End with this "
@@ -108,7 +108,7 @@ def needs_no_reply(original: Dict[str, str], own_address: str) -> str:
     if not address:
         return "no sender address"
     if own_address and address == own_address.lower():
-        return "it's JARVIS's own mail"
+        return "it's ORION's own mail"
     if _NO_REPLY.search(address):
         return "it's from a no-reply address"
     if re.search(r"\bunsubscribe\b", original["body"][-1500:], re.I):
@@ -185,10 +185,10 @@ class AssistantMail:
             await asyncio.sleep(CHECK_EVERY_S)
 
     def _signature(self, config: Dict[str, Any], owner: str) -> str:
-        return config.get("signature") or f"JARVIS\nAI assistant to {owner} (this reply was approved by {owner})"
+        return config.get("signature") or f"ORION\nAI assistant to {owner} (this reply was approved by {owner})"
 
     async def check(self, limit: int = 15) -> List[Dict[str, Any]]:
-        """New mail in JARVIS's inbox -> drafts waiting for the owner."""
+        """New mail in ORION's inbox -> drafts waiting for the owner."""
         config = await self.config()
         if not config["on"] or not self.account.connected:
             return []
@@ -202,7 +202,7 @@ class AssistantMail:
             if arrived is not None and began is not None and arrived < began:
                 await self._record(summary["id"], {"address": summary.get("from_address", ""), "name": "",
                                                     "subject": summary.get("subject", ""), "body": ""},
-                                   "", "skipped", "arrived before JARVIS's mailbox was switched on")
+                                   "", "skipped", "arrived before ORION's mailbox was switched on")
                 continue
             made.append(await self.draft_for(summary["id"], config))
         return [m for m in made if m]
@@ -222,7 +222,7 @@ class AssistantMail:
                     body=(f"{truncate(message.get('subject', ''), 120)}"
                           + (f"\nCode: {found['code']}" if found.get("code") else "")
                           + (f"\nLink: {found['link']}" if found.get("link") else "")
-                          + "\nJARVIS never uses codes or opens these links itself; they're for you."),
+                          + "\nORION never uses codes or opens these links itself; they're for you."),
                     priority="high", source="security", action={"panel": "assist"})
             return None
         if _FORWARD_CONFIRM.search(original["subject"]) or _FORWARD_CONFIRM.search(message.get("subject", "")):
@@ -232,9 +232,9 @@ class AssistantMail:
             if self.notifications is not None:
                 await self.notifications.create(
                     title="Mail forwarding: confirm it in your own mailbox",
-                    body=("Your mail provider sent JARVIS's mailbox a forwarding confirmation"
+                    body=("Your mail provider sent ORION's mailbox a forwarding confirmation"
                           + (f" with the code {code.group(1)}" if code else "") + ". Confirm it in your own "
-                          "mail settings; JARVIS doesn't click confirmation links."),
+                          "mail settings; ORION doesn't click confirmation links."),
                     priority="high", source="assistant_mail", action={"panel": "assist"})
             return None
         why = needs_no_reply(original, self.account.address)
@@ -339,7 +339,7 @@ class AssistantMail:
         return await self.get(draft_id)
 
     async def _direct(self, item: Dict[str, Any]) -> bool:
-        """Was it sent straight to JARVIS (not a forward), so the reply can thread with it?"""
+        """Was it sent straight to ORION (not a forward), so the reply can thread with it?"""
         try:
             message = await self.account.read(item["message_id"])
         except Exception:

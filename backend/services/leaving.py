@@ -1,4 +1,4 @@
-"""When the owner says "I'm leaving" (2.0.2): what JARVIS does while they're gone.
+"""When the owner says "I'm leaving" (2.0.2): what ORION does while they're gone.
 
 Four parts, each one the owner can switch off (all on to start with -- their choice):
 
@@ -18,7 +18,7 @@ permissions, the device switches of the device they said it from, the Security
 Guardian and the audit log. "I'm leaving" is the owner's go-ahead for these, so the
 lock doesn't ask "Lock this computer now?" a second time.
 
-JARVIS notices them coming back at the PC by itself: once the PC has been left alone
+ORION notices them coming back at the PC by itself: once the PC has been left alone
 for a couple of minutes, new input there means they're back. "I'm back" (from
 anywhere) gives the full account. Nothing is said aloud unasked.
 """
@@ -34,7 +34,7 @@ from ..core.events import bus
 from ..core.util import new_id, now_iso, parse_iso
 from ..security.vault import protect, reveal
 
-logger = logging.getLogger("jarvis.leaving")
+logger = logging.getLogger("orion.leaving")
 
 SETTING = "leaving"
 QUEUE = "leaving_todo"
@@ -240,7 +240,7 @@ class Leaving:
         if ((stored.get("upkeep") or {}).get("model3d") or {}).get("title"):
             made = stored["upkeep"]["model3d"]
             stored["upkeep"] = {**stored["upkeep"], "model3d": {**made, "title": protect(made["title"])}}
-        await self.store.set(STATE, stored, actor="jarvis")
+        await self.store.set(STATE, stored, actor="orion")
         self._out = bool(record.get("left_at")) and not record.get("returned_at")
         bus.publish("leaving.changed", {"out": self._out}, source="leaving")
 
@@ -325,7 +325,7 @@ class Leaving:
                 if phones:
                     said.append("important alerts go to your phone")
                 else:
-                    said.append("I can't reach your phone with alerts yet (turn on notifications in JARVIS on "
+                    said.append("I can't reach your phone with alerts yet (turn on notifications in ORION on "
                                 "the phone, from its https address), so they'll wait for you here")
 
             waiting = len(await self.reminders())
@@ -364,7 +364,7 @@ class Leaving:
                     f"I can't make “{task}” here: 3D models aren't available"
             self._spawn(self._make_model(record_id, model), "leaving-3d")
             if from_list is not None:
-                await self._set_queue([i for i in await self.queue() if i["id"] != from_list["id"]], actor="jarvis")
+                await self._set_queue([i for i in await self.queue() if i["id"] != from_list["id"]], actor="orion")
             return ({"task": task, "started": True, "from_list": from_list is not None, "kind": "3d"},
                     f"I'm making the 3D model of {model}")
         if self.autonomy is None:
@@ -382,7 +382,7 @@ class Leaving:
         except (ValueError, RuntimeError) as exc:
             return {"task": task, "started": False, "why": str(exc)}, f"I couldn't start on “{task}”: {exc}"
         if from_list is not None:
-            await self._set_queue([i for i in await self.queue() if i["id"] != from_list["id"]], actor="jarvis")
+            await self._set_queue([i for i in await self.queue() if i["id"] != from_list["id"]], actor="orion")
         return ({"task": task, "started": True, "from_list": from_list is not None, "work_minutes": work},
                 f"I'm building “{task}” (about {work} minutes of work; anything risky is held for you)")
 
@@ -473,7 +473,7 @@ class Leaving:
         """Through the registry: permissions, device switches, Guardian, audit. "I'm leaving" was the
         owner's go-ahead, so the lock doesn't ask again (a Guardian question still would)."""
         if self.registry is None:
-            return {"ok": False, "message": "JARVIS's tools aren't available.", "data": None}
+            return {"ok": False, "message": "ORION's tools aren't available.", "data": None}
         try:
             result = await self.registry.dispatch(tool, arguments, skip_confirmation=True)
         except Exception as exc:

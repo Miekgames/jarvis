@@ -1,5 +1,5 @@
 """Update 3 routes: structured goals, agents, deep research, scoped memory and
-JARVIS Continuity."""
+ORION Continuity."""
 from __future__ import annotations
 
 from typing import Any, Dict, Optional
@@ -268,7 +268,7 @@ async def _research_tool(tool: str, arguments: Dict[str, Any]) -> Dict[str, Any]
     """Through the tool runner, so permissions and the Guardian apply as they do in chat (2.0)."""
     orchestrator = container.get("orchestrator")
     if orchestrator is None or orchestrator.registry is None:
-        raise HTTPException(status_code=503, detail="JARVIS isn't ready yet.")
+        raise HTTPException(status_code=503, detail="ORION isn't ready yet.")
     result = await orchestrator.registry.dispatch(tool, arguments)
     if not result.ok:
         raise HTTPException(status_code=400, detail=result.message or "That couldn't be done.")
@@ -290,7 +290,7 @@ async def research_search(payload: ResearchSearchRequest, user: Dict[str, Any] =
 
 @router.post("/research/{project_id}/export", tags=["research"])
 async def research_export(project_id: str, user: Dict[str, Any] = Depends(current_user)):
-    """The report as a Markdown file in Documents\\JARVIS Research, on this PC."""
+    """The report as a Markdown file in Documents\\ORION Research, on this PC."""
     return await _research_tool("export_research", {"project_id": project_id})
 
 
@@ -378,7 +378,7 @@ async def resolve(command: str, user: Dict[str, Any] = Depends(current_user)):
 
 
 # ===========================================================================
-# JARVIS Continuity
+# ORION Continuity
 # ===========================================================================
 class ContinuityRequest(BaseModel):
     device_id: str
@@ -466,7 +466,7 @@ def _selfedit():
         raise HTTPException(
             status_code=403,
             detail="The 'Edit its own code' permission is off. Enable it in "
-                   "Settings -> Permissions if you want JARVIS to modify its own source.",
+                   "Settings -> Permissions if you want ORION to modify its own source.",
         )
     return service
 

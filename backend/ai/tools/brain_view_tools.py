@@ -8,7 +8,7 @@ from typing import Any, Dict, Optional, Tuple
 
 from .registry import ToolRegistry, ok
 
-_LEAD = re.compile(r"^(?:(?:hey|ok(?:ay)?)[,\s]+)?(?:jarvis[,:]?\s+)?(?:please\s+|(?:can|could|would)\s+you\s+"
+_LEAD = re.compile(r"^(?:(?:hey|ok(?:ay)?)[,\s]+)?(?:orion[,:]?\s+)?(?:please\s+|(?:can|could|would)\s+you\s+"
                    r"(?:please\s+)?)?", re.I)
 _TAIL = re.compile(r"(?:\s+(?:please|now|for\s+me))+$", re.I)
 # "Show me your brain" is the second brain's (my notes), so the view has its own words: "brain view", "brain map".
@@ -32,7 +32,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "brain_view",
-        "Show or hide the brain view: a glowing map of JARVIS whose parts light up as it listens, thinks, does, "
+        "Show or hide the brain view: a glowing map of ORION whose parts light up as it listens, thinks, does, "
         "speaks, sees and remembers. 'brain view', 'show me your brain map', 'hide the brain view'.",
         {"type": "object", "properties": {"open": {"type": "boolean"}}},
         category="brain view map how you think memory listening screen",

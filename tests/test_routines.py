@@ -27,7 +27,7 @@ HOMEWORK = ("when I say set up for homework, open Google Classroom, start study 
 
 @pytest.mark.parametrize("said, phrase, steps", [
     (HOMEWORK, "set up for homework", ["open Google Classroom", "start study mode for 45 minutes", "play my study playlist"]),
-    ('Jarvis, when I say "movie night": dim the lights, then put on Netflix', "movie night",
+    ('Orion, when I say "movie night": dim the lights, then put on Netflix', "movie night",
      ["dim the lights", "put on Netflix"]),
     ("make a routine called good morning: tell me the weather, then read my calendar and then what homework is due",
      "good morning", ["tell me the weather", "read my calendar", "what homework is due"]),
@@ -51,7 +51,7 @@ def test_not_a_routine(said):
 
 
 def test_the_words_are_compared_plainly():
-    for said in ("Jarvis, set up for homework please!", "ok jarvis set up for homework now please",
+    for said in ("Orion, set up for homework please!", "ok orion set up for homework now please",
                  "let's set up for homework", "Set up for homework."):
         assert chain_rules.normal(said) == "set up for homework"
 
@@ -84,7 +84,7 @@ class Brain:
             return
         yield {"type": "final", "text": f"Did {text}. Here is more about it."}
 
-    async def say_later(self, conversation_id, text, source="jarvis"):
+    async def say_later(self, conversation_id, text, source="orion"):
         self.later.append((conversation_id, text))
 
 
@@ -134,7 +134,7 @@ async def test_saved_as_an_automation_said_by_its_words(world):
 async def test_found_only_when_its_words_are_said_by_themselves(world):
     chains = world["chains"]
     made = await chains.make("set up for homework", ["open Google Classroom"])
-    for said in ("Jarvis, set up for homework please", "run my set up for homework routine", "do set up for homework"):
+    for said in ("Orion, set up for homework please", "run my set up for homework routine", "do set up for homework"):
         assert (await chains.find(said))["id"] == made["id"], said
     for said in ("set up for homework and then email Sam", "how do I set up for homework", "homework"):
         assert await chains.find(said) is None, said

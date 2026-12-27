@@ -1,12 +1,12 @@
-"""Calendar files (.ics) in and out, and calendar addresses JARVIS keeps in step with.
+"""Calendar files (.ics) in and out, and calendar addresses ORION keeps in step with.
 
-  * Export: everything on JARVIS's own calendar as one .ics file, repeats and skipped days included, which
+  * Export: everything on ORION's own calendar as one .ics file, repeats and skipped days included, which
     Google Calendar, Outlook and Apple Calendar all open.
   * Import: an .ics file's events added to the calendar (or brought up to date, by their UID, if the same
-    file comes in again). Repeats come in when they're ones JARVIS can follow exactly; one it can't
+    file comes in again). Repeats come in when they're ones ORION can follow exactly; one it can't
     (hourly, "the second-to-last weekday") comes in as its first time only, and the reply says so.
   * Calendar addresses: the private "secret address in iCal format" Google, Outlook and Apple give for a
-    calendar. JARVIS reads it every 30 minutes, read-only, and its events show alongside your own (they're
+    calendar. ORION reads it every 30 minutes, read-only, and its events show alongside your own (they're
     changed where they came from, not here). The address is a password in all but name: it's kept sealed
     (core/secrets.py), never shown again (only its site), never logged, added only at the PC itself, and
     removable from anywhere. Only public internet addresses are fetched.
@@ -25,7 +25,7 @@ from urllib.parse import urlparse
 from ..core.util import iso, new_id, now_iso, parse_iso
 from . import calendar_repeat
 
-logger = logging.getLogger("jarvis.calendar_files")
+logger = logging.getLogger("orion.calendar_files")
 
 MAX_BYTES = 5 * 1024 * 1024
 FEEDS_SETTING = "calendar_feeds"
@@ -259,10 +259,10 @@ def _stamp(moment: datetime) -> str:
     return moment.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
 
 
-def write_ics(events: List[Dict[str, Any]], name: str = "JARVIS") -> str:
+def write_ics(events: List[Dict[str, Any]], name: str = "ORION") -> str:
     """One .ics file for these events (rows as CalendarService.get returns them, not single days of them).
     A repeating event is written in the PC's own time with no zone, so 7pm stays 7pm in whatever opens it."""
-    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//JARVIS//Calendar//EN", "CALSCALE:GREGORIAN",
+    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//ORION//Calendar//EN", "CALSCALE:GREGORIAN",
              "METHOD:PUBLISH", f"X-WR-CALNAME:{_escape(name)}"]
     stamp = _stamp(datetime.now(timezone.utc))
     for event in events:
@@ -270,7 +270,7 @@ def write_ics(events: List[Dict[str, Any]], name: str = "JARVIS") -> str:
         if start is None:
             continue
         end = end if end is not None and end > start else start + timedelta(hours=1)
-        lines += ["BEGIN:VEVENT", f"UID:{event['id']}@jarvis", f"DTSTAMP:{stamp}"]
+        lines += ["BEGIN:VEVENT", f"UID:{event['id']}@orion", f"DTSTAMP:{stamp}"]
         rule = event.get("repeat")
         first = start.astimezone()
         if event.get("all_day"):
@@ -344,7 +344,7 @@ async def fetch(url: str) -> str:
     await asyncio.get_event_loop().run_in_executor(None, _public, host)
     try:
         async with httpx.AsyncClient(timeout=20.0, follow_redirects=False,
-                                     headers={"User-Agent": "JARVIS-calendar/1.0", "Accept": "text/calendar"}) as client:
+                                     headers={"User-Agent": "ORION-calendar/1.0", "Accept": "text/calendar"}) as client:
             for _hop in range(4):
                 async with client.stream("GET", url) as response:
                     if response.status_code in (301, 302, 303, 307, 308) and response.headers.get("location"):
@@ -388,7 +388,7 @@ class CalendarFeeds:
         return list(await self.settings_store.get(FEEDS_SETTING, []) or [])
 
     async def _save(self, feeds: List[Dict[str, Any]]) -> None:
-        await self.settings_store.set(FEEDS_SETTING, feeds, actor="jarvis")
+        await self.settings_store.set(FEEDS_SETTING, feeds, actor="orion")
 
     @staticmethod
     def shown(feed: Dict[str, Any]) -> Dict[str, Any]:

@@ -1,4 +1,4 @@
-"""For somebody new to JARVIS, or to this version of it (2.5).
+"""For somebody new to ORION, or to this version of it (2.5).
 
   "what's new?", "show me what's new in this version"     the tour: one new thing at a time
   "is everything set up?", "check my setup"                what works, what's off, and how to turn it on
@@ -15,21 +15,21 @@ from .registry import ToolRegistry, fail, ok
 _NUMBER = r"(?:v(?:ersion)?\s*)?\d+\.\d+(?:\.\d+)?"
 _NEWS = re.compile(
     r"(?:so\s+)?what(?:'?s|\s+is)\s+new(?:\s+(?:in\s+(?:(?:this|the\s+(?:latest|new|newest|last)|your(?:\s+latest)?|the\s+current)\s+(?:version|update|release|one)"
-    rf"|(?:jarvis\s+)?(?P<version>{_NUMBER})|jarvis|you)))?"
-    r"|(?:show|tell|give)\s+me\s+(?:what(?:'?s|\s+is)\s+new(?:\s+(?:in\s+(?:this\s+(?:version|update)|jarvis|you)))?"
+    rf"|(?:orion\s+)?(?P<version>{_NUMBER})|orion|you)))?"
+    r"|(?:show|tell|give)\s+me\s+(?:what(?:'?s|\s+is)\s+new(?:\s+(?:in\s+(?:this\s+(?:version|update)|orion|you)))?"
     r"|(?:a|the)\s+(?:(?:what'?s\s+new|new\s+(?:features?|things|stuff))\s+)?tour(?:\s+of\s+(?:the\s+)?(?:new\s+(?:things|features?|stuff|version)))?"
     r"|(?:the|your)\s+new\s+(?:things|features?|stuff))"
     r"|(?:start|open|play)\s+the\s+(?:what'?s\s+new\s+)?tour"
     r"|what\s+did\s+(?:the\s+)?(?:last\s+|latest\s+|new\s+)?update\s+(?:add|change|bring|do)"
     r"|what\s+can\s+you\s+do\s+now\s+that\s+you\s+couldn'?t\s+before", re.I)
 _SETUP = re.compile(
-    r"(?:is|are)\s+(?:everything|we|you|i|it|jarvis|all(?:\s+of\s+it)?)\s+(?:all\s+|fully\s+|completely\s+)?set\s*-?\s*up(?:\s+(?:right|correctly|properly|ok(?:ay)?|yet|now|for\s+me))?"
+    r"(?:is|are)\s+(?:everything|we|you|i|it|orion|all(?:\s+of\s+it)?)\s+(?:all\s+|fully\s+|completely\s+)?set\s*-?\s*up(?:\s+(?:right|correctly|properly|ok(?:ay)?|yet|now|for\s+me))?"
     r"|am\s+i\s+(?:all\s+|fully\s+)?set\s*-?\s*up(?:\s+(?:right|correctly|properly|yet))?"
-    r"|(?:have|did)\s+i\s+set\s+(?:everything|it\s+all|you|jarvis)\s+up(?:\s+(?:right|correctly|properly))?"
-    r"|(?:have|did)\s+i\s+set\s+up\s+(?:everything|you|jarvis)(?:\s+(?:right|correctly|properly))?"
-    r"|(?:check|go\s+over|look\s+over)\s+(?:my|the|this)\s+(?:jarvis\s+)?set\s*-?\s*up"
+    r"|(?:have|did)\s+i\s+set\s+(?:everything|it\s+all|you|orion)\s+up(?:\s+(?:right|correctly|properly))?"
+    r"|(?:have|did)\s+i\s+set\s+up\s+(?:everything|you|orion)(?:\s+(?:right|correctly|properly))?"
+    r"|(?:check|go\s+over|look\s+over)\s+(?:my|the|this)\s+(?:orion\s+)?set\s*-?\s*up"
     r"|(?:what(?:'?s|\s+is)|is\s+(?:there\s+)?anything)\s+(?:left|still|not)\s+(?:to\s+(?:be\s+)?)?set\s*-?\s*up(?:\s+yet)?"
-    r"|what(?:'?s|\s+is)\s+(?:switched|turned)\s+off(?:\s+(?:in\s+(?:you|jarvis)|right\s+now))?"
+    r"|what(?:'?s|\s+is)\s+(?:switched|turned)\s+off(?:\s+(?:in\s+(?:you|orion)|right\s+now))?"
     r"|what\s+(?:still\s+needs|do\s+i\s+(?:still\s+)?(?:need|have))\s+(?:to\s+(?:be\s+)?)?set(?:ting)?\s*-?\s*up"
     r"|what\s+(?:haven'?t|have\s+i\s+not)\s+i?\s*set\s+up(?:\s+yet)?"
     r"|(?:open|show(?:\s+me)?|run)\s+(?:the\s+|a\s+)?set\s*-?\s*up\s+check(?:list)?", re.I)
@@ -50,8 +50,8 @@ _UNITS = re.compile(r"(?:use|switch\s+to|change\s+to|go\s+to|show\s+(?:me\s+)?(?
 
 def started_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
-    said = re.sub(r"^(?:(?:hey|ok|okay|so)[,\s]+)?(?:jarvis[,:]?\s+)?", "", said, flags=re.I)
-    said = re.sub(r"^(?:(?:please|can\s+you|could\s+you|would\s+you)\s+)+|(?:,?\s+(?:please|jarvis))$", "", said, flags=re.I)
+    said = re.sub(r"^(?:(?:hey|ok|okay|so)[,\s]+)?(?:orion[,:]?\s+)?", "", said, flags=re.I)
+    said = re.sub(r"^(?:(?:please|can\s+you|could\s+you|would\s+you)\s+)+|(?:,?\s+(?:please|orion))$", "", said, flags=re.I)
     news = _NEWS.fullmatch(said)
     if news:
         version = re.search(r"\d+\.\d+(?:\.\d+)?", news.group("version") or "")
@@ -79,7 +79,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "whats_new",
-        "What this version of JARVIS added, shown one new thing at a time. Use for 'what's new?', 'what did the update "
+        "What this version of ORION added, shown one new thing at a time. Use for 'what's new?', 'what did the update "
         "add?', 'show me the new things'. Not the news ('what's new in the news') and not mail.",
         {"type": "object", "properties": {"version": {"type": "string", "description": "An older version they named, like 2.4"}}},
         category="what's new version update tour features added changed",
@@ -101,11 +101,11 @@ def register(registry: ToolRegistry) -> None:
         bus.publish("ui.open_panel", {"panel": "whatsnew"}, source="ui")
         count = len(found["items"])
         return ok({"version": found["version"], "on_screen": True},
-                  f"JARVIS {found['version']} has {count} new thing{'' if count == 1 else 's'}. They're on the screen, one at a time.")
+                  f"ORION {found['version']} has {count} new thing{'' if count == 1 else 's'}. They're on the screen, one at a time.")
 
     @registry.add(
         "check_setup",
-        "Is JARVIS set up? Looks at the AI, the microphone, email, Spotify, the phone and what's switched off, and says "
+        "Is ORION set up? Looks at the AI, the microphone, email, Spotify, the phone and what's switched off, and says "
         "how to turn each on. Use for 'is everything set up?', 'check my setup', 'what's switched off?'. For finding "
         "out why something is broken use run_diagnostics.",
         {"type": "object", "properties": {}},

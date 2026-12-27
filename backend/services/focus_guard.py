@@ -4,7 +4,7 @@ A real focus session (services/focus.py counts it), focus mode on (only critical
 time left on the screen (components/FocusPill.tsx) with an End button, and a gentle nudge when the owner drifts
 to something distracting -- YouTube in the browser, a game, Netflix -- for over a minute: "Back to your essay?".
 A nudge is only words on the screen, at most one every ten minutes; nothing is closed or blocked. When the time
-is up (or they say "stop focusing") the mode goes back to what it was and JARVIS says how it went: how long, how
+is up (or they say "stop focusing") the mode goes back to what it was and ORION says how it went: how long, how
 often they drifted and to what, and how many notifications waited.
 
 What counts as distracting is worked out from the app's name and the window's title, on the PC. The owner's
@@ -20,7 +20,7 @@ from typing import Any, Callable, Dict, List, Optional
 
 from ..core.util import now_iso
 
-logger = logging.getLogger("jarvis.focus_guard")
+logger = logging.getLogger("orion.focus_guard")
 
 SETTING = "focus_guard"
 DEFAULTS = {"nudge": True, "nudge_after_s": 60, "allowed": ["spotify", "music"]}

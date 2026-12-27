@@ -32,7 +32,7 @@ def _words(text: str) -> set:
 
 
 async def known_projects(ctx) -> List[Dict[str, str]]:
-    """Every project folder JARVIS can name, newest first: what it built, its projects folder,
+    """Every project folder ORION can name, newest first: what it built, its projects folder,
     and the code workspaces the owner registered."""
     from .project_tools import projects_overview
 
@@ -160,9 +160,9 @@ _SAID = [
 
 
 def dev_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
-    """(tool, arguments) when the owner asks for one of these in words JARVIS knows."""
+    """(tool, arguments) when the owner asks for one of these in words ORION knows."""
     said = " ".join((message or "").strip().split())
-    said = re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+", "", said, flags=re.I)
+    said = re.sub(r"^(?:hey\s+)?orion[,:]?\s+", "", said, flags=re.I)
     said = re.sub(r"^(?:please\s+|can\s+you\s+|could\s+you\s+|would\s+you\s+|will\s+you\s+)+", "", said, flags=re.I)
     plain = said.rstrip("?.! ")
     for tool, pattern in _SAID:
@@ -401,7 +401,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "deploy_site",
-        "Publish a website or web app to GitHub Pages -- the only place JARVIS deploys: 'put my tip "
+        "Publish a website or web app to GitHub Pages -- the only place ORION deploys: 'put my tip "
         "calculator online', 'deploy the site'. Always asks first; won't publish if a secret is found in "
         "the files. Needs the owner's GitHub token (added at the PC in Integrations).",
         {"type": "object", "properties": {

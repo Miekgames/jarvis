@@ -516,7 +516,7 @@ def _tools_knowing(db, service, about):
 
 
 @pytest.mark.asyncio
-async def test_a_birthday_jarvis_knows_needs_no_asking(db):
+async def test_a_birthday_orion_knows_needs_no_asking(db):
     web = FakeWeb()
     service = Countdowns(db, web)
     soon = date.today() + timedelta(days=20)

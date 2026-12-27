@@ -107,7 +107,7 @@ def test_the_owner_adds_and_removes_their_own_channels():
                            ("Cooking", "https://b.example.com", "already")]:
         with pytest.raises(lt.LiveTvError, match=why):
             _run(tv.add_channel(name, url))
-    with pytest.raises(lt.LiveTvError, match="JARVIS's own list"):
+    with pytest.raises(lt.LiveTvError, match="ORION's own list"):
         _run(tv.remove_channel("NASA"))
     assert _run(tv.remove_channel("Cooking"))["name"] == "Cooking"
     assert _run(tv.mine()) == []

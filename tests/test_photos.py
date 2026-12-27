@@ -1,4 +1,4 @@
-"""Photos both ways: the owner sends one and asks; JARVIS shows or sends one."""
+"""Photos both ways: the owner sends one and asks; ORION shows or sends one."""
 from __future__ import annotations
 
 import json

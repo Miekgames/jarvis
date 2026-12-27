@@ -1,6 +1,6 @@
 """v16 -- workouts: sessions and the sets logged in them, by voice.
 
-"Jarvis, it's time to work out" starts a session; "did 10 at 50" logs a set of
+"Orion, it's time to work out" starts a session; "did 10 at 50" logs a set of
 the exercise in hand. What was logged is kept, so "last time you did 50" is
 read from the record, never guessed.
 

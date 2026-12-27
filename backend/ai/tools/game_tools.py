@@ -16,7 +16,7 @@ _LIST = re.compile(r"(?:what|which)\s+games\s+(?:do\s+i\s+have|have\s+i\s+got|ar
 
 def _clean(message: str) -> str:
     said = " ".join((message or "").strip().replace("’", "'").split()).rstrip("?!.")
-    return re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+|^(?:please|can\s+you|could\s+you|let's|lets|i\s+want\s+to)\s+", "", said,
+    return re.sub(r"^(?:hey\s+)?orion[,:]?\s+|^(?:please|can\s+you|could\s+you|let's|lets|i\s+want\s+to)\s+", "", said,
                   flags=re.I)
 
 

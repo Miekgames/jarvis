@@ -1,4 +1,4 @@
-"""Skills: written know-how JARVIS can pick up when a request calls for it.
+"""Skills: written know-how ORION can pick up when a request calls for it.
 
 A skill is a folder holding a SKILL.md -- YAML frontmatter with a name and a
 description, then plain markdown instructions. That is the agentskills.io
@@ -16,19 +16,19 @@ How they are used:
 
 Three kinds, by where they came from -- the trust tiers from OpenJarvis:
 
-  bundled   shipped with JARVIS, read-only (can be switched off)
-  mine      written in JARVIS by the owner
+  bundled   shipped with ORION, read-only (can be switched off)
+  mine      written in ORION by the owner
   imported  pasted in or fetched from a URL
 
 Imported skills are screened for prompt injection on the way in. A skill is
-instructions the model will follow, so one that tries to override JARVIS's
+instructions the model will follow, so one that tries to override ORION's
 rules or send data somewhere is saved switched off, with the reason, and
 only runs if the owner turns it on knowing that.
 
 Ported from OpenJarvis (Stanford Hazy Research, Apache-2.0):
 ``skills/parser.py`` (frontmatter validation rules), ``skills/loader.py``
 (SKILL.md parsing), ``skills/security.py`` (trust tiers). Storage, the
-catalogue, invocation and the screening on import are JARVIS's.
+catalogue, invocation and the screening on import are ORION's.
 """
 from __future__ import annotations
 
@@ -42,7 +42,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import yaml
 
-logger = logging.getLogger("jarvis.skills")
+logger = logging.getLogger("orion.skills")
 
 MAX_NAME_LENGTH = 64
 MAX_DESCRIPTION_LENGTH = 1024
@@ -55,7 +55,7 @@ STATE_FILE = "skills.json"
 _WORD = re.compile(r"[a-z0-9]+")
 _STOP = {"the", "a", "an", "and", "or", "to", "of", "for", "in", "on", "with", "my",
          "me", "i", "it", "this", "that", "is", "are", "be", "can", "you", "please",
-         "jarvis", "what", "how", "do", "from", "into", "about", "using", "use"}
+         "orion", "what", "how", "do", "from", "into", "about", "using", "use"}
 
 
 class SkillError(ValueError):
@@ -313,7 +313,7 @@ class SkillLibrary:
         state.setdefault("skills", {})[name] = {"tier": tier, "origin": origin,
                                                 "flagged": flagged}
         disabled = set(state.get("disabled") or [])
-        # Instructions that try to give JARVIS orders do not run unless the
+        # Instructions that try to give ORION orders do not run unless the
         # owner chooses to switch them on.
         if flagged:
             disabled.add(name)

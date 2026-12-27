@@ -2,11 +2,11 @@
 
 Different from a project (ai/tools/project_tools.py, Claude Code working unattended): this opens a normal, visible
 Claude Code window for the owner, in the right folder, with a short brief to start from -- what they asked, and, for
-"this", JARVIS's last answer and the file open in the code editor in front. Nothing goes anywhere before they've seen
+"this", ORION's last answer and the file open in the code editor in front. Nothing goes anywhere before they've seen
 the brief and said yes. Only the editor's window title is used (the file and folder names), never what's on screen.
 
-The folder: one they name (a JARVIS project, or a folder VS Code has open lately), else the project open in the code
-editor in front. The brief is written to <folder>/.jarvis/brief.md (with a .gitignore of its own, so git leaves it
+The folder: one they name (an ORION project, or a folder VS Code has open lately), else the project open in the code
+editor in front. The brief is written to <folder>/.orion/brief.md (with a .gitignore of its own, so git leaves it
 out), and Claude Code is asked to read it.
 """
 from __future__ import annotations
@@ -21,9 +21,9 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 from urllib.parse import unquote, urlparse
 
-logger = logging.getLogger("jarvis.claude_handoff")
+logger = logging.getLogger("orion.claude_handoff")
 
-PROMPT = "Read .jarvis/brief.md and help with it."
+PROMPT = "Read .orion/brief.md and help with it."
 EDITORS = {"code.exe": "VS Code", "code - insiders.exe": "VS Code", "cursor.exe": "Cursor", "windsurf.exe": "Windsurf",
            "zed.exe": "Zed", "sublime_text.exe": "Sublime Text"}
 _PRIVATE = re.compile(r"incognito|inprivate|private\s+browsing|password|1password|bitwarden|keepass|\.env\b", re.I)
@@ -82,22 +82,22 @@ def _named(name: str, folders: List[Path]) -> Optional[Path]:
 
 
 def brief_text(ask: str, answer: str, editor: Optional[Dict[str, str]], folder: Path) -> str:
-    lines = ["# From JARVIS", "", "The owner asked JARVIS (their assistant on this PC) to hand this to you.", ""]
+    lines = ["# From ORION", "", "The owner asked ORION (their assistant on this PC) to hand this to you.", ""]
     lines += ["## What they want", "", ask.strip() or "Help with what's below.", ""]
     if editor and editor.get("file"):
         lines += ["## Open in their editor", "", f"`{editor['file']}` in {editor['editor']} ({folder.name}).", ""]
     if answer.strip():
-        lines += ["## JARVIS's last answer to them", "", answer.strip()[:6000], ""]
+        lines += ["## ORION's last answer to them", "", answer.strip()[:6000], ""]
     lines += ["---", "Ask them before anything big or hard to undo. This file can be deleted when you're done."]
     return "\n".join(lines) + "\n"
 
 
 def write_brief(folder: Path, text: str) -> Path:
-    where = folder / ".jarvis"
+    where = folder / ".orion"
     where.mkdir(exist_ok=True)
     ignore = where / ".gitignore"
     if not ignore.exists():
-        ignore.write_text("*\n", encoding="utf-8")          # git leaves the whole .jarvis folder out
+        ignore.write_text("*\n", encoding="utf-8")          # git leaves the whole .orion folder out
     brief = where / "brief.md"
     brief.write_text(text, encoding="utf-8")
     return brief

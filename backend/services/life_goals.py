@@ -23,7 +23,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from ..core.util import new_id, now_iso, parse_iso, truncate
 
-logger = logging.getLogger("jarvis.life_goals")
+logger = logging.getLogger("orion.life_goals")
 
 MEDIUM_DAYS = 183               # up to about six months is medium-term; beyond, long-term
 _MONTHS = {m.lower(): i for i, m in enumerate(calendar.month_name) if m}

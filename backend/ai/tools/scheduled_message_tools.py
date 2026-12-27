@@ -2,7 +2,7 @@
 tomorrow morning saying the rent's in", "what messages are scheduled?", "cancel the text to Sam".
 
 Each one asks first, always (registry.ALWAYS_ASK): the card shows how it goes, who, the exact words -- a text
-signed as from JARVIS, as every text to someone else is -- and when. `prepare` settles all of that before the owner
+signed as from ORION, as every text to someone else is -- and when. `prepare` settles all of that before the owner
 is asked, so the card is the truth. Sending is services/scheduled_messages.py's, at the time; no tool sends one.
 """
 from __future__ import annotations
@@ -31,7 +31,7 @@ def _when(said: str, now: Optional[datetime] = None):
     return when, ""
 
 
-_LEAD = re.compile(r"^(?:(?:hey|ok(?:ay)?)[,\s]+)?(?:jarvis[,:]?\s+)?(?:please\s+|(?:can|could|would)\s+you\s+(?:please\s+)?)?", re.I)
+_LEAD = re.compile(r"^(?:(?:hey|ok(?:ay)?)[,\s]+)?(?:orion[,:]?\s+)?(?:please\s+|(?:can|could|would)\s+you\s+(?:please\s+)?)?", re.I)
 _TAIL = re.compile(r"(?:\s+(?:please|now|for\s+me))+$", re.I)
 
 
@@ -142,7 +142,7 @@ def register(registry: ToolRegistry) -> None:
                 "_at": when.run_at.isoformat(timespec="seconds"), "_when": when_words(when.run_at, datetime.now())}
 
     def _confirm_text(arguments: Dict[str, Any]) -> str:
-        return (f"Schedule a text to {arguments.get('_who')} ({arguments.get('_last4')}) from JARVIS's number for "
+        return (f"Schedule a text to {arguments.get('_who')} ({arguments.get('_last4')}) from ORION's number for "
                 f"{arguments.get('_when')}? It goes then without asking again.\n\n“{arguments.get('_shown')}”")
 
     @registry.add(

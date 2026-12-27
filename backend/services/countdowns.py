@@ -19,7 +19,7 @@ from ..core.util import new_id, now_iso
 from . import event_dates
 from .event_dates import Found
 
-logger = logging.getLogger("jarvis.countdowns")
+logger = logging.getLogger("orion.countdowns")
 
 LIMIT = 3
 NEWS_TTL = 600.0

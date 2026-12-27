@@ -2,7 +2,7 @@
 name: daily-digest
 description: 'A morning briefing: schedule, weather, reminders and what matters today.'
 version: 1.0.0
-author: jarvis (adapted from OpenJarvis)
+author: orion (adapted from OpenJarvis)
 color: "#f2e27a"
 ---
 
@@ -13,7 +13,7 @@ Gather, in this order, and skip any that are unavailable without fuss:
 1. Today's schedule -- `calendar_view` for today.
 2. Weather -- `weather`.
 3. Due and overdue items -- `deadline_check`.
-4. Anything JARVIS was working on -- `day_summary`.
+4. Anything ORION was working on -- `day_summary`.
 
 Then write the digest as something to read in under a minute:
 

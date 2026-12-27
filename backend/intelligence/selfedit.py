@@ -1,5 +1,5 @@
 """
-Self-modification — JARVIS editing its own source.
+Self-modification — ORION editing its own source.
 
 Uses a **separate, dedicated code model** from the one holding the
 conversation. That separation is deliberate: the model writing code should be
@@ -50,7 +50,7 @@ from ..core.util import new_id, now_iso, truncate
 # hung test does not leave a half-applied edit in place indefinitely.
 TEST_TIMEOUT_S = 900.0
 
-logger = logging.getLogger("jarvis.selfedit")
+logger = logging.getLogger("orion.selfedit")
 
 # Only these trees are editable. Anything else -- data, backups, .env, the
 # virtualenv -- is out of bounds regardless of what is asked.
@@ -70,7 +70,7 @@ PROTECTED = {
 
 MAX_FILE_BYTES = 400_000
 
-_CODER_SYSTEM = """You modify the source code of JARVIS, a local-first personal AI assistant.
+_CODER_SYSTEM = """You modify the source code of ORION, a local-first personal AI assistant.
 
 You will be given one file's full contents and a change request.
 
@@ -108,7 +108,7 @@ class SelfEditService:
         model = (getattr(self.settings, "SELFEDIT_MODEL", "") or "").strip()
 
         if self.settings.local_only:
-            # Local-only means local-only. A stale JARVIS_SELFEDIT_PROVIDER must
+            # Local-only means local-only. A stale ORION_SELFEDIT_PROVIDER must
             # not become the one route that quietly sends source code to a
             # cloud API.
             provider = "ollama"
@@ -129,7 +129,7 @@ class SelfEditService:
         if provider is None:
             raise RuntimeError(
                 f"The '{info['provider']}' provider is not available. Set "
-                f"JARVIS_SELFEDIT_PROVIDER to one you have configured."
+                f"ORION_SELFEDIT_PROVIDER to one you have configured."
             )
 
         model: Optional[str] = None
@@ -163,7 +163,7 @@ class SelfEditService:
         try:
             inside = candidate.relative_to(self.root)
         except ValueError:
-            raise PermissionError(f"'{relative}' is outside the JARVIS project.")
+            raise PermissionError(f"'{relative}' is outside the ORION project.")
 
         posix = inside.as_posix()
         if not any(posix == r or posix.startswith(f"{r}/") for r in EDITABLE_ROOTS):
@@ -231,7 +231,7 @@ class SelfEditService:
     # ==================================================================
     def validate(self, relative: str, content: str) -> Dict[str, Any]:
         """Syntax check before anything is written. A broken write could stop
-        JARVIS starting at all, so this is not optional."""
+        ORION starting at all, so this is not optional."""
         suffix = Path(relative).suffix
 
         if suffix == ".py":
@@ -451,7 +451,7 @@ class SelfEditService:
 
         if relative in PROTECTED and not allow_protected:
             raise PermissionError(
-                f"'{relative}' implements JARVIS's own safety controls. Editing it needs "
+                f"'{relative}' implements ORION's own safety controls. Editing it needs "
                 f"allow_protected=true, and you should read the diff carefully first."
             )
 

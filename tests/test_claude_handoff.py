@@ -20,7 +20,7 @@ def test_said_instantly():
         ("send_to_claude_code", {"ask": "add dark mode in the settings page", "folder": "", "with_answer": False})
     assert handoff_said("have Claude Code do that") == ("send_to_claude_code", {"ask": "do that", "folder": "",
                                                                                  "with_answer": True})
-    assert handoff_said("open claude code in jarvis") == ("send_to_claude_code", {"ask": "", "folder": "jarvis",
+    assert handoff_said("open claude code in orion") == ("send_to_claude_code", {"ask": "", "folder": "orion",
                                                                                    "with_answer": False})
     assert handoff_said("what is claude code") is None and handoff_said("build me a habit tracker") is None
 
@@ -81,9 +81,9 @@ async def test_sending_this_from_the_editor_in_front(tmp_path):
     assert sent.ok and sent.message.startswith("Claude Code is opening in bird-game, in Windows Terminal.")
     assert asked.asked[0].startswith(f"Open Claude Code in {game} with this brief?")
     assert "The crash is in save_game()" in asked.asked[0] and "`main.py` in VS Code (bird-game)" in asked.asked[0]
-    assert opened == [(game, "Read .jarvis/brief.md and help with it.")]
-    brief = (game / ".jarvis" / "brief.md").read_text(encoding="utf-8")
-    assert "## JARVIS's last answer to them" in brief and (game / ".jarvis" / ".gitignore").read_text() == "*\n"
+    assert opened == [(game, "Read .orion/brief.md and help with it.")]
+    brief = (game / ".orion" / "brief.md").read_text(encoding="utf-8")
+    assert "## ORION's last answer to them" in brief and (game / ".orion" / ".gitignore").read_text() == "*\n"
 
 
 async def test_a_named_project_and_a_no(tmp_path):
@@ -92,7 +92,7 @@ async def test_a_named_project_and_a_no(tmp_path):
     said_no = await run(registry.context, ask="add a weekly chart", folder="habit tracker project")
     assert not said_no.ok and "didn't OK it" in said_no.message and opened == []
     assert "add a weekly chart" in asked.asked[0] and "habit-tracker" in asked.asked[0]
-    assert not (tmp_path / "data" / "projects" / "habit-tracker" / ".jarvis").exists(), "nothing written before a yes"
+    assert not (tmp_path / "data" / "projects" / "habit-tracker" / ".orion").exists(), "nothing written before a yes"
     unknown = await run(registry.context, ask="fix it", folder="spaceship")
     assert not unknown.ok and "a project called “spaceship”" in unknown.message
     nowhere = await run(registry.context, ask="fix it")

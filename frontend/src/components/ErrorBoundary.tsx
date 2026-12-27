@@ -1,17 +1,17 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 
 /**
- * Keeps one broken screen from taking the whole of JARVIS down.
+ * Keeps one broken screen from taking the whole of ORION down.
  *
  * Without this, an error while drawing any screen unmounts everything and leaves only the blue
- * background. Now the screen that broke says so, with Try again and Reload JARVIS, and the rest
+ * background. Now the screen that broke says so, with Try again and Reload ORION, and the rest
  * keeps working. Each error is also written to the PC's log (POST /api/client-error), so a crash on
  * the phone can be found afterwards.
  *
  * A screen whose file is gone (the page is from before an update, and the update replaced the file)
  * reloads the page once by itself: the fresh page has the new files.
  */
-const RELOADED = 'jarvis-reloaded-for-update';
+const RELOADED = 'orion-reloaded-for-update';
 
 export function isStaleFile(error: unknown): boolean {
   const text = String((error as Error)?.message ?? error);
@@ -70,15 +70,15 @@ export class ErrorBoundary extends Component<Props, State> {
     return (
       <div className="crash" role="alert">
         <div className="crash__title">
-          {reloading ? 'JARVIS was updated: loading the new version…'
-            : stale ? 'This screen is from an older version of JARVIS.'
-              : `${this.props.where} hit a problem, so it was stopped. The rest of JARVIS is fine.`}
+          {reloading ? 'ORION was updated: loading the new version…'
+            : stale ? 'This screen is from an older version of ORION.'
+              : `${this.props.where} hit a problem, so it was stopped. The rest of ORION is fine.`}
         </div>
         {!reloading && <div className="crash__detail">{stale ? 'Reload to get the new version.' : error.message}</div>}
         {!reloading && (
           <div className="crash__actions">
             {!stale && <button className="btn btn--small" onClick={() => this.setState({ error: null })}>Try again</button>}
-            <button className="btn btn--small" onClick={() => window.location.reload()}>Reload JARVIS</button>
+            <button className="btn btn--small" onClick={() => window.location.reload()}>Reload ORION</button>
             {this.props.onClose && <button className="btn btn--small" onClick={this.props.onClose}>Close</button>}
           </div>
         )}

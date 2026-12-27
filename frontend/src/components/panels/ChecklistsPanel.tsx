@@ -8,7 +8,7 @@ import { useStore } from '../../state/store';
  *
  * The menu lists them; pick one and tap items to check and uncheck. All of it
  * can be said too ("show me my checklists", "add butter to my grocery list",
- * "check off eggs"), and the panel follows along: whatever JARVIS changes
+ * "check off eggs"), and the panel follows along: whatever ORION changes
  * shows here at once.
  */
 

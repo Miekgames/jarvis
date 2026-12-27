@@ -11,7 +11,7 @@ interface Language { name: string; code: string; voice: string }
 interface Status { languages: Language[]; hearing: { ready: boolean; cached: boolean; note: string }; mine: string }
 interface Line { who: 'me' | 'them'; text: string; translated: string; lang: string }
 
-const STORE = 'jarvis.translate.language';
+const STORE = 'orion.translate.language';
 
 export function TranslateCard() {
   const [open, setOpen] = useState(false);
@@ -44,9 +44,9 @@ export function TranslateCard() {
       const d = (event as CustomEvent<{ who?: 'me' | 'them'; text: string; translated: string; to: string }>).detail;
       if (d?.translated) setLines((all) => [...all, { who: d.who ?? 'me', text: d.text, translated: d.translated, lang: d.to }].slice(-30));
     };
-    window.addEventListener('jarvis:translate', opened);
-    window.addEventListener('jarvis:translate-line', line);
-    return () => { window.removeEventListener('jarvis:translate', opened); window.removeEventListener('jarvis:translate-line', line); };
+    window.addEventListener('orion:translate', opened);
+    window.addEventListener('orion:translate-line', line);
+    return () => { window.removeEventListener('orion:translate', opened); window.removeEventListener('orion:translate-line', line); };
   }, [refresh]);
 
   useEffect(() => { endRef.current?.scrollIntoView?.({ block: 'nearest' }); }, [lines]);

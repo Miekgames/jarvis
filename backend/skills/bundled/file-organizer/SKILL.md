@@ -3,7 +3,7 @@ name: file-organizer
 description: Plan a tidy-up of a messy folder, then carry it out only once the owner
   agrees.
 version: 1.0.0
-author: jarvis (adapted from OpenJarvis)
+author: orion (adapted from OpenJarvis)
 color: "#d4a373"
 ---
 

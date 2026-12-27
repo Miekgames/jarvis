@@ -9,7 +9,7 @@ def register(registry: ToolRegistry) -> None:
     @registry.add(
         "what_went_wrong",
         "Look back at what went wrong lately: failed requests, tools that errored, replies that claimed "
-        "something happened when nothing ran, steps never done, and times the owner corrected JARVIS -- "
+        "something happened when nothing ran, steps never done, and times the owner corrected ORION -- "
         "with what would fix each. 'what went wrong lately?', 'what mistakes have you made this week?'.",
         {"type": "object", "properties": {
             "days": {"type": "integer", "description": "How many days back to look (default 7)"},

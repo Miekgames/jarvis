@@ -1,14 +1,14 @@
 """Live TV (3.0, idea 51): "put on the news", "turn on NASA TV", "show my channels", "open YouTube TV", "turn on
 Spider-Man 1".
 
-* **Channels**: JARVIS's own list of official free live streams -- each one the broadcaster's own YouTube channel's
+* **Channels**: ORION's own list of official free live streams -- each one the broadcaster's own YouTube channel's
   live page (checked 23 Dec 2026: ten of these were live) -- plus Pluto TV's and Tubi's free live TV, the owner's
   YouTube TV guide, and any channel the owner adds (an https address). Each opens in the owner's own browser on
-  the PC. A YouTube channel that isn't live right then shows its channel page instead: JARVIS says so.
+  the PC. A YouTube channel that isn't live right then shows its channel page instead: ORION says so.
 * **Films and shows**: the owner says which services they have (Netflix, Disney+...). With the owner's own TMDB key
-  (free; JARVIS never signs up for one) JARVIS looks up which of those services has the title in the owner's
+  (free; ORION never signs up for one) ORION looks up which of those services has the title in the owner's
   country (TMDB's watch providers, from JustWatch) and opens that service's search for it in the owner's
-  signed-in browser; the owner picks it and presses play -- JARVIS can't press play on another site, and says so.
+  signed-in browser; the owner picks it and presses play -- ORION can't press play on another site, and says so.
   Without a key it can't tell which service has it, and says that: the TV card shows a search button per service.
   Disney+ and HBO Max have no search address that opens without signing in, so for those it opens the home page.
 * Nothing here signs in, pays, or reads anything from the owner's accounts.
@@ -23,7 +23,7 @@ from urllib.parse import quote, quote_plus
 
 from ..security.vault import protect, reveal
 
-logger = logging.getLogger("jarvis.live_tv")
+logger = logging.getLogger("orion.live_tv")
 
 MINE = "tv_channels_mine"            # channels the owner added
 SERVICES_SETTING = "tv_services"     # the streaming services the owner has
@@ -99,7 +99,7 @@ def title_words(said: str) -> Tuple[str, bool]:
 
 
 def channel_for(said: str) -> str:
-    """One of JARVIS's own channels by what people call it ("the news", "NASA TV"), or "". No settings needed."""
+    """One of ORION's own channels by what people call it ("the news", "NASA TV"), or "". No settings needed."""
     words = re.sub(r"^(?:the\s+)?(.*?)(?:\s+(?:channel|live|live stream|stream|on youtube))?$", r"\1", _norm(said))
     for key, (name, _url, _kind, other) in CHANNELS.items():
         if words and words in (_norm(name), key, *(_norm(w) for w in other)):
@@ -165,7 +165,7 @@ class LiveTv:
         if not re.fullmatch(r"https://[A-Za-z0-9.-]+\.[A-Za-z]{2,}(?:[/?#][^\s\"'<>\\]*)?", url):
             raise LiveTvError("A channel needs a web address starting with https://.")
         if blocked_url(url):
-            raise LiveTvError("That site is blocked by JARVIS's content filter.")
+            raise LiveTvError("That site is blocked by ORION's content filter.")
         rows = await self.mine()
         if any(_norm(r["name"]) == _norm(name) for r in rows):
             raise LiveTvError(f"There's already a channel called {name}.")
@@ -182,7 +182,7 @@ class LiveTv:
         gone = next((r for r in rows if r["id"] == which or _norm(r["name"]) == said), None)
         if gone is None:
             if await self.find_channel(which):
-                raise LiveTvError("That one is on JARVIS's own list, so it stays; only channels you added come off.")
+                raise LiveTvError("That one is on ORION's own list, so it stays; only channels you added come off.")
             raise LiveTvError(f"You haven't added a channel called {which}.")
         await self.store.set(MINE, [r for r in rows if r is not gone], actor="owner")
         return gone
@@ -191,7 +191,7 @@ class LiveTv:
         from .web_safety import blocked_url
 
         if blocked_url(url):
-            raise LiveTvError("That site is blocked by JARVIS's content filter.")
+            raise LiveTvError("That site is blocked by ORION's content filter.")
         result = await asyncio.get_event_loop().run_in_executor(None, self.opener, url)
         if not result.get("ok"):
             raise LiveTvError(result.get("message") or "The browser didn't open.")

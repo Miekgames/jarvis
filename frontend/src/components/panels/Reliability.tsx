@@ -4,7 +4,7 @@ import { api, ApiError } from '../../lib/api';
 
 /**
  * Reliability (2.0 stage 11), in the System panel: the daily backups on the
- * other drive, the daily database check, drive space, and the problems JARVIS
+ * other drive, the daily database check, drive space, and the problems ORION
  * has told you about (on screen and by Discord DM) that are still going on.
  *
  * "Back up now" waits for the real backup: the copy is written and checked
@@ -100,7 +100,7 @@ export function Reliability() {
     }
   };
 
-  // Restoring replaces everything JARVIS keeps, so the button only opens a question;
+  // Restoring replaces everything ORION keeps, so the button only opens a question;
   // the restore starts on "Yes, restore" (and a checked copy of now is made first).
   const [asking, setAsking] = useState('');
   const [restoring, setRestoring] = useState(false);
@@ -114,9 +114,9 @@ export function Reliability() {
       setStatus(result.status);
       setAsking('');
       setDone(result.restarting
-        ? `Restoring ${result.said}. JARVIS is restarting to put it in place; this page reconnects by itself. `
+        ? `Restoring ${result.said}. ORION is restarting to put it in place; this page reconnects by itself. `
           + `How things were just now is kept as ${fileName(result.before)}.`
-        : `Ready to restore ${result.said}: it happens the next time JARVIS starts. Restart JARVIS to finish. `
+        : `Ready to restore ${result.said}: it happens the next time ORION starts. Restart ORION to finish. `
           + `How things are now is kept as ${fileName(result.before)}.`);
     } catch (exc) {
       setError(exc instanceof ApiError ? exc.message : `The restore couldn't start: ${(exc as Error).message}`);
@@ -167,7 +167,7 @@ export function Reliability() {
               <div className="control__help">
                 {status.last
                   ? `${when(status.last.ts)}, checked. Next one ${when(status.next_due)}.`
-                  : 'None yet: the first is made a minute or two after JARVIS starts.'}
+                  : 'None yet: the first is made a minute or two after ORION starts.'}
               </div>
             </div>
             <button className="btn" disabled={busy} onClick={() => void backUp()}>
@@ -178,8 +178,8 @@ export function Reliability() {
           <div className="control__help reliability__folder">
             Every day, the last {status.keep} kept, in {status.folder}
             {status.other_drive
-              ? ` (drive ${status.drive}, not ${status.data_drive} where JARVIS's data is).`
-              : ` (the same drive as JARVIS's data, ${status.data_drive}).`}
+              ? ` (drive ${status.drive}, not ${status.data_drive} where ORION's data is).`
+              : ` (the same drive as ORION's data, ${status.data_drive}).`}
           </div>
 
           {status.restore_waiting && (
@@ -187,7 +187,7 @@ export function Reliability() {
               <div>
                 <div className="control__label">Restore waiting</div>
                 <div className="control__help">
-                  {status.restore_waiting.said} goes back in when JARVIS next starts.
+                  {status.restore_waiting.said} goes back in when ORION next starts.
                 </div>
               </div>
               <button className="btn btn--small" onClick={() => void cancelRestore()}>Call it off</button>
@@ -216,9 +216,9 @@ export function Reliability() {
               {asking === backup.id && (
                 <div className="control control--stack">
                   <div className="control__help control__help--bad">
-                    Put everything JARVIS keeps (memory, chats, notes, settings, automations) back as it was
+                    Put everything ORION keeps (memory, chats, notes, settings, automations) back as it was
                     on {when(backup.ts)}? Anything since is replaced. A checked copy of how things are now is
-                    made first, so you can undo this. JARVIS restarts to do it.
+                    made first, so you can undo this. ORION restarts to do it.
                   </div>
                   <div className="row">
                     <button className="btn" disabled={restoring} onClick={() => void restore(backup)}>
@@ -244,7 +244,7 @@ export function Reliability() {
               <div className="control__help">
                 {integrity.result
                   ? `${when(integrity.checked_at)}: ${integrity.result === 'ok' ? 'sound' : integrity.result}`
-                  : 'Runs once a day; the first a minute or two after JARVIS starts.'}
+                  : 'Runs once a day; the first a minute or two after ORION starts.'}
               </div>
             </div>
             {integrity.result && (

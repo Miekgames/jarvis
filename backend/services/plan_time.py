@@ -1,6 +1,6 @@
 """Plan my evening (2.2): a job done, not a plan described.
 
-From the owner: JARVIS should be a doer -- "plan my evening" checks the
+From the owner: ORION should be a doer -- "plan my evening" checks the
 calendar, the weather and the reminders, then sets the reminders, picks
 sensible defaults and says which, and ends with a short summary.
 
@@ -36,12 +36,12 @@ RAINY = 50                   # % chance that earns an umbrella
 
 _WHICH = re.compile(r"\b(?P<which>evening|tonight|night|morning|afternoon|day|today|tomorrow)\b", re.I)
 PLAN_SAID = re.compile(
-    r"(?:(?:hey\s+)?jarvis[,:]?\s+)?(?:please\s+|can\s+you\s+|could\s+you\s+|help\s+me\s+)?"
+    r"(?:(?:hey\s+)?orion[,:]?\s+)?(?:please\s+|can\s+you\s+|could\s+you\s+|help\s+me\s+)?"
     r"(?:plan|organi[sz]e|sort\s+out|set\s+up)\s+(?:out\s+)?(?:my|the|for)\s+"
     r"(?P<which>evening|night|morning|afternoon|day|tomorrow)(?:\s+(?:for\s+me|please))?"
-    r"|(?:(?:hey\s+)?jarvis[,:]?\s+)?(?:please\s+|can\s+you\s+|could\s+you\s+|help\s+me\s+)?"
+    r"|(?:(?:hey\s+)?orion[,:]?\s+)?(?:please\s+|can\s+you\s+|could\s+you\s+|help\s+me\s+)?"
     r"plan\s+(?:out\s+)?(?P<which2>tonight|today|tomorrow)(?:\s+(?:for\s+me|please))?"
-    r"|(?:(?:hey\s+)?jarvis[,:]?\s+)?plan\s+(?:out\s+)?(?:my|the)\s+(?P<which3>day|evening|morning|afternoon)\s+"
+    r"|(?:(?:hey\s+)?orion[,:]?\s+)?plan\s+(?:out\s+)?(?:my|the)\s+(?P<which3>day|evening|morning|afternoon)\s+"
     r"(?:for\s+)?tomorrow", re.I)
 
 

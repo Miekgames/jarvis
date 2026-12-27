@@ -4,14 +4,14 @@ import { useStore, type Metrics } from '../state/store';
 import { Sparkline } from './Sparkline';
 
 /** 3.0 (the owner's list 22): the live PC stats on the side of the screen -- processor, graphics card, video memory,
- *  memory, drive, temperatures, uptime and JARVIS's version -- from the same readings the side menu has, every few
+ *  memory, drive, temperatures, uptime and ORION's version -- from the same readings the side menu has, every few
  *  seconds. "Show my PC stats" / "hide the stats", or "All stats" in the side menu. The health check button asks
  *  /system/pc-health, which only reads. */
 
 interface Finding { level: 'act' | 'watch'; what: string; do: string; key: string }
 interface Health { summary: string; findings: Finding[]; now: string; version: string }
 
-const KEPT = 'jarvis.pcstats';
+const KEPT = 'orion.pcstats';
 
 function kb(value?: number): string {
   if (!value) return '0 KB/s';
@@ -45,8 +45,8 @@ export function PcStats() {
       const on = (event as CustomEvent<{ on?: boolean }>).detail?.on;
       setOpen((was) => (typeof on === 'boolean' ? on : !was));
     };
-    window.addEventListener('jarvis:pcstats', toggle);
-    return () => window.removeEventListener('jarvis:pcstats', toggle);
+    window.addEventListener('orion:pcstats', toggle);
+    return () => window.removeEventListener('orion:pcstats', toggle);
   }, []);
 
   useEffect(() => {
@@ -55,8 +55,8 @@ export function PcStats() {
 
   useEffect(() => {
     if (!open || version) return;
-    api.get<{ jarvis_version?: string }>('/system/info')
-      .then((info) => setVersion(info.jarvis_version ?? ''))
+    api.get<{ orion_version?: string }>('/system/info')
+      .then((info) => setVersion(info.orion_version ?? ''))
       .catch(() => {});
   }, [open, version]);
 
@@ -128,7 +128,7 @@ export function PcStats() {
             <span className="pcstats__value">{upFor(metrics.uptime_seconds)}</span>
           </div>
           <div className="pcstats__row">
-            <span className="pcstats__name">JARVIS</span><span />
+            <span className="pcstats__name">ORION</span><span />
             <span className="pcstats__value">{version ? `v${version}` : '—'}</span>
           </div>
         </div>

@@ -32,7 +32,7 @@ class Asker:
 
 @pytest.fixture
 async def rel(db, settings, settings_store, activity, audit, tmp_path, monkeypatch):
-    folder = tmp_path / "other drive" / "JARVIS Backups"
+    folder = tmp_path / "other drive" / "ORION Backups"
     await settings_store.set(SETTING, {"folder": str(folder)})
     monkeypatch.setattr(restoring, "supervised", lambda: False)
     made = Reliability(db, settings, settings_store, activity, Notes(), {"audit": audit})
@@ -40,7 +40,7 @@ async def rel(db, settings, settings_store, activity, audit, tmp_path, monkeypat
     await made.stop()
 
 
-def _files(settings, env="JARVIS_PORT=8000\n"):
+def _files(settings, env="ORION_PORT=8000\n"):
     (settings.ROOT / ".env").write_text(env + f"ANTHROPIC_API_KEY={KEY}\n", encoding="utf-8")
     (settings.DATA_DIR / "email.json").write_text(json.dumps({"address": "me@example.org"}), encoding="utf-8")
 
@@ -96,18 +96,18 @@ async def test_the_settings_copy_goes_with_its_backup(rel, settings, db, monkeyp
 # ----------------------------------------------------------------------
 @windows_only
 async def test_putting_them_back_keeps_how_they_were(rel, settings):
-    _files(settings, env="JARVIS_PORT=8000\n")
+    _files(settings, env="ORION_PORT=8000\n")
     then = await rel.backup_now(note="daily")
-    _files(settings, env="JARVIS_PORT=9999\n")
+    _files(settings, env="ORION_PORT=9999\n")
     (settings.ROOT / ".env.sealed").write_text("{}", encoding="utf-8")          # not in that backup: left alone
     done = await rel.restore_settings(then["id"])
     assert sorted(done["restored"]) == [".env", "email.json"] and "the backup from" in done["said"]
-    assert (settings.ROOT / ".env").read_text(encoding="utf-8").startswith("JARVIS_PORT=8000\n")
+    assert (settings.ROOT / ".env").read_text(encoding="utf-8").startswith("ORION_PORT=8000\n")
     assert (settings.ROOT / ".env.sealed").read_text(encoding="utf-8") == "{}"
     assert done["before"] and config_backup.read(__import__("pathlib").Path(done["before"]))["root/.env"].startswith(
-        "JARVIS_PORT=9999")
+        "ORION_PORT=9999")
     undone = await rel.restore_settings(undo=True)
-    assert (settings.ROOT / ".env").read_text(encoding="utf-8").startswith("JARVIS_PORT=9999\n")
+    assert (settings.ROOT / ".env").read_text(encoding="utf-8").startswith("ORION_PORT=9999\n")
     assert "before the last settings restore" in undone["said"]
 
 
@@ -135,9 +135,9 @@ async def test_the_tool_only_at_the_pc_and_asked_first(rel, settings, monkeypatc
     from backend.ai.tools.registry import ToolContext, ToolRegistry
     from backend.security import context as security_context
 
-    _files(settings, env="JARVIS_PORT=8000\n")
+    _files(settings, env="ORION_PORT=8000\n")
     await rel.backup_now(note="daily")
-    _files(settings, env="JARVIS_PORT=9999\n")
+    _files(settings, env="ORION_PORT=9999\n")
     asker = Asker(False)
     registry = ToolRegistry(ToolContext(reliability=rel, confirmations=asker))
     reliability_tools.register(registry)
@@ -149,14 +149,14 @@ async def test_the_tool_only_at_the_pc_and_asked_first(rel, settings, monkeypatc
     monkeypatch.setattr(security_context, "is_local", lambda: True)
     refused = await registry.dispatch("restore_settings_files", {"which": ""})
     assert not refused.ok and "Put the settings files" in asker.asked[0]["summary"]
-    assert (settings.ROOT / ".env").read_text(encoding="utf-8").startswith("JARVIS_PORT=9999")
+    assert (settings.ROOT / ".env").read_text(encoding="utf-8").startswith("ORION_PORT=9999")
 
     registry.context._services["confirmations"] = Asker(True)
     done = await registry.dispatch("restore_settings_files", {"which": ""})
-    assert done.ok and "take effect the next time JARVIS starts" in done.message
-    assert (settings.ROOT / ".env").read_text(encoding="utf-8").startswith("JARVIS_PORT=8000")
+    assert done.ok and "take effect the next time ORION starts" in done.message
+    assert (settings.ROOT / ".env").read_text(encoding="utf-8").startswith("ORION_PORT=8000")
     undone = await registry.dispatch("restore_settings_files", {"which": "before the settings restore"})
-    assert undone.ok and (settings.ROOT / ".env").read_text(encoding="utf-8").startswith("JARVIS_PORT=9999")
+    assert undone.ok and (settings.ROOT / ".env").read_text(encoding="utf-8").startswith("ORION_PORT=9999")
 
 
 @pytest.mark.parametrize("said, expected", [

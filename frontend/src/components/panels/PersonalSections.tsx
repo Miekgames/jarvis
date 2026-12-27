@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError } from '../../lib/api';
 
 /**
- * The personal-assistant parts of the Assist panel (2.0, spec 9): how JARVIS
+ * The personal-assistant parts of the Assist panel (2.0, spec 9): how ORION
  * reaches you on Discord when something big happens, the important emails it
  * found, packages from shipping emails, and calendar clashes. Everything is
  * read from /api/assistant; a part that isn't connected says so.
@@ -80,7 +80,7 @@ export function PersonalSections() {
         <div className="control__help">
           A text when project work finishes, fails or gets stuck, for deploys, broken tests and big emails. A call only
           when it can’t wait: an email needing an answer today, or a project that broke while I worked on it.
-          No calls {reach.quiet}: they wait for the morning. Through JARVIS’s own bot, never your account.
+          No calls {reach.quiet}: they wait for the morning. Through ORION’s own bot, never your account.
         </div>
         <div className="extension__row">
           <span className={`extension__dot ${reach.discord.ready ? 'extension__dot--on' : ''}`} aria-hidden />

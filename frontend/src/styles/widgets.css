@@ -1,12 +1,12 @@
 /* -----------------------------------------------------------------------------------------------------
    Widgets (2.4): optional cards on the main screen, round the core. None are there until you add one.
 
-   Their colours are the core's own (--core-rgb, --ice-rgb), so Ultron mode turns them red with everything
+   Their colours are the core's own (--core-rgb, --ice-rgb), so they're ORION's red with everything
    else. The area is the window without the top rows, the chat bar and the menu's rail; lib/widgets.ts lays
    the grid over it and keeps the core clear.
    ----------------------------------------------------------------------------------------------------- */
 :root { --card-rgb: 6, 10, 16; }                /* the cards' dark glass */
-html.ultron { --card-rgb: 16, 6, 6; }
+html:root { --card-rgb: 16, 6, 6; }
 .widgets {
   position: fixed; z-index: 13; top: var(--stage-top); bottom: 9.6rem; left: 3.1rem; right: 3.1rem;
   pointer-events: none; transition: opacity 420ms ease;
@@ -65,7 +65,7 @@ html.reduce-motion .widget, html.reduce-motion .widget * { animation: none !impo
   transition: opacity 420ms ease, translate 620ms cubic-bezier(0.2, 0.85, 0.2, 1), visibility 0s linear 420ms; }
 .widgets--aside .widget--left { translate: -90px 0; }
 .widgets--aside .widget--right { translate: 90px 0; }
-/* While you talk to JARVIS or it talks, and while a job's card is out, they step back. */
+/* While you talk to ORION or it talks, and while a job's card is out, they step back. */
 .widgets--quiet .widget { opacity: 0.42; }
 .widgets--working .widget { opacity: 0.55; }
 .widgets--quiet .widget:is(:hover, :focus-within), .widgets--working .widget:is(:hover, :focus-within) { opacity: 1; }

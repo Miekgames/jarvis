@@ -1,4 +1,4 @@
-"""The Guardian's fixed rules: plain code, checked on every action JARVIS takes.
+"""The Guardian's fixed rules: plain code, checked on every action ORION takes.
 
 These are the floor. The Guardian's AI sits on top and may make a decision
 stricter -- ask instead of allow, block instead of ask -- but nothing it says,
@@ -7,10 +7,10 @@ and nothing any page, email or model says, loosens one of these.
 Each rule returns a Verdict: allow, ask (the owner approves this one action),
 or block. The strictest verdict of all the rules is the one that stands.
 
-  lockdown      while JARVIS is locked down, only reading, looking and stopping
+  lockdown      while ORION is locked down, only reading, looking and stopping
                 things is allowed
   money         anything that pays, buys, transfers or checks out asks every time -- except (3.0) an order
-                JARVIS's own orderer checked against every one of the owner's ordering limits, which waits
+                ORION's own orderer checked against every one of the owner's ordering limits, which waits
                 out a spoken undo window instead
   credentials   a secret (API key, token, private key, password in a URL) in
                 something leaving the PC is blocked; written into a file, asks
@@ -81,7 +81,7 @@ def rule_lockdown(locked: bool, tool: str, permission: str, risk: str) -> Verdic
     if not locked or tool in STOPPING or tool in ("security_status", "security_unlock") \
             or only_reads(tool, permission, risk):
         return Verdict()
-    return Verdict(BLOCK, "lockdown", "JARVIS is locked down: only reading and stopping things is allowed "
+    return Verdict(BLOCK, "lockdown", "ORION is locked down: only reading and stopping things is allowed "
                                       "until you unlock it at the PC.")
 
 
@@ -160,7 +160,7 @@ def rule_credentials(tool: str, arguments: Dict[str, Any]) -> Verdict:
 def rule_tainted(request: Optional[Dict[str, Any]], tool: str, permission: str, risk: str) -> Verdict:
     if not request or not request.get("tainted") or tool in STOPPING or only_reads(tool, permission, risk):
         return Verdict()
-    return Verdict(ASK, "tainted", "something JARVIS read during this request tried to give it orders ("
+    return Verdict(ASK, "tainted", "something ORION read during this request tried to give it orders ("
                    + "; ".join(request["tainted"][:2]) + ")")
 
 
@@ -231,7 +231,7 @@ def rule_devices(tool: str, request: Optional[Dict[str, Any]]) -> Verdict:
     if tool not in REMOTE_VIEW and tool not in REMOTE_CONTROL:
         return Verdict()
     if not request:
-        return Verdict(BLOCK, "devices", "JARVIS only takes the mouse and keyboard for something you ask for, "
+        return Verdict(BLOCK, "devices", "ORION only takes the mouse and keyboard for something you ask for, "
                                          "never for background work")
     if request.get("local"):
         return Verdict()
@@ -244,7 +244,7 @@ def rule_devices(tool: str, request: Optional[Dict[str, Any]]) -> Verdict:
 
 _ADDRESS_KEYS = ("url", "urls", "link", "links", "href", "address", "site", "domain", "host", "endpoint",
                  "webhook", "page", "to_url")
-# A link written in a message, note or email isn't JARVIS contacting the site.
+# A link written in a message, note or email isn't ORION contacting the site.
 _TEXT_KEYS = ("text", "body", "content", "message", "note", "notes", "title", "summary", "description", "what",
               "reply", "draft", "caption", "subject")
 
@@ -274,7 +274,7 @@ def rule_sites(tool: str, arguments: Dict[str, Any]) -> Verdict:
     for address in _addresses(arguments):
         site = blocked_by_owner(site_of(address))
         if site:
-            return Verdict(BLOCK, "sites", f"you've blocked JARVIS from contacting {site}. "
+            return Verdict(BLOCK, "sites", f"you've blocked ORION from contacting {site}. "
                                            f"Say “unblock {site}” to allow it again")
     return Verdict()
 

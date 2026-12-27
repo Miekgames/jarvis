@@ -68,7 +68,7 @@ export function BootSequence() {
           </div>
         )}
 
-        {complete && <div className="boot__final">JARVIS ONLINE</div>}
+        {complete && <div className="boot__final">ORION ONLINE</div>}
       </div>
     </div>
   );

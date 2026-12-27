@@ -61,8 +61,8 @@ def without_the_old(before: str, text: str) -> str:
 
 def about_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     said = " ".join((message or "").replace("’", "'").split())
-    said = re.sub(r"^(?:(?:hey\s+)?jarvis[,:]?\s+)?(?:please\s+|(?:can|could|would)\s+you\s+(?:please\s+)?)?", "", said, flags=re.I)
-    said = re.sub(r"(?:,?\s+(?:please|jarvis))?[\s?.!]*$", "", said, flags=re.I)
+    said = re.sub(r"^(?:(?:hey\s+)?orion[,:]?\s+)?(?:please\s+|(?:can|could|would)\s+you\s+(?:please\s+)?)?", "", said, flags=re.I)
+    said = re.sub(r"(?:,?\s+(?:please|orion))?[\s?.!]*$", "", said, flags=re.I)
     # "My favourite colour is green, remember that": the last two words ask for what telling does anyway.
     said = re.sub(r"[\s,;.?!]+(?:(?:and\s+)?(?:please\s+)?(?:remember|don't\s+forget|keep|note)\s+(?:that|this|it)(?:\s+for\s+(?:me|later))?)$", "", said, flags=re.I)
     if not said or len(said) > 260:
@@ -74,7 +74,7 @@ def about_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
         found = pattern.fullmatch(said)
         if found:
             return "tell_about_me", {"topic": "opens", "text": found.group("what"), "when": "first", "replace": True}
-    # "My favourite colour is green" is telling: read as a question, it got a page about JARVIS itself.
+    # "My favourite colour is green" is telling: read as a question, it got a page about ORION itself.
     if _FAVOURITE.fullmatch(said) and not re.search(r"\b(?:is|are)\s+(?:too|so|not|never|always)\b", said, re.I):
         return "tell_about_me", {"topic": "anything", "text": said}
     return None
@@ -90,7 +90,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "get_to_know_me",
-        "Start (or carry on) getting to know the owner: JARVIS asks a few quick questions, one at a time, and sets things "
+        "Start (or carry on) getting to know the owner: ORION asks a few quick questions, one at a time, and sets things "
         "up from the answers. For 'get to know me', 'ask me about myself'.",
         {"type": "object", "properties": {}},
         permission="memory.write",
@@ -140,7 +140,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "forget_about_me",
-        "Delete something the owner told JARVIS about themselves (a topic from their You page, or everything) and undo what it "
+        "Delete something the owner told ORION about themselves (a topic from their You page, or everything) and undo what it "
         "set up: 'forget my interests', 'forget everything I told you about me'.",
         {"type": "object", "properties": {"topic": {"type": "string", "enum": [*_TOPICS, "everything"]}}, "required": ["topic"]},
         permission="memory.write",
@@ -172,7 +172,7 @@ def register(registry: ToolRegistry) -> None:
         if not url:
             return fail(f"“{(address or '')[:80]}” isn't a website address I can open.")
         if blocked_url(url):
-            return fail("That site is blocked by JARVIS's content filter.")
+            return fail("That site is blocked by ORION's content filter.")
         result = await asyncio.get_event_loop().run_in_executor(None, shared_launcher().open_site, url)
         return ok(result, result["message"]) if result["ok"] else fail(result["message"])
 

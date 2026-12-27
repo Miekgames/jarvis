@@ -1,4 +1,4 @@
-"""2.4, part 1: everyday words JARVIS's own rules used to stop, "undo that", and a screen that survives a restart."""
+"""2.4, part 1: everyday words ORION's own rules used to stop, "undo that", and a screen that survives a restart."""
 from __future__ import annotations
 
 import asyncio
@@ -31,14 +31,14 @@ BOARD = {"id": "b1", "title": "Results", "panels": [{"kind": "text", "title": "O
 # -- what the owner may ask for, in everyday words --------------------------------------------------------------
 @pytest.mark.parametrize("tool, said", [
     ("screen_view", "put that away"), ("screen_view", "get rid of that"), ("screen_view", "bring that back"),
-    ("jarvis_mood", "stop being so sleepy"), ("jarvis_mood", "act like it's morning"), ("jarvis_mood", "be sleepy"),
-    ("jarvis_mood", "night mode"),
+    ("orion_mood", "stop being so sleepy"), ("orion_mood", "act like it's morning"), ("orion_mood", "be sleepy"),
+    ("orion_mood", "night mode"),
     ("summarise_inbox", "anything new from Sam?"), ("summarise_inbox", "did anyone write to me today?"),
     ("my_images", "show me what you drew"), ("navigation_view", "how far is Chicago"),
     ("about_me", "what's my favorite color"), ("tell_about_me", "my favorite color is green, remember that"),
     ("tell_about_me", "is my birthday march 3? remember that"),
     ("create_document", "write me a story and put it on my desktop"), ("make_page", "make me a habit app"),
-    ("jarvis_update_alerts", "stop telling me about new jarvis stuff"),
+    ("orion_update_alerts", "stop telling me about new orion stuff"),
 ])
 def test_everyday_words_get_through(tool, said):
     assert asked_for(tool, said)
@@ -49,7 +49,7 @@ def test_everyday_words_get_through(tool, said):
     ("summarise_inbox", "what's the capital of France"), ("navigation_view", "how far is the moon"),
     ("navigation_view", "how far along is the download"), ("make_page", "what's a good habit to have"),
     ("my_images", "what colour is the sky"), ("create_document", "tell me a story"),
-    ("about_me", "what's a good colour for a kitchen"), ("jarvis_update_alerts", "what's new in the news"),
+    ("about_me", "what's a good colour for a kitchen"), ("orion_update_alerts", "what's new in the news"),
 ])
 def test_other_words_still_dont(tool, said):
     assert not asked_for(tool, said)
@@ -103,7 +103,7 @@ def test_bring_that_back_after_clearing():
 @pytest.mark.parametrize("said, mode", [("stop being so sleepy", "day"), ("act like it's morning", "morning"),
                                         ("be sleepy", "night"), ("act like it’s morning", "morning")])
 def test_moods_in_other_words(said, mode):
-    assert stage_tools.stage_said(said) == ("jarvis_mood", {"mode": mode})
+    assert stage_tools.stage_said(said) == ("orion_mood", {"mode": mode})
 
 
 @pytest.mark.parametrize("said", ["be there at 5", "act on that email", "stop being late", "be a doll and get the lights"])
@@ -176,7 +176,7 @@ def _registry(**services):
 
 
 @pytest.fixture
-async def jarvis(db, settings_store):
+async def orion(db, settings_store):
     from backend.services.checklists import Checklists
     from backend.services.countdowns import Countdowns
 
@@ -191,8 +191,8 @@ async def _do(context, tool, arguments, work, message):
     await last_action.done(tool, arguments, ok(data, message), held, context)
 
 
-async def test_undo_takes_back_what_was_added(jarvis):
-    context, services = jarvis
+async def test_undo_takes_back_what_was_added(orion):
+    context, services = orion
     lists = services["checklists"]
     groceries = await lists.create("Groceries", ["milk"])
     await _do(context, "add_to_checklist", {}, lambda: lists.add(groceries["id"], ["eggs", "bread"]), "Added eggs and bread to Groceries.")
@@ -203,9 +203,9 @@ async def test_undo_takes_back_what_was_added(jarvis):
     assert [i["text"] for i in (await lists.get(groceries["id"]))["items"]] == ["milk"]
 
 
-async def test_undo_one_thing_on_a_list_that_has_moved_on(jarvis):
+async def test_undo_one_thing_on_a_list_that_has_moved_on(orion):
     """Ticking milk off by hand doesn't stop "undo that" from taking the eggs off again."""
-    context, services = jarvis
+    context, services = orion
     lists = services["checklists"]
     made = await lists.create("Groceries", ["milk"])
     await _do(context, "add_to_checklist", {}, lambda: lists.add(made["id"], ["eggs"]), "Added eggs to Groceries.")
@@ -235,8 +235,8 @@ async def test_background_work_is_never_the_that(db, settings_store):
     assert last_action.latest() is None
 
 
-async def test_undo_brings_back_what_was_removed_with_everything_in_it(jarvis):
-    context, services = jarvis
+async def test_undo_brings_back_what_was_removed_with_everything_in_it(orion):
+    context, services = orion
     lists = services["checklists"]
     made = await lists.create("Packing", ["socks", "charger"])
     await lists.set_done(made["id"], made["items"][0]["id"], True)
@@ -247,8 +247,8 @@ async def test_undo_brings_back_what_was_removed_with_everything_in_it(jarvis):
     assert done and [(i["text"], bool(i["done"])) for i in back["items"]] == [("socks", True), ("charger", False)]
 
 
-async def test_undo_leaves_alone_what_has_changed_since(jarvis):
-    context, services = jarvis
+async def test_undo_leaves_alone_what_has_changed_since(orion):
+    context, services = orion
     lists = services["checklists"]
     made = await lists.create("Trip", ["tickets"])
     item = made["items"][0]["id"]
@@ -259,8 +259,8 @@ async def test_undo_leaves_alone_what_has_changed_since(jarvis):
     assert (await lists.get(made["id"]))["items"][0]["text"] == "plane tickets"
 
 
-async def test_undo_twice_goes_back_two_steps(jarvis):
-    context, services = jarvis
+async def test_undo_twice_goes_back_two_steps(orion):
+    context, services = orion
     lists = services["checklists"]
     for title in ("One", "Two"):
         await _do(context, "make_checklist", {}, lambda t=title: lists.create(t, ["x"]), f"Made {title}.")
@@ -270,17 +270,17 @@ async def test_undo_twice_goes_back_two_steps(jarvis):
     assert not done and "nothing to undo" in said
 
 
-async def test_undo_a_setting(jarvis):
-    context, services = jarvis
+async def test_undo_a_setting(orion):
+    context, services = orion
     store = services["settings_store"]
     before = await store.get("mood", {})
-    await _do(context, "jarvis_mood", {"mode": "night"}, lambda: store.set("mood", {"mode": "night"}), "Night mood.")
+    await _do(context, "orion_mood", {"mode": "night"}, lambda: store.set("mood", {"mode": "night"}), "Night mood.")
     assert (await last_action.undo())[0]
     assert (await store.get("mood", {})) == (before or {})
 
 
-async def test_an_email_cant_be_undone_and_says_so(jarvis):
-    context, services = jarvis
+async def test_an_email_cant_be_undone_and_says_so(orion):
+    context, services = orion
     lists = services["checklists"]
     await _do(context, "make_checklist", {}, lambda: lists.create("Later", ["x"]), "Made the Later list.")
 
@@ -295,8 +295,8 @@ async def test_an_email_cant_be_undone_and_says_so(jarvis):
     assert done and await lists.all() == []
 
 
-async def test_looking_something_up_isnt_something_to_undo(jarvis):
-    context, _services = jarvis
+async def test_looking_something_up_isnt_something_to_undo(orion):
+    context, _services = orion
 
     async def look():
         return {}
@@ -305,14 +305,14 @@ async def test_looking_something_up_isnt_something_to_undo(jarvis):
     assert last_action.undo_said("undo that") is None              # falls through to the settings' own undo
 
 
-async def test_a_command_that_failed_isnt_something_to_undo(jarvis):
-    context, _services = jarvis
+async def test_a_command_that_failed_isnt_something_to_undo(orion):
+    context, _services = orion
     held = await last_action.before("set_reminder", {}, context)
     await last_action.done("set_reminder", {}, fail("No time given."), held, context)
     assert last_action.latest() is None
 
 
-async def test_undo_is_about_the_last_hour(jarvis, monkeypatch):
+async def test_undo_is_about_the_last_hour(orion, monkeypatch):
     last_action.note(last_action.Action("set_reminder", "Reminder set", added=True, at=time.monotonic() - 3700))
     assert last_action.latest() is None and last_action.undo_said("undo that") is None
 

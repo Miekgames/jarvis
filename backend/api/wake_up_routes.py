@@ -1,4 +1,4 @@
-""""Wake up, Jarvis" while JARVIS is closed (2.4): services/wake_up.py."""
+""""Wake up, Orion" while ORION is closed (2.4): services/wake_up.py."""
 from __future__ import annotations
 
 from typing import Any, Dict, Optional
@@ -20,7 +20,7 @@ class WakeUpChange(BaseModel):
 def _wake_up() -> Any:
     service = container.get("wake_up")
     if service is None:
-        raise HTTPException(503, "JARVIS isn't ready yet.")
+        raise HTTPException(503, "ORION isn't ready yet.")
     return service
 
 

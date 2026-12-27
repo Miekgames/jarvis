@@ -27,7 +27,7 @@ from typing import Any, Dict, List, Optional
 from .app_tools import _window, apps_of
 from .registry import ToolRegistry, fail, ok
 
-logger = logging.getLogger("jarvis.operate")
+logger = logging.getLogger("orion.operate")
 
 MAX_STEPS = 10
 _NOT_APPROVED = re.compile(r"didn'?t approve|did not approve|not approved|timed out", re.I)

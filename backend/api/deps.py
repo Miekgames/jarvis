@@ -7,14 +7,15 @@ from fastapi import Depends, Header, HTTPException, Request, status
 
 from ..container import container
 
-SESSION_COOKIE = "jarvis_session"
+SESSION_COOKIE = "orion_session"
+OLD_SESSION_COOKIE = "jarvis_session"     # signed in as JARVIS (before 3.0): still signed in
 
 
 def get_container():
     if not container.started:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="JARVIS is still starting up.",
+            detail="ORION is still starting up.",
         )
     return container
 
@@ -43,6 +44,7 @@ def client_ip(request: Request) -> str:
 async def current_user(
     request: Request,
     authorization: Optional[str] = Header(None),
+    x_orion_token: Optional[str] = Header(None),
     x_jarvis_token: Optional[str] = Header(None),
 ) -> Dict[str, Any]:
     """Resolve the session. In local auth mode a loopback request without a
@@ -54,7 +56,8 @@ async def current_user(
     token = None
     if authorization and authorization.lower().startswith("bearer "):
         token = authorization[7:].strip()
-    token = token or x_jarvis_token or request.cookies.get(SESSION_COOKIE)
+    token = (token or x_orion_token or x_jarvis_token or request.cookies.get(SESSION_COOKIE)
+             or request.cookies.get(OLD_SESSION_COOKIE))
 
     user = await auth.resolve(
         token,

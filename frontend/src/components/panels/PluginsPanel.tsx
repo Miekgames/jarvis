@@ -7,7 +7,7 @@ import { useStore } from '../../state/store';
  * Plug-ins: MCP servers, the common plug-in format for AI tools.
  *
  * Paste the JSON a server's README gives (Claude Desktop's format works) or
- * fill in a command or address, and its tools become JARVIS tools.
+ * fill in a command or address, and its tools become ORION tools.
  *
  * Every plug-in tool asks before it runs unless you mark the plug-in
  * trusted, and none run while you are away. Keys and tokens are encrypted
@@ -104,7 +104,7 @@ function PluginFolders() {
     <div className="panel__section">
       <div className="control__help">
         Plugins: new skills in their own folder, in {where || 'the plugins folder'}. Each is a small program that
-        gets only what you ask it, never JARVIS's keys or data. A new or changed plugin stays off until you look at it.
+        gets only what you ask it, never ORION's keys or data. A new or changed plugin stays off until you look at it.
       </div>
       {folders.length === 0 && <p className="empty">No plugins yet.</p>}
       {folders.map((folder) => (

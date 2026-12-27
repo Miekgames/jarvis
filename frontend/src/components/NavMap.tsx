@@ -1,7 +1,7 @@
 /**
  * The navigation map: OpenStreetMap tiles drawn by Leaflet, the route, where
  * the phone is, and the turn picked in the list. Loaded only when Directions
- * opens, so the rest of JARVIS doesn't carry it.
+ * opens, so the rest of ORION doesn't carry it.
  *
  * Tile policy (operations.osmfoundation.org/policies/tiles): the standard
  * https address from the backend's config (not hard-coded here), visible
@@ -26,7 +26,7 @@ interface Props {
   onTileError: () => void;
 }
 
-const accent = () => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#5ad2ff';
+const accent = () => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#ff605a';
 
 export default function NavMap({ config, route, position, follow, focus, onTileError }: Props) {
   const holder = useRef<HTMLDivElement | null>(null);
@@ -73,7 +73,7 @@ export default function NavMap({ config, route, position, follow, focus, onTileE
     layer.clearLayers();
     if (!route || route.geometry.length < 2) return;
     const colour = accent();
-    L.polyline(route.geometry, { color: '#04070d', weight: 9, opacity: 0.55 }).addTo(layer);
+    L.polyline(route.geometry, { color: '#0d0504', weight: 9, opacity: 0.55 }).addTo(layer);
     L.polyline(route.geometry, { color: colour, weight: 6, opacity: 0.95 }).addTo(layer);
     L.circleMarker([route.start.lat, route.start.lon], { radius: 7, color: '#ffffff', weight: 2, fillColor: colour, fillOpacity: 1 })
       .bindTooltip(`From: ${route.start.name}`).addTo(layer);
@@ -95,7 +95,7 @@ export default function NavMap({ config, route, position, follow, focus, onTileE
     if (!me.current) {
       me.current = {
         ring: L.circle(at, { radius: position.accuracy || 10, color: accent(), weight: 1, opacity: 0.5, fillOpacity: 0.12 }).addTo(map),
-        dot: L.circleMarker(at, { radius: 8, color: '#ffffff', weight: 3, fillColor: '#2f8cff', fillOpacity: 1 }).addTo(map),
+        dot: L.circleMarker(at, { radius: 8, color: '#ffffff', weight: 3, fillColor: '#ff4c2f', fillOpacity: 1 }).addTo(map),
       };
     } else {
       me.current.dot.setLatLng(at);

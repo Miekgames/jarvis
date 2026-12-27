@@ -24,7 +24,7 @@ export function PlugsWidget(_: KindProps) {
       setView({ error: said(error) });
     }
   }, []);
-  useFresh(load, ['jarvis:smart-plugs'], 10 * 60_000);
+  useFresh(load, ['orion:smart-plugs'], 10 * 60_000);
 
   const flip = async (plug: Plug) => {
     setBusy(plug.id);

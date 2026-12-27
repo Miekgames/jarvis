@@ -1,6 +1,6 @@
 """3D models from a sentence (2.0.2): "make me a 3D model of a rocket".
 
-JARVIS's own AI designs the model out of simple shapes -- boxes, spheres, cylinders, cones,
+ORION's own AI designs the model out of simple shapes -- boxes, spheres, cylinders, cones,
 rings, capsules, wedges, pyramids, domes, and since 2.0.3 rounded boxes, turned shapes, bent tubes,
 flat cut-outs (star, heart, gear...) and real letters (shapes3d.py) -- each with a size, a place, a turn
 and a colour. Words, name plates and keychains need no AI at all: words3d.py.
@@ -17,7 +17,7 @@ The look is a toy's: good for toys, game props and printable things; not realist
 animals. Changing a model ("make the fins red") hands the model the current design and the
 change, and keeps the last versions for undo. Nothing is downloaded and no code is run.
 
-Models live in data/models3d/<id>.json; saving copies the files to Documents\\JARVIS 3D Models.
+Models live in data/models3d/<id>.json; saving copies the files to Documents\\ORION 3D Models.
 """
 from __future__ import annotations
 
@@ -40,7 +40,7 @@ from ..core.events import bus
 from ..core.util import new_id, now_iso
 from . import shapes3d, toys3d, words3d, works3d
 
-logger = logging.getLogger("jarvis.models3d")
+logger = logging.getLogger("orion.models3d")
 
 MAX_PARTS = 80
 MAX_MODELS = 200
@@ -84,7 +84,7 @@ class ModelError(Exception):
 
 
 def default_folder() -> Path:
-    return Path.home() / "Documents" / "JARVIS 3D Models"
+    return Path.home() / "Documents" / "ORION 3D Models"
 
 
 # ======================================================================================
@@ -264,7 +264,7 @@ def _made_to_size(part: Dict[str, Any]):
     if shape == "cutout":
         return shapes3d.custom_outline([tuple(p) for p in part.get("points") or [[0, 0], [2, 0], [1, 2]]])
     if shape == "text":
-        v, f = shapes3d.text_mesh(part.get("text") or "JARVIS", part.get("font") or "bold")
+        v, f = shapes3d.text_mesh(part.get("text") or "ORION", part.get("font") or "bold")
         return shapes3d.to_unit(v), f
     if shape in shapes3d.OUTLINES:
         return shapes3d.outline_mesh(shape, part.get("count", 0), part.get("hole"), bool(part.get("ring")))
@@ -467,7 +467,7 @@ def _other_side(part: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def clean_spec(raw: Any) -> Dict[str, Any]:
-    """A design as JARVIS keeps it, or ModelError saying what's wrong with it."""
+    """A design as ORION keeps it, or ModelError saying what's wrong with it."""
     if not isinstance(raw, dict):
         raise ModelError("The design isn't a model.")
     parts_in = raw.get("parts")
@@ -572,7 +572,7 @@ def resized(spec: Dict[str, Any], cm: float, measure: str = "longest") -> Dict[s
     """The same model, scaled evenly so its height (or width, depth, longest side) is exactly `cm`.
 
     Plain arithmetic, not the AI: every part's size and place times one factor, then stood on the
-    ground again. Refused when a part would end up smaller or bigger than JARVIS builds."""
+    ground again. Refused when a part would end up smaller or bigger than ORION builds."""
     if not cm or cm <= 0:
         raise ModelError("Say a size, e.g. “make it 10 cm tall”.")
     dims = dimensions(spec)
@@ -1241,7 +1241,7 @@ def to_3mf(spec: Dict[str, Any]) -> bytes:
     r_g_b = ["#{:02X}{:02X}{:02X}FF".format(*(int(round(c * 255)) for c in _rgb(colour))) for colour in colours]
     model = ('<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" '
              'xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">'
-             f'<metadata name="Title">{escape(spec["title"])}</metadata><metadata name="Application">JARVIS</metadata><resources>'
+             f'<metadata name="Title">{escape(spec["title"])}</metadata><metadata name="Application">ORION</metadata><resources>'
              '<basematerials id="1">' + "".join(f'<base name={quoteattr(colour)} displaycolor="{rgb}"/>' for colour, rgb in zip(colours, r_g_b))
              + "</basematerials>" + "".join(objects) + f'</resources><build><item objectid="{whole}"/></build></model>')
     out = BytesIO()
@@ -1264,7 +1264,7 @@ def to_stl(spec: Dict[str, Any]) -> bytes:
     normal = np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0])
     normal /= np.where(np.linalg.norm(normal, axis=1, keepdims=True) == 0, 1,
                        np.linalg.norm(normal, axis=1, keepdims=True))
-    header = f"JARVIS 3D model: {spec['title']}".encode("ascii", "replace")[:80].ljust(80, b" ")
+    header = f"ORION 3D model: {spec['title']}".encode("ascii", "replace")[:80].ljust(80, b" ")
     records = np.zeros(len(tris), dtype=[("n", "<f4", 3), ("v", "<f4", (3, 3)), ("a", "<u2")])
     records["n"], records["v"] = normal, tris
     return header + struct.pack("<I", len(tris)) + records.tobytes()
@@ -1272,7 +1272,7 @@ def to_stl(spec: Dict[str, Any]) -> bytes:
 
 def to_obj(spec: Dict[str, Any], mtl_name: str = "") -> Tuple[str, str]:
     """(OBJ text, MTL text): metres, Y up; each part its own object, coloured by material and by vertex."""
-    lines = [f"# JARVIS 3D model: {spec['title']}", "# units: metres, Y up"]
+    lines = [f"# ORION 3D model: {spec['title']}", "# units: metres, Y up"]
     if mtl_name:
         lines.append(f"mtllib {mtl_name}")
     materials: Dict[str, str] = {}
@@ -1318,7 +1318,7 @@ def to_glb(spec: Dict[str, Any]) -> bytes:
                               "type": "VEC3", **extra})
         primitives.append({"attributes": {"POSITION": len(accessors) - 2, "NORMAL": len(accessors) - 1},
                            "material": index, "mode": 4})
-    document = {"asset": {"version": "2.0", "generator": "JARVIS"}, "scene": 0, "scenes": [{"nodes": [0]}],
+    document = {"asset": {"version": "2.0", "generator": "ORION"}, "scene": 0, "scenes": [{"nodes": [0]}],
                 "nodes": [{"mesh": 0, "name": spec["title"]}], "meshes": [{"name": spec["title"], "primitives": primitives}],
                 "materials": materials, "accessors": accessors, "bufferViews": views,
                 "buffers": [{"byteLength": len(blob)}]}
@@ -1629,7 +1629,7 @@ class Models3D:
 
     # -- making and changing -----------------------------------------------------------
     async def make(self, description: str) -> Dict[str, Any]:
-        """Something that works when printed, or a toy JARVIS knows by heart, at once; or one from a kit with the AI
+        """Something that works when printed, or a toy ORION knows by heart, at once; or one from a kit with the AI
         picking; or the AI's own design."""
         try:
             works = works3d.wanted(description)
@@ -1905,7 +1905,7 @@ class Models3D:
         return obj.encode("utf-8"), f"{name}.obj", "model/obj"
 
     async def save(self, model_id: str, formats: Optional[List[str]] = None) -> Dict[str, Any]:
-        """The files in Documents\\JARVIS 3D Models\\<title>, on this PC."""
+        """The files in Documents\\ORION 3D Models\\<title>, on this PC."""
         formats = [f.lower() for f in (formats or list(FORMATS)) if f.lower() in FORMATS] or list(FORMATS)
         spec = self._shown(self._read(model_id))
         name = _safe_name(spec["title"])

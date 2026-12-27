@@ -2,10 +2,10 @@
 <html>
 <head>
   <meta charset="utf-8">
-  <title>JARVIS</title>
+  <title>ORION</title>
   <style>
     body { width: 280px; margin: 0; padding: 14px; font: 13px system-ui, sans-serif; background: #070b12; color: #d8e6f2; }
-    h1 { font: 600 12px/1 monospace; letter-spacing: .4em; color: #5ad2ff; margin: 0 0 12px; }
+    h1 { font: 600 12px/1 monospace; letter-spacing: .4em; color: #ff3b30; margin: 0 0 12px; }
     label { display: block; font-size: 11px; color: #8aa3b8; margin: 10px 0 4px; }
     input { width: 100%; box-sizing: border-box; padding: 7px 9px; border-radius: 8px; border: 1px solid #22374a;
             background: #0d1622; color: #d8e6f2; font-size: 13px; }
@@ -18,18 +18,18 @@
   </style>
 </head>
 <body>
-  <h1>JARVIS</h1>
+  <h1>ORION</h1>
   <div id="state">…</div>
-  <button id="ask">Ask JARVIS to connect</button>
+  <button id="ask">Ask ORION to connect</button>
   <div id="pairing">
-    <label for="address">Your JARVIS address</label>
+    <label for="address">Your ORION address</label>
     <input id="address" value="http://127.0.0.1:8000">
-    <label for="code">Or a pairing code (say “pair the browser extension” to JARVIS)</label>
+    <label for="code">Or a pairing code (say “pair the browser extension” to ORION)</label>
     <input id="code" inputmode="numeric" maxlength="6" placeholder="6 digits">
     <button id="pair">Pair</button>
   </div>
-  <button id="unpair" class="quiet" hidden>Forget this JARVIS</button>
-  <p>JARVIS only reads your tab, selection, tabs, bookmarks, history or downloads when you ask it to, and can't click or type in pages. To warn you about fake sites it checks the address (never the page) of sites you open, on this PC.</p>
+  <button id="unpair" class="quiet" hidden>Forget this ORION</button>
+  <p>ORION only reads your tab, selection, tabs, bookmarks, history or downloads when you ask it to, and can't click or type in pages. To warn you about fake sites it checks the address (never the page) of sites you open, on this PC.</p>
   <script src="popup.js"></script>
 </body>
 </html>

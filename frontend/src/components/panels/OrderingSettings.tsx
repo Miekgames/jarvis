@@ -4,8 +4,8 @@ import { api, ApiError } from '../../lib/api';
 import { useStore } from '../../state/store';
 
 /**
- * 3.0 ordering from trusted shops, in Settings: the limits JARVIS orders inside without asking, and the order log.
- * Everything shown comes from the backend; JARVIS keeps only a card's name and last 4 digits.
+ * 3.0 ordering from trusted shops, in Settings: the limits ORION orders inside without asking, and the order log.
+ * Everything shown comes from the backend; ORION keeps only a card's name and last 4 digits.
  */
 interface Config {
   alone: boolean; per_order: number; per_month: number; currency: string; trusted: string[];
@@ -78,9 +78,9 @@ export function OrderingSettings() {
     <div className="panel__section">
       <div className="panel__section-title">Ordering</div>
       <p style={{ fontSize: '0.76rem', color: 'var(--ink-ghost)', marginBottom: '0.9rem' }}>
-        JARVIS can order from shops you trust without asking, inside these limits. Anything outside them asks
+        ORION can order from shops you trust without asking, inside these limits. Anything outside them asks
         first. Every order waits {windowWords(config.undo_s)} before it goes: say “cancel that order” to stop it.
-        JARVIS never signs in to shops, never types card details and never uses a shop’s website: a shop is a
+        ORION never signs in to shops, never types card details and never uses a shop’s website: a shop is a
         plugin that talks to the shop’s own ordering service, or the practice shop (pretend).
       </p>
 
@@ -96,7 +96,7 @@ export function OrderingSettings() {
           ) : asking ? (
             <>
               <span className="control__help" style={{ flexBasis: '100%' }}>
-                JARVIS will spend up to {money(Math.round(config.per_order * 100), config.currency)} an order and{' '}
+                ORION will spend up to {money(Math.round(config.per_order * 100), config.currency)} an order and{' '}
                 {money(Math.round(config.per_month * 100), config.currency)} a month at your trusted shops, on your
                 limited card, without asking. Turn it on?
               </span>
@@ -141,7 +141,7 @@ export function OrderingSettings() {
       <div className="control" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
         <div className="control__label">Limited card</div>
         <div className="control__help">
-          Use a separate card with its own low limit at your shops (many banks give virtual cards). JARVIS keeps only
+          Use a separate card with its own low limit at your shops (many banks give virtual cards). ORION keeps only
           its name and last 4 digits, to check a shop charges that card and no other.
         </div>
         <div style={{ display: 'flex', gap: '0.4rem', marginTop: '0.5rem', flexWrap: 'wrap' }}>

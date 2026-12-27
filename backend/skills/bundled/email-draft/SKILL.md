@@ -3,7 +3,7 @@ name: email-draft
 description: Draft an email or message reply in the owner's voice from a few notes
   about what to say.
 version: 1.0.0
-author: jarvis (adapted from OpenJarvis)
+author: orion (adapted from OpenJarvis)
 color: "#ff7eb6"
 ---
 

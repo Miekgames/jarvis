@@ -1,9 +1,9 @@
 """Offline mode (3.0, the owner's list 37).
 
-When the internet drops (the network watcher, intelligence/watchers.py, checks every 20 seconds), JARVIS keeps
+When the internet drops (the network watcher, intelligence/watchers.py, checks every 20 seconds), ORION keeps
 working on the PC -- the local AI, timers, reminders, notes, files, apps -- and the screen shows "Offline". What
 needs the internet (a web search, a web page, the news) says so plainly instead of failing oddly, and the question
-waits: when the connection is back, JARVIS answers it by itself and says so ("Back online: ..."). At most a few
+waits: when the connection is back, ORION answers it by itself and says so ("Back online: ..."). At most a few
 wait, for a few hours; "forget what's waiting" drops them.
 """
 from __future__ import annotations
@@ -14,7 +14,7 @@ import logging
 import time
 from typing import Any, Dict, List, Optional
 
-logger = logging.getLogger("jarvis.offline")
+logger = logging.getLogger("orion.offline")
 
 MOST_WAITING = 5
 WAIT_S = 6 * 3600
@@ -153,7 +153,7 @@ class Offline:
                 title = f"Back online: I answered the {len(answered)} things you asked while it was down"
                 body = "\n".join(f"• {_short(a['asked'], 60)}: {_short(a['answer'], 90)}" for a in answered)
             try:
-                await notes.create(title, body, priority="normal", source="jarvis")
+                await notes.create(title, body, priority="normal", source="orion")
             except Exception:
                 logger.debug("couldn't say what was answered", exc_info=True)
         return answered

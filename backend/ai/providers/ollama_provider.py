@@ -47,13 +47,13 @@ def _keep_alive(value):
     except ValueError:
         return text          # a duration like "30m" or "24h"
 
-logger = logging.getLogger("jarvis.ai.ollama")
+logger = logging.getLogger("orion.ai.ollama")
 
 
 # Preferred local models, best first.
 #
 # Ordered by observed tool-calling reliability, not size. Measured on this
-# machine against the real JARVIS tool set: llama3.2 (3.2B) and qwen3 (2.0B)
+# machine against the real ORION tool set: llama3.2 (3.2B) and qwen3 (2.0B)
 # emitted correct tool calls on every query, while mistral (7.2B) narrated
 # "I will call system_status" as prose every time and then invented the
 # numbers. For a tool-driven assistant a smaller reliable caller beats a
@@ -231,7 +231,7 @@ class OllamaProvider(Provider):
         # Ollama does not use the model's full context unless asked: left
         # alone it applies its own modest default and silently truncates
         # anything past it. qwen2.5 advertises 32768 and was being given
-        # roughly an eighth of that, which is why JARVIS lost the thread of a
+        # roughly an eighth of that, which is why ORION lost the thread of a
         # conversation no matter how much history was sent -- the history was
         # arriving and being thrown away at the other end.
         #
@@ -241,7 +241,7 @@ class OllamaProvider(Provider):
 
         # How long Ollama keeps the model in memory between requests.
         #
-        # This is the single biggest thing affecting how fast JARVIS feels,
+        # This is the single biggest thing affecting how fast ORION feels,
         # and it has nothing to do with the model's speed. Measured on this
         # machine: a request arriving while the model is resident takes
         # **0.30s** end to end. The same request after an idle gap takes
@@ -252,7 +252,7 @@ class OllamaProvider(Provider):
         # conversation puts the next reply on the wrong side of that cliff.
         # Holding the model costs VRAM and nothing else; on a 12 GB card
         # with a 4.4 GB model that is a trade worth making by default, and
-        # JARVIS_OLLAMA_KEEP_ALIVE exists for when it is not.
+        # ORION_OLLAMA_KEEP_ALIVE exists for when it is not.
         self.keep_alive = _keep_alive(keep_alive or DEFAULT_KEEP_ALIVE)
         self._configured_model = default_model
         self.default_model = default_model or "llama3.2"
@@ -294,7 +294,7 @@ class OllamaProvider(Provider):
             # generates nothing. With the same context size as a real chat:
             # loaded with Ollama's default instead, the first chat after every
             # start made Ollama reload the whole model ("runner options
-            # changed", ~50 s), and a second JARVIS starting up did the same
+            # changed", ~50 s), and a second ORION starting up did the same
             # to the running one.
             response = await self._http().post("/api/chat", json={
                 "model": target,
@@ -405,7 +405,7 @@ class OllamaProvider(Provider):
     # ------------------------------------------------------------------
     async def _thinks(self, model: str) -> bool:
         """Whether a model reasons step by step before answering (qwen3, deepseek-r1).
-        JARVIS asks those to answer directly: left to think, they spent the
+        ORION asks those to answer directly: left to think, they spent the
         whole reply allowance thinking and came back empty."""
         catalogue = await self.capabilities()
         info = catalogue.get(model) or catalogue.get(self._tagged(model))
@@ -418,7 +418,7 @@ class OllamaProvider(Provider):
         """Ask Ollama what each installed model can actually do.
 
         `/api/show` reports capabilities like 'tools', 'vision' and 'thinking',
-        so JARVIS never has to guess whether a local model can see an image or
+        so ORION never has to guess whether a local model can see an image or
         drive a tool call."""
         if self._capabilities and not refresh:
             return self._capabilities
@@ -928,7 +928,7 @@ class OllamaProvider(Provider):
             if thinking:
                 logger.warning(
                     "%s produced only reasoning (%s chars) and no answer -- using the reasoning "
-                    "text. Consider a non-thinking model, or raise JARVIS_MAX_TOKENS.",
+                    "text. Consider a non-thinking model, or raise ORION_MAX_TOKENS.",
                     model, len(thinking),
                 )
                 text = thinking

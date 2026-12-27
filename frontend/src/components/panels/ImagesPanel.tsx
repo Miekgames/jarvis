@@ -10,7 +10,7 @@ import { api, ApiError } from '../../lib/api';
  * and send them to your phone. Saying it works too: "make me a blue aurora
  * for my phone", "show my images", "send those images to my phone".
  *
- * Nothing here publishes anything; making only writes PNGs into JARVIS's own
+ * Nothing here publishes anything; making only writes PNGs into ORION's own
  * images folder, and sending goes straight to your own device over Tailscale.
  */
 
@@ -62,8 +62,8 @@ export function ImagesPanel() {
   // Images made by asking ("make me an image") show up here too.
   useEffect(() => {
     const onMade = () => void load();
-    window.addEventListener('jarvis:images', onMade);
-    return () => window.removeEventListener('jarvis:images', onMade);
+    window.addEventListener('orion:images', onMade);
+    return () => window.removeEventListener('orion:images', onMade);
   }, [load]);
 
   const make = async () => {

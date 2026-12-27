@@ -20,8 +20,8 @@ export function RoomCard() {
                  box: Array.isArray(data.box) ? data.box.slice(0, 4).map(Number) : [], rough: !!data.rough,
                  file: data.file ?? '', at: Date.now() });
     };
-    window.addEventListener('jarvis:room', onFound);
-    return () => window.removeEventListener('jarvis:room', onFound);
+    window.addEventListener('orion:room', onFound);
+    return () => window.removeEventListener('orion:room', onFound);
   }, []);
 
   useEffect(() => {                                   // gone after two minutes, like the other small cards

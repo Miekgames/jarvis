@@ -1,6 +1,6 @@
 """Keeping a secret on disk without keeping it in plain text.
 
-Used for things the owner hands JARVIS to store -- a plug-in's access token,
+Used for things the owner hands ORION to store -- a plug-in's access token,
 an API key in a plug-in's environment. On Windows these are sealed with
 DPAPI, the operating system's own per-user encryption: the sealed text is
 useless to anyone who copies the file but is not logged in as this user on
@@ -12,7 +12,7 @@ reference to their .env instead.
 
 `${NAME}` references are the other half: a value written as `${GITHUB_TOKEN}`
 is read from the environment (which includes .env) when it is used, and the
-secret itself is never stored by JARVIS at all.
+secret itself is never stored by ORION at all.
 """
 from __future__ import annotations
 
@@ -41,6 +41,7 @@ def _dpapi(data: bytes, protect: bool) -> Optional[bytes]:
     buffer = ctypes.create_string_buffer(data, len(data))
     source = Blob(len(data), ctypes.cast(buffer, ctypes.POINTER(ctypes.c_char)))
     result = Blob()
+    # Kept as it was when this was JARVIS (3.0 renamed everything else): it's part of every sealed value's key.
     entropy = b"jarvis-local-secret"
     entropy_buffer = ctypes.create_string_buffer(entropy, len(entropy))
     extra = Blob(len(entropy), ctypes.cast(entropy_buffer, ctypes.POINTER(ctypes.c_char)))

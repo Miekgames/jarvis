@@ -1,11 +1,11 @@
-"""Clip that (3.0, the owner's list 73): "Jarvis, clip that" saves the last 30 seconds of the game.
+"""Clip that (3.0, the owner's list 73): "Orion, clip that" saves the last 30 seconds of the game.
 
-JARVIS doesn't record the screen itself. Windows already can: the Xbox Game Bar's "Record what happened" keeps the
+ORION doesn't record the screen itself. Windows already can: the Xbox Game Bar's "Record what happened" keeps the
 last moments of a game in memory, and Win+Alt+G ("Record that") saves them. NVIDIA's app does the same with Instant
 Replay and Alt+F10. So "clip that" presses the shortcut of whichever is on, then watches the folder that one saves
 to and says where the clip went -- or, if no clip appears, says so plainly instead of claiming it worked.
 
-How much is kept is Windows' (or NVIDIA's) setting: 30 seconds unless the owner changed it, and JARVIS says the
+How much is kept is Windows' (or NVIDIA's) setting: 30 seconds unless the owner changed it, and ORION says the
 length Windows has set. Nothing here turns recording on: that's the owner's choice in Settings > Gaming > Captures.
 """
 from __future__ import annotations
@@ -17,7 +17,7 @@ import time
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
-logger = logging.getLogger("jarvis.game_clips")
+logger = logging.getLogger("orion.game_clips")
 
 GAMEDVR_KEY = r"Software\Microsoft\Windows\CurrentVersion\GameDVR"
 SHELL_FOLDERS = r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders"

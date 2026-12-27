@@ -52,7 +52,7 @@ def test_reading_the_launchers_own_lists(tmp_path):
 def test_play_is_claimed_only_for_a_game(tmp_path):
     library, _ = _library(tmp_path)
     assert games_said("play Elden Ring", library) == ("play_game", {"name": "ELDEN RING"})
-    assert games_said("Jarvis, launch Rocket League for me.", library) == ("play_game", {"name": "Rocket League®"})
+    assert games_said("Orion, launch Rocket League for me.", library) == ("play_game", {"name": "Rocket League®"})
     assert games_said("play counter strike", library) == ("play_game", {"name": "Counter-Strike 2"})
     assert games_said("play some jazz", library) is None and games_said("play jazz", library) is None
     assert games_said("open the witcher 3", library) == ("play_game", {"name": "The Witcher 3: Wild Hunt"})
@@ -77,7 +77,7 @@ async def test_the_tools(tmp_path):
     assert "Epic (2): Jazz Jackrabbit 2, Rocket League®" in listed.message
 
 
-async def test_said_to_jarvis_instantly(tmp_path):
+async def test_said_to_orion_instantly(tmp_path):
     from backend.ai.tools.assist_phrases import assist_said
     from backend.ai.tools.registry import ToolContext
 

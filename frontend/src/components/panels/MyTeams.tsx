@@ -25,7 +25,7 @@ interface Sports { teams: Team[]; alerts: string; keys: Service[] }
 const AT_THE_PC = /^(?:localhost|127\.0\.0\.1|\[::1\])$/.test(window.location.hostname);
 
 /**
- * The teams you told JARVIS about: one small part of the You page, and nothing at all when you follow none. Last
+ * The teams you told ORION about: one small part of the You page, and nothing at all when you follow none. Last
  * result, the game that's on, the next one, and whether you're told about them. Some leagues need a free key of
  * your own; those say so instead of showing nothing.
  */
@@ -140,7 +140,7 @@ export function MyTeams() {
                 </button>
               </form>
             ) : (
-              <div className="row__meta">Add it at the PC itself: open JARVIS at http://localhost there.</div>
+              <div className="row__meta">Add it at the PC itself: open ORION at http://localhost there.</div>
             )}
           </div>
         ))}

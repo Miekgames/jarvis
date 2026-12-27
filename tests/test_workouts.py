@@ -230,12 +230,12 @@ async def test_spotify_says_plainly_what_stops_it():
     with pytest.raises(SpotifyError, match="Open the Spotify app on your phone"):
         await spotify.play_playlist("gym")
     with pytest.raises(SpotifyError):
-        await spotify.finish("CODE", "a state JARVIS never made")
+        await spotify.finish("CODE", "a state ORION never made")
 
 
 async def test_signing_in_on_the_phone_finishes_from_the_pasted_address_even_after_a_restart(registry):
     """Signed in on the phone, Spotify sends it to 127.0.0.1 -- this PC -- and that page fails.
-    The address is pasted into JARVIS instead, maybe after JARVIS restarted."""
+    The address is pasted into ORION instead, maybe after ORION restarted."""
     from backend.core.secrets import unseal
     from backend.integrations.spotify import Spotify
 

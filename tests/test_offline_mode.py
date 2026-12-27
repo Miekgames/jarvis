@@ -17,7 +17,7 @@ class PretendNotes:
     def __init__(self):
         self.made = []
 
-    async def create(self, title, body="", priority="normal", source="jarvis", **more):
+    async def create(self, title, body="", priority="normal", source="orion", **more):
         self.made.append((title, body))
         return {}
 
@@ -95,7 +95,7 @@ def test_said_instantly():
                  "what can you do without the internet"):
         assert offline_said(said) == ("offline_status", {"action": "status"}), said
     assert offline_said("forget what's waiting") == ("offline_status", {"action": "forget"})
-    assert offline_said("take JARVIS offline") is None and offline_said("turn off the wifi") is None
+    assert offline_said("take ORION offline") is None and offline_said("turn off the wifi") is None
 
 
 async def test_the_registry_asks_before_the_internet():

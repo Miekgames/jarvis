@@ -53,8 +53,8 @@ def test_requests_of_several_jobs_are_split_in_order(said, steps):
     "what's 15% of 240",
     "check off eggs and milk",
     "copy the selection from Chrome into Word",
-    "in the JARVIS Test Pad, put Ada in the Name box and press Say hello",   # one job in one app
-    "use the JARVIS Test Pad to say hello to Ada",
+    "in the ORION Test Pad, put Ada in the Name box and press Say hello",   # one job in one app
+    "use the ORION Test Pad to say hello to Ada",
 ])
 def test_one_job_stays_one(said):
     assert len(split_steps(said)) == 1
@@ -117,7 +117,7 @@ def test_wishes_are_told_apart_from_orders(said, wish):
     assert wish_said(said) is wish
 
 
-def test_a_wish_is_offered_only_what_jarvis_can_really_set_up():
+def test_a_wish_is_offered_only_what_orion_can_really_set_up():
     from backend.ai.tools import build_registry
 
     options = wish_options(build_registry({}))
@@ -133,14 +133,14 @@ def test_advice_is_not_a_wikipedia_lookup():
 
 
 def test_working_an_app_takes_words_that_ask_for_it():
-    assert asked_for("use_app", "in the JARVIS Test Pad, put Ada in the Name box and press Say hello")
-    assert asked_for("use_app", "use the JARVIS Test Pad to say hello to Ada")
+    assert asked_for("use_app", "in the ORION Test Pad, put Ada in the Name box and press Say hello")
+    assert asked_for("use_app", "use the ORION Test Pad to say hello to Ada")
     assert not asked_for("use_app", "what's the weather tomorrow")
 
 
 # -- use_app: look, act, check -----------------------------------------------------------------------
 class _Window:
-    def __init__(self, title="JARVIS Test Pad", process="testpad.exe"):
+    def __init__(self, title="ORION Test Pad", process="testpad.exe"):
         self.title, self.process = title, process
 
     def describe(self):
@@ -205,7 +205,7 @@ def _use_app(brain, pad, goal):
     from backend.ai.tools import build_registry
 
     registry = build_registry({"apps_ui": pad, "orchestrator": brain})
-    return run(registry.get("use_app").handler(registry.context, app="JARVIS Test Pad", goal=goal))
+    return run(registry.get("use_app").handler(registry.context, app="ORION Test Pad", goal=goal))
 
 
 TYPE_ADA = '{"do": "type", "text": "Ada", "field": "Name", "replace": true, "expect": "Name shows Ada"}'
@@ -263,16 +263,16 @@ def test_every_step_goes_through_the_ordinary_app_tools():
 
 # -- a made-up report is caught -------------------------------------------------------------------
 def test_a_copied_app_report_with_nothing_run_counts_as_a_claim():
-    """With no tool run, the model wrote 'Done in JARVIS Test Pad: Deleted everything 1. pressed
+    """With no tool run, the model wrote 'Done in ORION Test Pad: Deleted everything 1. pressed
     “Delete everything” — the window changed', copying the format of a real report before it."""
-    assert claims_action("Done in JARVIS Test Pad: Deleted everything 1. pressed “Delete everything” "
+    assert claims_action("Done in ORION Test Pad: Deleted everything 1. pressed “Delete everything” "
                          "— the window changed")
     assert not claims_action("Done! Here's your summary of the article.")
     assert not claims_action("The Save button is pressed when you click it.")
 
 
 def test_in_the_app_then_the_action_also_asks_for_it():
-    assert asked_for("use_app", "in the JARVIS Test Pad, press Delete everything")
+    assert asked_for("use_app", "in the ORION Test Pad, press Delete everything")
     assert not asked_for("use_app", "in my spare time I like to read")
 
 

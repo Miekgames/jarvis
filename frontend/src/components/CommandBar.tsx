@@ -20,7 +20,7 @@ const isReadingNote = (text: string) => /^📖 Reading /u.test(text.trim());
 /** How long after a trigger to ignore further matches of the same utterance. */
 const WAKE_COOLDOWN_MS = 2500;
 
-/** How long after JARVIS stops speaking to distrust the microphone.
+/** How long after ORION stops speaking to distrust the microphone.
  *  Recognition delivers buffered audio late, so the tail of a spoken reply
  *  can arrive as a "new" transcript a second after the speakers go quiet. */
 const ECHO_WINDOW_MS = 1800;
@@ -31,7 +31,7 @@ const RUNAWAY_LIMIT = 4;
 const RUNAWAY_WINDOW_MS = 20000;
 
 /**
- * Does this transcript look like JARVIS hearing its own last reply?
+ * Does this transcript look like ORION hearing its own last reply?
  *
  * Compared word-by-word rather than as a substring: recognition of speech
  * played through speakers is lossy, so the transcript is never an exact match
@@ -81,7 +81,7 @@ function cue() {
 }
 
 export function CommandBar() {
-  // Whatever was half-typed when the page was closed or reloaded -- JARVIS
+  // Whatever was half-typed when the page was closed or reloaded -- ORION
   // restarting reloads the page, and losing a long message to that is
   // exactly the kind of small cruelty an interface should not commit.
   const [text, setTextState] = useState(loadDraft);
@@ -98,7 +98,7 @@ export function CommandBar() {
   const inputRef = useRef<HTMLInputElement>(null);
   const wakeRef = useRef(false);
   // Interim results repeat for the same utterance, so a trigger has to be
-  // rate-limited or one "Jarvis, open X" fires several times.
+  // rate-limited or one "Orion, open X" fires several times.
   const lastTriggerRef = useRef(0);
   const recentTriggersRef = useRef<number[]>([]);
   // Whether the last thing the user sent was spoken rather than typed.
@@ -144,7 +144,7 @@ export function CommandBar() {
    *  word? If so the browser fallback must stay out of the way entirely. */
   const localWakeActive = !!hotword?.running && hotword.phase !== 'failed';
 
-  /** Is this screen on the PC JARVIS runs on? On a phone, the PC's microphone is somewhere else entirely:
+  /** Is this screen on the PC ORION runs on? On a phone, the PC's microphone is somewhere else entirely:
    *  its button used to open the one on the desk, and nothing said to the phone was heard. */
   const atPc = hotword?.here ?? /^(?:localhost|127\.0\.0\.1|\[::1\])$/.test(window.location.hostname);
 
@@ -165,7 +165,7 @@ export function CommandBar() {
   // tabs answer out loud in chorus.
   useEffect(() => { speakerLease.start(); }, []);
 
-  // -- one place decides whether JARVIS speaks ------------------------------
+  // -- one place decides whether ORION speaks ------------------------------
   //
   // There used to be three. A reply could reach all of them -- the new
   // utterance, the broadcast of the same message, and the automation
@@ -181,7 +181,7 @@ export function CommandBar() {
   // does it; with only this browser's, this page does -- after the whole reply was read out, at most three
   // times in a row, and only when it was spoken to.
   const followUpsRef = useRef(0);
-  // The phone's way of listening (record here, JARVIS writes it down): set once `talk` exists, below.
+  // The phone's way of listening (record here, ORION writes it down): set once `talk` exists, below.
   const talkRef = useRef<((once?: boolean) => Promise<void>) | null>(null);
   // 3.0: camera mode's question about what was pointed at wants an answer though it was a tap, not words, and its
   // last sentence ("If so, I can look it up.") isn't a question. The store says which line; it's kept a moment.
@@ -190,8 +190,8 @@ export function CommandBar() {
     const wanted = (event: Event) => {
       answerWantedRef.current = { text: speakable(String((event as CustomEvent).detail ?? '')), at: Date.now() };
     };
-    window.addEventListener('jarvis:answer-wanted', wanted);
-    return () => window.removeEventListener('jarvis:answer-wanted', wanted);
+    window.addEventListener('orion:answer-wanted', wanted);
+    return () => window.removeEventListener('orion:answer-wanted', wanted);
   }, []);
   const say = useCallback((text: string, reply = false) => {
     if (!voiceEnabled || sleeping) return;
@@ -217,7 +217,8 @@ export function CommandBar() {
       engine: voiceSettings.tts_engine === 'browser' ? 'browser' : 'edge',
       voice: voiceSettings.voice,
       rate: voiceSettings.rate ?? 1,
-    }).then(() => {
+    }).then((spoken) => {
+      if (!spoken) return;              // 3.0: cut short or replaced by a newer line: nothing to answer
       const wanted = answerWantedRef.current.text === clean && Date.now() - answerWantedRef.current.at < 60_000;
       if (wanted) answerWantedRef.current = { text: '', at: 0 };
       if ((!reply && !wanted) || localCommands || voice.lastSpeakInterrupted
@@ -229,7 +230,7 @@ export function CommandBar() {
       }
       followUpsRef.current += 1;
       // The same way the microphone button listens here: the browser's own speech recognition at the PC,
-      // otherwise (a phone, or a browser without it) recording that JARVIS writes down (2.1).
+      // otherwise (a phone, or a browser without it) recording that ORION writes down (2.1).
       window.setTimeout(() => {
         if (atPcRef.current && voice.recognitionSupported) void startListeningRef.current?.(false);
         else void talkRef.current?.(true);
@@ -238,7 +239,7 @@ export function CommandBar() {
   }, [voiceEnabled, sleeping, voiceSettings.tts_engine, voiceSettings.voice,
       voiceSettings.rate, voiceSettings.follow_up, localCommands]);
 
-  // -- speak new JARVIS replies, but only to spoken input -------------------
+  // -- speak new ORION replies, but only to spoken input -------------------
   //
   // Answer in the mode you were addressed in: type and you get text back,
   // speak and you get speech back. Reading every typed reply aloud is the
@@ -246,7 +247,7 @@ export function CommandBar() {
   const spokenRef = useRef<Set<string>>(new Set());
   useEffect(() => {
     const last = utterances[utterances.length - 1];
-    if (!last || last.role !== 'jarvis' || last.streaming || last.error) return;
+    if (!last || last.role !== 'orion' || last.streaming || last.error) return;
     if (spokenRef.current.has(last.id) || !last.text.trim()) return;
 
     // Marked either way, so a later re-render cannot speak it belatedly.
@@ -260,7 +261,7 @@ export function CommandBar() {
 
   // -- "read it to me" (3.0, 85): a page read out in parts, so it starts at once ------------------------------
   //
-  // Each part is its own short request to the voice. Pressing stop, Esc, or saying "Jarvis" stops the part
+  // Each part is its own short request to the voice. Pressing stop, Esc, or saying "Orion" stops the part
   // being said, and the rest isn't read. A newer reading replaces this one.
   const readingRef = useRef(0);
   useEffect(() => {
@@ -286,14 +287,14 @@ export function CommandBar() {
         }
       })();
     };
-    window.addEventListener('jarvis:read-aloud', onRead);
-    return () => window.removeEventListener('jarvis:read-aloud', onRead);
+    window.addEventListener('orion:read-aloud', onRead);
+    return () => window.removeEventListener('orion:read-aloud', onRead);
   }, [voiceEnabled, sleeping, voiceSettings.tts_engine, voiceSettings.voice, voiceSettings.rate]);
 
   // -- automations, schedules, and replies the backend produced -------------
   //
-  // `jarvis:speak` is an automation asking for something to be said.
-  // `jarvis:spoke` is a reply to a spoken command that the backend ran, so it
+  // `orion:speak` is an automation asking for something to be said.
+  // `orion:spoke` is a reply to a spoken command that the backend ran, so it
   // did not come through this tab's own stream.
   useEffect(() => {
     const onAutomation = (event: Event) => {
@@ -305,13 +306,13 @@ export function CommandBar() {
       const detail = (event as CustomEvent<string>).detail;
       if (detail && !isReadingNote(detail)) say(detail, true);
     };
-    window.addEventListener('jarvis:speak', onAutomation);
-    // Speaking up unasked: away from the PC only a phone says it, not a JARVIS page left open on the desk.
+    window.addEventListener('orion:speak', onAutomation);
+    // Speaking up unasked: away from the PC only a phone says it, not an ORION page left open on the desk.
     const onAnnounce = (event: Event) => {
       const detail = (event as CustomEvent<{ text: string; pcToo: boolean }>).detail;
       if (detail?.text && (detail.pcToo || !atPcRef.current)) say(detail.text);
     };
-    window.addEventListener('jarvis:announce', onAnnounce);
+    window.addEventListener('orion:announce', onAnnounce);
     const onCompose = (event: Event) => {
       const wanted = String((event as CustomEvent).detail ?? '');
       setText(wanted);
@@ -320,13 +321,13 @@ export function CommandBar() {
         if (box) { box.focus(); box.setSelectionRange(wanted.length, wanted.length); }
       }, 0);
     };
-    window.addEventListener('jarvis:compose', onCompose);
-    window.addEventListener('jarvis:spoke', onReply);
+    window.addEventListener('orion:compose', onCompose);
+    window.addEventListener('orion:spoke', onReply);
     return () => {
-      window.removeEventListener('jarvis:speak', onAutomation);
-      window.removeEventListener('jarvis:announce', onAnnounce);
-      window.removeEventListener('jarvis:compose', onCompose);
-      window.removeEventListener('jarvis:spoke', onReply);
+      window.removeEventListener('orion:speak', onAutomation);
+      window.removeEventListener('orion:announce', onAnnounce);
+      window.removeEventListener('orion:compose', onCompose);
+      window.removeEventListener('orion:spoke', onReply);
     };
   }, [say]);
 
@@ -426,7 +427,7 @@ export function CommandBar() {
         return;
       }
 
-      // Interrupting JARVIS mid-sentence is expected behaviour, not an error.
+      // Interrupting ORION mid-sentence is expected behaviour, not an error.
       if (voice.isSpeaking) voice.stopSpeaking();
 
       const started = voice.startListening(
@@ -484,7 +485,7 @@ export function CommandBar() {
 
   // -- talk mode: a spoken conversation, in any browser ----------------------
   //
-  // Records you, has JARVIS's own Whisper write it down, speaks the reply,
+  // Records you, has ORION's own Whisper write it down, speaks the reply,
   // then listens again -- until you say "that's all", stay quiet twice, or
   // tap the button. This is what makes voice work on a phone, where the
   // browser's own recognition is missing.
@@ -584,7 +585,7 @@ export function CommandBar() {
       const name = (error as Error).name;
       notify(name === 'NotAllowedError'
         ? (isHandheld()
-          ? 'The microphone is blocked for JARVIS. Allow it in the phone’s settings (on an iPhone: Settings → Apps → Safari → Microphone), then try again.'
+          ? 'The microphone is blocked for ORION. Allow it in the phone’s settings (on an iPhone: Settings → Apps → Safari → Microphone), then try again.'
           : 'The microphone is blocked for this page. Allow it in the browser’s site settings.')
         : `Talk mode stopped: ${(error as Error).message}`);
     } finally {
@@ -603,7 +604,7 @@ export function CommandBar() {
     }
     if (listening) stopListening();
     // Not at the PC (a phone), or no speech recognition and the PC isn't listening for us: record here
-    // and let JARVIS's own Whisper write it down. An iPhone says it has speech recognition, but a
+    // and let ORION's own Whisper write it down. An iPhone says it has speech recognition, but a
     // home-screen app's doesn't work.
     else if (!atPc || (!voice.recognitionSupported && !localCommands)) void talk(true);
     else void startListening(false);
@@ -620,8 +621,8 @@ export function CommandBar() {
         else void talk(true);
       }, line ? 1800 : 200);
     };
-    window.addEventListener('jarvis:handoff', onHandoff);
-    return () => window.removeEventListener('jarvis:handoff', onHandoff);
+    window.addEventListener('orion:handoff', onHandoff);
+    return () => window.removeEventListener('orion:handoff', onHandoff);
   }, [say, talk, localCommands, atPc]);
 
   // -- keep the local engine in step with the setting ------------------------
@@ -682,12 +683,12 @@ export function CommandBar() {
       // Interrupting a reply.
       //
       // This used to stop the reply and then stop, full stop -- so saying
-      // the wake word over the top silenced JARVIS and left it waiting for
+      // the wake word over the top silenced ORION and left it waiting for
       // nothing. Cutting it off is only half of what you meant: the other
       // half is that it should now be listening.
       //
       // The backend decides whether a detection during playback is really
-      // you or JARVIS hearing its own voice, because it knows what is coming
+      // you or ORION hearing its own voice, because it knows what is coming
       // out of the speakers. Here we simply act on the verdict.
       const speaking = voice.isSpeaking;
       if (speaking) voice.stopSpeaking();
@@ -721,11 +722,11 @@ export function CommandBar() {
     // that is not the one speaking still needs to know.
     const onSilence = () => voice.stopSpeaking();
 
-    window.addEventListener('jarvis:wakeword', onWake);
-    window.addEventListener('jarvis:silence', onSilence);
+    window.addEventListener('orion:wakeword', onWake);
+    window.addEventListener('orion:silence', onSilence);
     return () => {
-      window.removeEventListener('jarvis:wakeword', onWake);
-      window.removeEventListener('jarvis:silence', onSilence);
+      window.removeEventListener('orion:wakeword', onWake);
+      window.removeEventListener('orion:silence', onSilence);
     };
   }, [voiceEnabled, sleeping, startListening, localCommands, atPc]);
 
@@ -755,8 +756,8 @@ export function CommandBar() {
       setState('thinking');
     };
 
-    window.addEventListener('jarvis:wakecommand', onCommand);
-    return () => window.removeEventListener('jarvis:wakecommand', onCommand);
+    window.addEventListener('orion:wakecommand', onCommand);
+    return () => window.removeEventListener('orion:wakecommand', onCommand);
   }, [voiceEnabled, sleeping, submit, setState, atPc]);
 
   // -- wake word, browser fallback ------------------------------------------
@@ -809,7 +810,7 @@ export function CommandBar() {
 
     setWakeStatus({ phase: 'starting', detail: 'Checking the microphone…', heard: '' });
 
-    const wakeWord = settings.wake_word ?? 'jarvis';
+    const wakeWord = settings.wake_word ?? 'orion';
     let backoff = 700;
     const timers: number[] = [];
     const later = (fn: () => void, ms: number) => {
@@ -831,13 +832,13 @@ export function CommandBar() {
           // question you can actually answer by looking at the screen.
           setWakeStatus({ heard: transcript });
 
-          // Ignore our own voice. JARVIS says its own name often enough that
+          // Ignore our own voice. ORION says its own name often enough that
           // without this it can trigger itself through the speakers — and
           // tolerant matching makes that more likely, not less.
           //
           // Three guards, because one is not enough: recognition buffers
           // audio, so a transcript of the reply arrives *after* speaking has
-          // finished. Without the echo window and the overlap check, JARVIS
+          // finished. Without the echo window and the overlap check, ORION
           // hears its own answer, treats it as a new command, and talks to
           // itself indefinitely.
           if (voice.isSpeaking) return;
@@ -858,7 +859,7 @@ export function CommandBar() {
           // Runaway guard. If the wake word fires repeatedly in a short
           // window, something is feeding the microphone — speakers, a second
           // tab, a stuck recogniser. Stop and say so, rather than letting
-          // JARVIS submit commands in a loop.
+          // ORION submit commands in a loop.
           recentTriggersRef.current = recentTriggersRef.current
             .filter((at) => now - at < RUNAWAY_WINDOW_MS)
             .concat(now);
@@ -877,7 +878,7 @@ export function CommandBar() {
             return;
           }
           // A bare wake word is only acted on once finalised — mid-utterance
-          // it is indistinguishable from the start of "Jarvis, do X".
+          // it is indistinguishable from the start of "Orion, do X".
           if (!final && match.rest.length <= 2) return;
           lastTriggerRef.current = now;
 
@@ -886,7 +887,7 @@ export function CommandBar() {
           cue();
 
           if (match.rest.length > 2) {
-            // "jarvis, what's my CPU" — one utterance, one command.
+            // "orion, what's my CPU" — one utterance, one command.
             // 'voice', not 'wake_word': the backend reserves that source for
             // commands it ran itself, and refuses it from a client so that a
             // stale page cannot resurrect the duplicate-submission bug. This
@@ -895,7 +896,7 @@ export function CommandBar() {
           } else {
             // Just the wake word. Open a command session and listen for what
             // comes next, rather than silently discarding it — that omission
-            // was why saying "Jarvis" on its own appeared to do nothing.
+            // was why saying "Orion" on its own appeared to do nothing.
             // Non-continuous: it submits one command, then the wake loop resumes.
             void startListening(false);
           }
@@ -963,7 +964,7 @@ export function CommandBar() {
         return;
       }
       if (event.key === 'Escape') {
-        // 3.0: Esc also stops what JARVIS is thinking about or doing (not just the talking).
+        // 3.0: Esc also stops what ORION is thinking about or doing (not just the talking).
         const { busy: thinking, state: now, works } = useStore.getState();
         if (thinking || now === 'thinking' || now === 'working' || works.some((w) => w.state === 'active')) {
           void useStore.getState().stopNow();
@@ -1017,21 +1018,21 @@ export function CommandBar() {
             const file = Array.from(event.clipboardData?.files ?? []).find((f) => f.type.startsWith('image/'));
             if (file) { event.preventDefault(); attach(file); }
           }}
-          placeholder={listening ? 'Listening…' : 'Ask JARVIS anything… (/help)'}
-          aria-label="Ask JARVIS anything"
+          placeholder={listening ? 'Listening…' : 'Ask ORION anything… (/help)'}
+          aria-label="Ask ORION anything"
           autoComplete="off"
           spellCheck={false}
           disabled={!!interim}
         />
 
         {working ? (
-          // 3.0: while JARVIS is thinking or doing something, this stops it (and the talking), wherever it started.
+          // 3.0: while ORION is thinking or doing something, this stops it (and the talking), wherever it started.
           <button
             type="button"
             className="command__icon command__stop"
             onClick={() => void stopNow()}
             title="Stop (Esc)"
-            aria-label="Stop what JARVIS is doing"
+            aria-label="Stop what ORION is doing"
           >
             <StopIcon />
           </button>
@@ -1051,8 +1052,8 @@ export function CommandBar() {
           type="button"
           className={`command__icon ${listening ? 'command__icon--active' : ''}`}
           onClick={toggleListening}
-          title={listening ? 'Stop listening' : 'Speak to JARVIS'}
-          aria-label={listening ? 'Stop listening' : 'Speak to JARVIS'}
+          title={listening ? 'Stop listening' : 'Speak to ORION'}
+          aria-label={listening ? 'Stop listening' : 'Speak to ORION'}
         >
           <MicIcon />
         </button>
@@ -1063,7 +1064,7 @@ export function CommandBar() {
           type="button"
           className="command__icon"
           onClick={() => photoInputRef.current?.click()}
-          title="Send JARVIS a photo (type your question first, or it describes it)"
+          title="Send ORION a photo (type your question first, or it describes it)"
           aria-label="Send a photo"
         >
           <CameraIcon />

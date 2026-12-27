@@ -1,4 +1,4 @@
-"""The teams JARVIS knows by name (2.0.3), and working out which one is meant: "the Yankees", "Chicago
+"""The teams ORION knows by name (2.0.3), and working out which one is meant: "the Yankees", "Chicago
 football", "the Niners", "Giants" (two of them, so it asks, or goes by who's playing)."""
 from __future__ import annotations
 

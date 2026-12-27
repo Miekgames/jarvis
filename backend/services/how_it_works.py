@@ -1,4 +1,4 @@
-"""How JARVIS works, for people who have never used it (2.5): the words and facts of the diagram.
+"""How ORION works, for people who have never used it (2.5): the words and facts of the diagram.
 
 "Show me how you work" opens a picture on the screen (frontend/src/components/HowItWorks.tsx): six steps, from asking to
 being answered, what stays on this PC, what goes over the internet, and a request followed all the way through.
@@ -16,7 +16,7 @@ from typing import Any, Dict, List, Optional
 
 from ..security import vault
 
-logger = logging.getLogger("jarvis.how_it_works")
+logger = logging.getLogger("orion.how_it_works")
 
 STEPS = ("you", "hear", "understand", "check", "do", "answer")
 
@@ -143,7 +143,7 @@ def _example(example: Dict[str, Any], facts: Dict[str, Any]) -> Dict[str, Any]:
         "you": f"Somebody says: “{example['say']}”",
         "hear": "The sound of the voice is turned into those words.",
         "understand": {
-            "list": "JARVIS knows this kind of request by heart, so it doesn't even need the AI.",
+            "list": "ORION knows this kind of request by heart, so it doesn't even need the AI.",
             "weather": f"{_cap(ai)} reads the words and picks the right tool: the weather one.",
             "email": f"{_cap(ai)} works out that this is an email, who it's for, and writes it.",
             "question": f"{_cap(ai)} reads the question. It's something it has learned about, so it can answer.",
@@ -197,7 +197,7 @@ def _example(example: Dict[str, Any], facts: Dict[str, Any]) -> Dict[str, Any]:
     elif stops:
         note = "With a yes, they go into a trash folder first, so they can still be put back."
     elif key == "email" and not facts["email"]:
-        note = "This one needs an email account connected first. There isn't one here yet, so JARVIS would say that."
+        note = "This one needs an email account connected first. There isn't one here yet, so ORION would say that."
     return {"id": key, "say": example["say"], "steps": said, "online": online,
             "skips": ["do"] if key == "question" or stops or off else [],
             "waits": ["check"] if (key == "email" or stops) and not off else [],
@@ -231,7 +231,7 @@ def picture(facts: Dict[str, Any]) -> Dict[str, Any]:
              "either": "That AI can run on the PC itself, or be an online one that the owner picks. Only with an online one "
                        "do your words leave the PC."}[ai]
     if not facts["ai_up"]:
-        think += " It isn't answering right now, so only the requests JARVIS knows by heart work."
+        think += " It isn't answering right now, so only the requests ORION knows by heart work."
 
     tools = f"{facts['tools']} tools" if facts["tools"] else "lots of tools"
     speak = {"online": " Its voice is made by an online Microsoft service, so the words it says are sent there and come back "
@@ -254,14 +254,14 @@ def picture(facts: Dict[str, Any]) -> Dict[str, Any]:
          "online": {"title": "The AI", "short": facts.get("ai_name") or "a company's computers"} if ai == "online" else
          {"title": "Or an online AI", "short": "if the owner picks one"} if ai == "either" else None},
         {"id": "check", "title": "It checks", "short": "Is it allowed? Should it ask first?",
-         "detail": ("The owner decides what JARVIS may use, with an on/off switch for each kind of thing: email, files, the "
+         "detail": ("The owner decides what ORION may use, with an on/off switch for each kind of thing: email, files, the "
                     "camera. If a switch is off, it won't do it. " if facts["switches"] else
                     "It looks at what it's about to do. Small things go ahead, because the owner has allowed them. ")
                    + ("Big steps, like sending an email or deleting a file, wait for a yes first." if facts["asks"] else
                       "Sending an email always waits for a yes first."),
          "online": None},
         {"id": "do", "title": "It does it", "short": "With the right tool for the job",
-         "detail": f"JARVIS has {tools}, each for one kind of job: one sets timers, one looks up the weather, one opens "
+         "detail": f"ORION has {tools}, each for one kind of job: one sets timers, one looks up the weather, one opens "
                    "programs. The AI picks, and the tool does the work. Only some jobs need the internet.",
          "online": {"title": "Websites and apps", "short": "only if the job needs them"}},
         {"id": "answer", "title": "It answers", "short": {
@@ -297,8 +297,8 @@ def picture(facts: Dict[str, Any]) -> Dict[str, Any]:
         sums_up = (f"The internet is used for {_and(named)}, and for jobs that need it themselves, like the weather.{along} "
                    "The rest stays on this PC.")
     return {
-        "title": "How JARVIS works",
-        "lead": "JARVIS is a helper that lives on a computer. You ask for something in your own words, and it does it.",
+        "title": "How ORION works",
+        "lead": "ORION is a helper that lives on a computer. You ask for something in your own words, and it does it.",
         "steps": steps, "memory": memory, "sums_up": sums_up, "numbers": _numbers(facts),
         "zones": {"pc": "On this PC" if ai != "either" else "On the PC", "online": "On the internet"},
         "examples": [_example(example, facts) for example in EXAMPLES],
@@ -323,7 +323,7 @@ def _more(facts: Dict[str, Any]) -> Dict[str, List[str]]:
         "understand": [
             "First it compares your words with the requests it knows by heart.",
             (f"If none of them fit, the AI gets a list of the {facts['requests']} kinds of request there are and picks one, or none."
-             if facts["requests"] else "If none of them fit, the AI gets a list of what JARVIS can do and picks one, or none."),
+             if facts["requests"] else "If none of them fit, the AI gets a list of what ORION can do and picks one, or none."),
             "Then a second check, without the AI, looks at whether your words really asked for that. If not, it isn't done."],
         "check": ([f"{facts['ask_first']} of its {facts['tools']} tools wait for a yes."] if facts["ask_first"] else [])
                  + ["Everything it does is written down in a log, so the owner can look back at it.",
@@ -332,7 +332,7 @@ def _more(facts: Dict[str, Any]) -> Dict[str, List[str]]:
               + ["A tool can only do its own job. The one that sets timers can't open a file."],
         "answer": ["The tool reports what happened, and the answer is made from that.",
                    "Asked something else meanwhile? It keeps the last part of the conversation in mind, so “and tomorrow?” works."],
-        "memory": ["It's kept in JARVIS's own file on the PC."
+        "memory": ["It's kept in ORION's own file on the PC."
                    + (" That file is locked with a key that belongs to the owner's Windows account, so a copy of it can't be read."
                       if facts["sealed"] else "")],
     }
@@ -343,7 +343,7 @@ def _and(words: List[str]) -> str:
 
 
 def in_words(shown: Dict[str, Any]) -> str:
-    """The same without a screen: on Discord, or when JARVIS isn't open anywhere."""
+    """The same without a screen: on Discord, or when ORION isn't open anywhere."""
     lines = [shown["lead"], ""]
     lines += [f"{step['number']}. **{step['title']}.** {step['detail']}" for step in shown["steps"]]
     lines += ["", f"**{shown['memory']['title']}.** {shown['memory']['detail']}", "", shown["sums_up"]]

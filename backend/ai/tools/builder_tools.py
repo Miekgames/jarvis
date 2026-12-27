@@ -16,7 +16,7 @@ from .registry import ToolRegistry, fail, ok
 def automation_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     """A plainly worded automation: 'when(ever) X, Y', or 'make an automation ...'."""
     said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
-    said = re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+", "", said, flags=re.I)
+    said = re.sub(r"^(?:hey\s+)?orion[,:]?\s+", "", said, flags=re.I)
     asked = re.match(r"(?:please\s+|can\s+you\s+|could\s+you\s+)?(?:make|create|set\s+up|add)\s+(?:me\s+)?(?:an?\s+)?"
                      r"(?:new\s+)?(?:automation|rule|routine)\b", said, re.I)
     # "Every Sunday at 6pm, ask me first, then ...": a loop can't wait for a yes, an automation can.

@@ -6,7 +6,7 @@ care which is active:
 
   local     -- loopback clients are auto-issued an owner session. Correct
                default for a single-user machine; remote requests still 401.
-  password  -- everyone authenticates with JARVIS_PASSWORD.
+  password  -- everyone authenticates with ORION_PASSWORD.
 
 Passwords are stored as PBKDF2-HMAC-SHA256 (260k iterations) with a per-user
 salt. Session tokens are random 32-byte values; only their SHA-256 hash is
@@ -24,7 +24,7 @@ from typing import Any, Dict, Optional
 
 from .util import ahead, now_iso, parse_iso, utcnow
 
-logger = logging.getLogger("jarvis.security")
+logger = logging.getLogger("orion.security")
 
 _PBKDF2_ROUNDS = 260_000
 _LOCAL_USERNAME = "owner"
@@ -105,7 +105,7 @@ class AuthService:
     # ------------------------------------------------------------------
     async def ensure_owner(self) -> Dict[str, Any]:
         """Create the owner account on first boot. In password mode the
-        password comes from JARVIS_PASSWORD; changing it in .env re-hashes on
+        password comes from ORION_PASSWORD; changing it in .env re-hashes on
         the next start."""
         row = await self.db.fetch_one("SELECT * FROM users WHERE username = ?", (_LOCAL_USERNAME,))
         if row is None:
@@ -147,7 +147,7 @@ class AuthService:
         user = await self.db.fetch_one("SELECT * FROM users WHERE username = ?", (_LOCAL_USERNAME,))
         if not user or not user["password_hash"]:
             await self._audit("auth.login", "no password configured", ip, "denied")
-            raise AuthError("No password is configured. Set JARVIS_PASSWORD in .env and restart.")
+            raise AuthError("No password is configured. Set ORION_PASSWORD in .env and restart.")
         if not verify_password(password or "", user["password_hash"], user["salt"]):
             await self._audit("auth.login", "bad password", ip, "denied")
             raise AuthError("Incorrect password.")

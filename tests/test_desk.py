@@ -1,5 +1,5 @@
 """3.0 the virtual desk: the camera watches for a closed hand, a circle menu of the owner's choices opens round the hand,
-and moving onto one picks it. The tracking is on the PC's screen; JARVIS keeps the menu and the on/off."""
+and moving onto one picks it. The tracking is on the PC's screen; ORION keeps the menu and the on/off."""
 from __future__ import annotations
 
 import hashlib
@@ -74,7 +74,7 @@ def world(screens=1, camera=True):
 # -- the words --------------------------------------------------------------------------------------------------
 @pytest.mark.parametrize("said, wanted", [
     ("turn on the virtual desk", ("desk_mode", {"on": True})),
-    ("Jarvis, start hand tracking please", ("desk_mode", {"on": True})),
+    ("Orion, start hand tracking please", ("desk_mode", {"on": True})),
     ("watch my hands", ("desk_mode", {"on": True})),
     ("desk mode on", ("desk_mode", {"on": True})),
     ("stop watching my hands.", ("desk_mode", {"on": False})),
@@ -204,12 +204,12 @@ async def test_the_commands(sent):
 async def test_it_needs_the_screen_on_the_pc(sent):
     _, registry = world(screens=0)
     refused = await registry.dispatch("desk_mode", {"on": True})
-    assert not refused.ok and "needs the JARVIS screen open on the PC" in refused.message and sent == []
+    assert not refused.ok and "needs the ORION screen open on the PC" in refused.message and sent == []
     assert (await registry.dispatch("desk_mode", {"on": False})).ok
 
 
 async def test_the_usual_choices_need_no_model():
-    """Each usual choice is answered by JARVIS itself, so the desk works with the model busy or off."""
+    """Each usual choice is answered by ORION itself, so the desk works with the model busy or off."""
     from backend.ai.orchestrator import _TIME_NOW
     from backend.ai.tools.assist_phrases import assist_said
 
@@ -315,7 +315,7 @@ console.log(JSON.stringify({pressing, clicked, afterClick, dragged, draggedPhase
     assert seen["edge"] == {"x": 168, "y": 632}
 
 
-def test_the_hand_tracking_is_served_by_jarvis_and_reports_nothing():
+def test_the_hand_tracking_is_served_by_orion_and_reports_nothing():
     package = json.loads((FRONTEND / "package.json").read_text(encoding="utf-8"))
     assert package["dependencies"]["@mediapipe/tasks-vision"] == "1.5.0"
     model = FRONTEND / "src/assets/models/hand_landmarker.task"
@@ -326,7 +326,7 @@ def test_the_hand_tracking_is_served_by_jarvis_and_reports_nothing():
     assert "from '../lib/hands'" in (FRONTEND / "src/components/VirtualDesk.tsx").read_text(encoding="utf-8")
     camera = (FRONTEND / "src/components/CameraMode.tsx").read_text(encoding="utf-8")
     assert "import('../lib/hands')" in camera and "googleapis" not in camera
-    # Its code and model come from JARVIS, never a CDN.
+    # Its code and model come from ORION, never a CDN.
     assert "vision_wasm_internal.wasm?url" in desk and "hand_landmarker.task?url" in desk
     assert "forVisionTasks" not in desk and "googleapis" not in desk.replace("odml\\.pa\\.googleapis\\.com", "")
     # MediaPipe's usage reports are taken out when it's built, and refused on the page as well.
@@ -401,7 +401,7 @@ class Allowed(Permissions):
 
 @pytest.mark.parametrize("said, wanted", [
     ("use my hand as the mouse", {"on": True, "everywhere": True}),
-    ("Jarvis, use my hands as a mouse in every app", {"on": True, "everywhere": True}),
+    ("Orion, use my hands as a mouse in every app", {"on": True, "everywhere": True}),
     ("control my pc with my hand", {"on": True, "everywhere": True}),
     ("control all my apps with my hands", {"on": True, "everywhere": True}),
     ("turn on the hand mouse", {"on": True, "everywhere": True}),
@@ -491,7 +491,7 @@ async def test_only_the_pcs_own_screen_moves_its_mouse(sent, monkeypatch):
         assert refused.value.status_code == 403
         with pytest.raises(HTTPException):
             await camera_routes.desk_everywhere(camera_routes.DeskEverywhereRequest(on=True), request, _user={})
-    here = asked(("x-jarvis-screen", "s-here"))
+    here = asked(("x-orion-screen", "s-here"))
     turned = await camera_routes.desk_everywhere(camera_routes.DeskEverywhereRequest(on=True), here, _user={})
     assert turned["everywhere"] and services["desk"].mouse_screen == "s-here"
     status = await camera_routes.desk_status(_user={})

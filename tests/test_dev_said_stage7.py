@@ -16,7 +16,7 @@ from backend.ai.tools.registry import ToolResult
 
 @pytest.mark.parametrize("said, tool, project", [
     ("make my snake game an exe", "package_desktop_app", "my snake game"),
-    ("Jarvis, can you make my snake game an exe?", "package_desktop_app", "my snake game"),
+    ("Orion, can you make my snake game an exe?", "package_desktop_app", "my snake game"),
     ("package the project tip-calculator as a Windows exe", "package_desktop_app", "tip-calculator"),
     ("snapshot the project tip-calculator", "snapshot_project", "tip-calculator"),
     ("what snapshots does the project tip-calculator have?", "project_snapshots", "tip-calculator"),

@@ -1,11 +1,11 @@
-"""v3 idea 20: "This JARVIS is an older version -- want to update?" when JARVIS opens (JarvisUpdate.at_start,
-/self/jarvis-update/at-start, components/UpdatePrompt.tsx)."""
+"""v3 idea 20: "This ORION is an older version -- want to update?" when ORION opens (OrionUpdate.at_start,
+/self/orion-update/at-start, components/UpdatePrompt.tsx)."""
 from __future__ import annotations
 
 import asyncio
 from pathlib import Path
 
-from backend.services import jarvis_update as ju
+from backend.services import orion_update as ju
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -33,8 +33,8 @@ def _release(version):
     tag = f"v{version}"
     return {"tag_name": tag, "draft": False, "prerelease": False, "body": "## New\n- Morning card",
             "html_url": f"https://github.com/{ju.REPO}/releases/tag/{tag}", "published_at": "2026-12-23T10:00:00Z",
-            "assets": [{"name": f"JARVIS-{tag}-windows.zip", "size": 1000, "digest": "sha256:" + "a" * 64,
-                        "browser_download_url": f"{ju.DOWNLOADS}{tag}/JARVIS-{tag}-windows.zip"}]}
+            "assets": [{"name": f"ORION-{tag}-windows.zip", "size": 1000, "digest": "sha256:" + "a" * 64,
+                        "browser_download_url": f"{ju.DOWNLOADS}{tag}/ORION-{tag}-windows.zip"}]}
 
 
 def _service(tmp_path, latest, current="2.5.1", downloaded=False, store=None):
@@ -46,7 +46,7 @@ def _service(tmp_path, latest, current="2.5.1", downloaded=False, store=None):
 
     if downloaded:
         (tmp_path / ju.MARKER).write_text('{"version": "%s"}' % current, encoding="utf-8")
-    return ju.JarvisUpdate(tmp_path, store or _Store(), current=current, fetch=fetch), asked
+    return ju.OrionUpdate(tmp_path, store or _Store(), current=current, fetch=fetch), asked
 
 
 def test_an_older_copy_is_told_and_can_update(tmp_path):
@@ -89,21 +89,21 @@ def test_the_route_says_nothing_when_github_cant_be_reached(monkeypatch, tmp_pat
 
     async def offline(url):
         raise OSError("no network")
-    service = ju.JarvisUpdate(tmp_path, _Store(), current="2.5.1", fetch=offline)
-    monkeypatch.setitem(container.services, "jarvis_update", service)
-    shown = _run(self_routes.jarvis_update_at_start(user={}))
+    service = ju.OrionUpdate(tmp_path, _Store(), current="2.5.1", fetch=offline)
+    monkeypatch.setitem(container.services, "orion_update", service)
+    shown = _run(self_routes.orion_update_at_start(user={}))
     assert shown["show"] is False and "couldn't be reached" in shown["problem"]
     (tmp_path / "newer").mkdir()
     service2, _ = _service(tmp_path / "newer", "3.0.0")
-    monkeypatch.setitem(container.services, "jarvis_update", service2)
-    assert _run(self_routes.jarvis_update_at_start(user={}))["show"] is True
+    monkeypatch.setitem(container.services, "orion_update", service2)
+    assert _run(self_routes.orion_update_at_start(user={}))["show"] is True
 
 
 def test_the_card_asks_first_and_later_lasts_this_opening():
     card = (ROOT / "frontend" / "src" / "components" / "UpdatePrompt.tsx").read_text(encoding="utf-8")
-    assert "This JARVIS is an older version" in card and "/self/jarvis-update/at-start" in card
-    assert "/self/jarvis-update/install" in card                 # the same as "update JARVIS": a card asks first
-    assert "sessionStorage" in card and "'jarvis.update-later'" in card
+    assert "This ORION is an older version" in card and "/self/orion-update/at-start" in card
+    assert "/self/orion-update/install" in card                 # the same as "update ORION": a card asks first
+    assert "sessionStorage" in card and "'orion.update-later'" in card
     assert "self_release.said" in card and "Okay, not now. Nothing was changed" in card
     app = (ROOT / "frontend" / "src" / "App.tsx").read_text(encoding="utf-8")
     assert "<UpdatePrompt />" in app

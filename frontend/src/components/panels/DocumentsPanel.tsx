@@ -4,7 +4,7 @@ import { api, ApiError } from '../../lib/api';
 import { useStore } from '../../state/store';
 
 /**
- * Your documents: JARVIS writes new ones, and answers from the ones you have.
+ * Your documents: ORION writes new ones, and answers from the ones you have.
  *
  * New ones are real files (Word, Excel, PDF, text) saved in your own folder. Nothing is ever
  * written over, and a change keeps the version before, so it can be undone.
@@ -12,7 +12,7 @@ import { useStore } from '../../state/store';
  * Add a folder and everything readable in it -- notes, PDFs, Word files, text, code -- is indexed
  * on this machine. The search matches words, not meanings: it finds "boiler service" in a note
  * that says "boiler service", not one that only says "heating maintenance". A folder outside the
- * ones JARVIS may use asks for your yes first, at the PC.
+ * ones ORION may use asks for your yes first, at the PC.
  */
 
 interface Folder {
@@ -58,7 +58,7 @@ const KINDS: [string, string][] = [
   ['docx', 'Word document'], ['xlsx', 'Spreadsheet'], ['pdf', 'PDF'], ['txt', 'Text file'],
 ];
 
-/** JARVIS's reply without its Markdown marks: the panel shows it as plain text. */
+/** ORION's reply without its Markdown marks: the panel shows it as plain text. */
 const plain = (text: string) => text.replace(/\*\*/g, '').replace(/^> ?/gm, '');
 
 const when = (iso: string) => {
@@ -131,7 +131,7 @@ export function DocumentsPanel() {
   };
 
   const remove = async (folder: Folder) => {
-    const also = folder.allowed_here ? ' JARVIS also stops being allowed to use that folder.' : '';
+    const also = folder.allowed_here ? ' ORION also stops being allowed to use that folder.' : '';
     if (!window.confirm(`Stop indexing ${folder.path}? Your files are not touched.${also}`)) return;
     await api.del(`/documents/folders?path=${encodeURIComponent(folder.path)}`);
     await load();
@@ -152,7 +152,7 @@ export function DocumentsPanel() {
 
       {made.length > 0 && (
         <div className="panel__section">
-          <div className="panel__section-title">Written by JARVIS</div>
+          <div className="panel__section-title">Written by ORION</div>
           {made.slice(0, 30).map((item) => <MadeRow key={item.id} item={item} onDone={load} />)}
           {made.length > 30 && <div className="control__help">and {made.length - 30} older.</div>}
         </div>
@@ -161,7 +161,7 @@ export function DocumentsPanel() {
       <div className="panel__section">
         <div className="panel__section-title">Your folders</div>
         <div className="control__help">
-          Add a folder and JARVIS can answer from what is in it — notes, PDFs, Word documents,
+          Add a folder and ORION can answer from what is in it — notes, PDFs, Word documents,
           text and code — and say which file each answer came from. Everything stays on this
           machine. Ask in chat, e.g. “what does my lease say about notice?”.
         </div>
@@ -299,14 +299,14 @@ function WriteOne({ saveTo, onDone }: { saveTo: string; onDone: () => Promise<vo
       {said && <div className="control__help doc-said" role="status">{said}</div>}
       <div className="control__help">
         {saveTo ? <>Saved in <span style={{ overflowWrap: 'anywhere' }}>{saveTo}</span>. </> : null}
-        What JARVIS doesn’t know is left in [brackets] for you. In chat: “make a spreadsheet of my bills”,
+        What ORION doesn’t know is left in [brackets] for you. In chat: “make a spreadsheet of my bills”,
         “save that as a Word doc”.
       </div>
     </div>
   );
 }
 
-/** One document JARVIS wrote. */
+/** One document ORION wrote. */
 function MadeRow({ item, onDone }: { item: Made; onDone: () => Promise<void> }) {
   const [open, setOpen] = useState(false);
   const [change, setChange] = useState('');
@@ -357,7 +357,7 @@ function MadeRow({ item, onDone }: { item: Made; onDone: () => Promise<void> }) 
         <span style={{ flex: 1 }} />
         {item.exists && (
           <button className="mini-action mini-action--danger" disabled={!!busy} onClick={() => {
-            if (window.confirm(`Delete ${item.name}? It goes to JARVIS's trash, and its earlier versions go for good.`)) {
+            if (window.confirm(`Delete ${item.name}? It goes to ORION's trash, and its earlier versions go for good.`)) {
               void run('delete', async () => { await api.del(`${base}?file=true`); });
             }
           }}>{busy === 'delete' ? 'Waiting for your yes…' : 'Delete'}</button>

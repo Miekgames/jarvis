@@ -23,7 +23,7 @@ from ...core.events import Events, bus
 from ...core.permissions import PermissionDenied, Risk
 from ...core.util import truncate
 
-logger = logging.getLogger("jarvis.tools")
+logger = logging.getLogger("orion.tools")
 
 # 2.4: tools whose success has a small animation of its own on screen (frontend lib/moments.ts).
 MOMENTS = {"send_email": "sent", "send_mail_reply": "sent", "remember": "remembered", "remember_scoped": "remembered",
@@ -49,13 +49,12 @@ class ToolContext:
 
 
 # Tools that always ask the owner, whatever the confirmation settings: they
-# send email in the owner's name or from JARVIS's own mailbox, put all of
-# JARVIS's data back as an older backup had it, publish JARVIS itself, or install a new version of it.
-ALWAYS_ASK = {"send_email", "send_mail_reply", "send_draft", "restore_backup", "publish_update", "update_jarvis",
-              "undo_jarvis_update", "text_someone", "call_someone", "schedule_email", "schedule_text"}
-# Tools that always ask for some arguments only: turning Ultron mode on ("Are you sure?"), never turning it off.
+# send email in the owner's name or from ORION's own mailbox, put all of
+# ORION's data back as an older backup had it, publish ORION itself, or install a new version of it.
+ALWAYS_ASK = {"send_email", "send_mail_reply", "send_draft", "restore_backup", "publish_update", "update_orion",
+              "undo_orion_update", "text_someone", "call_someone", "schedule_email", "schedule_text"}
+# Tools that always ask for some arguments only.
 ASK_WHEN: Dict[str, Callable[[Dict[str, Any]], bool]] = {
-    "ultron_mode": lambda arguments: bool(arguments.get("on", True)),
     "get_coding_model": lambda arguments: not arguments.get("stop"),          # gigabytes: never without a yes
 }
 # How long a request texted to the owner on Discord waits for their answer.
@@ -141,7 +140,7 @@ class Tool:
         # The risk of this one request, when it depends on what's asked:
         # `risk_for(ctx, arguments)` -> a Risk, or None for the tool's own.
         # Cancelling an event is destructive, moving it isn't; deleting a
-        # file in one of JARVIS's own project folders isn't, elsewhere it is.
+        # file in one of ORION's own project folders isn't, elsewhere it is.
         self.risk_for = risk_for
         self.confirm_summary = confirm_summary
         self.category = category
@@ -214,7 +213,11 @@ class ToolRegistry:
 
     # ------------------------------------------------------------------
     def get(self, name: str) -> Optional[Tool]:
-        return self._tools.get(name)
+        tool = self._tools.get(name)
+        if tool is None and name and "jarvis" in name:
+            # A routine saved while it was JARVIS (before 3.0) names "check_jarvis_update": it's ORION's now.
+            tool = self._tools.get(name.replace("jarvis", "orion"))
+        return tool
 
     def names(self) -> List[str]:
         return sorted(self._tools)
@@ -383,7 +386,7 @@ class ToolRegistry:
         if _MY_TEAMS.search(query or ""):
             wanted += ["team_scores", "follow_team"]
         if _BACKUPS.search(query or ""):
-            wanted += ["backups", "backup_jarvis"]
+            wanted += ["backups", "backup_orion"]
         if _BOOKMARKS.search(query or ""):
             wanted += ["bookmarks", "bookmark_page", "remove_bookmark"]
         if _HISTORY.search(query or ""):
@@ -543,7 +546,9 @@ class ToolRegistry:
         task_id: Optional[str] = None,
         skip_confirmation: bool = False,
     ) -> ToolResult:
-        tool = self._tools.get(name)
+        tool = self.get(name)
+        if tool is not None:
+            name = tool.name
         if tool is None:
             # This result goes back to the model, so it has to be instruction
             # enough to recover from. A bare "unknown tool" leaves a small
@@ -559,7 +564,7 @@ class ToolRegistry:
 
         arguments = arguments if isinstance(arguments, dict) else {}
         # A call missing something the tool can't do without: said back to the model so it can call
-        # again, before anything is asked or run -- not a TypeError logged as a failure of JARVIS's own.
+        # again, before anything is asked or run -- not a TypeError logged as a failure of ORION's own.
         missing = _missing(tool.handler, arguments)
         if missing:
             logger.info("tool %s called without %s", name, ", ".join(missing))
@@ -868,7 +873,7 @@ _COUNTDOWN = re.compile(r"\bcount(?:ing)?\s?-?down", re.I)
 # "Is the app finished?", "what did you build?", "how's the build going?" -- asking after work done
 # unattended. "app" alone loses that keyword contest to every tool with app in its name.
 # "Which apps use the most memory?", "what's hogging my CPU": the running processes. The word
-# "memory" pulled in JARVIS's own memory tools and "apps" the screen-time one, whose share of the
+# "memory" pulled in ORION's own memory tools and "apps" the screen-time one, whose share of the
 # day an agent then reported as a share of the RAM.
 _HEAVY = re.compile(r"\b(?:ram|memory|cpu|gpu|vram)\b.*\b(?:us(?:e|es|ed|ing|age)|hog\w*|heav\w*|intensive|eat\w*|"
                     r"most|hungry)\b|\b(?:us(?:e|es|ing)|hog\w*|heav\w*|eat\w*|hungry|intensive)\b.*\b(?:ram|memory|"
@@ -953,7 +958,7 @@ _MY_TEAMS = re.compile(r"\b(?:my|favou?rite|sports?)\s+teams?\b|\b(?:score|score
 # "back up your data", "is anything wrong with you".
 _BACKUPS = re.compile(
     r"\bback(?:ups?|ed\s+up|ing\s+up|\s+up)\b(?!.*\b(?:project|game|app|site|code|repo|folder|photos?|files?)\b)|"
-    r"\b(?:is|are)\s+(?:anything|something)\s+wrong\s+with\s+(?:you|jarvis)\b|\bdatabase\s+(?:check|ok|healthy|damaged)\b",
+    r"\b(?:is|are)\s+(?:anything|something)\s+wrong\s+with\s+(?:you|orion)\b|\bdatabase\s+(?:check|ok|healthy|damaged)\b",
     re.I)
 # The browser section (2.0 spec 5): bookmarks, history, downloads, fake-site checks.
 _BOOKMARKS = re.compile(r"\bbookmark(?:s|ed)?\b|\bfavou?rites?\s+(?:folder|bar)\b", re.I)

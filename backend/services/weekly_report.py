@@ -1,4 +1,4 @@
-"""The weekly JARVIS report (3.0, the owner's list 80): what the owner used JARVIS for most that week, their top
+"""The weekly ORION report (3.0, the owner's list 80): what the owner used ORION for most that week, their top
 commands, and anything that failed.
 
   * Counting: each time a command (tool) runs for the owner -- not for an automation, an AI app or someone
@@ -20,7 +20,7 @@ from typing import Any, Callable, Dict, List, Optional
 from ..core.util import iso
 from .command_history import NOT_OWNER, again_said
 
-logger = logging.getLogger("jarvis.weekly_report")
+logger = logging.getLogger("orion.weekly_report")
 
 SETTING = "weekly_report"
 DEFAULT_DAY = 6                  # Sunday
@@ -68,7 +68,7 @@ def count(context: Any, tool: str, worked: bool, task_id: Optional[str]) -> None
 
 def _normal(text: str) -> str:
     text = " ".join((text or "").lower().replace("’", "'").split()).strip(" ?!.,")
-    return re.sub(r"^(?:hey\s+|ok(?:ay)?\s+)?(?:jarvis[,\s]+)?(?:please\s+|can\s+you\s+|could\s+you\s+)?", "", text)
+    return re.sub(r"^(?:hey\s+|ok(?:ay)?\s+)?(?:orion[,\s]+)?(?:please\s+|can\s+you\s+|could\s+you\s+)?", "", text)
 
 
 async def build(db: Any, today: Optional[date] = None) -> Dict[str, Any]:
@@ -158,7 +158,7 @@ class WeeklyReport:
         await self.store.set(SETTING, config, actor="weekly_report")
         report = await self.report()
         if self.notifications is not None and (report["requests"] or report["runs"]):
-            await self.notifications.create("Your week with JARVIS", say(report), source="weekly_report",
+            await self.notifications.create("Your week with ORION", say(report), source="weekly_report",
                                             action={"ask": "weekly report"})
         return True
 

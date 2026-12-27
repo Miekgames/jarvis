@@ -30,7 +30,7 @@ _TIMER_AGAIN = re.compile(r"(?:please\s+)?(?:(?:start|set|run|do)\s+(?:the|my|th
 def timer_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     """"Pause the pasta timer", "resume the timer", "start that timer again"."""
     said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
-    said = re.sub(r"^(?:(?:hey\s+)?jarvis[,:]?\s+)?(?:(?:can|could)\s+you\s+)?", "", said, flags=re.I)
+    said = re.sub(r"^(?:(?:hey\s+)?orion[,:]?\s+)?(?:(?:can|could)\s+you\s+)?", "", said, flags=re.I)
     again = _TIMER_AGAIN.fullmatch(said)
     if again:
         return "timer", {"action": "again", "label": (again.group("label") or again.group("label2") or "").strip()}
@@ -273,7 +273,7 @@ def register(registry: ToolRegistry) -> None:
         "Notifications OTHER APPLICATIONS sent to this computer -- Discord, email, calendar, "
         "messages -- read from the Windows Action Center. This is what someone means by "
         "'what did I miss', 'any notifications', 'did anyone message me', 'what came in'. "
-        "NOT JARVIS's own alerts about tasks and disk space: those are check_notifications. "
+        "NOT ORION's own alerts about tasks and disk space: those are check_notifications. "
         "Only works while notification reading is switched on; say so plainly if it is off "
         "rather than guessing at what they missed.",
         {"type": "object", "properties": {
@@ -344,7 +344,7 @@ def register(registry: ToolRegistry) -> None:
                 return fail(str(exc))
             email = ctx.get("email")
             where = (f"Send sends it from {email.address}" if email is not None and email.connected
-                     else "it can be sent once email is connected (Email in JARVIS's menu)")
+                     else "it can be sent once email is connected (Email in ORION's menu)")
             return ok({"draft_id": item["id"], "to": item["to"], "channel": "email", "subject": subject,
                        "body": body, "to_address": item["to_address"]},
                       f"Drafted an email to {contact['name'] if contact else to}, not sent. It's on the screen with "
@@ -362,7 +362,7 @@ def register(registry: ToolRegistry) -> None:
             sending = ("If they want it sent, send_email can send it from "
                        f"{email.address} -- they'll see it and approve it first.")
         elif channel == "email":
-            sending = ("I can't send it until email is connected (Email in JARVIS's menu).")
+            sending = ("I can't send it until email is connected (Email in ORION's menu).")
         elif channel == "sms" and (ctx.get("phone_line") is not None and ctx.get("phone_line").status()["on"]):
             sending = "If they want it sent, text_someone can send it -- they'll see it and approve it first."
         else:

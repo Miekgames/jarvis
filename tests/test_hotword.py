@@ -2,7 +2,7 @@
 
 These tests exercise the real openWakeWord model where it is installed, and
 the service's own logic everywhere. The point of the audio tests is to keep
-honest the one claim that matters -- that saying "Jarvis" fires and saying
+honest the one claim that matters -- that saying "Orion" fires and saying
 something else does not -- rather than asserting that a function was called.
 """
 from __future__ import annotations
@@ -86,7 +86,7 @@ class _Activity:
     def __init__(self):
         self.entries = []
 
-    async def record(self, message, level="info", source="jarvis", meta=None, task_id=None):
+    async def record(self, message, level="info", source="orion", meta=None, task_id=None):
         self.entries.append((message, meta))
 
 
@@ -240,7 +240,7 @@ def test_ordinary_speech_does_not_wake_it():
     plain commands. One phonetic near-miss is allowed and named, because
     pretending a keyword spotter has none would be the dishonest option."""
     model = _model()
-    ALLOWED_NEAR_MISS = "neg_drive_us"       # "hey, drive us" ~ "hey jarvis"
+    ALLOWED_NEAR_MISS = "neg_drive_us"       # "hey, drive us" ~ "hey orion"
     false_alarms = []
     for name in _clips():
         if not name.startswith("neg_"):
@@ -635,12 +635,12 @@ async def test_push_to_talk_refuses_to_start_a_second_recording():
 # ---------------------------------------------------------------------------
 # interrupting a reply
 #
-# While JARVIS speaks, its own voice reaches the microphone. The loop used to
+# While ORION speaks, its own voice reaches the microphone. The loop used to
 # stop scoring entirely for the duration, which made it impossible to
 # interrupt: you had to wait for the sentence to finish before it would hear
 # you at all.
 #
-# Telling "the user spoke over it" from "JARVIS heard itself" needs no echo
+# Telling "the user spoke over it" from "ORION heard itself" needs no echo
 # cancellation, because we know exactly what is coming out of the speakers.
 # ---------------------------------------------------------------------------
 def test_a_confident_wake_word_over_an_ordinary_reply_is_an_interruption():
@@ -648,11 +648,11 @@ def test_a_confident_wake_word_over_an_ordinary_reply_is_an_interruption():
 
 
 def test_the_reply_saying_the_wake_word_is_not_an_interruption():
-    """JARVIS hearing its own voice say its own name. The commonest false
+    """ORION hearing its own voice say its own name. The commonest false
     positive, and the reason the detector used to go deaf entirely."""
-    for reply in ("I am Jarvis, your assistant.",
-                  "You can say hey Jarvis at any time.",
-                  "JARVIS is listening."):
+    for reply in ("I am Orion, your assistant.",
+                  "You can say hey Orion at any time.",
+                  "ORION is listening."):
         assert not hw.may_barge_in(reply, 0.99), reply
 
 
@@ -669,20 +669,20 @@ def test_the_threshold_is_exclusive_at_the_boundary():
 
 
 def test_an_empty_reply_does_not_block_an_interruption():
-    """Nothing known about what is playing is not evidence that JARVIS said
+    """Nothing known about what is playing is not evidence that ORION said
     its own name."""
     assert hw.may_barge_in("", 0.95)
     assert hw.may_barge_in(None, 0.95)
 
 
 def test_common_mishearings_of_the_name_also_count_as_self_reference():
-    for reply in ("Jarvus reporting in.", "This is Jervis speaking."):
+    for reply in ("O'Ryan reporting in.", "This is Oryan speaking."):
         assert not hw.may_barge_in(reply, 0.99), reply
 
 
 def test_the_check_is_case_insensitive():
-    assert not hw.may_barge_in("JARVIS HERE.", 0.99)
-    assert not hw.may_barge_in("jarvis here.", 0.99)
+    assert not hw.may_barge_in("ORION HERE.", 0.99)
+    assert not hw.may_barge_in("orion here.", 0.99)
 
 
 def test_a_reply_merely_containing_hey_is_still_interruptible():
@@ -697,7 +697,7 @@ def test_settling_time_is_allowed_before_recording():
         "too short and the tail of the reply is transcribed as part of the command")
     assert hw.BARGE_IN_SETTLE_S <= 0.35, (
         "too long and it eats the start of what the user is saying -- at 0.45s "
-        "'Hey Jarvis, what is my CPU usage?' was recorded as 'My CPU usage.'")
+        "'Hey Orion, what is my CPU usage?' was recorded as 'My CPU usage.'")
 
 
 # ---------------------------------------------------------------------------
@@ -705,27 +705,27 @@ def test_settling_time_is_allowed_before_recording():
 #
 # The spotter only recognises the wake word once it has heard all of it, so
 # by the time a detection fires the speaker is already into the next word:
-# "Hey Jarvis, what is my CPU usage?" was captured as "My CPU usage."
+# "Hey Orion, what is my CPU usage?" was captured as "My CPU usage."
 #
 # A rolling buffer of recent audio is prepended to the capture, which puts
 # the wake word itself in the recording -- so the transcript is trimmed to
 # whatever follows it.
 # ---------------------------------------------------------------------------
 def test_the_wake_word_is_trimmed_from_the_command():
-    assert hw.strip_wake_word("Hey Jarvis, what is my CPU usage?") == "what is my CPU usage?"
-    assert hw.strip_wake_word("Jarvis open the calculator") == "open the calculator"
+    assert hw.strip_wake_word("Hey Orion, what is my CPU usage?") == "what is my CPU usage?"
+    assert hw.strip_wake_word("Orion open the calculator") == "open the calculator"
 
 
 def test_trimming_handles_the_punctuation_that_follows_a_name():
-    for said in ("Jarvis, open it", "Jarvis. open it", "Jarvis: open it",
-                 "Jarvis - open it", "Jarvis open it"):
+    for said in ("Orion, open it", "Orion. open it", "Orion: open it",
+                 "Orion - open it", "Orion open it"):
         assert hw.strip_wake_word(said) == "open it", said
 
 
 def test_anything_before_the_wake_word_goes_too():
     """During a barge-in the pre-roll catches the tail of the reply being
     interrupted. That belongs before the command, not in it."""
-    heard = "and light winds from the south west. Hey Jarvis, what is my CPU usage?"
+    heard = "and light winds from the south west. Hey Orion, what is my CPU usage?"
     assert hw.strip_wake_word(heard) == "what is my CPU usage?"
 
 
@@ -736,23 +736,24 @@ def test_a_command_without_the_wake_word_is_left_alone():
 
 
 def test_mishearings_of_the_name_are_trimmed_too():
-    """Whisper returns "Travis" and "Javis" often enough to matter, and a
-    command starting with a stray name confuses the model."""
-    assert hw.strip_wake_word("Hey Travis, what time is it?") == "what time is it?"
-    assert hw.strip_wake_word("Javis open settings") == "open settings"
+    """Whisper writes "O'Ryan" for the name now and then, and a command
+    starting with a stray name confuses the model."""
+    assert hw.strip_wake_word("Hey O'Ryan, what time is it?") == "what time is it?"
+    assert hw.strip_wake_word("Oryan open settings") == "open settings"
+    assert hw.strip_wake_word("Orion, check my orientation") == "check my orientation"
 
 
 def test_a_bare_wake_word_does_not_become_empty():
     """Saying only the name is a real thing to do; it must not come back as
     an empty command that looks like a failure."""
-    assert hw.strip_wake_word("Jarvis").strip()
-    assert hw.strip_wake_word("Hey Jarvis.").strip()
+    assert hw.strip_wake_word("Orion").strip()
+    assert hw.strip_wake_word("Hey Orion.").strip()
 
 
 def test_the_last_occurrence_wins():
-    """"Jarvis, ask Jarvis about X" -- the command starts after the last one
+    """"Orion, ask Orion about X" -- the command starts after the last one
     that could plausibly be the wake word."""
-    assert hw.strip_wake_word("Hey Jarvis, Jarvis, what is the time?") == "what is the time?"
+    assert hw.strip_wake_word("Hey Orion, Orion, what is the time?") == "what is the time?"
 
 
 def test_empty_input_is_handled():

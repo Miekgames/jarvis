@@ -11,7 +11,7 @@ from ...services.days import spoken_day, which_days
 from .registry import ToolRegistry, fail, ok
 
 _WHEN = r"(?P<when>(?:on\s+|from\s+|over\s+|during\s+|in\s+)?(?:the\s+)?[a-z0-9' ,-]{3,30}?)"
-_LEAD = r"^(?:(?:hey|ok|okay|so)[,\s]+)?(?:jarvis[,:]?\s+)?(?:(?:please|can\s+you|could\s+you|remind\s+me|tell\s+me)\s+)*"
+_LEAD = r"^(?:(?:hey|ok|okay|so)[,\s]+)?(?:orion[,:]?\s+)?(?:(?:please|can\s+you|could\s+you|remind\s+me|tell\s+me)\s+)*"
 _ASK = re.compile(
     _LEAD + r"(?:what|which\s+things|what\s+all|what\s+stuff)\s+(?:did|have)\s+(?:we|i|you)\s+"
     r"(?:talk(?:ed)?|chat(?:ted)?|speak|spoke|say|said|do|done|get\s+done|work(?:ed)?\s+on|go\s+over|discuss(?:ed)?)"
@@ -89,7 +89,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "earlier_days",
-        "What was talked about and done on an earlier day, from JARVIS's own write-up of it. Use for 'what did we "
+        "What was talked about and done on an earlier day, from ORION's own write-up of it. Use for 'what did we "
         "talk about yesterday?', 'what did I do on Monday?', 'what were we working on last week?'. Not life events "
         "('what happened in March' is the timeline) and not notes.",
         {"type": "object", "properties": {
@@ -123,7 +123,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "when_we_talked",
-        "The days something came up in conversation with JARVIS, newest first, with the first thing said about it "
+        "The days something came up in conversation with ORION, newest first, with the first thing said about it "
         "each day. Use for 'when did we last talk about the printer?', 'when did I ask you about flights?'.",
         {"type": "object", "properties": {"about": {"type": "string", "description": "What came up, a few words"}},
          "required": ["about"]},
@@ -147,7 +147,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "forget_days",
-        "Forget JARVIS's write-up of an earlier day, so it's never told to the AI or said back again. The "
+        "Forget ORION's write-up of an earlier day, so it's never told to the AI or said back again. The "
         "conversations themselves stay (delete those in History). Use only when they ask: 'forget what we talked "
         "about yesterday'.",
         {"type": "object", "properties": {"when": {"type": "string"}}, "required": ["when"]},

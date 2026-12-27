@@ -16,7 +16,7 @@ from typing import Any, Awaitable, Callable, Dict, Optional
 
 from ..core.util import parse_iso, since
 
-logger = logging.getLogger("jarvis.command_center")
+logger = logging.getLogger("orion.command_center")
 
 PART_SECONDS = 4.0          # one slow part can't hold up the page
 
@@ -103,7 +103,7 @@ class CommandCenter:
             cloud = [p for p in order if p != "ollama"]
             if cloud:
                 return _tile("ai", "AI status", "models", "Ollama is off", f"Falling back to {cloud[0]}", "warn")
-            return _tile("ai", "AI status", "models", "Ollama is off", "JARVIS can't answer until it's running",
+            return _tile("ai", "AI status", "models", "Ollama is off", "ORION can't answer until it's running",
                          "bad")
         chat = await ollama.resolve_for("conversation")
         loaded = await ollama.loaded()

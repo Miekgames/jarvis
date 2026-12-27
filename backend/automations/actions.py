@@ -36,7 +36,7 @@ from typing import Any, Callable, Dict, List, Optional
 from ..core.events import Events, bus
 from ..core.util import truncate
 
-logger = logging.getLogger("jarvis.actions")
+logger = logging.getLogger("orion.actions")
 
 
 class ActionRunner:
@@ -110,7 +110,7 @@ class ActionRunner:
         return {"branch": branch, "results": results, **_carried(results)}
 
     async def _do_approve(self, action: Dict[str, Any], context: Dict[str, Any]) -> Dict[str, Any]:
-        """Stop and ask the owner -- on Discord and on the JARVIS screen; whichever answers first."""
+        """Stop and ask the owner -- on Discord and on the ORION screen; whichever answers first."""
         question = (action.get("question") or "Carry on?").strip()
         if context.get("dry_run"):
             return {"status": "dry", "would_ask": question}       # a test run asks nothing
@@ -143,7 +143,7 @@ class ActionRunner:
     async def _do_notify(self, action: Dict[str, Any], context: Dict[str, Any]) -> Dict[str, Any]:
         notifications = self._service("notifications")
         record = await notifications.create(
-            title=action.get("title", "JARVIS"),
+            title=action.get("title", "ORION"),
             body=action.get("body", ""),
             priority=action.get("priority", "normal"),
             source=action.get("source", context.get("source", "automation")),
@@ -153,10 +153,10 @@ class ActionRunner:
             await self._speak(f"{action.get('title', '')}. {action.get('body', '')}".strip())
         shown = False
         if action.get("desktop") and not self._hushed():
-            # Reaches the owner with no JARVIS tab open.
+            # Reaches the owner with no ORION tab open.
             from ..integrations import windows_toast
 
-            shown = await windows_toast.show(f"JARVIS · {action.get('title', 'Reminder')}",
+            shown = await windows_toast.show(f"ORION · {action.get('title', 'Reminder')}",
                                              action.get("body", ""))
         return {"notification_id": record.get("id"), "windows_notification": shown}
 
@@ -197,7 +197,7 @@ class ActionRunner:
 
     async def _do_loop(self, action: Dict[str, Any], context: Dict[str, Any]) -> Dict[str, Any]:
         """One round of a loop: a reminder, or a job run as if said -- if it's
-        within the loop's hours, not paused, and JARVIS is awake."""
+        within the loop's hours, not paused, and ORION is awake."""
         loops = self._service("loops")
         loop = await loops.due(action.get("loop_id", ""))
         if loop is None:
@@ -222,7 +222,7 @@ class ActionRunner:
 
     async def _do_command(self, action: Dict[str, Any], context: Dict[str, Any]) -> Dict[str, Any]:
         """Something said, run as if the owner said it ("tell me the weather"), with
-        the answer as a notification -- so anything JARVIS understands can be automated."""
+        the answer as a notification -- so anything ORION understands can be automated."""
         orchestrator = self._service("orchestrator")
         text = (action.get("text") or "").strip()
         if not text:
@@ -259,7 +259,7 @@ class ActionRunner:
         )
         if action.get("notify", True):
             await self._service("notifications").create(
-                title=action.get("title", "JARVIS"),
+                title=action.get("title", "ORION"),
                 body=truncate(answer, 900),
                 priority=action.get("priority", "normal"),
                 source="automation",
@@ -398,9 +398,9 @@ def describe_action(action: Dict[str, Any]) -> str:
     if kind == "set_mode":
         return f"Switch to {action.get('mode', '?')} mode"
     if kind == "sleep":
-        return "Put JARVIS to sleep"
+        return "Put ORION to sleep"
     if kind == "wake":
-        return "Wake JARVIS"
+        return "Wake ORION"
     if kind == "webhook":
         return f"Call {action.get('method', 'POST')} {action.get('url', '?')}"
     if kind == "sequence":

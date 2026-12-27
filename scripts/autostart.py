@@ -1,4 +1,4 @@
-"""Start JARVIS when you log in to Windows.
+"""Start ORION when you log in to Windows.
 
     python scripts/autostart.py status      is it installed, and would it work?
     python scripts/autostart.py install     register it (builds the UI if needed)
@@ -46,7 +46,8 @@ DIST = FRONTEND / "dist"
 LOG_DIR = ROOT / "data" / "logs"
 LOG_FILE = LOG_DIR / "autostart.log"
 
-SHORTCUT_NAME = "JARVIS.lnk"
+SHORTCUT_NAME = "ORION.lnk"
+OLD_SHORTCUT_NAME = "JARVIS.lnk"          # what it was called before the rename (3.0)
 IS_WINDOWS = os.name == "nt"
 
 
@@ -66,6 +67,25 @@ def startup_dir() -> Optional[Path]:
 def shortcut_path() -> Optional[Path]:
     directory = startup_dir()
     return directory / SHORTCUT_NAME if directory else None
+
+
+def rename_old_shortcut() -> bool:
+    """JARVIS is ORION now (3.0): the Startup shortcut made as JARVIS.lnk is renamed ORION.lnk -- the same shortcut,
+    so it's never two. True if it was renamed."""
+    directory = startup_dir()
+    if directory is None:
+        return False
+    old, new = directory / OLD_SHORTCUT_NAME, directory / SHORTCUT_NAME
+    if not old.exists():
+        return False
+    try:
+        if new.exists():
+            old.unlink()                           # already made under the new name: the old one would start it twice
+        else:
+            os.replace(old, new)
+        return True
+    except OSError:
+        return False
 
 
 def pythonw() -> Path:
@@ -91,13 +111,15 @@ def env_values() -> dict:
             continue
         key, _, value = line.partition("=")
         values[key.strip()] = value.strip().strip('"').strip("'")
+    for key in [k for k in values if k.startswith("JARVIS_")]:      # a .env from before the rename (3.0), not yet
+        values.setdefault("ORION_" + key[len("JARVIS_"):], values[key])   # moved over by the backend's first start
     return values
 
 
 def backend_port() -> int:
     """Read the port from .env if it has been changed, else the 8000 default."""
     try:
-        return int(env_values().get("JARVIS_PORT", "8000"))
+        return int(env_values().get("ORION_PORT", "8000"))
     except ValueError:
         return 8000
 
@@ -110,25 +132,25 @@ def remote_readiness() -> list:
     loads -- so naming which one is missing is most of the help there is.
     """
     values = env_values()
-    host = values.get("JARVIS_HOST", "127.0.0.1")
-    mode = values.get("JARVIS_AUTH_MODE", "local").lower()
-    password = values.get("JARVIS_PASSWORD", "")
+    host = values.get("ORION_HOST", "127.0.0.1")
+    mode = values.get("ORION_AUTH_MODE", "local").lower()
+    password = values.get("ORION_PASSWORD", "")
     checks = []
 
     if host in ("127.0.0.1", "localhost", "::1"):
         checks.append((False, f"listening on {host} -- only this machine can connect",
-                       "JARVIS_HOST=0.0.0.0 in .env"))
+                       "ORION_HOST=0.0.0.0 in .env"))
     else:
         checks.append((True, f"listening on {host}", ""))
 
     if mode == "local":
         checks.append((False, "auth mode is 'local' -- it refuses anything that is "
                               "not this machine, and refuses to let it log in either",
-                       "JARVIS_AUTH_MODE=password in .env"))
+                       "ORION_AUTH_MODE=password in .env"))
     elif not password:
         checks.append((False, "auth mode is 'password' but no password is set -- "
                               "nothing could log in",
-                       "JARVIS_PASSWORD=<something only you know> in .env"))
+                       "ORION_PASSWORD=<something only you know> in .env"))
     else:
         checks.append((True, "password login is configured", ""))
 
@@ -164,7 +186,7 @@ def create_shortcut(target: Path, arguments: str, destination: Path) -> bool:
         "$s.TargetPath = '{target}';"
         "$s.Arguments = '{args}';"
         "$s.WorkingDirectory = '{cwd}';"
-        "$s.Description = 'Start JARVIS';"
+        "$s.Description = 'Start ORION';"
         "$s.WindowStyle = 7;"
         "$s.Save()"
     ).format(
@@ -193,6 +215,7 @@ def install(force_build: bool) -> int:
     if destination is None:
         print("! could not locate your Startup folder (APPDATA is not set).")
         return 1
+    rename_old_shortcut()
 
     if force_build or not DIST.exists():
         if not DIST.exists():
@@ -211,7 +234,7 @@ def install(force_build: bool) -> int:
     print(f"  runs:      {launcher} {arguments}")
     print(f"  log:       {LOG_FILE}")
     print()
-    print("  JARVIS will start the next time you log in, and open in your browser.")
+    print("  ORION will start the next time you log in, and open in your browser.")
     print("  To remove it:  python scripts/autostart.py uninstall")
     print("  Windows also lists it under Task Manager -> Startup apps.")
     return 0
@@ -222,9 +245,12 @@ def uninstall() -> int:
     if destination is None:
         print("Nothing to remove (not Windows).")
         return 0
-    if destination.exists():
-        destination.unlink()
-        print(f"  removed {destination}")
+    old = destination.with_name(OLD_SHORTCUT_NAME)
+    if destination.exists() or old.exists():
+        for path in (destination, old):
+            if path.exists():
+                path.unlink()
+                print(f"  removed {path}")
     else:
         print("  not installed -- nothing to remove")
     return 0
@@ -232,7 +258,7 @@ def uninstall() -> int:
 
 def status() -> int:
     destination = shortcut_path()
-    print("JARVIS autostart")
+    print("ORION autostart")
     print(f"  platform        {'Windows' if IS_WINDOWS else os.name + ' (installer is Windows-only)'}")
 
     if destination is None:
@@ -260,7 +286,7 @@ def status() -> int:
         print("  To change that:")
         for remedy in blockers:
             print(f"    - {remedy}")
-        print("    then restart JARVIS.")
+        print("    then restart ORION.")
         print("  Being reachable is not the same as being safe to reach: put it on a")
         print("  private network (Tailscale) rather than forwarding a port.")
     return 0
@@ -285,8 +311,8 @@ def already_running(port: int) -> bool:
 
 
 def only_one():
-    """A lock held for as long as this looks after JARVIS. None when another one already does: signing in, and
-    "wake up, Jarvis" a moment after a crash, must never start two."""
+    """A lock held for as long as this looks after ORION. None when another one already does: signing in, and
+    "wake up, Orion" a moment after a crash, must never start two."""
     LOG_DIR.mkdir(parents=True, exist_ok=True)
     handle = (LOG_DIR / "autostart.lock").open("a+")
     if IS_WINDOWS:
@@ -302,7 +328,7 @@ def only_one():
 
 
 def wait_for_the_other(port: int, url: str, open_browser: bool, seconds: float = 180.0) -> int:
-    log("JARVIS is already being looked after -- leaving it to that one")
+    log("ORION is already being looked after -- leaving it to that one")
     deadline = time.time() + seconds
     while time.time() < deadline:
         if already_running(port):
@@ -310,7 +336,7 @@ def wait_for_the_other(port: int, url: str, open_browser: bool, seconds: float =
                 webbrowser.open(url)
             return 0
         time.sleep(1.0)
-    log("! JARVIS didn't answer within three minutes")
+    log("! ORION didn't answer within three minutes")
     return 1
 
 
@@ -331,9 +357,9 @@ def spawn_backend(backend_log: Path):
         creation_flags = subprocess.CREATE_NO_WINDOW  # type: ignore[attr-defined]
     LOG_DIR.mkdir(parents=True, exist_ok=True)
     handle = backend_log.open("a", encoding="utf-8")
-    # JARVIS_SUPERVISED: the backend may stop itself (to finish a restore) knowing it'll be started again.
+    # ORION_SUPERVISED: the backend may stop itself (to finish a restore) knowing it'll be started again.
     process = subprocess.Popen(
-        [sys.executable, "-m", "backend"], cwd=ROOT, env={**os.environ, "JARVIS_SUPERVISED": "1"},
+        [sys.executable, "-m", "backend"], cwd=ROOT, env={**os.environ, "ORION_SUPERVISED": "1"},
         stdout=handle, stderr=subprocess.STDOUT, creationflags=creation_flags)
     return process, handle
 
@@ -351,6 +377,7 @@ def wait_until_healthy(process, port: int, seconds: float = 90.0) -> bool:
 
 def run(delay: float = 3.0, open_browser: bool = True, supervise: bool = True) -> int:
     """Start the backend and keep it up. Run by the Startup shortcut."""
+    rename_old_shortcut()                          # started by JARVIS.lnk after the rename: it's ORION.lnk from now on
     port = backend_port()
     url = f"http://127.0.0.1:{port}"
     backend_log = LOG_DIR / "backend.log"
@@ -382,12 +409,12 @@ def run(delay: float = 3.0, open_browser: bool = True, supervise: bool = True) -
     opened = False
 
     while True:
-        # An update JARVIS got ready before it stopped goes in now, while it isn't running.
+        # An update ORION got ready before it stopped goes in now, while it isn't running.
         if (ROOT / ".update" / "pending.json").exists():
             try:
                 import importlib.util
 
-                spec = importlib.util.spec_from_file_location("jarvis_apply_update",
+                spec = importlib.util.spec_from_file_location("orion_apply_update",
                                                               str(ROOT / "scripts" / "apply_update.py"))
                 apply_update = importlib.util.module_from_spec(spec)
                 spec.loader.exec_module(apply_update)
@@ -474,7 +501,7 @@ def show_logs(lines: int = 40) -> int:
 
 # ---------------------------------------------------------------------------
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Start JARVIS when you log in.")
+    parser = argparse.ArgumentParser(description="Start ORION when you log in.")
     parser.add_argument("command",
                         choices=["install", "uninstall", "status", "run", "logs"])
     parser.add_argument("--build", action="store_true",

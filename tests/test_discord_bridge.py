@@ -1,4 +1,4 @@
-"""JARVIS on Discord: only the paired owner gets JARVIS, and it stays safe.
+"""ORION on Discord: only the paired owner gets ORION, and it stays safe.
 
 Uses stand-ins for discord.py's client and messages, so nothing here talks
 to Discord.
@@ -50,7 +50,7 @@ class Message:
 
 
 class Orchestrator:
-    def __init__(self, reply="Hello from JARVIS.", sources=()):
+    def __init__(self, reply="Hello from ORION.", sources=()):
         self.reply, self.sources, self.asked = reply, list(sources), []
 
     async def ensure_conversation(self, conversation_id=None):
@@ -116,7 +116,7 @@ async def test_pairing_with_the_code_then_chatting(bridge):
     message = Message("what's the weather?")
     await bridge.handle(message)
     assert bridge.orchestrator.asked == [("what's the weather?", "conv_discord", "discord")]
-    assert message.replies == ["Hello from JARVIS."]
+    assert message.replies == ["Hello from ORION."]
 
 
 async def test_a_wrong_or_used_code_pairs_nobody(bridge):
@@ -258,7 +258,7 @@ async def test_the_token_is_sealed_and_never_shown(bridge, settings_store, monke
 
 @pytest.mark.parametrize("said, expected", [
     ("pair discord", ("discord_pair", {})),
-    ("Jarvis, connect my Discord please", ("discord_pair", {})),
+    ("Orion, connect my Discord please", ("discord_pair", {})),
     ("turn off discord", ("discord_switch", {"on": False})),
     ("start the discord bot", ("discord_switch", {"on": True})),
     ("unpair discord", ("discord_unpair", {})),
@@ -332,7 +332,7 @@ async def test_a_voice_message_is_heard_and_answered(bridge):
     await bridge.handle(message)
     assert bridge.orchestrator.asked[-1][0] == "what's on my grocery list"
     assert message.replies[0].startswith("🎙️ *“what's on my grocery list”*")
-    assert "Hello from JARVIS." in message.replies[0]
+    assert "Hello from ORION." in message.replies[0]
 
 
 async def test_a_voice_message_with_no_words(bridge):
@@ -374,8 +374,8 @@ async def test_a_reply_to_a_deleted_message_still_arrives():
             raise Gone("400 Bad Request (error code: 50035): Invalid Form Body In message_reference: Unknown message")
 
     message = Deleted("hello")
-    await DiscordBridge._reply(message, "Hello from JARVIS.", mention_author=False)
-    assert message.channel.sent == ["Hello from JARVIS."]
+    await DiscordBridge._reply(message, "Hello from ORION.", mention_author=False)
+    assert message.channel.sent == ["Hello from ORION."]
 
     class Broken(Message):
         async def reply(self, text, mention_author=False):

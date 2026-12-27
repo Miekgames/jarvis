@@ -1,8 +1,8 @@
-"""MCP plug-ins: the servers JARVIS is connected to, and their tools.
+"""MCP plug-ins: the servers ORION is connected to, and their tools.
 
 Each server the owner adds is kept in `mcp.json` in the data folder, in the
 same shape Claude Desktop and most MCP documentation use, so a snippet from
-a server's README can be pasted straight in. Its tools become JARVIS tools
+a server's README can be pasted straight in. Its tools become ORION tools
 named `mcp_<server>_<tool>`, offered to the model like any other.
 
 What keeps this safe enough to switch on:
@@ -17,7 +17,7 @@ What keeps this safe enough to switch on:
     go into the model's instructions, so a tool whose description tries to
     give orders is not offered at all.
   * **Secrets sealed.** Tokens and environment values are encrypted with
-    Windows DPAPI, or written as `${NAME}` references to .env so JARVIS
+    Windows DPAPI, or written as `${NAME}` references to .env so ORION
     never stores them (see `core.secrets`). They are never sent back to the
     browser.
 
@@ -37,7 +37,7 @@ from typing import Any, Dict, List, Optional
 from ..core import secrets
 from .mcp_client import HttpTransport, MCPClient, MCPError, StdioTransport, content_text
 
-logger = logging.getLogger("jarvis.mcp")
+logger = logging.getLogger("orion.mcp")
 
 CONFIG_FILE = "mcp.json"
 PREFIX = "mcp_"

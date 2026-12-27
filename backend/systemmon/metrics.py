@@ -23,7 +23,7 @@ from ..core.proc import run as _run
 from ..core.events import Events, bus
 from ..core.util import now_iso, since
 
-logger = logging.getLogger("jarvis.metrics")
+logger = logging.getLogger("orion.metrics")
 
 try:
     import psutil
@@ -307,7 +307,7 @@ class MetricsService:
             "machine": platform.machine(),
             "hostname": platform.node(),
             "python": platform.python_version(),
-            "jarvis_version": _jarvis_version(),
+            "orion_version": _orion_version(),
         }
         if psutil is None:
             return info
@@ -372,7 +372,7 @@ def web_reachable(timeout: float = 3.0) -> bool:
     opener = urllib.request.build_opener(urllib.request.ProxyHandler())
     for url in WEB_CHECKS:
         try:
-            with opener.open(urllib.request.Request(url, method="HEAD", headers={"User-Agent": "JARVIS"}),
+            with opener.open(urllib.request.Request(url, method="HEAD", headers={"User-Agent": "ORION"}),
                              timeout=timeout):
                 return True
         except urllib.error.HTTPError:
@@ -389,7 +389,7 @@ def _safe(fn, default=None):
         return default
 
 
-def _jarvis_version() -> str:
+def _orion_version() -> str:
     from .. import __version__
 
     return __version__

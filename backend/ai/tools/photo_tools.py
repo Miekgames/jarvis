@@ -5,7 +5,7 @@ From the owner: a photo sent in the app or on Discord, with a question --
 vision model ("look at the photo again: what colour is the car?").
 
 To the owner: "send me a screenshot", "show me my screen", "show me your
-browser" (what JARVIS's own browser has open), "send me the photo of my dog
+browser" (what ORION's own browser has open), "send me the photo of my dog
 on the beach" (from the pictures it has described). In the app the picture
 appears under the reply; on Discord it arrives as an attachment, and "...on
 Discord" sends it there from the app.
@@ -21,7 +21,7 @@ from .registry import ToolRegistry, fail, ok
 _DISCORD = r"(?:\s+(?:on|to|through|in|over)\s+(?:my\s+)?discord(?:\s+dms?)?)?"
 _SAID: List[Tuple[str, "re.Pattern[str]"]] = [
     ("screenshot", re.compile(rf"(?:send|show|give)\s+me\s+(?:a\s+)?(?:screenshot|screen\s*shot|picture\s+of\s+my\s+screen|my\s+screen)(?P<discord>{_DISCORD})", re.I)),
-    ("browser", re.compile(rf"(?:show|send)\s+me\s+(?:a\s+screenshot\s+of\s+)?(?:your|jarvis'?s?)\s+(?:own\s+)?browser|"
+    ("browser", re.compile(rf"(?:show|send)\s+me\s+(?:a\s+screenshot\s+of\s+)?(?:your|orion'?s?)\s+(?:own\s+)?browser|"
                            rf"(?:show|send)\s+me\s+(?:the|that)\s+page(?:\s+(?:in|from)\s+your\s+browser)?(?P<discord>{_DISCORD})", re.I)),
     ("photo", re.compile(rf"(?:send|show)\s+me\s+(?:the|that|a|my)\s+(?:photo|picture|pic|image|screenshot)\s+(?:of|with|from|where|showing)\s+"
                          rf"(?P<what>.+?)(?P<discord>{_DISCORD})", re.I)),
@@ -31,7 +31,7 @@ _SAID: List[Tuple[str, "re.Pattern[str]"]] = [
 
 def photo_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
-    said = re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+", "", said, flags=re.I)
+    said = re.sub(r"^(?:hey\s+)?orion[,:]?\s+", "", said, flags=re.I)
     said = re.sub(r"^(?:please\s+|can\s+you\s+|could\s+you\s+)", "", said, flags=re.I)
     for action, pattern in _SAID:
         m = pattern.fullmatch(said)
@@ -128,7 +128,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "show_browser_page",
-        "Show the owner what JARVIS's own browser has open, as a picture: 'show me your browser', "
+        "Show the owner what ORION's own browser has open, as a picture: 'show me your browser', "
         "'show me the page'.",
         {"type": "object", "properties": {"to_discord": {"type": "boolean"}}},
         permission="browser.own",

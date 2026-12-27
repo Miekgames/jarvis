@@ -1,8 +1,8 @@
-"""A few Windows settings JARVIS changes directly, and opening any Settings page.
+"""A few Windows settings ORION changes directly, and opening any Settings page.
 
 Dark mode is two values in the registry (apps, and Windows itself) plus a
 broadcast so open windows repaint. Everything else in Settings is opened at
-the right page with an ms-settings: link, for the owner (or JARVIS's remote
+the right page with an ms-settings: link, for the owner (or ORION's remote
 control, with its banner) to change.
 """
 from __future__ import annotations

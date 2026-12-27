@@ -1,4 +1,4 @@
-"""JARVIS knows itself, and publishes its own updates (2026-12-09).
+"""ORION knows itself, and publishes its own updates (2026-12-09).
 
 The owner's ask: "make it self aware, i want it to be able to publish a new update to its own
 github, and other things too".
@@ -25,13 +25,13 @@ Publishing an update goes step by step. `prepare()` does everything that stays o
                and addresses, its Tailscale names, email addresses, and the words the owner lists).
                One hit stops it, and the reply says where -- never the value itself.
   5. tests     the public copy's whole test suite must pass, on exactly the files that will go out.
-  6. publish   only on the owner's yes (always asked; from a phone only if it may change JARVIS's
+  6. publish   only on the owner's yes (always asked; from a phone only if it may change ORION's
                code): commit, push main, tag vX.Y.Z, push the tag. Never a force-push and never
                rewritten history; it stops if GitHub has commits this copy doesn't.
-  7. watch     GitHub's release workflow builds the download; JARVIS says when it's really up, with
+  7. watch     GitHub's release workflow builds the download; ORION says when it's really up, with
                the link, or that it failed and where to look.
 
-JARVIS never signs in to GitHub. The push uses the sign-in git already has on this PC, or the
+ORION never signs in to GitHub. The push uses the sign-in git already has on this PC, or the
 GitHub token the owner added at the PC (Integrations). With neither, it says so and the update
 waits, committed, until it can go.
 """
@@ -59,9 +59,9 @@ from ..core.events import bus
 from ..core.proc import no_window
 from ..core.util import now_iso
 
-logger = logging.getLogger("jarvis.self_release")
+logger = logging.getLogger("orion.self_release")
 
-# Where JARVIS's own code lives on GitHub. Public already: it's where the release workflow runs.
+# Where ORION's own code lives on GitHub. Public already: it's where the release workflow runs.
 HOME_REPO = "Miekgames/jarvis"
 API = "https://api.github.com"
 SETTING = "self_release"                  # {"repo", "source", "branch", "never_publish": [...]}
@@ -104,9 +104,9 @@ _VERSION_JSON = re.compile(r'("version"\s*:\s*")(\d+\.\d+\.\d+(?:-[A-Za-z0-9.]+)
 _SEMVER = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)(?:-(?:alpha|beta|rc)\.?\d+)?$", re.I)
 
 NOTES_SYSTEM = (
-    "You write the release notes for JARVIS, an open-source personal AI assistant for Windows. Plain, "
+    "You write the release notes for ORION, an open-source personal AI assistant for Windows. Plain, "
     "friendly English for people who use it, not programmers. Markdown only, in this shape:\n"
-    "# JARVIS vX.Y.Z\n\n<one or two sentences: what this update is about>\n\n## <a feature or area>\n\n"
+    "# ORION vX.Y.Z\n\n<one or two sentences: what this update is about>\n\n## <a feature or area>\n\n"
     "- **<what changed>**: <what it means for the user>\n\n... and a last section '## Fixes' if any bugs "
     "were fixed. Only describe changes that are really in the material you're given; never invent "
     "features. No file names unless a user needs them. No names of people, no computer names, no "
@@ -284,7 +284,7 @@ class SelfRelease:
         return block.group(1) if block and "github.com" in block.group(1) else ""
 
     def slug(self) -> str:
-        """owner/name of the GitHub repository: the release folder's origin, else JARVIS's home."""
+        """owner/name of the GitHub repository: the release folder's origin, else ORION's home."""
         repo = self.repo()
         url = self._origin(repo) if repo else ""
         m = re.search(r"github\.com[:/]+([\w.-]+)/([\w.-]+?)(?:\.git)?/?$", url)
@@ -306,7 +306,7 @@ class SelfRelease:
         state = await self.state()
         repo = self.repo()
         facts: Dict[str, Any] = {
-            "name": "JARVIS",
+            "name": "ORION",
             "version": __version__,
             "edition": self.edition(),
             "folder": str(self.root),
@@ -346,7 +346,7 @@ class SelfRelease:
 
     def _recent_errors(self, hours: int = 24) -> Dict[str, Any]:
         """Errors in its own log over the last day: how many, and the latest few, in its words."""
-        log = Path(getattr(self.settings, "DATA_DIR", self.root / "data")) / "logs" / "jarvis.log"
+        log = Path(getattr(self.settings, "DATA_DIR", self.root / "data")) / "logs" / "orion.log"
         since = datetime.now(timezone.utc) - timedelta(hours=hours)
         count, latest = 0, []
         try:
@@ -423,7 +423,7 @@ class SelfRelease:
 
     def _api_headers(self) -> Dict[str, str]:
         headers = {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28",
-                   "User-Agent": "JARVIS-self-release"}
+                   "User-Agent": "ORION-self-release"}
         token = self._token()
         if token:
             headers["Authorization"] = f"Bearer {token}"
@@ -658,7 +658,7 @@ class SelfRelease:
         diff = await self._git(repo, "diff", "HEAD", "--", "backend", "frontend/src", "docs")
         material = (f"Files changed:\n{stat[-4000:]}\nNew files:\n{untracked[:2000]}\n\n"
                     f"The changes (cut short):\n{diff[:14000]}")
-        prompt = (f"Write the release notes for JARVIS v{version} from these changes since {last or 'the start'}."
+        prompt = (f"Write the release notes for ORION v{version} from these changes since {last or 'the start'}."
                   f"\n\n{material}")
         try:
             text = await self.orchestrator.ask(prompt, system=NOTES_SYSTEM, purpose="conversation",
@@ -669,7 +669,7 @@ class SelfRelease:
         text = (text or "").strip()
         text = re.sub(r"^```(?:markdown|md)?\s*|\s*```$", "", text).strip()
         if not text.startswith("#"):
-            text = f"# JARVIS v{version}\n\n{text}"
+            text = f"# ORION v{version}\n\n{text}"
         return text + "\n"
 
     # ==================================================================
@@ -774,7 +774,7 @@ class SelfRelease:
         tmp.mkdir(parents=True, exist_ok=True)
         env = {**os.environ, "TMP": str(tmp), "TEMP": str(tmp), "PYTHONIOENCODING": "utf-8",
                "PYTHONDONTWRITEBYTECODE": "1"}
-        env.pop("JARVIS_DATA_DIR", None)
+        env.pop("ORION_DATA_DIR", None)
         before = await self.fingerprint() if folder is None else ""
         started = time.time()
         proc = await asyncio.create_subprocess_exec(
@@ -815,7 +815,7 @@ class SelfRelease:
         state.update(changes)
         state["updated"] = now_iso()
         if self.store is not None:
-            await self.store.set(STATE, state, actor="jarvis")
+            await self.store.set(STATE, state, actor="orion")
         bus.publish("self_release.changed", {"stage": state.get("stage"), "version": state.get("version")},
                     source="self_release")
         return state
@@ -924,7 +924,7 @@ class SelfRelease:
             await self._log(f"Tests passed ({tests['summary']}, {tests['minutes']} min).")
             await self._save(stage="ready")
             if not (await self.state()).get("then_publish"):
-                await self._tell(f"JARVIS v{version} is ready to publish",
+                await self._tell(f"ORION v{version} is ready to publish",
                                  "Tests passed and nothing private was found. Read the notes in the update panel, "
                                  "then say “publish the update” -- I'll ask you once more first.")
         except asyncio.CancelledError:
@@ -977,24 +977,24 @@ class SelfRelease:
 
     async def _run_check(self, report: Optional[Callable[[str], Awaitable[None]]]) -> None:
         if self.store is not None:
-            await self.store.set("self_check", {"running": True, "started": now_iso()}, actor="jarvis")
+            await self.store.set("self_check", {"running": True, "started": now_iso()}, actor="orion")
         try:
             result = await self.run_tests(self.root)
         except asyncio.CancelledError:
             if self.store is not None:
-                await self.store.set("self_check", {"running": False, "stopped": now_iso()}, actor="jarvis")
+                await self.store.set("self_check", {"running": False, "stopped": now_iso()}, actor="orion")
             raise
         except Exception as exc:
             result = {"passed": False, "summary": str(exc)[:200], "failed": [], "minutes": 0, "at": now_iso()}
         errors = await asyncio.to_thread(self._recent_errors)
         result["errors"] = errors
         if self.store is not None:
-            await self.store.set("self_check", {**result, "running": False}, actor="jarvis")
+            await self.store.set("self_check", {**result, "running": False}, actor="orion")
         text = describe_check(result)
         if self.activity is not None:
             await self.activity.record(f"Checked itself: {result['summary']}", source="self_release",
                                        level="info" if result["passed"] else "warn")
-        await self._tell("JARVIS checked itself", text)
+        await self._tell("ORION checked itself", text)
         if report is not None:
             try:
                 await report(text)
@@ -1024,7 +1024,7 @@ class SelfRelease:
             raise ReleaseError(f"{len(hits)} private thing(s) are in the files now; it won't be published.")
         notes = _text(_read(self.notes_path(version))) or ""
         title = next((line.lstrip("# ").strip() for line in notes.splitlines() if line.startswith("# ")),
-                     f"JARVIS v{version}")
+                     f"ORION v{version}")
         intro = next((line.strip() for line in notes.splitlines()[1:] if line.strip() and not line.startswith("#")), "")
         waiting = await self.waiting()
         return {"version": version, "repo": self.slug(), "branch": self.branch(), "title": title,
@@ -1076,7 +1076,7 @@ class SelfRelease:
                 await self._push(repo, f"HEAD:refs/heads/{branch}")
                 await self._log(f"Pushed {branch}.")
                 if not (await self._git(repo, "tag", "--list", tag)).strip():
-                    await self._git(repo, "tag", "-a", tag, "-m", f"JARVIS {tag}")
+                    await self._git(repo, "tag", "-a", tag, "-m", f"ORION {tag}")
                 await self._push(repo, f"refs/tags/{tag}")
             except ReleaseError as exc:
                 await self._save(stage="ready", error=str(exc))
@@ -1087,7 +1087,7 @@ class SelfRelease:
                 await self.audit.record("self_release.published", subject=tag,
                                         detail={"repo": self.slug(), "commit": commit, "files": plan.get("files")})
             if self.activity is not None:
-                await self.activity.record(f"Published JARVIS {tag} to github.com/{self.slug()}",
+                await self.activity.record(f"Published ORION {tag} to github.com/{self.slug()}",
                                            level="warn", source="self_release")
             url = f"https://github.com/{self.slug()}/releases/tag/{tag}"
             await self._save(stage="watching", published=now_iso(), commit=commit, url=url)
@@ -1163,9 +1163,9 @@ class SelfRelease:
                                       for a in data.get("assets") or [])
                     await self._save(stage="published", url=data.get("html_url"), files=files, error=None)
                     await self._log(f"{tag} is out: {data.get('html_url')}")
-                    await self._tell(f"JARVIS {tag} is published",
+                    await self._tell(f"ORION {tag} is published",
                                      f"It's on GitHub: {data.get('html_url')}" + (f" -- {files}" if files else ""))
-                    await self._say(f"🎉 JARVIS {tag} is out: {data.get('html_url')}" + (f" ({files})" if files else ""))
+                    await self._say(f"🎉 ORION {tag} is out: {data.get('html_url')}" + (f" ({files})" if files else ""))
                     self._github_cache = (0.0, {})
                     return
             await self._save(stage="published", error=None)
@@ -1177,7 +1177,7 @@ class SelfRelease:
             logger.exception("watching the release failed")
 
     def no_repo_reason(self) -> str:
-        return ("This copy of JARVIS isn't a git clone of a GitHub repository, and no release folder is set, so "
+        return ("This copy of ORION isn't a git clone of a GitHub repository, and no release folder is set, so "
                 "there's nowhere for me to publish to. (Updates for this copy come from "
                 f"github.com/{HOME_REPO}/releases.)")
 

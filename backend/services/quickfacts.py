@@ -18,7 +18,7 @@ from datetime import datetime
 from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple
 from urllib.parse import quote
 
-USER_AGENT = "JARVIS/1.0 (personal assistant; local)"
+USER_AGENT = "ORION/1.0 (personal assistant; local)"
 
 
 class QuickFactError(Exception):

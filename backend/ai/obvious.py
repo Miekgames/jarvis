@@ -1,4 +1,4 @@
-"""No obvious questions (3.0, idea 54): "JARVIS won't ask about things it already knows or that are plain to see".
+"""No obvious questions (3.0, idea 54): "ORION won't ask about things it already knows or that are plain to see".
 
 A small local model asks "what city are you in?" for the weather, "what's your name?" when it was told, or "what
 are you working on?" with the work open in front of it. It asks because the answer isn't in front of *it*. So:

@@ -218,7 +218,7 @@ async def test_pictures_are_found_by_description(db, settings_store, activity, t
 
 # -- the knowledge graph ------------------------------------------------------------------
 
-async def test_the_graph_joins_what_jarvis_keeps(db, settings):
+async def test_the_graph_joins_what_orion_keeps(db, settings):
     from backend.ai.memory import MemoryStore
     from backend.intelligence.graph import KnowledgeGraph, describe_about
 
@@ -451,7 +451,7 @@ async def test_the_doctor_finds_a_missing_model_and_reconnects_discord(db, setti
         async def config(self):
             return {"token": ""}
 
-    monkeypatch.setenv("JARVIS_OLLAMA_CODING", "qwen2.5-coder:14b")
+    monkeypatch.setenv("ORION_OLLAMA_CODING", "qwen2.5-coder:14b")
     real_sleep = asyncio.sleep
 
     async def no_wait(seconds):

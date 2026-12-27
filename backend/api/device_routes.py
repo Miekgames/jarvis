@@ -1,10 +1,10 @@
-"""The Devices panel (2.0 stage 8): every device that reaches JARVIS, and what each may do.
+"""The Devices panel (2.0 stage 8): every device that reaches ORION, and what each may do.
 
 Two kinds of switch per device:
 
   * remote control -- see the screen, use the mouse and keyboard, answer
     approvals (remote/devices.py, from stage 2);
-  * the risky things -- shut down, delete files, terminal, JARVIS's own code
+  * the risky things -- shut down, delete files, terminal, ORION's own code
     (off by default away from the PC), and apps, email, locks and cameras,
     builds (on by default) -- security/device_permissions.py.
 
@@ -26,7 +26,7 @@ router = APIRouter()
 _OTHERS = {
     "discord": ("Discord", "discord", "Your Discord messages and calls, until Discord is authorized as a device "
                 "at the PC (“let Discord control my PC”)."),
-    "unpaired": ("Other devices (not paired)", "unpaired", "Anything that reaches JARVIS without being paired: "
+    "unpaired": ("Other devices (not paired)", "unpaired", "Anything that reaches ORION without being paired: "
                  "a browser on another computer or phone. Pair a device to give it its own switches."),
 }
 
@@ -65,7 +65,7 @@ async def shortcut_key(body: ShortcutKeyBody, request: Request, user: Dict[str, 
     from ..services import shortcut_keys
 
     if not at_the_pc(request):
-        raise HTTPException(403, "Make the key at the PC: a key lets a phone ask JARVIS things, so only the PC "
+        raise HTTPException(403, "Make the key at the PC: a key lets a phone ask ORION things, so only the PC "
                                  "gives one out.")
     device, key = await _devices().make_key((body.name or "").strip()[:60] or "Siri", kind=shortcut_keys.KIND)
     address = ""
@@ -84,23 +84,23 @@ class PhoneAskBody(BaseModel):
 
 
 @router.post("/phone/ask", tags=["devices"])
-async def phone_ask(body: PhoneAskBody, x_jarvis_device: Optional[str] = Header(None)):
-    """Siri and the share sheet (3.0): a Shortcut asks, JARVIS answers ("said" is for speaking). Only with a key
-    that's on (X-Jarvis-Device): a key that was disconnected is refused at once. What it leads to is judged by
+async def phone_ask(body: PhoneAskBody, x_orion_device: Optional[str] = Header(None)):
+    """Siri and the share sheet (3.0): a Shortcut asks, ORION answers ("said" is for speaking). Only with a key
+    that's on (X-Orion-Device): a key that was disconnected is refused at once. What it leads to is judged by
     that key's own switches in Devices, like any paired device."""
     from ..services import shortcut_keys
 
-    device = await _devices().lookup(x_jarvis_device) if x_jarvis_device else None
+    device = await _devices().lookup(x_orion_device) if x_orion_device else None
     if device is None:
         raise HTTPException(401, "That key isn't on. Make a new one at the PC: Devices, Siri and the share sheet.")
     if device.get("kind") == shortcut_keys.WIDGET_KIND:
-        raise HTTPException(403, "A widget key can only show the summary; it can't ask JARVIS things.")
+        raise HTTPException(403, "A widget key can only show the summary; it can't ask ORION things.")
     message = shortcut_keys.compose(body.text, body.shared)
     if not message:
         raise HTTPException(400, "Nothing was said.")
     orchestrator = container.get("orchestrator")
     if orchestrator is None:
-        raise HTTPException(503, "JARVIS is still starting.")
+        raise HTTPException(503, "ORION is still starting.")
     audit = container.get("audit")
     if audit is not None:
         try:
@@ -113,7 +113,7 @@ async def phone_ask(body: PhoneAskBody, x_jarvis_device: Optional[str] = Header(
         if event.get("type") == "final":
             final, conversation = event.get("text") or "", event.get("conversation_id")
         elif event.get("type") == "error":
-            raise HTTPException(502, str(event.get("error") or "JARVIS couldn't answer."))
+            raise HTTPException(502, str(event.get("error") or "ORION couldn't answer."))
     return {"said": shortcut_keys.speakable(final) or "Done.", "text": final, "conversation_id": conversation}
 
 
@@ -147,7 +147,7 @@ WIDGET_KEEP_S = 300
 
 
 @router.get("/phone/widget", tags=["devices"])
-async def phone_widget(x_jarvis_device: Optional[str] = Header(None)):
+async def phone_widget(x_orion_device: Optional[str] = Header(None)):
     """The home screen widget's few lines (the morning brief's: weather, calendar, today's reminders, your plate),
     kept 5 minutes. Any key that's on may read it; a disconnected one is refused at once."""
     import time
@@ -155,14 +155,14 @@ async def phone_widget(x_jarvis_device: Optional[str] = Header(None)):
 
     from ..services import morning_card, shortcut_keys
 
-    device = await _devices().lookup(x_jarvis_device) if x_jarvis_device else None
+    device = await _devices().lookup(x_orion_device) if x_orion_device else None
     if device is None:
         raise HTTPException(401, "That widget key isn't on. Make a new one at the PC: Devices, Home screen widget.")
     if _widget_kept["summary"] is not None and time.monotonic() - _widget_kept["at"] < WIDGET_KEEP_S:
         return _widget_kept["summary"]
     brain = container.get("brain")
     if brain is None:
-        raise HTTPException(503, "JARVIS is still starting.")
+        raise HTTPException(503, "ORION is still starting.")
     summary = shortcut_keys.widget_summary(morning_card.card_from(await brain.morning()), datetime.now())
     _widget_kept.update(at=time.monotonic(), summary=summary)
     return summary
@@ -170,9 +170,9 @@ async def phone_widget(x_jarvis_device: Optional[str] = Header(None)):
 
 @router.get("/phone/https", tags=["devices"])
 async def phone_https(request: Request, fresh: bool = False, user: Dict[str, Any] = Depends(current_user)):
-    """Whether this phone can have an https address for JARVIS (for GPS, the microphone...), and the
+    """Whether this phone can have an https address for ORION (for GPS, the microphone...), and the
     next step: Tailscale's HTTPS certificates (the owner, in its admin console), then "set up https
-    for my phone" (JARVIS asks first), then just opening the address. Changes nothing."""
+    for my phone" (ORION asks first), then just opening the address. Changes nothing."""
     from ..remote.phone_https import status
 
     return await status(fresh=fresh)

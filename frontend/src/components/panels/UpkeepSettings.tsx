@@ -137,7 +137,7 @@ export function UpkeepSettings() {
         <div>
           <div className="control__label">GitHub watcher</div>
           <div className="control__help">
-            New stars, new issues and failed builds on these repositories, checked every 15 minutes. JARVIS never
+            New stars, new issues and failed builds on these repositories, checked every 15 minutes. ORION never
             signs in to GitHub.
           </div>
         </div>
@@ -207,7 +207,7 @@ export function UpkeepSettings() {
       <div className="control">
         <div>
           <div className="control__label">Weekly report on Sunday evenings</div>
-          <div className="control__help">What you used JARVIS for most, your top commands and anything that failed.</div>
+          <div className="control__help">What you used ORION for most, your top commands and anything that failed.</div>
         </div>
         <button className={`switch ${weekly.on ? 'switch--on' : ''}`} aria-label="Weekly report on Sunday evenings"
                 aria-pressed={weekly.on} disabled={busy}

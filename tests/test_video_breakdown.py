@@ -194,7 +194,7 @@ def test_said_and_the_tool(monkeypatch):
 
     assert video_said("break down this video https://youtu.be/dQw4w9WgXcQ") == \
         ("break_down_video", {"url": "https://youtu.be/dQw4w9WgXcQ"})
-    assert video_said("Jarvis, summarise this video") == ("break_down_video", {"url": ""})
+    assert video_said("Orion, summarise this video") == ("break_down_video", {"url": ""})
     assert video_said("what's this video about: https://youtu.be/dQw4w9WgXcQ") == \
         ("break_down_video", {"url": "https://youtu.be/dQw4w9WgXcQ"})
     assert video_said("break down this transcript: 0:00 hello there 0:30 and more words here")[1]["transcript"].startswith("0:00")

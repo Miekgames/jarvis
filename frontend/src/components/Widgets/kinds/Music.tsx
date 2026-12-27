@@ -15,7 +15,7 @@ interface Spotify {
 }
 
 /**
- * What's on Spotify. It asks when it comes up, when a button is pressed, after JARVIS changes the music, once when
+ * What's on Spotify. It asks when it comes up, when a button is pressed, after ORION changes the music, once when
  * the song should be over and when the page comes back into view (lib/nowPlaying.ts). Never on a timer, so it doesn't
  * use up the Spotify app's allowance. If that last ask didn't bring a new song, it says this one is over.
  */
@@ -83,7 +83,7 @@ export function MusicWidget(_props: KindProps) {
   if (state.limited) {
     return (
       <p className="w-empty">
-        Spotify isn’t taking requests from JARVIS right now. It can try again at{' '}
+        Spotify isn’t taking requests from ORION right now. It can try again at{' '}
         {new Date(state.limited.until_ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.
       </p>
     );

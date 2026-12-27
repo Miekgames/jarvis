@@ -3,10 +3,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError } from '../../lib/api';
 
 /**
- * Every device that reaches JARVIS, and what each one may do (2.0 stage 8).
+ * Every device that reaches ORION, and what each one may do (2.0 stage 8).
  *
  * Away from the PC the riskiest things -- shutting the PC down, deleting
- * files, the terminal, changing JARVIS's own code -- are off until allowed for
+ * files, the terminal, changing ORION's own code -- are off until allowed for
  * that device. Switching something off works from any device; switching it on
  * only at the PC itself, so a lost phone can't give itself more. The server
  * enforces both: these switches only show what it will accept.
@@ -67,7 +67,7 @@ function ago(iso?: string): string {
   return `seen ${Math.round(seconds / 86400)} d ago`;
 }
 
-const IN_THE_APP = typeof navigator !== 'undefined' && /JarvisiOS/.test(navigator.userAgent);
+const IN_THE_APP = typeof navigator !== 'undefined' && /OrioniOS/.test(navigator.userAgent);
 
 export function DevicesPanel() {
   const [listing, setListing] = useState<Listing | null>(null);
@@ -238,7 +238,7 @@ export function DevicesPanel() {
         <div className="panel__section">
           <div className="panel__section-title">Siri and the share sheet</div>
           <p className="remote__hint">
-            A key lets a Shortcut on the iPhone ask JARVIS (“Hey Siri, Ask JARVIS”) and share links or text to it.
+            A key lets a Shortcut on the iPhone ask ORION (“Hey Siri, Ask ORION”) and share links or text to it.
             It’s shown once, it’s listed under Paired devices with its own switches, and Disconnect turns it off at once.
           </p>
           <div className="remote__row">
@@ -258,9 +258,9 @@ export function DevicesPanel() {
                 <button className="btn" onClick={() => void navigator.clipboard?.writeText(madeKey.key)}>Copy the key</button>
                 <button className="btn" onClick={() => setMadeKey(null)}>Done</button>
               </div>
-              <div className="shortcut-key__label">Ask JARVIS (Siri)</div>
+              <div className="shortcut-key__label">Ask ORION (Siri)</div>
               <ol className="shortcut-key__steps">{madeKey.steps.siri.map((step) => <li key={step}>{step}</li>)}</ol>
-              <div className="shortcut-key__label">Share to JARVIS (iPhone)</div>
+              <div className="shortcut-key__label">Share to ORION (iPhone)</div>
               <ol className="shortcut-key__steps">{madeKey.steps.share.map((step) => <li key={step}>{step}</li>)}</ol>
               <p className="remote__hint">{madeKey.steps.android}</p>
             </div>
@@ -330,7 +330,7 @@ export function DevicesPanel() {
           <p className="remote__hint">
             {listing.extension.paired
               ? (listing.extension.browsers ?? []).map((b) => `${b.name}: ${b.connected ? 'connected' : 'not open right now'}`).join(' · ')
-                + '. It only carries out browser steps JARVIS was asked for, and checks the addresses of sites you open for fakes; '
+                + '. It only carries out browser steps ORION was asked for, and checks the addresses of sites you open for fakes; '
                 + 'it can’t start anything itself. Forget a browser in the Assist panel.'
               : 'Not paired. Say “pair the browser extension” at the PC.'}
           </p>

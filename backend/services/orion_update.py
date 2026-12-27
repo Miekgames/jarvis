@@ -1,10 +1,10 @@
-"""Updating a downloaded JARVIS from inside the app (2.1).
+"""Updating a downloaded ORION from inside the app (2.1).
 
-For people who installed JARVIS from the release download: twice a day it looks at JARVIS's GitHub
+For people who installed ORION from the release download: twice a day it looks at ORION's GitHub
 releases (public data, no sign-in, nothing about the owner is sent) and, when a newer version is out,
-says so once. "update JARVIS" -- asked first, every time -- downloads that release, checks it (its size,
-GitHub's SHA-256 for it, that it really is JARVIS and the version it says), unpacks it next to JARVIS in
-.update/, and restarts JARVIS. The files are put in place while JARVIS isn't running, by
+says so once. "update ORION" -- asked first, every time -- downloads that release, checks it (its size,
+GitHub's SHA-256 for it, that it really is ORION and the version it says), unpacks it next to ORION in
+.update/, and restarts ORION. The files are put in place while ORION isn't running, by
 scripts/apply_update.py, which never touches the owner's own things: data/ (conversations, memories,
 notes, settings), .env and the sealed keys, backups/, the Python environment. Files it replaces are kept
 first, so a copy that fails part-way is put back as it was.
@@ -29,7 +29,7 @@ import zipfile
 from pathlib import Path, PurePosixPath
 from typing import Any, Awaitable, Callable, Dict, Optional, Tuple
 
-logger = logging.getLogger("jarvis.jarvis_update")
+logger = logging.getLogger("orion.orion_update")
 
 REPO = "Miekgames/jarvis"
 LATEST = f"https://api.github.com/repos/{REPO}/releases/latest"
@@ -37,7 +37,7 @@ DOWNLOADS = f"https://github.com/{REPO}/releases/download/"
 MARKER = "release.json"                       # in the download's folder: what it was installed from
 UPDATE_DIR = ".update"
 LAST_UPDATE = "last-update.json"                       # what the last update did (scripts/apply_update.py writes it)
-SETTING = "jarvis_updates"                    # {"tell_me": bool, "told": "2.0.6"}
+SETTING = "orion_updates"                    # {"tell_me": bool, "told": "2.0.6"}
 CHECK_EVERY_S = 12 * 3600
 FIRST_CHECK_S = 120
 ASKED_CACHE_S = 15 * 60
@@ -79,7 +79,7 @@ def summarise(release: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     tag = str(release.get("tag_name") or "")
     if version_tuple(tag) is None or release.get("draft") or release.get("prerelease"):
         return None
-    wanted = f"JARVIS-{tag}-windows.zip"
+    wanted = f"ORION-{tag}-windows.zip"
     assets = [a for a in release.get("assets") or [] if isinstance(a, dict)]
     asset = next((a for a in assets if a.get("name") == wanted), None) or next(
         (a for a in assets if str(a.get("name", "")).endswith("-windows.zip")), None)
@@ -100,7 +100,7 @@ def summarise(release: Dict[str, Any]) -> Optional[Dict[str, Any]]:
 def unchecked_why(release: Dict[str, Any]) -> str:
     """Why a release GitHub gave no checksum for isn't installed (2.1.1): without one there's no telling the download
     is the real one, so it's refused rather than installed unchecked."""
-    return (f"GitHub gave no checksum for JARVIS {release.get('version') or 'this version'}, so there's no way to be "
+    return (f"GitHub gave no checksum for ORION {release.get('version') or 'this version'}, so there's no way to be "
             "sure the download is the real one -- it won't be installed from here, and nothing was changed. If you "
             f"want it, download it by hand from {release.get('page') or 'its GitHub release page'}.")
 
@@ -118,28 +118,28 @@ def sha256_file(path: Path) -> str:
 
 
 def safe_unpack(zip_path: Path, dest: Path) -> Path:
-    """Unpack the download into dest and return the JARVIS folder inside it. Refuses anything that would
-    land outside dest, a download that's far too big unpacked, or one that isn't JARVIS."""
+    """Unpack the download into dest and return the ORION folder inside it. Refuses anything that would
+    land outside dest, a download that's far too big unpacked, or one that isn't ORION."""
     dest.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(zip_path) as archive:
         names = archive.infolist()
         if sum(i.file_size for i in names) > MAX_UNPACKED:
-            raise UpdateError("The download unpacks to far more than JARVIS should; it wasn't used.")
+            raise UpdateError("The download unpacks to far more than ORION should; it wasn't used.")
         tops = set()
         for info in names:
             name = info.filename.replace("\\", "/")
             rel = PurePosixPath(name)
             if (name.startswith("/") or re.match(r"^[A-Za-z]:", name) or ".." in rel.parts):
-                raise UpdateError("The download has a file that would land outside JARVIS's folder; it wasn't used.")
+                raise UpdateError("The download has a file that would land outside ORION's folder; it wasn't used.")
             if rel.parts:
                 tops.add(rel.parts[0])
         if len(tops) != 1:
-            raise UpdateError("The download isn't laid out like a JARVIS release; it wasn't used.")
+            raise UpdateError("The download isn't laid out like an ORION release; it wasn't used.")
         archive.extractall(dest)
     folder = dest / tops.pop()
     missing = [n for n in NEEDED if not (folder / n).is_file()]
     if missing:
-        raise UpdateError(f"The download is missing {', '.join(missing)}, so it isn't a whole JARVIS; it wasn't used.")
+        raise UpdateError(f"The download is missing {', '.join(missing)}, so it isn't a whole ORION; it wasn't used.")
     return folder
 
 
@@ -153,7 +153,7 @@ async def _github_json(url: str) -> Dict[str, Any]:
     import httpx
 
     async with httpx.AsyncClient(timeout=20.0, headers={"Accept": "application/vnd.github+json",
-                                                         "User-Agent": "JARVIS-updater"}) as client:
+                                                         "User-Agent": "ORION-updater"}) as client:
         response = await client.get(url)
     if response.status_code == 404:
         return {}
@@ -167,7 +167,7 @@ async def _download(url: str, target: Path, limit: int) -> None:
     import httpx
 
     async with httpx.AsyncClient(timeout=httpx.Timeout(60.0, connect=20.0), follow_redirects=True,
-                                 headers={"User-Agent": "JARVIS-updater"}) as client:
+                                 headers={"User-Agent": "ORION-updater"}) as client:
         async with client.stream("GET", url) as response:
             if response.url.scheme != "https":
                 raise UpdateError("The download was sent somewhere that isn't secure; it wasn't used.")
@@ -181,7 +181,7 @@ async def _download(url: str, target: Path, limit: int) -> None:
                     handle.write(chunk)
 
 
-class JarvisUpdate:
+class OrionUpdate:
     def __init__(self, root: Path, settings_store, notifications=None, audit=None, current: str = "",
                  fetch: Optional[Callable[[str], Awaitable[Dict[str, Any]]]] = None,
                  download: Optional[Callable[[str, Path, int], Awaitable[None]]] = None,
@@ -220,7 +220,7 @@ class JarvisUpdate:
         return await self.settings()
 
     async def check(self, fresh: bool = False) -> Dict[str, Any]:
-        """{"current", "latest", "newer", "downloaded", "release"} -- GitHub's latest JARVIS release."""
+        """{"current", "latest", "newer", "downloaded", "release"} -- GitHub's latest ORION release."""
         if not fresh and self._last is not None and time.monotonic() - self._last_at < ASKED_CACHE_S:
             return self._last
         release = summarise(await self._fetch(LATEST) or {})
@@ -243,18 +243,18 @@ class JarvisUpdate:
             return None
         if self.notifications is not None:
             await self.notifications.create(
-                f"JARVIS {release['version']} is out",
-                f"You have {self.current}. Say “update JARVIS” to install it -- your conversations, memories, "
+                f"ORION {release['version']} is out",
+                f"You have {self.current}. Say “update ORION” to install it -- your conversations, memories, "
                 "notes and settings stay as they are.",
-                source="jarvis_update",
-                say=f"There's a new version of me out, {release['version']}. Say update JARVIS when you'd like it.")
+                source="orion_update",
+                say=f"There's a new version of me out, {release['version']}. Say update ORION when you'd like it.")
         stored = dict(await self.settings_store.get(SETTING, {}) or {})
         stored["told"] = release["version"]
         await self.settings_store.set(SETTING, stored)
         return release
 
     async def at_start(self) -> Dict[str, Any]:
-        """For the card when JARVIS opens (3.0): whether this copy is older than the newest release, and whether it
+        """For the card when ORION opens (3.0): whether this copy is older than the newest release, and whether it
         can update itself from here. Any copy is told it's older (a git copy too, with how it's updated instead of
         an Update button); nothing is shown while "tell me when a new version is out" is off."""
         out: Dict[str, Any] = {"show": False, "current": self.current, "latest": "", "can_install": self.can_install(),
@@ -285,14 +285,14 @@ class JarvisUpdate:
             except asyncio.CancelledError:
                 raise
             except Exception as exc:                    # offline, GitHub busy: try again next time
-                logger.info("couldn't look for a JARVIS update: %s", exc)
+                logger.info("couldn't look for an ORION update: %s", exc)
             await asyncio.sleep(CHECK_EVERY_S)
 
     # -- installing --------------------------------------------------------------------------------------
     def can_install(self) -> str:
         """Why this copy can't update itself from here, or "" when it can."""
         if not self.downloaded:
-            return ("This copy of JARVIS wasn't installed from the download, so it isn't updated from here -- "
+            return ("This copy of ORION wasn't installed from the download, so it isn't updated from here -- "
                     "a git copy updates with `git pull`.")
         if self._busy:
             return "An update is already being got ready."
@@ -307,7 +307,7 @@ class JarvisUpdate:
         if not release.get("sha256"):
             raise UpdateError(unchecked_why(release))
         version = release["version"]
-        zip_path = folder / f"JARVIS-v{version}.zip"
+        zip_path = folder / f"ORION-v{version}.zip"
         limit = min(MAX_DOWNLOAD, release["size"] + 1024 * 1024) if release.get("size") else MAX_DOWNLOAD
         await self._download(release["zip_url"], zip_path, limit)
         loop = asyncio.get_event_loop()
@@ -323,7 +323,7 @@ class JarvisUpdate:
         found = version_in(unpacked)
         if found != version:
             shutil.rmtree(stage, ignore_errors=True)
-            raise UpdateError(f"The download says it's JARVIS {found or 'of no version'}, not {version}; it wasn't used.")
+            raise UpdateError(f"The download says it's ORION {found or 'of no version'}, not {version}; it wasn't used.")
         pending = {"version": version, "from": self.current,
                    "stage": unpacked.relative_to(folder).as_posix(), "checked": True}
         (folder / "pending.json").write_text(json.dumps(pending, indent=2), encoding="utf-8")
@@ -351,7 +351,7 @@ class JarvisUpdate:
     def can_undo(self) -> str:
         """Why the last update can't be undone from here, or "" when it can."""
         if not self.downloaded:
-            return ("This copy of JARVIS wasn't installed from the download, so there's no update of mine to undo -- "
+            return ("This copy of ORION wasn't installed from the download, so there's no update of mine to undo -- "
                     "a git copy goes back with git.")
         if self._busy:
             return "An update is already being got ready."
@@ -361,7 +361,7 @@ class JarvisUpdate:
         return ""
 
     async def undo(self) -> Dict[str, Any]:
-        """Put the version before the last update back: the kept files go back in while JARVIS is stopped, and it
+        """Put the version before the last update back: the kept files go back in while ORION is stopped, and it
         restarts. The caller has the owner's yes."""
         why = self.can_undo()
         if why:
@@ -373,7 +373,7 @@ class JarvisUpdate:
         (folder / "pending.json").write_text(json.dumps(pending, indent=2), encoding="utf-8")
         if self.audit is not None:
             try:
-                await self.audit.record("jarvis.update.undo", f"JARVIS {self.current} -> {last['from']} (undo)",
+                await self.audit.record("orion.update.undo", f"ORION {self.current} -> {last['from']} (undo)",
                                         {"from": self.current, "to": last["from"]}, result="ok")
             except Exception:
                 logger.debug("couldn't write the undo to the audit log", exc_info=True)
@@ -381,7 +381,7 @@ class JarvisUpdate:
         return {"version": last["from"], "from": self.current, "files": last["files"], "supervised": supervised}
 
     def _restart(self) -> bool:
-        """Stop JARVIS so what's waiting in .update/ goes in, and start it again. Whether a supervisor does that."""
+        """Stop ORION so what's waiting in .update/ goes in, and start it again. Whether a supervisor does that."""
         supervised = self._supervised() if self._supervised is not None else _supervised()
         if not supervised:                              # no supervisor: a helper puts it in place and restarts
             helper = self.root / "scripts" / "apply_update.py"
@@ -407,14 +407,14 @@ class JarvisUpdate:
         return supervised
 
     async def install(self) -> Dict[str, Any]:
-        """Get the newest release ready and restart JARVIS to put it in place. The caller has the owner's yes."""
+        """Get the newest release ready and restart ORION to put it in place. The caller has the owner's yes."""
         why = self.can_install()
         if why:
             raise UpdateError(why)
         result = await self.check(fresh=True)
         release = result["release"]
         if not result["newer"] or release is None:
-            raise UpdateError(f"You already have the newest JARVIS ({self.current}).")
+            raise UpdateError(f"You already have the newest ORION ({self.current}).")
         self._busy = True
         try:
             pending = await self.prepare(release)
@@ -422,7 +422,7 @@ class JarvisUpdate:
             self._busy = False
         if self.audit is not None:
             try:
-                await self.audit.record("jarvis.update", f"JARVIS {self.current} -> {release['version']}",
+                await self.audit.record("orion.update", f"ORION {self.current} -> {release['version']}",
                                         {"from": self.current, "to": release["version"],
                                          "checksum_checked": pending["checked"]}, result="ok")
             except Exception:
@@ -454,15 +454,15 @@ class JarvisUpdate:
         if self.notifications is not None and result.get("undo"):
             if result.get("ok"):
                 await self.notifications.create(
-                    f"Back to JARVIS {result.get('version')}",
+                    f"Back to ORION {result.get('version')}",
                     f"The {result.get('from')} update was undone: the files it changed are back as they were. Your "
                     "conversations, memories, notes and settings weren't touched -- anything saved since stays.",
-                    source="jarvis_update")
+                    source="orion_update")
             else:
                 await self.notifications.create(
                     "Undoing the update didn't work",
                     f"{result.get('error') or 'Something went wrong'}. Everything was put back: you're still on "
-                    f"{self.current}, and nothing of yours was touched.", priority="high", source="jarvis_update")
+                    f"{self.current}, and nothing of yours was touched.", priority="high", source="orion_update")
         elif self.notifications is not None:
             if result.get("ok"):
                 removed = int(result.get("removed") or 0)
@@ -470,14 +470,14 @@ class JarvisUpdate:
                         f"{'was' if removed == 1 else 'were'} moved to {UPDATE_DIR}/{result.get('previous')}."
                         if removed and result.get("previous") else "")
                 await self.notifications.create(
-                    f"Updated to JARVIS {result.get('version')}",
+                    f"Updated to ORION {result.get('version')}",
                     f"From {result.get('from')}. Your conversations, memories, notes and settings are as they were."
-                    f"{tidy} Say “what's new?” to see what changed.", source="jarvis_update")
+                    f"{tidy} Say “what's new?” to see what changed.", source="orion_update")
             else:
                 await self.notifications.create(
-                    "The JARVIS update didn't go in",
+                    "The ORION update didn't go in",
                     f"{result.get('error') or 'Something went wrong'}. Everything was put back: you're still on "
-                    f"{self.current}, and nothing of yours was touched.", priority="high", source="jarvis_update")
+                    f"{self.current}, and nothing of yours was touched.", priority="high", source="orion_update")
         return result
 
 

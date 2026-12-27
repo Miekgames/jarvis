@@ -2,7 +2,7 @@
 
 The owner's choices (2026-12-05): native iPhone apps as .ipa files, built on
 GitHub's free macOS runners from a PUBLIC repository, then sideloaded with
-Sideloadly or AltStore (which sign it with the owner's own Apple ID). JARVIS
+Sideloadly or AltStore (which sign it with the owner's own Apple ID). ORION
 never signs in to GitHub or Apple: it uses the token the owner added at the
 PC, and every build asks first.
 
@@ -28,14 +28,14 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from .pages import Pages, PagesError, collect, repo_name, scan, site_root
 
-logger = logging.getLogger("jarvis.ios")
+logger = logging.getLogger("orion.ios")
 
-RECORD = ".jarvis-ios.json"
+RECORD = ".orion-ios.json"
 BUILD_WAIT_S = 40 * 60
 
 PROJECT_YML = """name: App
 options:
-  bundleIdPrefix: com.jarvis
+  bundleIdPrefix: com.orion
   deploymentTarget:
     iOS: "15.0"
 targets:
@@ -105,7 +105,7 @@ jobs:
 APP_SWIFT = """import SwiftUI
 import WebKit
 
-// Made by JARVIS: __NAME__ as an iPhone app.
+// Made by ORION: __NAME__ as an iPhone app.
 let startAddress = "__START__"
 
 @main
@@ -234,7 +234,7 @@ CATALOG_CONTENTS = {"info": {"author": "xcode", "version": 1}}
 
 def bundle_id(name: str) -> str:
     slug = re.sub(r"[^a-z0-9]", "", name.lower())[:40] or "app"
-    return f"com.jarvis.{slug}"
+    return f"com.orion.{slug}"
 
 
 def _swift_string(text: str) -> str:
@@ -290,7 +290,7 @@ def app_files(name: str, www: Optional[Path] = None, start: str = "", build: int
         ("App/Assets.xcassets/Contents.json", json.dumps(CATALOG_CONTENTS, indent=2).encode()),
         ("App/Assets.xcassets/AppIcon.appiconset/Contents.json", json.dumps(ICON_CONTENTS, indent=2).encode()),
         ("App/Assets.xcassets/AppIcon.appiconset/icon-1024.png", _icon_png(name, www)),
-        ("README.md", (f"# {shown}\n\nAn iPhone app made by JARVIS. GitHub builds it on a Mac each time this "
+        ("README.md", (f"# {shown}\n\nAn iPhone app made by ORION. GitHub builds it on a Mac each time this "
                        "repository changes and posts the unsigned `.ipa` under Releases. Install it with Sideloadly "
                        "or AltStore, which sign it with your own Apple ID.\n").encode()),
     ]
@@ -310,7 +310,9 @@ class IosBuilder:
     @staticmethod
     def record(folder: Path) -> Dict[str, Any]:
         try:
-            return json.loads((Path(folder) / RECORD).read_text(encoding="utf-8"))
+            from ..core.rebrand import adopt
+
+            return json.loads(adopt(Path(folder) / RECORD, ".jarvis-ios.json").read_text(encoding="utf-8"))   # kept as JARVIS: renamed
         except (OSError, ValueError):
             return {}
 
@@ -351,7 +353,7 @@ class IosBuilder:
         pushed = await self.pages.push(plan["repo"], files,
                                        f"Build {plan['name']} for iPhone ({datetime.now().strftime('%Y-%m-%d %H:%M')})",
                                        create=not plan.get("update"),
-                                       description="An iPhone app made by JARVIS (built by GitHub Actions).")
+                                       description="An iPhone app made by ORION (built by GitHub Actions).")
         (folder / RECORD).write_text(json.dumps({"repo": plan["repo"], "commit": pushed["commit"],
                                                  "build": plan.get("build", 1),
                                                  "when": datetime.now().astimezone().isoformat(timespec="seconds")},

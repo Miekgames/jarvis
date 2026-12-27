@@ -1,6 +1,6 @@
 """v19 -- the intelligence upgrade: lessons from corrections, and one conversation everywhere.
 
-`lessons` is what JARVIS learned when the owner corrected it: "no, I meant the
+`lessons` is what ORION learned when the owner corrected it: "no, I meant the
 next song" after "skip this" teaches that "skip this" means the next song (a
 meaning), and "no, don't open it in the browser" a standing rule. Each is
 shown to the owner when learned and can be forgotten.

@@ -31,8 +31,8 @@ export function FilesCard() {
         setSaid('');
       }
     };
-    window.addEventListener('jarvis:files', show);
-    return () => window.removeEventListener('jarvis:files', show);
+    window.addEventListener('orion:files', show);
+    return () => window.removeEventListener('orion:files', show);
   }, []);
 
   if (!found?.items?.length) return null;

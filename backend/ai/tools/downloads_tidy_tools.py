@@ -24,7 +24,7 @@ _SAID = [
 
 def tidy_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
-    said = re.sub(r"^(?:(?:hey|ok|okay)[,\s]+)?(?:jarvis[,:]?\s+)?(?:(?:please|can\s+you|could\s+you)\s+)?", "", said,
+    said = re.sub(r"^(?:(?:hey|ok|okay)[,\s]+)?(?:orion[,:]?\s+)?(?:(?:please|can\s+you|could\s+you)\s+)?", "", said,
                   flags=re.I)
     said = re.sub(r"\s+(?:please|for\s+me)$", "", said, flags=re.I)
     for action, pattern in _SAID:

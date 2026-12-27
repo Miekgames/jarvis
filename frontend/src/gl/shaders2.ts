@@ -3,7 +3,7 @@
  *
  * Layer 0  ambient   context, memory, background awareness. Slow, dim, wide.
  * Layer 1  task      active processes and agents. Directed, brighter, mid-radius.
- * Layer 2  core      JARVIS's own presence. Tight, bright, central.
+ * Layer 2  core      ORION's own presence. Tight, bright, central.
  *
  * A particle's layer is an attribute, but its *effective* layer is computed
  * per-frame from `uLayerPull`, so particles migrate between layers as priority
@@ -165,7 +165,7 @@ const FIELD = /* glsl */ `
     pos += flow * turbulence * (0.45 + depth * 0.9);
 
     // ---- reasoning ripples ---------------------------------------------------
-    // Concentric waves radiating from the core while JARVIS is thinking.
+    // Concentric waves radiating from the core while ORION is thinking.
     float d = length(pos);
     pos += normalize(pos + 1e-5) * sin(d * 22.0 - uTime * 4.0) * 0.012 * uRipple;
 

@@ -14,7 +14,7 @@ from ..core.events import bus
 from ..core.util import now_iso
 from .database import dumps, loads
 
-logger = logging.getLogger("jarvis.settings")
+logger = logging.getLogger("orion.settings")
 
 
 DEFAULTS: Dict[str, Any] = {
@@ -22,12 +22,12 @@ DEFAULTS: Dict[str, Any] = {
     "clock": {"format": ""},
     # -- presentation --------------------------------------------------------
     "theme": {
-        "preset": "arc_reactor",
-        "accent": "#5ad2ff",
-        "accent_secondary": "#7b6cff",
-        "particle_near": "#3890d9",
-        "particle_far": "#17336b",
-        "backdrop": "#071322",
+        "preset": "orion",                # 3.0: red (themes.py)
+        "accent": "#ff3b30",
+        "accent_secondary": "#ff7a1a",
+        "particle_near": "#d61f2a",
+        "particle_far": "#4d0710",
+        "backdrop": "#140306",
         "density": "comfortable",
         "reduced_motion": False,
         "font_scale": 1.0,
@@ -35,7 +35,7 @@ DEFAULTS: Dict[str, Any] = {
         # The screen fades to a skill's own colour while it's in use.
         "skill_colors": True,
     },
-    # Which local model rewrites JARVIS's own code ("use mistral for
+    # Which local model rewrites ORION's own code ("use mistral for
     # self-editing"). Empty: the best installed coder that isn't the chat model.
     "selfedit": {
         "model": "",
@@ -50,7 +50,7 @@ DEFAULTS: Dict[str, Any] = {
     },
     # -- assistant behaviour -------------------------------------------------
     "personality": {
-        "name": "JARVIS",
+        "name": "ORION",
         "address_user_as": "",
         "tone": "composed",         # composed | warm | terse | playful | encouraging (3.0)
         "formality": "formal",
@@ -85,13 +85,13 @@ DEFAULTS: Dict[str, Any] = {
     "voice": {
         "enabled": True,
         "tts_engine": "edge",        # edge | browser | off
-        "voice": "en-GB-RyanNeural",
+        "voice": "en-US-ChristopherNeural",   # 3.0: ORION's voice, the owner's pick
         "rate": 1.0,
         "volume": 1.0,
         "stt_engine": "browser",     # browser | whisper
         "wake_word_enabled": False,
         "push_to_talk_key": "Space",
-        "interruptible": True,       # talk mode: speak over JARVIS to stop it (2.0)
+        "interruptible": True,       # talk mode: speak over ORION to stop it (2.0)
         "follow_up": True,           # a reply that ends with a question: listen for the answer (2.1)
         "continuous": False,
         "wake_quiet": True,          # the name said quietly, checked by its words (2.5.1)
@@ -154,15 +154,13 @@ DEFAULTS: Dict[str, Any] = {
         "max_suggestions_per_hour": 3,
         # Folders whose changes fire the file.changed automation trigger.
         "watch_folders": [],
-        # Let JARVIS look at the screen when asked. Still gated by the
+        # Let ORION look at the screen when asked. Still gated by the
         # system.screenshot permission and a confirmation prompt.
         "vision": True,
         "screenshot_retention_days": 7,
     },
     # 2.2 camera mode: the local vision model looks; a cloud one only if this is turned on (never in privacy mode).
     "camera": {"cloud": False},
-    # 2.2 Ultron mode: red, raw and over the top, same safety. Turned on by asking (it asks "are you sure?").
-    "ultron": {"on": False},
     # Christmas mode: a Santa hat, falling snow and Christmas music (services/christmas.py). Kept across a restart.
     "christmas": {"on": False, "music": "auto", "playing": "", "context": "", "since": ""},
     # The time-of-day mood (services/mood.py): auto, off, or one held ("night").
@@ -194,6 +192,7 @@ class SettingsStore:
     async def bootstrap(self) -> None:
         rows = await self.db.fetch_all("SELECT key, value FROM settings")
         stored = {r["key"]: loads(r["value"]) for r in rows}
+        await self._from_jarvis(stored)
         missing = []
         for key, value in DEFAULTS.items():
             if key not in stored:
@@ -215,6 +214,44 @@ class SettingsStore:
             )
         self._cache = stored
         logger.info("settings loaded (%s keys)", len(self._cache))
+
+    async def _from_jarvis(self, stored: Dict[str, Any]) -> None:
+        """Settings saved while it was JARVIS (before 3.0), under names like "jarvis_mood": renamed, once, to
+        ORION's ("orion_mood"), at the top level and inside the groups. One already saved under ORION wins. The
+        blue theme it came with becomes ORION's red, and Ultron mode, which is gone, is forgotten."""
+        if "ultron" in stored:
+            stored.pop("ultron")
+            await self.db.execute("DELETE FROM settings WHERE key = ?", ("ultron",))
+        def rename(name: str) -> str:
+            return "orion" + name[len("jarvis"):] if name.startswith("jarvis") else name
+
+        for key in [k for k in stored if k.startswith("jarvis")]:
+            value = stored.pop(key)
+            if rename(key) not in stored:
+                stored[rename(key)] = value
+                await self.db.execute("INSERT OR REPLACE INTO settings (key, value, updated_at) VALUES (?,?,?)",
+                                      (rename(key), dumps(value), now_iso()))
+            await self.db.execute("DELETE FROM settings WHERE key = ?", (key,))
+        theme = stored.get("theme")
+        if isinstance(theme, dict) and theme.get("preset") in (None, "arc_reactor") and \
+                str(theme.get("accent", "#5ad2ff")).lower() == "#5ad2ff":
+            # The blue it came with, never changed: ORION is red (the owner: "everything will change from blue to
+            # red"). A colour the owner picked themselves stays theirs.
+            from ..services import themes
+
+            fixed = {**theme, "preset": "orion", **themes.palette("orion")}
+            stored["theme"] = fixed
+            await self.db.execute("UPDATE settings SET value = ?, updated_at = ? WHERE key = ?",
+                                  (dumps(fixed), now_iso(), "theme"))
+        for key, value in list(stored.items()):
+            if isinstance(value, dict) and any(str(k).startswith("jarvis") for k in value):
+                fixed = {}
+                for k, v in value.items():
+                    if rename(str(k)) not in value or not str(k).startswith("jarvis"):
+                        fixed.setdefault(rename(str(k)), v)
+                stored[key] = fixed
+                await self.db.execute("UPDATE settings SET value = ?, updated_at = ? WHERE key = ?",
+                                      (dumps(fixed), now_iso(), key))
 
     # ------------------------------------------------------------------
     async def get(self, key: str, default: Any = None) -> Any:

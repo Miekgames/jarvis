@@ -1,6 +1,6 @@
 """Following up (2.2): "how did the quiz go?"
 
-From the owner: JARVIS should be warm and curious -- remember the plans and
+From the owner: ORION should be warm and curious -- remember the plans and
 things they mention and follow up later, like a good assistant friend would.
 
 How it works:
@@ -64,7 +64,7 @@ async def _save(store, items: List[Dict[str, Any]], on: Optional[bool] = None) -
     current = store.get_cached(KEY, None)
     current = current if isinstance(current, dict) else {}
     await store.set(KEY, {"on": current.get("on", True) if on is None else on, "items": items[-MAX_KEPT:]},
-                    actor="jarvis")
+                    actor="orion")
 
 
 def when_day(when: str, today: date) -> date:
@@ -183,7 +183,7 @@ async def greeting_line(store, now: Optional[datetime] = None) -> str:
 
 
 def listing(store) -> List[Dict[str, Any]]:
-    """What JARVIS will ask about, soonest first (asked ones left out)."""
+    """What ORION will ask about, soonest first (asked ones left out)."""
     return sorted((i for i in _items(store) if not i.get("asked")), key=lambda i: i.get("ask_from", ""))
 
 

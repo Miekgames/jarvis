@@ -5,7 +5,7 @@ either says it has no real-time data and stops, or searches, gets six snippets
 (a YouTube link among them), and says "the web search didn't provide a direct
 projection". The answer was on the first article it didn't read.
 
-So for questions that plainly need today's facts, JARVIS looks first:
+So for questions that plainly need today's facts, ORION looks first:
 - the question becomes a search ("Bears vs Lions game prediction odds"),
   because question words pull in junk ("who is projected to win" found a Ford
   v Ferrari car launch);
@@ -45,11 +45,11 @@ _GAME = re.compile(r"\b(?:game|match|fight|race|final|series|bowl|cup|tonight|to
 _WINNER = re.compile(r"\b(?:win|winner|beat|favou?rite|favou?red|odds|predict\w*|projected|score)\b", re.I)
 
 _ASKING = re.compile(
-    r"^(?:hey\s+)?(?:jarvis[,\s]+)?(?:can|could|would)\s+you\s+(?:tell\s+me|find\s+out|look\s+up|check)\s+|"
-    r"^(?:hey\s+)?(?:jarvis[,\s]+)?(?:tell\s+me|find\s+out|look\s+up|check)\s+", re.I)
+    r"^(?:hey\s+)?(?:orion[,\s]+)?(?:can|could|would)\s+you\s+(?:tell\s+me|find\s+out|look\s+up|check)\s+|"
+    r"^(?:hey\s+)?(?:orion[,\s]+)?(?:tell\s+me|find\s+out|look\s+up|check)\s+", re.I)
 _QUESTION_WORDS = re.compile(
     r"\b(?:who|what|which|when|where|how|what's|who's|how's|is|are|was|were|will|would|do|does|did|the|a|an|"
-    r"going|to|be|it|of|in|on|for|please|jarvis|think|you|me|tell|currently|right|now)\b", re.I)
+    r"going|to|be|it|of|in|on|for|please|orion|think|you|me|tell|currently|right|now)\b", re.I)
 _WIN_PHRASE = re.compile(
     r"\b(?:projected|predicted|expected|favou?red|tipped|going)\s+to\s+win\b|\bwill\s+win\b|"
     r"\bwho(?:'s|\s+is)\s+favou?red\b|\bwho\s+wins\b", re.I)

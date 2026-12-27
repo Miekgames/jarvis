@@ -9,7 +9,7 @@ from .registry import ToolRegistry, fail, ok
 CATEGORY = "globe god's eye view earth flights planes satellites ships space station iss tracking map 3d"
 
 
-_LEAD = re.compile(r"^(?:(?:hey|ok(?:ay)?)[,\s]+)?(?:jarvis[,:]?\s+)?(?:please\s+|(?:can|could|would)\s+you\s+(?:please\s+)?)?", re.I)
+_LEAD = re.compile(r"^(?:(?:hey|ok(?:ay)?)[,\s]+)?(?:orion[,:]?\s+)?(?:please\s+|(?:can|could|would)\s+you\s+(?:please\s+)?)?", re.I)
 _TAIL = re.compile(r"(?:\s+(?:please|now|for\s+me))+$", re.I)
 
 
@@ -55,7 +55,7 @@ def globe_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
 
 def _screen(ctx) -> Dict[str, str]:
     """3.0 (the owner: "each [screen] that everyone has should always be separate"): the globe opens on the screen
-    that asked -- said out loud, the newest one on this PC -- not on every JARVIS screen at once."""
+    that asked -- said out loud, the newest one on this PC -- not on every ORION screen at once."""
     from ...security import context as security_context
 
     asked = security_context.screen()

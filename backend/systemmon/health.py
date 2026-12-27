@@ -15,7 +15,7 @@ from typing import Any, Dict, Optional
 from ..core.events import Events, bus
 from ..core.util import now_iso
 
-logger = logging.getLogger("jarvis.health")
+logger = logging.getLogger("orion.health")
 
 
 class Status:
@@ -77,7 +77,7 @@ class HealthService:
 
     # ==================================================================
     async def _self_heal(self, report: Dict[str, Any]) -> None:
-        """Restart our own stopped services. Deliberately limited to JARVIS's
+        """Restart our own stopped services. Deliberately limited to ORION's
         own subsystems -- never anything on the wider machine."""
         activity = self.services.get("activity")
 

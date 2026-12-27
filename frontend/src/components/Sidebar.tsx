@@ -26,7 +26,7 @@ import { useStore, type Panel } from '../state/store';
  */
 
 /**
- * What JARVIS can do, in groups -- and what to say to get it.
+ * What ORION can do, in groups -- and what to say to get it.
  *
  * Nothing here has to be clicked: everything can be done by saying it. The
  * line under each name is something to say that really works; clicking it
@@ -102,15 +102,15 @@ export const GROUPS: Group[] = [
       { key: 'voice', label: 'Voice', say: 'turn on the wake word' },
       { key: 'automations', label: 'Automations', say: 'every morning at 8 tell me the weather' },
       { key: 'skills', label: 'Skills', say: 'what skills do you have?' },
-      { key: 'howitworks', label: 'How JARVIS works', say: 'show me how you work' },
-      { key: 'self', label: 'JARVIS itself', say: 'tell me about yourself' },
+      { key: 'howitworks', label: 'How ORION works', say: 'show me how you work' },
+      { key: 'self', label: 'ORION itself', say: 'tell me about yourself' },
       { key: 'settings', label: 'Settings', say: 'make your answers shorter' },
     ],
   },
 ];
 
 /* 3.0 (the owner, 2026-12-24: "make a addons seperate drop down, for the side bar and just condense it all into
-   one option, sorted, so i can acccess everything i can connect with one thing"): everything JARVIS can be connected
+   one option, sorted, so i can acccess everything i can connect with one thing"): everything ORION can be connected
    to, in one group of its own, A to Z. Each opens the screen where it's really set up -- at its own heading when it
    shares a screen (Settings, Integrations, Devices). Devices, Remote control, Discord, Integrations and Plug-ins
    moved here from "Around you" and "System"; they still open by asking ("open Discord"). */
@@ -120,21 +120,21 @@ export const ADDONS_TITLE = 'Add-ons';
 
 export const ADDONS: Addon[] = ([] as Addon[]).concat([
   { id: 'ai-apps', label: 'AI apps', panel: 'settings', heading: 'AI apps', what: 'Claude and other AI apps, and a cloud brain' },
-  { id: 'browser', label: 'Browser extension', panel: 'assist', heading: 'Browser extension (Chrome and Edge)', what: 'JARVIS in Chrome and Edge' },
+  { id: 'browser', label: 'Browser extension', panel: 'assist', heading: 'Browser extension (Chrome and Edge)', what: 'ORION in Chrome and Edge' },
   { id: 'calendars', label: 'Calendars', panel: 'calendar', heading: 'Calendars you\'ve linked', what: 'Google, Outlook and Apple calendars' },
   { id: 'calls', label: 'Calls and texts', panel: 'settings', heading: 'Calls and texts', what: 'A phone line of your own' },
-  { id: 'devices', label: 'Devices', panel: 'devices', what: 'Phones and tablets paired with JARVIS' },
+  { id: 'devices', label: 'Devices', panel: 'devices', what: 'Phones and tablets paired with ORION' },
   { id: 'discord', label: 'Discord', panel: 'discord', what: 'Calls and texts through your own bot' },
   { id: 'email', label: 'Email', panel: 'email', what: 'Your mailbox, with an app password' },
   { id: 'github', label: 'GitHub', panel: 'integrations', heading: 'GitHub', what: 'Your repositories, with a token' },
   { id: 'home-assistant', label: 'Home Assistant', panel: 'integrations', heading: 'Home Assistant', what: 'Your smart home hub' },
   { id: 'integrations', label: 'Integrations', panel: 'integrations', what: 'Everything connected, re-checked' },
-  { id: 'online', label: 'Online', panel: 'settings', heading: 'Online', what: 'Reach JARVIS away from home' },
+  { id: 'online', label: 'Online', panel: 'settings', heading: 'Online', what: 'Reach ORION away from home' },
   { id: 'phone-alerts', label: 'Phone notifications', panel: 'notifications', heading: 'On this device (phone)', what: 'Which alerts reach your phone' },
   { id: 'plugins', label: 'Plug-ins', panel: 'plugins', what: 'New skills and MCP servers' },
   { id: 'remote', label: 'Remote control', panel: 'remote', what: 'Use the PC from your phone' },
   { id: 'shopping', label: 'Shopping', panel: 'settings', heading: 'Ordering', what: 'Shops you trust, inside your limits' },
-  { id: 'siri', label: 'Siri and the share sheet', panel: 'devices', heading: 'Siri and the share sheet', what: 'Ask JARVIS from Siri' },
+  { id: 'siri', label: 'Siri and the share sheet', panel: 'devices', heading: 'Siri and the share sheet', what: 'Ask ORION from Siri' },
   { id: 'smart-plugs', label: 'Smart plugs', panel: 'integrations', heading: 'Smart plugs', what: 'Smart Life and Tuya plugs' },
   { id: 'spotify', label: 'Spotify', panel: 'assist', heading: 'Spotify', what: 'Your music and playlists' },
 ]).sort((a, b) => a.label.localeCompare(b.label));
@@ -162,7 +162,7 @@ function openAddon(addon: Addon) {
   window.setTimeout(look, 60);
 }
 
-const OPEN_KEY = 'jarvis.sidebar.open';
+const OPEN_KEY = 'orion.sidebar.open';
 
 /** Which groups are open: remembered on this device; "Today" to begin with. */
 function useOpenGroups(): [Set<string>, (title: string) => void] {
@@ -189,7 +189,7 @@ function say(text: string) {
 
 /** Put a request in the message box, ready to finish and send. */
 export function compose(text: string) {
-  window.dispatchEvent(new CustomEvent('jarvis:compose', { detail: text }));
+  window.dispatchEvent(new CustomEvent('orion:compose', { detail: text }));
 }
 
 interface SkillLine { name: string; description: string; enabled: boolean; color?: string }
@@ -339,7 +339,7 @@ export function Sidebar() {
               {overall.toUpperCase()}
             </span>
           </div>
-          <button className="sidebar__more" onClick={() => window.dispatchEvent(new CustomEvent('jarvis:pcstats'))}>
+          <button className="sidebar__more" onClick={() => window.dispatchEvent(new CustomEvent('orion:pcstats'))}>
             All stats
           </button>
         </div>
@@ -348,7 +348,7 @@ export function Sidebar() {
       <div className="sidebar__divider" aria-hidden="true" />
 
       {/* ---------------------------------------------- what it can do */}
-      <nav className="sidebar__nav" aria-label="What JARVIS can do">
+      <nav className="sidebar__nav" aria-label="What ORION can do">
         <div className="sidebar__heading">Just say it</div>
         {GROUPS.map((group) => {
           const here = group.entries.some((entry) => entry.key === panel);
@@ -418,7 +418,7 @@ export function Sidebar() {
                 className="sidebar__item sidebar__group-toggle"
                 aria-expanded={shown}
                 onClick={() => toggleGroup(ADDONS_TITLE)}
-                title={shown ? `Fold up ${ADDONS_TITLE}` : 'Everything JARVIS can connect to, A to Z'}
+                title={shown ? `Fold up ${ADDONS_TITLE}` : 'Everything ORION can connect to, A to Z'}
               >
                 <span className="sidebar__marker">
                   <span className="sidebar__group-chevron" aria-hidden="true">{shown ? '▾' : '▸'}</span>
@@ -514,11 +514,11 @@ function useUnreadMail(): number {
       connected = value != null;
       setUnread(value ?? 0);
     };
-    window.addEventListener('jarvis:email', onAnnounce);
+    window.addEventListener('orion:email', onAnnounce);
     return () => {
       cancelled = true;
       window.clearInterval(timer);
-      window.removeEventListener('jarvis:email', onAnnounce);
+      window.removeEventListener('orion:email', onAnnounce);
     };
   }, []);
 
@@ -557,11 +557,11 @@ function useAwayWatch(looking: boolean): 'running' | 'ready' | null {
         document.title = document.title.replace('✓ ', '');
       }
     };
-    window.addEventListener('jarvis:autonomy', onProgress);
+    window.addEventListener('orion:autonomy', onProgress);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       cancelled = true;
-      window.removeEventListener('jarvis:autonomy', onProgress);
+      window.removeEventListener('orion:autonomy', onProgress);
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, [notify]);

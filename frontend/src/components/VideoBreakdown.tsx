@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
 
 /** 3.0 (the owner's list 70): a video, part by part. The words come from a transcript pasted here, a subtitle file
- *  (.srt, .vtt) or a video or sound file on this PC heard by the speech-to-text already on it. JARVIS doesn't fetch
+ *  (.srt, .vtt) or a video or sound file on this PC heard by the speech-to-text already on it. ORION doesn't fetch
  *  YouTube captions (YouTube doesn't allow it); for a YouTube link the card says how to copy the transcript, and
  *  each part links to its moment in the video. */
 
@@ -50,13 +50,13 @@ export function VideoBreakdown() {
         setOpen(true);
       }
     };
-    window.addEventListener('jarvis:video', opened);
-    window.addEventListener('jarvis:video-breakdown', described);
-    window.addEventListener('jarvis:video-progress', progress);
+    window.addEventListener('orion:video', opened);
+    window.addEventListener('orion:video-breakdown', described);
+    window.addEventListener('orion:video-progress', progress);
     return () => {
-      window.removeEventListener('jarvis:video', opened);
-      window.removeEventListener('jarvis:video-breakdown', described);
-      window.removeEventListener('jarvis:video-progress', progress);
+      window.removeEventListener('orion:video', opened);
+      window.removeEventListener('orion:video-breakdown', described);
+      window.removeEventListener('orion:video-progress', progress);
     };
   }, []);
 

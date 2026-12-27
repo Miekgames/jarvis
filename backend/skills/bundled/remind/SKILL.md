@@ -2,7 +2,7 @@
 name: remind
 description: Schedule a notification, once or repeating, from how you'd say it.
 version: 1.0.0
-author: jarvis
+author: orion
 slash_only: true
 color: "#4fe0a8"
 ---

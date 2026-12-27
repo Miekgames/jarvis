@@ -21,7 +21,7 @@ from .connectors import (
     ZoomIntegration,
 )
 
-logger = logging.getLogger("jarvis.integrations")
+logger = logging.getLogger("orion.integrations")
 
 
 class IntegrationRegistry:

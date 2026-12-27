@@ -6,7 +6,7 @@ import { useStore } from '../state/store';
 
 /** 3.0 (the owner's list 60): the hologram home look. Inside the core's rings (they stay, as on every look), a
  *  sphere of light dots floats over a glowing ring. The sphere sits in the middle of the background's thin circles,
- *  just inside the second one (the owner's choice, 2026-12-23: no tiles under it). It turns faster while JARVIS thinks and swells with its voice.
+ *  just inside the second one (the owner's choice, 2026-12-23: no tiles under it). It turns faster while ORION thinks and swells with its voice.
  *  "switch to the hologram home screen" turns it on; "back to the rings" turns it off. */
 
 const TAU = Math.PI * 2;
@@ -52,26 +52,14 @@ export function HoloSphere() {
       const size = canvas.width;
       const k = size / w;
       ctx.clearRect(0, 0, size, size);
-      const red = document.documentElement.classList.contains('ultron');
-      const rgb = red ? '255, 90, 90' : '120, 215, 255';
+      const rgb = '255, 90, 90';                 // ORION's red (3.0)
       // The ball: in the middle, where the background's circles are centred, just inside the second one.
       const base = ballRadius(swirl[0], swirl[1], w) * k;
       const cx = size / 2, cy = size / 2, R = base * (1 + swell * 0.06);
       // The glowing ring it floats over, just below it.
       const ringY = Math.min(size * 0.9, cy + base * 1.2), ringRx = base * 1.3, ringRy = base * 0.26;
 
-      // The beam from the ring up to the sphere.
-      const beam = ctx.createLinearGradient(0, ringY, 0, cy);
-      beam.addColorStop(0, `rgba(${rgb}, 0.2)`);
-      beam.addColorStop(1, `rgba(${rgb}, 0)`);
-      ctx.fillStyle = beam;
-      ctx.beginPath();
-      ctx.moveTo(cx - ringRx * 0.82, ringY);
-      ctx.lineTo(cx - R * 0.55, cy + R * 0.2);
-      ctx.lineTo(cx + R * 0.55, cy + R * 0.2);
-      ctx.lineTo(cx + ringRx * 0.82, ringY);
-      ctx.closePath();
-      ctx.fill();
+      // No beam from the ring up to the sphere: the owner didn't want the trapezoid it made in the ball (3.0).
 
       // The ring: two glowing ellipses and dots running round them.
       ctx.save();

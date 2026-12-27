@@ -1,7 +1,7 @@
 """Which conversation a command joins.
 
 Spoken commands used to pass no conversation id at all, so every one started
-a fresh thread with no history. JARVIS could not remember what it had just
+a fresh thread with no history. ORION could not remember what it had just
 said because, as far as it was concerned, it never had: forty-four of
 eighty-two conversations on this machine were single-turn orphans created
 exactly that way.

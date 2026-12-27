@@ -1,5 +1,5 @@
 """The widgets on the screen (2.4): the grid that keeps them off the core (the real module, in node), none of
-them there until one is added, and their colours coming from the theme so Ultron mode turns them red."""
+them there until one is added, and their colours coming from the theme, ORION's red (3.0)."""
 from __future__ import annotations
 
 import re
@@ -48,7 +48,7 @@ def test_the_colours_are_the_themes():
     rest = re.sub(r"--card-rgb: [\d, ]+;", "", CSS)
     own = [c.lower() for c in re.findall(r"#[0-9a-fA-F]{3,8}\b", rest)] + re.findall(r"rgba?\(\s*\d[^)]*\)", rest)
     assert own and all(re.fullmatch(r"#000|#fff|rgba\(0, 0, 0, [\d.]+\)", c) for c in own), own
-    glass = re.search(r"html\.ultron \{ --card-rgb: (\d+), (\d+), (\d+);", CSS)
+    glass = re.search(r"html:root \{ --card-rgb: (\d+), (\d+), (\d+);", CSS)
     red, green, blue = map(int, glass.groups())
     assert red > green and red > blue
     for name in re.findall(r"rgba?\(var\((--[\w-]+)", CSS):
@@ -70,7 +70,7 @@ def test_every_kind_the_pc_knows_has_a_card():
 
 
 def test_a_yes_or_no_card_stays_on_top():
-    """The lists of widgets never cover JARVIS asking "are you sure"."""
+    """The lists of widgets never cover ORION asking "are you sure"."""
     ours = max(int(z) for z in re.findall(r"z-index: (\d+)", CSS))
     everything = (FRONTEND / "src" / "styles" / "global.css").read_text(encoding="utf-8")
     confirm = re.search(r"^\.confirm-layer \{[^}]*z-index: (\d+)", everything, re.M)

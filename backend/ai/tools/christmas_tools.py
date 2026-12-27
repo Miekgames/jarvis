@@ -23,17 +23,17 @@ _OFF = re.compile(
     r"(?:turn|switch)\s+christmas\s+mode\s+off|christmas\s+mode\s+off|christmas\s+is\s+over|"
     r"no\s+more\s+christmas(?:\s+mode)?|take\s+off\s+(?:your|the)\s+santa\s+hat|take\s+(?:your|the)\s+santa\s+hat\s+off",
     re.I)
-_LEAD = re.compile(r"^(?:(?:hey|ok(?:ay)?)\s+)?(?:jarvis[,:]?\s+)?(?:please\s+|(?:can|could|would)\s+you\s+(?:please\s+)?)?",
+_LEAD = re.compile(r"^(?:(?:hey|ok(?:ay)?)\s+)?(?:orion[,:]?\s+)?(?:please\s+|(?:can|could|would)\s+you\s+(?:please\s+)?)?",
                    re.I)
 _TAIL = re.compile(r"(?:\s+(?:please|now|for\s+me))+$", re.I)
 # Answers to "Want some Christmas music?" -- only while it's waiting (two minutes).
 _YES = re.compile(r"(?:yes|yeah|yep|yup|sure|ok(?:ay)?|please|go\s+(?:ahead|for\s+it)|do\s+it|sounds\s+good|why\s+not|of\s+course|"
                   r"absolutely|definitely|play\s+(?:it|some|music|the\s+music|(?:some\s+)?christmas\s+music|some\s+music))"
-                  r"(?:[\s,!.]+(?:please|thanks|thank\s+you|jarvis|play\s+(?:it|some(?:\s+(?:christmas\s+)?music)?)|go\s+ahead))*", re.I)
+                  r"(?:[\s,!.]+(?:please|thanks|thank\s+you|orion|play\s+(?:it|some(?:\s+(?:christmas\s+)?music)?)|go\s+ahead))*", re.I)
 _WHICH = re.compile(r"(?:(?:yes|yeah|sure|ok(?:ay)?)[\s,!.]+)?(?:(?:with|on|use|using|play\s+it\s+on|put\s+on)\s+)?(?:the\s+)?"
                     r"(?P<music>spotify|i\s*heart(?:\s*radio)?)", re.I)
 _NO = re.compile(r"(?:no|nope|nah|no\s+thanks?|no\s+thank\s+you|not\s+now|maybe\s+later|no\s+music|without\s+music|"
-                 r"skip\s+(?:it|the\s+music)|i'?m\s+good|not\s+right\s+now)(?:[\s,!.]+(?:thanks|thank\s+you|jarvis))*", re.I)
+                 r"skip\s+(?:it|the\s+music)|i'?m\s+good|not\s+right\s+now)(?:[\s,!.]+(?:thanks|thank\s+you|orion))*", re.I)
 
 # "Where's Santa?", "where is Santa right now", "has Santa left yet?", "check the Santa tracker": said, from Google's
 # Santa Tracker. "Show me the Santa tracker" and "track Santa" are the widget.
@@ -53,9 +53,9 @@ _SANTA_ASKED = re.compile(
     rf"(?:\s+(?:today|tonight|this\s+year))?"
     rf"|how\s+many\s+(?:presents|gifts)\s+(?:has|did)\s+{_WHO}\s+deliver(?:ed)?(?:\s+(?:so\s+far|yet|today|tonight))?",
     re.I)
-_SANTA_LEAD = re.compile(r"^(?:(?:hey|ok(?:ay)?|alright|so|um+)[,!]?\s+)*(?:jarvis[,:!]?\s+)?"
+_SANTA_LEAD = re.compile(r"^(?:(?:hey|ok(?:ay)?|alright|so|um+)[,!]?\s+)*(?:orion[,:!]?\s+)?"
                          r"(?:please\s+|(?:can|could|would)\s+you\s+(?:please\s+)?)?", re.I)
-_SANTA_TAIL = re.compile(r"(?:[\s,]+(?:please|for\s+me|jarvis))+$", re.I)
+_SANTA_TAIL = re.compile(r"(?:[\s,]+(?:please|for\s+me|orion))+$", re.I)
 
 
 def santa_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
@@ -105,7 +105,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "christmas_mode",
-        "Turn Christmas mode on or off. On: JARVIS wears a Santa hat, lights and snow, then asks whether to play "
+        "Turn Christmas mode on or off. On: ORION wears a Santa hat, lights and snow, then asks whether to play "
         "Christmas music (music: ask, the default; or auto = Spotify, else iHeart's Christmas station; spotify, "
         "iheart, none when they said which). Use for "
         "'Christmas mode', 'let's get festive', 'put on your Santa hat'; off for 'turn off Christmas mode', "
@@ -127,7 +127,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "christmas_music",
-        "The answer to JARVIS's \"Want some Christmas music?\" after Christmas mode was turned on: play true plays it "
+        "The answer to ORION's \"Want some Christmas music?\" after Christmas mode was turned on: play true plays it "
         "(music auto = Spotify, else iHeart; or spotify, iheart), play false doesn't. Only right after that question.",
         {"type": "object", "properties": {"play": {"type": "boolean"},
                                           "music": {"type": "string", "enum": ["auto", "spotify", "iheart"]}},

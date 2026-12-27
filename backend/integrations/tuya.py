@@ -2,7 +2,7 @@
 (Aoycocr, Gosund, Teckin, Treatlife, ...) are run through.
 
 The owner makes a free cloud project on iot.tuya.com themselves, links their Smart Life app to it, and gives
-JARVIS the project's Access ID and Access Secret (sealed on this PC, core/secrets.py). JARVIS signs each request
+ORION the project's Access ID and Access Secret (sealed on this PC, core/secrets.py). ORION signs each request
 with them (HMAC-SHA256, Tuya's "new" signing: the method, the body's SHA-256 and the path are part of what's
 signed) and asks only for the owner's own devices, their switches, and to turn them on or off.
 

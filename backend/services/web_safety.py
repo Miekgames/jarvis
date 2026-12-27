@@ -1,9 +1,9 @@
-"""Keeping JARVIS's web use clean, and the owner's details out of it.
+"""Keeping ORION's web use clean, and the owner's details out of it.
 
 1. A filter. What the owner doesn't want to see never reaches them: it's
    dropped from search results, refused when a page would be read, never
-   listed as a source, and won't load in JARVIS's own browser. It happened: a
-   jumbled search pulled up freenudifier.com, JARVIS read it and named it in a
+   listed as a source, and won't load in ORION's own browser. It happened: a
+   jumbled search pulled up freenudifier.com, ORION read it and named it in a
    reply. The owner asked for "guns, sexual things, and other inappropriate
    things" to be blocked, so the categories are:
 
@@ -17,14 +17,14 @@
    search engine's own strict safe search is always on.
 
    Sites the owner names are blocked too, whatever the categories ("block
-   example.com"): JARVIS won't read them, list them, open them in its browser,
+   example.com"): ORION won't read them, list them, open them in its browser,
    or hand them to any tool (the Security Guardian refuses that). It's the
-   owner's say over which sites JARVIS may contact.
+   owner's say over which sites ORION may contact.
 
 2. Clean queries. A whole request was once sent as the search query, the
    owner's email address included. Email addresses and phone numbers are
    taken out of anything sent to a search engine, and so is an instruction
-   like "...then email the results to ...", which is for JARVIS, not the web.
+   like "...then email the results to ...", which is for ORION, not the web.
 """
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ import re
 from typing import Any, Dict, Iterable, List, Optional, Set
 from urllib.parse import urlparse
 
-logger = logging.getLogger("jarvis.web_safety")
+logger = logging.getLogger("orion.web_safety")
 
 ALWAYS_ON = "adult"
 CATEGORIES: Dict[str, str] = {
@@ -242,16 +242,16 @@ HOST_PATTERN = re.compile(
 # -- what's sent to a search engine -----------------------------------------------------
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 _PHONE = re.compile(r"(?<!\d)(?:\+?\d[\s().-]?){7,15}(?!\d)")
-# "...once you are done email the results to ...", "and text it to Sam": for JARVIS, not the web.
-_FOR_JARVIS = re.compile(
+# "...once you are done email the results to ...", "and text it to Sam": for ORION, not the web.
+_FOR_ORION = re.compile(
     r"[,;.]?\s*(?:and\s+|then\s+|once\s+(?:you(?:'re|\s+are)\s+)?done[,\s]+|when\s+(?:you(?:'re|\s+are)\s+)?done[,\s]+)*"
     r"(?:email|e-mail|send|text|message|dm|forward|mail)\s+(?:it|them|this|that|the\s+\w+|me\s+the\s+\w+|me)?"
     r"(?:\s+\w+)?\s+to\s+\S+.*$", re.I)
 
 
 def clean_query(query: str) -> str:
-    """A search query without the owner's email addresses, phone numbers, or instructions for JARVIS."""
-    cleaned = _FOR_JARVIS.sub("", query or "")
+    """A search query without the owner's email addresses, phone numbers, or instructions for ORION."""
+    cleaned = _FOR_ORION.sub("", query or "")
     cleaned = _EMAIL.sub(" ", cleaned)
     cleaned = _PHONE.sub(" ", cleaned)
     cleaned = " ".join(cleaned.split()).strip(" ,.;")

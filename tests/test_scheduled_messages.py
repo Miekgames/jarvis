@@ -48,7 +48,7 @@ class _Notes:
     def __init__(self):
         self.made = []
 
-    async def create(self, title, body="", priority="normal", source="jarvis", action=None, say=""):
+    async def create(self, title, body="", priority="normal", source="orion", action=None, say=""):
         self.made.append((title, body, priority))
         return {}
 
@@ -112,7 +112,7 @@ def test_stopped_mid_send_it_is_not_sent_again():
     service, clock, notes, _audit, sent = _service()
     _run(service.add("email", "sam@example.com", "Hi", NOW + timedelta(minutes=1)))
     rows = _run(service._rows())
-    rows[0]["status"] = "sending"                                          # JARVIS stopped while sending
+    rows[0]["status"] = "sending"                                          # ORION stopped while sending
     _run(service._save(rows))
     _run(service.recover())
     clock.at = NOW + timedelta(minutes=2)
@@ -266,7 +266,7 @@ def test_the_text_card_shows_the_signed_text():
     settled = _run(tool.prepare(registry.context, {"to": "Sam", "message": "Happy birthday!", "when": "tomorrow at 9"}))
     card = tool.confirm_summary(settled)
     assert card.startswith("Schedule a text to Sam (") and "for tomorrow at 9:00 AM?" in card
-    assert "Happy birthday!\n\n— JARVIS, Alex's AI assistant" in card
+    assert "Happy birthday!\n\n— ORION, Alex's AI assistant" in card
     assert _run(tool.handler(registry.context, **settled)).ok
     assert _run(service.all())[0]["shown_to"] == "Sam"
     refused = _run(tool.prepare(registry.context, {"to": "Nobody", "message": "hi", "when": "tomorrow at 9"}))
@@ -297,6 +297,6 @@ def test_list_and_cancel_by_chat():
     assert gone.ok and gone.message == "Cancelled a text to Sam: it won't be sent."
 
 
-def test_it_runs_as_jarvis_starts():
+def test_it_runs_as_orion_starts():
     container = (ROOT / "backend/container.py").read_text(encoding="utf-8")
     assert 's["scheduled_messages"].loop()' in container and "senders_for(s)" in container

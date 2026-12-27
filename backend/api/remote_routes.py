@@ -2,8 +2,8 @@
 
 Who may do what:
   * at the PC itself (loopback, not through a proxy): everything
-  * a paired device (its token in the `jarvis_device` cookie, or the
-    X-JARVIS-Device header): what it was authorized for -- watch, control
+  * a paired device (its token in the `orion_device` cookie, or the
+    X-ORION-Device header): what it was authorized for -- watch, control
   * any signed-in device: stop, pause, disconnect all. Stopping always works.
 
 Taps, typing and jobs go through the same tools as everything else, so the
@@ -65,9 +65,10 @@ def _engine():
 
 async def _who(request: Request) -> Dict[str, Any]:
     from ..remote.devices import COOKIE
+    from ..remote.devices import token_of as _devices_token_of
 
     devices = container.get("devices")
-    token = request.headers.get("x-jarvis-device") or request.cookies.get(COOKIE)
+    token = _devices_token_of(request)
     device = await devices.by_token(token) if (devices is not None and token) else None
     return {"local": at_the_pc(request), "device": device}
 
@@ -178,7 +179,7 @@ async def task(payload: Task, request: Request, user: Dict[str, Any] = Depends(c
     _need(who, "control")
     engine = _engine()
     if engine.session is not None:
-        raise HTTPException(409, f"JARVIS is already working on “{engine.session['goal']}”.")
+        raise HTTPException(409, f"ORION is already working on “{engine.session['goal']}”.")
 
     async def run() -> None:
         try:

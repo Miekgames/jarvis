@@ -1,4 +1,4 @@
-"""Saying when JARVIS isn't sure -- and only then.
+"""Saying when ORION isn't sure -- and only then.
 
 The owner asked for uncertainty to show "only when it matters": no source
 tag on every reply, but a plain "I'm not sure" / "I'm guessing" / "I didn't
@@ -11,7 +11,7 @@ check" when that's the truth. Two parts:
   latest version -- from its training, as if it had just looked. When the
   question was about the outside world and changeable, nothing was looked up
   or run, and the reply didn't hedge on its own, one short line is added.
-  Questions about the owner, their PC or JARVIS itself are left alone: those
+  Questions about the owner, their PC or ORION itself are left alone: those
   come from tools and context, not from memory of the world.
 """
 from __future__ import annotations
@@ -35,8 +35,8 @@ _CHANGES = re.compile(
     r"|\bwho\s+(?:runs|owns|leads)\b"
     r"|\b(?:release\s+date|come\s+out|coming\s+out|be\s+released|new\s+version|latest\s+version|still\s+alive)\b",
     re.I)
-# About the owner, their things, or JARVIS: answered from tools and context, not world knowledge.
-_OWN = re.compile(r"\b(?:my|mine|me|i|i'm|i've|we|our|us|you|your|yours|jarvis)\b", re.I)
+# About the owner, their things, or ORION: answered from tools and context, not world knowledge.
+_OWN = re.compile(r"\b(?:my|mine|me|i|i'm|i've|we|our|us|you|your|yours|orion)\b", re.I)
 _TIME_ASK = re.compile(r"\bwhat\s+(?:time|day|date)\b|\bwhat'?s\s+(?:the\s+)?(?:time|date)\b", re.I)
 _QUESTION = re.compile(
     r"\?\s*$|^(?:who|what|what's|which|when|where|why|how|is|are|was|were|does|do|did|has|have|can|could|will|"

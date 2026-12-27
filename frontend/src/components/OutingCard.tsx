@@ -39,11 +39,11 @@ export function OutingCard() {
       }
     };
     const grid = () => setMore(true);
-    window.addEventListener('jarvis:outing', opened);
-    window.addEventListener('jarvis:outing-more', grid);
+    window.addEventListener('orion:outing', opened);
+    window.addEventListener('orion:outing-more', grid);
     return () => {
-      window.removeEventListener('jarvis:outing', opened);
-      window.removeEventListener('jarvis:outing-more', grid);
+      window.removeEventListener('orion:outing', opened);
+      window.removeEventListener('orion:outing-more', grid);
     };
   }, []);
 
@@ -65,12 +65,12 @@ export function OutingCard() {
       map.attributionControl.addAttribution(config.attribution);
     }
     const [first, ...rest] = plan.stops;
-    plan.others.forEach((p) => L.circleMarker([p.lat, p.lon], { radius: 4, color: '#5ac8fa', weight: 1, fillOpacity: 0.35 })
+    plan.others.forEach((p) => L.circleMarker([p.lat, p.lon], { radius: 4, color: '#fa625a', weight: 1, fillOpacity: 0.35 })
       .bindTooltip(p.name).addTo(map));
-    rest.forEach((s, i) => L.circleMarker([s.lat, s.lon], { radius: 7, color: '#5ac8fa', weight: 2, fillOpacity: 0.8 })
+    rest.forEach((s, i) => L.circleMarker([s.lat, s.lon], { radius: 7, color: '#fa625a', weight: 2, fillOpacity: 0.8 })
       .bindTooltip(`${i + 2}. ${s.name}`).addTo(map));
     if (plan.stops.length > 1) {
-      L.polyline(plan.stops.map((s) => [s.lat, s.lon] as [number, number]), { color: '#5ac8fa', weight: 2, dashArray: '4 6' }).addTo(map);
+      L.polyline(plan.stops.map((s) => [s.lat, s.lon] as [number, number]), { color: '#fa625a', weight: 2, dashArray: '4 6' }).addTo(map);
     }
     const pin = L.divIcon({ className: 'outing__pin', html: '<span></span>', iconSize: [22, 30], iconAnchor: [11, 30] });
     L.marker([first.lat, first.lon], { icon: pin, title: first.name }).addTo(map);

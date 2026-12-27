@@ -5,7 +5,7 @@ import { api, ApiError } from '../../lib/api';
 /**
  * The owner's GitHub token, for publishing sites to GitHub Pages (stage 7).
  *
- * JARVIS never signs in to GitHub: the owner makes a token on github.com and
+ * ORION never signs in to GitHub: the owner makes a token on github.com and
  * pastes it here, at the PC only. The server checks it with GitHub, then keeps
  * it sealed with Windows' own encryption; it's never sent back to this page.
  * Removing it works from anywhere, at once.
@@ -48,7 +48,7 @@ export function GitHubToken({ onChange }: { onChange?: () => void }) {
     setBusy(true);
     try {
       const done = await api.del<{ removed: boolean }>('/dev/github/token');
-      setNote(done.removed ? 'Removed. JARVIS can no longer publish to GitHub.' : 'There was no saved token.');
+      setNote(done.removed ? 'Removed. ORION can no longer publish to GitHub.' : 'There was no saved token.');
     } catch (err) {
       setNote(err instanceof ApiError ? err.message : 'It could not be removed.');
     }
@@ -72,8 +72,8 @@ export function GitHubToken({ onChange }: { onChange?: () => void }) {
       {status.source === '' && (status.at_the_pc ? (
         <>
           <div>
-            For publishing sites to GitHub Pages and building iPhone apps. JARVIS never signs in to GitHub: make a token at{' '}
-            <a href="https://github.com/settings/tokens/new?scopes=public_repo,workflow&description=JARVIS"
+            For publishing sites to GitHub Pages and building iPhone apps. ORION never signs in to GitHub: make a token at{' '}
+            <a href="https://github.com/settings/tokens/new?scopes=public_repo,workflow&description=ORION"
                target="_blank" rel="noreferrer">github.com/settings/tokens</a>{' '}
             (classic, with the <b>public_repo</b> and <b>workflow</b> scopes and an expiry date), then paste it here. public_repo publishes sites; workflow lets GitHub build iPhone apps. It's checked
             with GitHub, then stored encrypted on this PC and never shown again.

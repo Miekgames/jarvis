@@ -4,7 +4,7 @@ The telephony and phone-push features were removed from the app, which leaves
 rows behind on any existing install: a granted `calls.make` permission, a
 `notifications.send` permission, and a `twilio` integration row that may still
 hold credentials. A permission row that no longer maps to a capability is worse
-than untidy -- it reads as "JARVIS may place calls" on the security screen for a
+than untidy -- it reads as "ORION may place calls" on the security screen for a
 capability that no longer exists -- so the migration clears them rather than
 leaving them to rot.
 

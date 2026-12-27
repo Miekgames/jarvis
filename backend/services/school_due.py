@@ -1,4 +1,4 @@
-"""School work that's due soon, from the mail account JARVIS reads (2.5).
+"""School work that's due soon, from the mail account ORION reads (2.5).
 
 Google Classroom, Canvas and the like write an email for new work, and teachers write their own. Out of those: what
 it is, the class, and the day it's due. Read-only, worked out on this PC without a model, and nothing is stored: the

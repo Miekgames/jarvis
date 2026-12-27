@@ -9,7 +9,7 @@ from typing import Any, Dict, Optional, Tuple
 
 from .registry import ToolRegistry, fail, ok
 
-_LEAD = re.compile(r"^(?:(?:hey|ok(?:ay)?)[,\s]+)?(?:jarvis[,:]?\s+)?(?:please\s+|(?:can|could|would)\s+you\s+"
+_LEAD = re.compile(r"^(?:(?:hey|ok(?:ay)?)[,\s]+)?(?:orion[,:]?\s+)?(?:please\s+|(?:can|could|would)\s+you\s+"
                    r"(?:please\s+)?(?:tell\s+me\s+|help\s+me\s+find\s+)?)?", re.I)
 _SONG = re.compile(r"(?:what(?:'s|\s+is|\s+was)\s+(?:the|that|this)\s+song|what\s+song|which\s+song|"
                    r"find\s+(?:me\s+)?(?:the|that|a)\s+song|name\s+(?:the|that)\s+song|i'?m\s+looking\s+for\s+(?:the|a)\s+song|"

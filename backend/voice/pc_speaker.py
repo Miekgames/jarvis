@@ -1,9 +1,9 @@
-"""JARVIS answering its wake word out loud, from the PC itself.
+"""ORION answering its wake word out loud, from the PC itself.
 
-The PC hears "Jarvis", but the reply used to be spoken by a browser tab. With
+The PC hears "Orion", but the reply used to be spoken by a browser tab. With
 no tab open, a tab whose sound the browser blocks after a reload, a tab with
 voice off, or the phone's tab holding the speaker, the reply was silent. "I
-didn't catch that" was only a pop-up. It looked like JARVIS ignoring its name.
+didn't catch that" was only a pop-up. It looked like ORION ignoring its name.
 
 So the PC answers its own wake word:
   - a short chime the moment the name is heard, so you know it's listening;
@@ -23,7 +23,7 @@ from typing import Any, Callable, Optional
 
 from ..core.events import Events, bus
 
-logger = logging.getLogger("jarvis.pc_speaker")
+logger = logging.getLogger("orion.pc_speaker")
 
 RATE = 48000
 CHANNELS = 2
@@ -108,15 +108,15 @@ class PcSpeaker:
         if self._chime is None:
             self._chime = _chime_pcm()
         self.chime_until = time.monotonic() + CHIME_S + 0.05
-        threading.Thread(target=self._play, args=(self._chime, False), name="jarvis-chime", daemon=True).start()
+        threading.Thread(target=self._play, args=(self._chime, False), name="orion-chime", daemon=True).start()
         return CHIME_S + 0.05
 
     def closing(self) -> None:
         """Woken, but nothing was said: a falling tone, "never mind". Not a
-        spoken apology every time something sounded a bit like "Jarvis"."""
+        spoken apology every time something sounded a bit like "Orion"."""
         if self.enabled:
             pcm = _chime_pcm(((1320.0, 0.09), (880.0, 0.13)))
-            threading.Thread(target=self._play, args=(pcm, False), name="jarvis-closing", daemon=True).start()
+            threading.Thread(target=self._play, args=(pcm, False), name="orion-closing", daemon=True).start()
 
     def missed(self, problem: str) -> Optional[str]:
         """What to do when nothing usable followed the wake word: "closing"
@@ -163,7 +163,7 @@ class PcSpeaker:
         if take is not None and not take("pc", spoken):
             return True
         still = (lambda: getattr(self.voice, "floor_holder", "pc") == "pc") if take is not None else None
-        # What's coming out of the speakers, so the wake word can tell JARVIS
+        # What's coming out of the speakers, so the wake word can tell ORION
         # saying its own name apart from being talked over.
         self.voice.speaking_elsewhere(spoken)
         try:

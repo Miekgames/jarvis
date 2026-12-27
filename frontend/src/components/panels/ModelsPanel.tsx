@@ -89,7 +89,7 @@ export function SwitchModels() {
   const [note, setNote] = useState('');
   const [tried, setTried] = useState<Record<string, Tried>>({});
 
-  const load = useCallback(() => window.dispatchEvent(new Event('jarvis:models')), []);
+  const load = useCallback(() => window.dispatchEvent(new Event('orion:models')), []);
 
   if (error && !view) return <div className="panel__section"><div className="control__help control__help--bad">{error}</div></div>;
   if (!view || !view.ollama || !view.running) return null;
@@ -203,8 +203,8 @@ function CodingDownload({ view, busy, onUse, onDone }: {
       setPull(now);
       if (!now.running) { setSaid(null); onDone(); }
     };
-    window.addEventListener('jarvis:models-pull', step);
-    return () => window.removeEventListener('jarvis:models-pull', step);
+    window.addEventListener('orion:models-pull', step);
+    return () => window.removeEventListener('orion:models-pull', step);
   }, [onDone]);
   if (!coder || !coder.wanted || coder.installed) return null;
 
@@ -301,8 +301,8 @@ export function ModelsPanel() {
   useEffect(() => {
     void load();
     const again = () => void load();
-    window.addEventListener('jarvis:models', again);       // switched from the main screen, the phone or by voice
-    return () => window.removeEventListener('jarvis:models', again);
+    window.addEventListener('orion:models', again);       // switched from the main screen, the phone or by voice
+    return () => window.removeEventListener('orion:models', again);
   }, [load]);
 
   const pick = async (purpose: string, model: string) => {
@@ -330,7 +330,7 @@ export function ModelsPanel() {
         {!view && !error && <div className="control__help">Reading…</div>}
         {view && !view.ollama && <div className="control__help">Local models (Ollama) aren't set up here.</div>}
         {view && view.ollama && !view.running && (
-          <StartIt onStarted={() => window.dispatchEvent(new Event('jarvis:models'))} />
+          <StartIt onStarted={() => window.dispatchEvent(new Event('orion:models'))} />
         )}
         {view && view.running && (
           <>
@@ -368,7 +368,7 @@ export function ModelsPanel() {
           <div className="panel__section">
             <div className="panel__section-title">Specialists</div>
             <div className="control__help">
-              Questions on these subjects go to their own model, and JARVIS says so when it hands one over.
+              Questions on these subjects go to their own model, and ORION says so when it hands one over.
             </div>
             {view.specialists.map((route) => (
               <Picker key={route.purpose} route={route} installed={view.installed} busy={busy}

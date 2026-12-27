@@ -1,22 +1,22 @@
 @echo off
-REM JARVIS: double-click to start.
+REM ORION: double-click to start.
 REM
-REM Before every start it makes sure everything JARVIS needs is installed
+REM Before every start it makes sure everything ORION needs is installed
 REM (scripts\install.py). The first run sets up a private Python environment
-REM in .venv with JARVIS's packages and the browser it drives, which takes a
+REM in .venv with ORION's packages and the browser it drives, which takes a
 REM few minutes; after that it starts straight away, until an update needs
 REM something new.
 REM
-REM   start.bat            start JARVIS
+REM   start.bat            start ORION
 REM   start.bat --build    build the interface, then serve everything from one port
 REM   start.bat --setup    run every install step again
 REM   start.bat --check    say what's installed and change nothing
 setlocal
-title JARVIS
+title ORION
 cd /d "%~dp0"
 
 REM -- which Python --------------------------------------------------------
-REM .venv when there is one. Otherwise a Python that already has JARVIS's
+REM .venv when there is one. Otherwise a Python that already has ORION's
 REM packages (set up by hand from the README) is used as it is. Otherwise a
 REM fresh .venv is made, so nothing is installed into your own Python.
 set "PY="
@@ -32,7 +32,7 @@ if not defined BASE call :getpython
 if not defined BASE goto nopython
 
 echo.
-echo   Setting up JARVIS for the first time, in a private Python environment (.venv).
+echo   Setting up ORION for the first time, in a private Python environment (.venv).
 if exist ".venv" rmdir /s /q ".venv"
 %BASE% -m venv .venv
 if errorlevel 1 goto failed
@@ -66,13 +66,13 @@ exit /b 0
 :setup
 %PY% scripts\install.py --force
 if errorlevel 1 goto failed
-echo   Done. Double-click start.bat to start JARVIS.
+echo   Done. Double-click start.bat to start ORION.
 pause
 exit /b 0
 
 REM -- finding or getting Python ------------------------------------------
 :findpython
-REM 3.12 first: every one of JARVIS's packages has a ready-made build for it.
+REM 3.12 first: every one of ORION's packages has a ready-made build for it.
 for %%V in (3.12 3.11 3.10 3.13 3.9) do if not defined BASE py -%%V -c "" >nul 2>nul && set "BASE=py -%%V"
 if not defined BASE python -c "import sys; sys.exit(sys.version_info < (3, 9))" >nul 2>nul && set "BASE=python"
 REM Just installed, so not on this window's PATH yet.
@@ -81,7 +81,7 @@ exit /b 0
 
 :getpython
 echo.
-echo   JARVIS needs Python 3.9 or newer, and it isn't installed.
+echo   ORION needs Python 3.9 or newer, and it isn't installed.
 where winget >nul 2>nul || exit /b 0
 choice /c YN /m "  Install Python 3.12 now with winget"
 if errorlevel 2 exit /b 0
@@ -91,7 +91,7 @@ exit /b 0
 
 :nopython
 echo.
-echo   JARVIS needs Python 3.9 or newer, and it isn't installed.
+echo   ORION needs Python 3.9 or newer, and it isn't installed.
 echo.
 echo   Install it from https://www.python.org/downloads/
 echo   (tick "Add python.exe to PATH" in the installer), or in a terminal run:

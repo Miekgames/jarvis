@@ -1,6 +1,6 @@
 """The nightly self-check: do the everyday phrases still reach their commands? (2.4)
 
-Once a night (after 3 AM, or when JARVIS next runs) everything in ai/phrasebook.py is put through JARVIS's own
+Once a night (after 3 AM, or when ORION next runs) everything in ai/phrasebook.py is put through ORION's own
 rules. No model is used, no command is run, and it takes about a second. The morning brief mentions it only when
 something broke. "Check your phrases" runs it now.
 """
@@ -15,7 +15,7 @@ from typing import Any, Dict, Optional
 from ..core.util import now_iso, truncate
 from ..db.database import dumps
 
-logger = logging.getLogger("jarvis.self_check")
+logger = logging.getLogger("orion.self_check")
 
 KEY = "self_check"
 AFTER_HOUR = 3

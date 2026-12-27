@@ -12,7 +12,7 @@ from .registry import Risk, ToolRegistry, fail, ok
 _AI = r"(?:ai|a\.i\.|cloud\s+ai|api|claude|openai|gpt|gemini|model)"
 _AMOUNT = r"\$?\s*(\d{1,6}(?:[.,]\d{1,2})?)\s*(?:dollars?|bucks|usd|\$)?"
 _STATUS = re.compile(
-    rf"(?:how\s+much\s+(?:have\s+i|did\s+i|am\s+i|has\s+jarvis|have\s+you)\s+(?:spent|spending|spend|used|cost(?:\s+me)?)"
+    rf"(?:how\s+much\s+(?:have\s+i|did\s+i|am\s+i|has\s+orion|have\s+you)\s+(?:spent|spending|spend|used|cost(?:\s+me)?)"
     rf"\s+(?:on\s+)?(?:the\s+)?{_AI}(?:\s+(?:this|so\s+far\s+this)\s+month|\s+so\s+far)?"
     rf"|how\s+much\s+(?:is|does)\s+(?:the\s+)?{_AI}\s+cost(?:ing)?(?:\s+me)?(?:\s+this\s+month)?"
     rf"|(?:what(?:'s|\s+is)\s+)?my\s+{_AI}\s+(?:spending|costs?|bill|spend)(?:\s+this\s+month)?"
@@ -32,7 +32,7 @@ _REMOVE = re.compile(
 
 def spending_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
-    said = re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+", "", said, flags=re.I)
+    said = re.sub(r"^(?:hey\s+)?orion[,:]?\s+", "", said, flags=re.I)
     said = re.sub(r"^(?:please\s+|can\s+you\s+|could\s+you\s+)", "", said, flags=re.I)
     said = re.sub(r"\s+(?:please|for\s+me)$", "", said, flags=re.I)
     if not re.search(r"(?i)\b(?:spen[dt]|spending|cost|limit|cap|budget|bill)\b", said):
@@ -103,13 +103,13 @@ def register(registry: ToolRegistry) -> None:
         amount = float(arguments.get("amount") or 0)
         if amount <= 0:
             return "Remove the monthly AI spending limit? Cloud AI would then be used however much it costs."
-        return (f"Raise the monthly AI spending limit to ${amount:,.2f}? JARVIS would keep using the cloud AI "
+        return (f"Raise the monthly AI spending limit to ${amount:,.2f}? ORION would keep using the cloud AI "
                 "until this month's spending reaches it.")
 
     @registry.add(
         "set_ai_spending_limit",
         "Set, change or remove the monthly AI spending limit, in US dollars (0 removes it). When the month's "
-        "spending reaches it, JARVIS uses only the local model until the 1st. Raising or removing it asks first.",
+        "spending reaches it, ORION uses only the local model until the 1st. Raising or removing it asks first.",
         {"type": "object", "properties": {"amount": {"type": "number", "description": "USD a month; 0 = no limit"}},
          "required": ["amount"]},
         permission="system.control",

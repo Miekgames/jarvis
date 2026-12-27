@@ -1,7 +1,7 @@
 """Self-upgrade (3.0, idea 67): the progress window and the "Built and tested. Not installed yet." card.
 
 The Install button is the owner's own yes, pressed on their screen; it installs only the add-on that was checked
-(its fingerprint must match). Building is started by asking JARVIS, which asks first (ai/tools/addon_tools.py)."""
+(its fingerprint must match). Building is started by asking ORION, which asks first (ai/tools/addon_tools.py)."""
 from __future__ import annotations
 
 from typing import Any, Dict

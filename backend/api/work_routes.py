@@ -341,7 +341,7 @@ async def import_automation(payload: ImportRequest, user: Dict[str, Any] = Depen
 
 @router.get("/automations-suggestions", tags=["automations"])
 async def automation_suggestions(user: Dict[str, Any] = Depends(current_user)):
-    """Routines JARVIS noticed and offered to automate, still unanswered (answer at /suggestions/{id})."""
+    """Routines ORION noticed and offered to automate, still unanswered (answer at /suggestions/{id})."""
     proactive = container.get("proactive")
     pending = await proactive.pending(limit=10) if proactive is not None else []
     return {"suggestions": [s for s in pending if s.get("kind") == "workflow"]}
@@ -372,7 +372,7 @@ class TranslateRequest(BaseModel):
 def _translator():
     translator = container.get("translator")
     if translator is None:
-        raise HTTPException(503, "JARVIS is still starting.")
+        raise HTTPException(503, "ORION is still starting.")
     return translator
 
 
@@ -409,7 +409,7 @@ async def translate_hear(request: Request, lang: str = Query("English"),
 def _voice_notes():
     keeper = container.get("voice_notes")
     if keeper is None:
-        raise HTTPException(503, "JARVIS is still starting.")
+        raise HTTPException(503, "ORION is still starting.")
     return keeper
 
 
@@ -453,7 +453,7 @@ async def voice_notes_delete(note_id: str, user: Dict[str, Any] = Depends(curren
 def _drop():
     keeper = container.get("phone_drop")
     if keeper is None:
-        raise HTTPException(503, "JARVIS is still starting.")
+        raise HTTPException(503, "ORION is still starting.")
     return keeper
 
 
@@ -571,7 +571,7 @@ class DraftEdit(BaseModel):
 def _drafts():
     drafts = container.get("drafts")
     if drafts is None:
-        raise HTTPException(503, "JARVIS is still starting.")
+        raise HTTPException(503, "ORION is still starting.")
     return drafts
 
 
@@ -637,7 +637,7 @@ async def open_found(body: FoundOpen, user: Dict[str, Any] = Depends(current_use
     audit log apply as when it's said."""
     registry = container.get("registry")
     if registry is None:
-        raise HTTPException(503, "JARVIS is still starting.")
+        raise HTTPException(503, "ORION is still starting.")
     result = await registry.dispatch("open_found_file", {"number": body.number, "show": body.show})
     return {"ok": result.ok, "said": result.message}
 

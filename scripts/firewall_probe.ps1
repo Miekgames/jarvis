@@ -1,4 +1,4 @@
-# Which enabled inbound rules would let any device reach JARVIS's port?
+# Which enabled inbound rules would let any device reach ORION's port?
 #
 # Windows Firewall permits a packet if ANY enabled Allow rule matches it, so a
 # rule scoped to the tailnet restricts nothing while a broader rule already

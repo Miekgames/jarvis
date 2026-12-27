@@ -1,8 +1,8 @@
-"""Personality styles (3.0): ready-made ways for JARVIS to talk, and plain words that nudge it a step.
+"""Personality styles (3.0): ready-made ways for ORION to talk, and plain words that nudge it a step.
 
-From the v3 plan: "Personality settings: adjust how JARVIS talks." Every part of a style was already a setting
+From the v3 plan: "Personality settings: adjust how ORION talks." Every part of a style was already a setting
 (the tone, how formal, how much humour, how long the answers are, emojis); a style sets them together, and
-"be more playful" / "talk less" / "be more casual" move one of them a step. A style changes how JARVIS talks,
+"be more playful" / "talk less" / "be more casual" move one of them a step. A style changes how ORION talks,
 never what it may do: the rules, the confirmations and the permissions are the same in every one.
 
 The examples are fixed lines written for each style, shown in Settings as examples -- not something the model
@@ -17,7 +17,7 @@ KNOBS = ("tone", "formality", "humour", "response_length", "emojis")
 
 STYLES: Dict[str, Dict[str, Any]] = {
     "usual": {
-        "label": "JARVIS (the usual)",
+        "label": "ORION (the usual)",
         "blurb": "Composed and polite, short answers, a dry joke now and then.",
         "example": "Your call with Sam is in twenty minutes. I've put the notes on the screen.",
         "set": {"tone": "composed", "formality": "formal", "humour": 0.2, "response_length": "concise",
@@ -49,7 +49,7 @@ STYLES: Dict[str, Dict[str, Any]] = {
 
 # The words for each style. ("friendly", "warm" and "blunt" are tones already, so they stay tones.)
 _NAMES = {
-    "usual": ("usual", "the usual", "jarvis", "normal", "default", "yourself", "your usual self", "regular",
+    "usual": ("usual", "the usual", "orion", "normal", "default", "yourself", "your usual self", "regular",
               "standard", "butler", "usual self", "normal self"),
     "friend": ("friend", "a friend", "buddy", "pal", "mate", "my friend"),
     "coach": ("coach", "a coach", "my coach", "trainer", "motivator", "cheerleader"),
@@ -119,7 +119,7 @@ def humour_words(value: Any) -> str:
 
 
 def summary(personality: Dict[str, Any]) -> str:
-    """How JARVIS talks right now, in a sentence."""
+    """How ORION talks right now, in a sentence."""
     described = " ".join((personality.get("description") or "").split())
     if described:
         return f"In your own words: “{described}”."

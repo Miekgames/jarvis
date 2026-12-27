@@ -20,8 +20,8 @@ assert.equal(studying({}), false);
 // "Show mode" and its answer stay; what was said before goes.
 const now = 1_000_000;
 const said = [
-  { role: 'user', ts: now - 400_000, t: 'my bank' }, { role: 'jarvis', ts: now - 399_000 },
-  { role: 'user', ts: now - 1_000, t: 'show mode' }, { role: 'jarvis', ts: now - 900 },
+  { role: 'user', ts: now - 400_000, t: 'my bank' }, { role: 'orion', ts: now - 399_000 },
+  { role: 'user', ts: now - 1_000, t: 'show mode' }, { role: 'orion', ts: now - 900 },
 ];
 assert.deepEqual(lastExchange(said, now), said.slice(2));
 assert.deepEqual(lastExchange(said.slice(0, 2), now), [], 'an old exchange is not the one that asked');

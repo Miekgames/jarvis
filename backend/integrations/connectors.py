@@ -23,7 +23,7 @@ from typing import Any, Dict, List, Optional
 from ..core.util import truncate
 from .base import Capability, Integration, Status
 
-logger = logging.getLogger("jarvis.integrations")
+logger = logging.getLogger("orion.integrations")
 
 
 # ---------------------------------------------------------------------------
@@ -34,7 +34,7 @@ class WeatherIntegration(Integration):
     category = "information"
     docs_url = "https://open-meteo.com/"
     required_env: Dict[str, str] = {}
-    optional_env = {"JARVIS_WEATHER_LOCATION": "Default city, e.g. 'Manchester, UK'"}
+    optional_env = {"ORION_WEATHER_LOCATION": "Default city, e.g. 'Manchester, UK'"}
     capabilities = [
         Capability("current", "Current conditions for any location"),
         Capability("forecast", "Five-day forecast"),
@@ -412,7 +412,7 @@ class EmailIntegration(Integration):
             return {"status": Status.ERROR, "message": "The email service isn't wired up."}
         if not self.account.connected:
             return {"status": Status.NEEDS_CONFIG,
-                    "message": "Not connected. Open Email in JARVIS's menu and add an app password."}
+                    "message": "Not connected. Open Email in ORION's menu and add an app password."}
         from .email_account import EmailError
 
         try:

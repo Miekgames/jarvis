@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../lib/api';
 
-/** 3.0 (the owner's list 24): emails and calendar events JARVIS drafted, waiting for the owner's OK. Each can be
+/** 3.0 (the owner's list 24): emails and calendar events ORION drafted, waiting for the owner's OK. Each can be
  *  changed first; Send / Add is the approval for exactly what is in the boxes, Discard drops it. Nothing is sent
  *  or added until a button is pressed (or the owner says yes when asked). Send is off when email isn't connected,
  *  and says why. */
@@ -42,8 +42,8 @@ export function DraftsCard() {
       if (detail.show) setSaid('');
       void load(!!detail.show);
     };
-    window.addEventListener('jarvis:drafts', changed);
-    return () => window.removeEventListener('jarvis:drafts', changed);
+    window.addEventListener('orion:drafts', changed);
+    return () => window.removeEventListener('orion:drafts', changed);
   }, [load]);
 
   // The last one sent / added / dropped: its answer stays a moment, then the card goes.
@@ -101,7 +101,7 @@ export function DraftsCard() {
               {draft.reply_to && <div className="drafts-card__note">A reply to: {draft.reply_to}</div>}
               <div className="drafts-card__buttons">
                 <button className="mini-action" disabled={!!busy || !waiting.email.connected}
-                        title={waiting.email.connected ? `Sends it from ${waiting.email.address}` : "Email isn't connected (Email in JARVIS's menu)"}
+                        title={waiting.email.connected ? `Sends it from ${waiting.email.address}` : "Email isn't connected (Email in ORION's menu)"}
                         onClick={() => act(draft, 'send')}>Send</button>
                 <button className="mini-action" disabled={!!busy} onClick={() => act(draft, 'discard')}>Discard</button>
                 {!waiting.email.connected && <span className="drafts-card__note">Email isn't connected yet.</span>}

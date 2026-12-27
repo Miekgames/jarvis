@@ -7,7 +7,7 @@ for its details. Public tracking data only, from sources that allow it, and no m
   satellites, fetched at most once every two hours as CelesTrak asks. Where each one is right now is worked out
   here from its orbit -- about right (within some tens of kilometres), and said to be so. Military satellites (the
   "USA 123" and NROL kind and the like) are left out.
-* **Ships**: AIS, only with the owner's own aisstream.io key (free; JARVIS never signs up for one). Without it ships
+* **Ships**: AIS, only with the owner's own aisstream.io key (free; ORION never signs up for one). Without it ships
   are off and the globe says why. Ships that say they are military are left out.
 
 What leaves the PC: the rough middle of the view (to one decimal) for flights and ships. Nothing about the owner.
@@ -28,14 +28,14 @@ from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple
 
 from ..security.vault import protect, reveal
 
-logger = logging.getLogger("jarvis.gods_eye")
+logger = logging.getLogger("orion.gods_eye")
 
 FLIGHTS_URL = "https://api.adsb.lol/v2/point/{lat}/{lon}/{radius}"
 SATELLITES_URL = "https://celestrak.org/NORAD/elements/gp.php?GROUP={group}&FORMAT=json"
 SATELLITE_GROUPS = ("stations", "visual")
 SHIPS_URL = "wss://stream.aisstream.io/v0/stream"
 SHIP_KEY = "globe_ship_key"
-AGENT = "JARVIS home assistant (a personal, non-commercial globe)"
+AGENT = "ORION home assistant (a personal, non-commercial globe)"
 MOST_RADIUS_NM = 250
 FLIGHTS_EVERY_S = 10            # one ask for the same area at most this often
 SATELLITES_EVERY_S = 2 * 3600   # CelesTrak: no more than once every two hours

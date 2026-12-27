@@ -8,8 +8,8 @@ import { useStore } from '../state/store';
  * "Got it" (for today, on this phone). A tap on the "Good morning" notification opens it at any hour. */
 interface Card { morning: boolean; title: string; lines: { icon: string; text: string }[]; said: string }
 
-const PUT_AWAY = 'jarvis.morning-card';      // the day it was put away
-const TURNED_OFF = 'jarvis.morning-card-off';
+const PUT_AWAY = 'orion.morning-card';      // the day it was put away
+const TURNED_OFF = 'orion.morning-card-off';
 
 export function MorningCard() {
   const sleeping = useStore((s) => s.sleeping);
@@ -32,8 +32,8 @@ export function MorningCard() {
       void load(false);
     }
     const open = () => { setAsked(true); void load(true); };
-    window.addEventListener('jarvis:morning-card', open);
-    return () => window.removeEventListener('jarvis:morning-card', open);
+    window.addEventListener('orion:morning-card', open);
+    return () => window.removeEventListener('orion:morning-card', open);
   }, [load]);
 
   if (sleeping || (!card && !problem)) return null;
@@ -64,7 +64,7 @@ export function MorningCard() {
       <div className="morning-card__actions">
         {card && (
           <button className="mini-action"
-                  onClick={() => window.dispatchEvent(new CustomEvent('jarvis:speak', { detail: card.said }))}>
+                  onClick={() => window.dispatchEvent(new CustomEvent('orion:speak', { detail: card.said }))}>
             Read it to me
           </button>
         )}

@@ -2,7 +2,7 @@
 name: countdown
 description: Put a live countdown to an event on the main screen, with the latest news a click away.
 version: 1.0.0
-author: jarvis
+author: orion
 slash_only: true
 color: "#ff8f5a"
 ---

@@ -1,6 +1,6 @@
 """The results board and the working card's live counts.
 
-From the owner's UI prompt: while JARVIS works, a task card counts blocks and sources up live; when results
+From the owner's UI prompt: while ORION works, a task card counts blocks and sources up live; when results
 come in, the screen fills with panels (text, a bar chart, a big number, a video, the sources). Every panel here
 is made from the real result -- nothing is invented to fill the grid.
 """

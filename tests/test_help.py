@@ -1,4 +1,4 @@
-"""/help: everything JARVIS can do -- only what this copy really has."""
+"""/help: everything ORION can do -- only what this copy really has."""
 from __future__ import annotations
 
 from types import SimpleNamespace
@@ -16,7 +16,7 @@ def registry():
 
 @pytest.mark.parametrize("said, topic", [
     ("/help", ""), ("help", ""), ("/commands", ""), ("what can you do?", ""),
-    ("Jarvis, what can you do", ""), ("list your commands", ""), ("show me your commands", ""),
+    ("Orion, what can you do", ""), ("list your commands", ""), ("show me your commands", ""),
     ("/help discord", "discord"), ("/help email", "email"), ("help with email", "email"),
     ("help skills", "skills"), ("/help me write a poem", "me write a poem"),
 ])
@@ -26,7 +26,7 @@ def test_asking_for_help(said, topic):
 
 @pytest.mark.parametrize("said", ["help me write an email", "help me", "helpful tips",
                                   "can you help with my homework", "what's the weather"])
-def test_requests_that_are_not_about_jarvis(said):
+def test_requests_that_are_not_about_orion(said):
     assert help_said(said) is None
 
 
@@ -58,7 +58,7 @@ def test_a_missing_tool_is_not_listed(registry, monkeypatch):
 def test_an_area_needing_a_tool_is_left_out_whole(registry, monkeypatch):
     real_get = registry.get
     monkeypatch.setattr(registry, "get", lambda name: None if name == "self_edit_model" else real_get(name))
-    assert "Editing JARVIS itself" not in build_help(registry)
+    assert "Editing ORION itself" not in build_help(registry)
     assert "apply it" not in build_help(registry, topic="selfedit")
 
 
@@ -89,7 +89,7 @@ def test_help_is_answered_at_once_without_the_model(registry):
 
     fake = SimpleNamespace(registry=registry)
     fake.help_text = lambda topic="": Orchestrator.help_text(fake, topic)
-    assert Orchestrator._plain_help(fake, "/help").startswith("## What JARVIS can do")
+    assert Orchestrator._plain_help(fake, "/help").startswith("## What ORION can do")
     assert Orchestrator._plain_help(fake, "/help reminders").startswith("**Reminders and timers**")
     assert Orchestrator._plain_help(fake, "help me write an email") is None
 
@@ -119,6 +119,6 @@ async def test_discord_slash_help_is_for_the_owner_only(settings_store, registry
 
     owner = Interaction(42)
     await bridge.slash_help(owner, "")
-    assert owner.sent[0][0].startswith("## What JARVIS can do")
+    assert owner.sent[0][0].startswith("## What ORION can do")
     assert all(ephemeral for _, ephemeral in owner.sent), "only the owner sees it, even in a server"
     assert all(len(text) <= 2000 for text, _ in owner.sent)

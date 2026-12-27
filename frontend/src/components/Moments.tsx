@@ -31,21 +31,21 @@ export function Moments() {
       window.clearTimeout(waiting.current);
       waiting.current = window.setTimeout(() => {
         show('opening');
-        window.dispatchEvent(new CustomEvent('jarvis:wave'));        // the particles ride it too (ParticleStage)
+        window.dispatchEvent(new CustomEvent('orion:wave'));        // the particles ride it too (ParticleStage)
       }, untilOpening(AT.wave));
     };
     const on = (event: Event) => show((event as CustomEvent<Moment>).detail);
     const heard = () => show('heard');
     // The opening may have begun a moment before this was on the page.
     if (untilOpening(AT.wave) > 0) open();
-    window.addEventListener('jarvis:opening', open);
-    window.addEventListener('jarvis:moment', on);
-    window.addEventListener('jarvis:wakeword', heard);
+    window.addEventListener('orion:opening', open);
+    window.addEventListener('orion:moment', on);
+    window.addEventListener('orion:wakeword', heard);
     return () => {
       window.clearTimeout(waiting.current);
-      window.removeEventListener('jarvis:opening', open);
-      window.removeEventListener('jarvis:moment', on);
-      window.removeEventListener('jarvis:wakeword', heard);
+      window.removeEventListener('orion:opening', open);
+      window.removeEventListener('orion:moment', on);
+      window.removeEventListener('orion:wakeword', heard);
     };
   }, []);
 

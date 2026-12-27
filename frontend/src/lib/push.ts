@@ -2,7 +2,7 @@
  * Notifications on this device (web push) and the service worker behind them.
  *
  * The browser only allows these on a secure address: https (Tailscale's, from
- * "set up https for my phone") or this PC itself. On an iPhone, JARVIS also
+ * "set up https for my phone") or this PC itself. On an iPhone, ORION also
  * has to be added to the home screen and opened from there. When it can't
  * work, the reason is said rather than a button that does nothing.
  */
@@ -37,26 +37,26 @@ async function registration(): Promise<ServiceWorkerRegistration | null> {
 
 export async function pushState(): Promise<PushState> {
   const off = (reason: string): PushState => ({ supported: false, reason, subscribed: false });
-  if ((window as any).JarvisNative) {
-    return off('In the JARVIS iPhone app, important notifications show as banners while the app is open. '
+  if ((window as any).OrionNative) {
+    return off('In the ORION iPhone app, important notifications show as banners while the app is open. '
       + 'Notifications while it\'s closed need Apple\'s push service, which needs a paid Apple developer account.');
   }
   if (!window.isSecureContext) {
-    return off('This page is on a plain http address, so the browser won\'t allow notifications. Ask JARVIS to '
+    return off('This page is on a plain http address, so the browser won\'t allow notifications. Ask ORION to '
       + '“set up https for my phone” and open the address it gives.');
   }
   if (isIOS() && !standalone()) {
-    return off('On an iPhone, add JARVIS to your home screen first (Share → Add to Home Screen), then open it '
+    return off('On an iPhone, add ORION to your home screen first (Share → Add to Home Screen), then open it '
       + 'from there and turn notifications on.');
   }
   if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
     return off('This browser doesn\'t support notifications from web apps.');
   }
   if (Notification.permission === 'denied') {
-    return off('Notifications are blocked for JARVIS in this browser\'s settings. Allow them there first.');
+    return off('Notifications are blocked for ORION in this browser\'s settings. Allow them there first.');
   }
   const reg = await registration();
-  if (!reg) return off('The browser wouldn\'t start JARVIS\'s background worker, so notifications can\'t arrive.');
+  if (!reg) return off('The browser wouldn\'t start ORION\'s background worker, so notifications can\'t arrive.');
   return { supported: true, reason: '', subscribed: !!(await reg.pushManager.getSubscription()) };
 }
 
@@ -78,15 +78,15 @@ function deviceLabel(): string {
   return 'a browser';
 }
 
-/** Ask, subscribe, and tell JARVIS. Returns '' when it worked, else why not. */
+/** Ask, subscribe, and tell ORION. Returns '' when it worked, else why not. */
 export async function turnOn(): Promise<string> {
   const permission = await Notification.requestPermission();
   if (permission !== 'granted') {
-    return permission === 'denied' ? 'Notifications are blocked for JARVIS in this browser\'s settings.'
+    return permission === 'denied' ? 'Notifications are blocked for ORION in this browser\'s settings.'
       : 'Notifications weren\'t allowed.';
   }
   const reg = await registration();
-  if (!reg) return 'The browser wouldn\'t start JARVIS\'s background worker.';
+  if (!reg) return 'The browser wouldn\'t start ORION\'s background worker.';
   const { key } = await api.get<{ key: string }>('/push/key');
   const subscription = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) });
   await api.post('/push/subscribe', { subscription: subscription.toJSON(), label: deviceLabel() });

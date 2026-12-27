@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 class PretendMail:
     def __init__(self, connected=True):
         self.connected = connected
-        self.address = "jarvis-test@example.com"
+        self.address = "orion-test@example.com"
         self.sent = []
 
     async def send(self, to, subject, body, cc="", reply_to=""):
@@ -113,7 +113,7 @@ async def test_finding_a_draft_by_number_name_or_it(drafts):
     discarded = await drafts.discard(dinner["id"])
     assert discarded["said"] == "Discarded the event." and len(await drafts.waiting()) == 1
     text = said_list(await drafts.waiting(), mailbox_waiting=2)
-    assert "1. Email to **Sam**: “Trip”" in text and "JARVIS's own mailbox also has 2 replies" in text
+    assert "1. Email to **Sam**: “Trip”" in text and "ORION's own mailbox also has 2 replies" in text
 
 
 async def test_the_tools_ask_with_the_stored_text_and_hold_back_when_told_not_to_send(drafts, db):
@@ -149,10 +149,10 @@ def test_show_my_drafts_is_instant_and_the_card_is_there():
     from backend.ai.tools.draft_tools import drafts_said
 
     assert drafts_said("show my drafts") == ("drafts_waiting", {})
-    assert drafts_said("Jarvis, what drafts do I have?") == ("drafts_waiting", {})
+    assert drafts_said("Orion, what drafts do I have?") == ("drafts_waiting", {})
     assert drafts_said("draft an email to Sam") is None
     card = (ROOT / "frontend/src/components/DraftsCard.tsx").read_text(encoding="utf-8")
-    assert "/drafts/${encodeURIComponent(draft.id)}/${action}" in card and "jarvis:drafts" in card
+    assert "/drafts/${encodeURIComponent(draft.id)}/${action}" in card and "orion:drafts" in card
     assert "!waiting.email.connected" in card                           # Send is off, and says why, without email
     assert "<DraftsCard />" in (ROOT / "frontend/src/App.tsx").read_text(encoding="utf-8")
     from backend.api import work_routes

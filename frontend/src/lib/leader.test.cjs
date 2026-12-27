@@ -193,7 +193,7 @@ check('unreadable storage does not mute the tab', () => {
 
 check('a corrupt lease value is ignored rather than trusted', () => {
   const world = makeWorld();
-  world.storage.setItem('jarvis.speaker', 'not json at all');
+  world.storage.setItem('orion.speaker', 'not json at all');
   const a = loadTab(world);
   withClock(world, () => a.lease.start());
   world.advance(300);
@@ -202,7 +202,7 @@ check('a corrupt lease value is ignored rather than trusted', () => {
 
 check('a lease missing its fields is ignored', () => {
   const world = makeWorld();
-  world.storage.setItem('jarvis.speaker', JSON.stringify({ nonsense: true }));
+  world.storage.setItem('orion.speaker', JSON.stringify({ nonsense: true }));
   const a = loadTab(world);
   withClock(world, () => a.lease.start());
   world.advance(300);

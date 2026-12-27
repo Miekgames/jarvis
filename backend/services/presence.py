@@ -11,8 +11,8 @@ Wake restores the previous state, replays what happened, and reports it.
 
 On Windows, sleep also turns the monitor off (the PC stays on), and the next
 key press or mouse move -- which turns the monitor back on by itself -- wakes
-JARVIS too. Sleep is remembered: after a restart (services/night_restart.py)
-JARVIS starts asleep, and the monitor goes off again.
+ORION too. Sleep is remembered: after a restart (services/night_restart.py)
+ORION starts asleep, and the monitor goes off again.
 """
 from __future__ import annotations
 
@@ -25,11 +25,11 @@ from datetime import timedelta
 
 from ..core.util import humanize_duration, now_iso, parse_iso, utcnow
 
-logger = logging.getLogger("jarvis.presence")
+logger = logging.getLogger("orion.presence")
 
 GRACE_SECONDS = 3.0        # after the monitor goes off, before a key counts (the one that asked for sleep)
 POLL_SECONDS = 1.0
-# "Activate sleep mode" said out loud: the monitor waits for JARVIS to answer. The sound can come out of the
+# "Activate sleep mode" said out loud: the monitor waits for ORION to answer. The sound can come out of the
 # monitor's own speakers, and turning it off took them away mid-reply ("There is no driver installed" in the log
 # while it said goodbye). Never longer than this.
 HOLD_MAX_SECONDS = 40.0
@@ -136,7 +136,7 @@ class PresenceService:
 
     async def resume(self, after: float = 20.0) -> bool:
         """At start-up: asleep before (a restart overnight), asleep again -- the monitor
-        goes off once Windows has settled, and a key press wakes JARVIS as usual."""
+        goes off once Windows has settled, and a key press wakes ORION as usual."""
         if not await self.is_sleeping():
             return False
         self._slept_at = await self.settings_store.get("slept_at", None) or now_iso()

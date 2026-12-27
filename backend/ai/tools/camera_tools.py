@@ -43,15 +43,33 @@ _ASK = re.compile(r"(?:(?:can|could)\s+you\s+tell\s+me\s+|do\s+you\s+know\s+|tel
                   r"how\s+many\s+fingers\s+(?:am\s+i|i'?m)\s+holding\s+up|"
                   r"can\s+you\s+see\s+(?:me|this|that|my\s+[\w' -]{2,40}|the\s+[\w' -]{2,40})|"
                   r"what\s+colou?r\s+(?:is|are)\s+(?:this|that|these|those|my\s+[\w' -]{2,40})|"
-                  r"what\s+does\s+(?:this|that|it)\s+say)", re.I)
+                  r"what\s+does\s+(?:this|that|it)\s+say|"
+                  # 3.0: "what card is this?", "what kind of card am I holding?", "which card is that?"
+                  r"(?:what|which)(?:\s+(?:kind|type|sort)\s+of)?(?:\s+[\w'-]+){1,3}\s+is\s+(?:this|that)(?:\s+one)?)",
+                  re.I)
+# 3.0: anything plainly about what's in view goes to the camera, never to a guess. "What is the card in view, the
+# playing card?" and "identify the card on my table" went to the chat model, which made a card up -- twice.
+_ABOUT_VIEW = re.compile(r"(?:.*\b(?:in\s+view|on\s+(?:the\s+)?camera|in\s+front\s+of\s+(?:you|me|the\s+camera)|"
+                         r"(?:can|do)\s+you\s+see|you\s+seeing|i'?m\s+holding|i\s+am\s+holding|in\s+my\s+hands?|"
+                         r"on\s+(?:my|the)\s+(?:table|desk))\b.*|"
+                         r"(?:please\s+)?(?:identify|recogni[sz]e|read|describe)\s+(?:the|this|that|my|what)\b.*|"
+                         r"(?:what|which)\s+(?:card|playing\s+card|number|suit)\b.*)", re.I)
+# 3.0: "tell me when the fidget spinner stops" -- only movement here (it can't be anything else in camera mode);
+# other "tell me when ..." go to the model, which has camera_watch for them too.
+_WATCH = re.compile(r"(?:(?:can|could)\s+you\s+|please\s+)?(?:tell|let)\s+me\s+(?:know\s+)?(?:when|once|as\s+soon\s+as)\s+"
+                    r"(?P<thing>[\w' -]{1,50}?)\s+(?P<until>(?:stops?|finishes|is\s+done|comes\s+to\s+(?:a\s+)?(?:stop|rest)|"
+                    r"starts?\s+(?:to\s+)?(?:moving|move|spinning|spin|turning|turn|rolling|roll)|moves)(?:\s+[\w' ]{0,30})?)",
+                    re.I)
+_UNWATCH = re.compile(r"(?:you\s+can\s+)?stop\s+watching(?:\s+(?:it|that|the\s+[\w' -]{2,40}))?(?:\s+now)?|"
+                      r"never\s*mind\s+watching(?:\s+it)?", re.I)
 
 
 # 3.0: the answer to "Is that a mug in the middle? If so, I can look it up."
 _YES_WORD = (r"(?:yes|yeah|yep|yup|ya|it\s+is|sure|correct|right|exactly|that'?s\s+(?:right|it|correct|the\s+one)|"
              r"uh[\s-]?huh|please(?:\s+do)?|go\s+ahead|do\s+it|look\s+it\s+up|look\s+that\s+up|ok(?:ay)?)")
-_YES = re.compile(_YES_WORD + r"(?:[\s,.!]+(?:" + _YES_WORD + r"|jarvis))*", re.I)
+_YES = re.compile(_YES_WORD + r"(?:[\s,.!]+(?:" + _YES_WORD + r"|orion))*", re.I)
 _NO = re.compile(r"(?:no|nope|nah|not\s+quite|wrong|no\s+it'?s\s+not|no\s+it\s+isn'?t|it'?s\s+not|it\s+isn'?t|"
-                 r"no\s+that'?s\s+not\s+it)(?:[\s,.!]+jarvis)?", re.I)
+                 r"no\s+that'?s\s+not\s+it)(?:[\s,.!]+orion)?", re.I)
 _NO_THANKS = re.compile(r"(?:(?:no|nope|nah)[\s,.!]+)?(?:thanks|thank\s+you|no\s+thanks|no\s+need|don'?t(?:\s+(?:look\s+it\s+up|bother))?|"
                         r"that'?s\s+(?:ok|okay|fine|all)|never\s*mind|leave\s+it|not\s+now)", re.I)
 _CORRECTED = re.compile(r"(?:no|nope|nah|not\s+quite|actually)[\s,.!]+(?:(?:it'?s|it\s+is|that'?s|that\s+is|this\s+is|those\s+are)\s+)?"
@@ -71,7 +89,7 @@ def camera_answer(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     if camera is None or not callable(getattr(camera, "question_waiting", None)) or not camera.question_waiting():
         return None
     said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
-    said = re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+", "", said, flags=re.I)
+    said = re.sub(r"^(?:hey\s+)?orion[,:]?\s+", "", said, flags=re.I)
     pending = camera.pending or {}
     if pending.get("what_at"):                          # "No." -- "What is it?" -- "A stapler."
         if _NO_THANKS.fullmatch(said):
@@ -98,7 +116,7 @@ def camera_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     from ...services import camera_mode
 
     said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
-    said = re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+", "", said, flags=re.I)
+    said = re.sub(r"^(?:hey\s+)?orion[,:]?\s+", "", said, flags=re.I)
     if _STOP.fullmatch(said):
         return "camera_mode", {"on": False}
     if _START.fullmatch(said):
@@ -118,13 +136,19 @@ def camera_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     if camera is not None and camera.on:
         if _MORE.fullmatch(said) and getattr(camera, "talked_about", ""):      # "highlight the mug", then "look it up"
             return "camera_learn_more", {"thing": camera.talked_about}
-        if _POINTED.fullmatch(said):       # a thumbs up (3.0): what was last pointed at, else JARVIS says how
+        if _POINTED.fullmatch(said):       # a thumbs up (3.0): what was last pointed at, else ORION says how
             fresh = pending and time.time() - pending.get("at", 0) < 300
             return "camera_learn_more", {"thing": pending["name"] if fresh else getattr(camera, "talked_about", "")}
         found = _LOOKUP.fullmatch(said) or _MINE.fullmatch(said)
         if found:
             return "camera_learn_more", {"thing": found.group("thing").strip()}
-        if _ASK.fullmatch(said):
+        if _UNWATCH.fullmatch(said):
+            return "camera_watch", {"stop": True}
+        found = _WATCH.fullmatch(said)
+        if found:
+            thing = re.sub(r"^(?:the|my|this|that)\s+", "", found.group("thing").strip(), flags=re.I)
+            return "camera_watch", {"thing": thing, "until": found.group("until").strip()}
+        if _ASK.fullmatch(said) or _ABOUT_VIEW.fullmatch(said):
             return "camera_ask", {"question": said}
     return None
 
@@ -133,7 +157,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "camera_mode",
-        "Turn camera mode on or off. On: the live camera feed fills the screen and JARVIS looks every few seconds, "
+        "Turn camera mode on or off. On: the live camera feed fills the screen and ORION looks every few seconds, "
         "so it can say what something is when asked. Use for 'activate camera mode', 'stop camera mode'.",
         {"type": "object", "properties": {"on": {"type": "boolean"}}, "required": ["on"]},
         permission="camera.view",
@@ -148,7 +172,7 @@ def register(registry: ToolRegistry) -> None:
 
             hub = ctx.get("hub")
             if hub is not None and _screens(hub) == 0:
-                return fail("Camera mode needs a JARVIS screen open -- the camera is the screen's.")
+                return fail("Camera mode needs an ORION screen open -- the camera is the screen's.")
             result = await camera.start(conversation_id=ctx.get("conversation_id"))
         else:
             result = await camera.stop()
@@ -188,6 +212,26 @@ def register(registry: ToolRegistry) -> None:
             return fail("Camera mode isn't available in this copy.")
         result = await camera.highlight(thing)
         return ok({"items": result.get("items", [])}, result["message"]) if result.get("ok") else fail(result["message"])
+
+    @registry.add(
+        "camera_watch",
+        "In camera mode: watch something and say out loud when it happens -- 'tell me when the fidget spinner "
+        "stops', 'let me know when it starts moving', 'tell me when I'm holding up three fingers'. thing: what to "
+        "watch; until: what to wait for, in the owner's words ('stops spinning'). stop: true to stop watching. Only "
+        "when they ask.",
+        {"type": "object", "properties": {
+            "thing": {"type": "string", "description": "What to watch, like 'fidget spinner' (empty for what was just talked about)"},
+            "until": {"type": "string", "description": "What to wait for, in their words, like 'stops spinning'"},
+            "stop": {"type": "boolean", "description": "Stop watching"}}},
+        permission="camera.view",
+        category="camera",
+    )
+    async def camera_watch(ctx, thing: str = "", until: str = "", stop: bool = False):
+        camera = ctx.get("camera")
+        if camera is None:
+            return fail("Camera mode isn't available in this copy.")
+        result = await (camera.unwatch() if stop else camera.watch(thing, until))
+        return ok({"kind": result.get("kind", "")}, result["message"]) if result.get("ok") else fail(result["message"])
 
     @registry.add(
         "camera_ask",

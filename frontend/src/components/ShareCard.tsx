@@ -3,12 +3,12 @@ import { useEffect, useState } from 'react';
 import { useStore } from '../state/store';
 import { sendFileToPc } from './DropCard';
 
-/** Share to JARVIS (3.0, idea 13). Android's share menu hands what was shared to the service worker (sw.js), which
- * keeps it on the phone and opens "/?open=share"; this card asks what to do with it. Nothing goes to JARVIS until a
+/** Share to ORION (3.0, idea 13). Android's share menu hands what was shared to the service worker (sw.js), which
+ * keeps it on the phone and opens "/?open=share"; this card asks what to do with it. Nothing goes to ORION until a
  * button here is pressed. */
 interface Shared { title: string; text: string; url: string; at: number }
 
-const CACHE = 'jarvis-v2';
+const CACHE = 'orion-v2';
 const LEAD = 'Shared from my phone:';
 
 function contentOf(item: Shared): string {
@@ -55,8 +55,8 @@ export function ShareCard() {
         setPhoto(new File([blob], `shared.${(blob.type.split('/')[1] || 'jpg').replace('jpeg', 'jpg')}`, { type: blob.type }));
       }
     };
-    window.addEventListener('jarvis:share', load);
-    return () => window.removeEventListener('jarvis:share', load);
+    window.addEventListener('orion:share', load);
+    return () => window.removeEventListener('orion:share', load);
   }, []);
 
   useEffect(() => {
@@ -74,11 +74,11 @@ export function ShareCard() {
   const go = (message: string) => { void send(message); close(); };
 
   return (
-    <section className="share-card" role="dialog" aria-label="Shared with JARVIS">
-      <div className="share-card__title">Shared with JARVIS</div>
+    <section className="share-card" role="dialog" aria-label="Shared with ORION">
+      <div className="share-card__title">Shared with ORION</div>
       {missed && (
         <p className="share-card__note">
-          That share didn’t reach JARVIS: open JARVIS from the home screen once, so it can take shares, then share again.
+          That share didn’t reach ORION: open ORION from the home screen once, so it can take shares, then share again.
         </p>
       )}
       {nothing && <p className="share-card__note">Nothing is waiting here: it was already used or put away.</p>}
@@ -86,8 +86,8 @@ export function ShareCard() {
       {content && <pre className="share-card__what">{content}</pre>}
       {(content || photo) && (
         <>
-          <input className="text-input" value={ask} placeholder="What should JARVIS do with it?"
-                 aria-label="What should JARVIS do with it?" onChange={(e) => setAsk(e.target.value)} />
+          <input className="text-input" value={ask} placeholder="What should ORION do with it?"
+                 aria-label="What should ORION do with it?" onChange={(e) => setAsk(e.target.value)} />
           <div className="share-card__actions">
             {photo ? (
               <button className="mini-action share-card__go" onClick={() => {

@@ -24,12 +24,12 @@ from typing import Any, Dict, List, Optional, Tuple
 from ..core.events import bus
 from ..core.util import truncate
 
-logger = logging.getLogger("jarvis.chains")
+logger = logging.getLogger("orion.chains")
 
 KIND = "phrase"
 MAX_STEPS = 12
 # The routines a run is inside of: a routine's own steps never start it again.
-_inside: "contextvars.ContextVar[frozenset]" = contextvars.ContextVar("jarvis_inside_chain", default=frozenset())
+_inside: "contextvars.ContextVar[frozenset]" = contextvars.ContextVar("orion_inside_chain", default=frozenset())
 
 _QUOTE = "\"'“”‘’"
 _DEFINE = (
@@ -52,13 +52,13 @@ def _job_word():
 
 
 def normal(text: str) -> str:
-    """How a phrase is compared: "Jarvis, set up for homework please!" is "set up for homework"."""
+    """How a phrase is compared: "Orion, set up for homework please!" is "set up for homework"."""
     said = " ".join((text or "").lower().replace("’", "'").split())
     said = re.sub(r"[" + _QUOTE + r"]", "", said)
-    said = re.sub(r"^(?:(?:hey|ok|okay|yo)[,\s]+)?(?:jarvis[,:!]?\s*)?", "", said)
+    said = re.sub(r"^(?:(?:hey|ok|okay|yo)[,\s]+)?(?:orion[,:!]?\s*)?", "", said)
     said = re.sub(r"^(?:(?:please|can\s+you|could\s+you|would\s+you|let'?s|time\s+to)\s+)+", "", said)
     said = said.strip(" .!?,")
-    said = re.sub(r"(?:[\s,]+(?:please|jarvis|now|thanks?|thank\s+you))+$", "", said)
+    said = re.sub(r"(?:[\s,]+(?:please|orion|now|thanks?|thank\s+you))+$", "", said)
     return said.strip(" .!?,")
 
 
@@ -77,7 +77,7 @@ def split(steps: str) -> List[str]:
 def understood(text: str) -> Optional[Tuple[str, List[str]]]:
     """(the phrase, its steps) for a sentence that makes a chain, or None."""
     said = " ".join((text or "").strip().replace("’", "'").split())
-    said = re.sub(r"^(?:(?:hey|ok|okay)[,\s]+)?(?:jarvis[,:]?\s+)?(?:(?:please|can\s+you|could\s+you)\s+)?", "", said, flags=re.I)
+    said = re.sub(r"^(?:(?:hey|ok|okay)[,\s]+)?(?:orion[,:]?\s+)?(?:(?:please|can\s+you|could\s+you)\s+)?", "", said, flags=re.I)
     for pattern in _DEFINE:
         found = pattern.match(said)
         if not found:

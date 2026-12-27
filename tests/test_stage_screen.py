@@ -48,20 +48,22 @@ def test_the_particles_are_part_of_the_main_look():
     assert "display: none" in _css("html.look-core.camera-mode .stage")
 
 
-def test_blue_is_the_colour_and_red_is_only_ultron_mode():
-    """2.3, the owner: "keep the blue too, not the red", "red is only for ultron mode"."""
+def test_red_is_the_colour():
+    """3.0, the owner: "we are rebranding jarvis to be named orion. everything will change from blue to red,
+    including the effects ... remove ultron mode". (Until then: blue, with red only for Ultron mode.)"""
     css = (SRC / "styles" / "global.css").read_text(encoding="utf-8")
-    plain, ultron = (tuple(int(n) for n in re.search(r"--core-rgb: (\d+), (\d+), (\d+)", css[css.index(at):]).groups())
-                     for at in (":root {\n  --core-rgb" if ":root {\n  --core-rgb" in css else ":root {\r\n  --core-rgb", "html.ultron { --core-rgb"))
-    assert plain[2] > plain[0] + 100, f"the core is blue, not {plain}"
-    assert ultron[0] > ultron[2] + 100, f"and red in Ultron mode, not {ultron}"
+    plain, over = (tuple(int(n) for n in re.search(r"--core-rgb: (\d+), (\d+), (\d+)", css[css.index(at):]).groups())
+                   for at in (":root {\n  --core-rgb" if ":root {\n  --core-rgb" in css else ":root {\r\n  --core-rgb", "html:root { --core-rgb"))
+    assert plain[0] > plain[2] + 100, f"the core is red, not {plain}"
+    assert over[0] > over[2] + 100, f"all of it, not {over}"
+    assert "ultron" not in css.lower().replace("with red for ultron mode", "")
     assert "255, 42, 85" not in css, "the old pink-red is gone"
     assert "var(--ok)" in _css(".camera-view__dot")
 
 
 @needs_node
 def test_no_skill_turns_the_screen_red(tmp_path):
-    """A red skill ("debug an error") shows as pink or orange: red means Ultron mode."""
+    """A red skill ("debug an error") shows as pink or orange: red is ORION's own, so the change shows."""
     out = tmp_path / "colours.cjs"
     built = subprocess.run(
         ["npx", "esbuild", "src/state/skillColours.ts", "--bundle", "--format=cjs", "--platform=node", f"--outfile={out}"],
@@ -71,7 +73,7 @@ def test_no_skill_turns_the_screen_red(tmp_path):
                for c in re.findall(r'^color:\s*"(#[0-9a-fA-F]{6})"', path.read_text(encoding="utf-8"), re.M)} | {"#ff0000", "#cc1010"}
     assert len(colours) > 10
     code = ("const m=require(process.argv[1]);console.log(JSON.stringify(JSON.parse(process.argv[2])"
-            ".map(c=>[c,m.paletteFor(c)]).concat([['ultron',m.ULTRON]])))")
+            ".map(c=>[c,m.paletteFor(c)]).concat([['orion',m.basePalette({})]])))")
     import colorsys
     import json
 
@@ -85,7 +87,7 @@ def test_no_skill_turns_the_screen_red(tmp_path):
 
     for colour, palette in json.loads(ran.stdout):
         shown = [palette["accent"], palette["accent_secondary"], palette["particle_near"]]
-        if colour == "ultron":
+        if colour == "orion":
             assert red(shown[0]) and red(shown[2])
         else:
             assert not any(red(c) for c in shown), f"{colour} shows as {shown}"

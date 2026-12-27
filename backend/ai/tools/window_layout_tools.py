@@ -28,7 +28,7 @@ _LIST = re.compile(r"(?:what|which)\s+(?:window\s+)?layouts\s+do\s+i\s+have|(?:l
 _DELETE = re.compile(r"(?:delete|remove|forget)\s+(?:my|the)\s+(?P<name>.+?)\s+(?:window\s+)?layout", re.I)
 _BACK = re.compile(r"put\s+(?:them|those|the\s+windows?|that\s+window|my\s+windows|everything)\s+back(?:\s+(?:where\s+(?:they|it)\s+(?:were|was)))?"
                    r"|undo\s+(?:that\s+|the\s+)?(?:window\s+(?:move|layout)|layout)", re.I)
-# The cards on JARVIS's own screen move by their own words ("move the clock to the left").
+# The cards on ORION's own screen move by their own words ("move the clock to the left").
 _WIDGETS = re.compile(r"^(?:the\s+|my\s+|that\s+)?(?:checklist|clock|countdowns?|counter|due|event|music|note|notes|page|stats|"
                       r"timers?|weather|widget|card|calendar)(?:\s+(?:widget|card))?$|\b(?:widget|card)\b", re.I)
 
@@ -49,8 +49,8 @@ _PRONOUN = re.compile(r"(?:it|this|that|them|these|those|this\s+window|that\s+wi
 
 def layout_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
-    said = re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+|^(?:please|can\s+you|could\s+you)\s+", "", said, flags=re.I)
-    said = re.sub(r",?\s+(?:please|jarvis|for\s+me)$", "", said, flags=re.I)
+    said = re.sub(r"^(?:hey\s+)?orion[,:]?\s+|^(?:please|can\s+you|could\s+you)\s+", "", said, flags=re.I)
+    said = re.sub(r",?\s+(?:please|orion|for\s+me)$", "", said, flags=re.I)
     if not said:
         return None
     if _BACK.fullmatch(said):

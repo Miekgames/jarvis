@@ -411,7 +411,7 @@ def say_clock(hour: int, minute: int) -> str:
 
 
 def check_clock(hour: int, minute: int) -> str:
-    """What JARVIS says when it guessed am or pm: "2:30 in the afternoon, right? Say “2:30am” if you meant the
+    """What ORION says when it guessed am or pm: "2:30 in the afternoon, right? Say “2:30am” if you meant the
     morning." """
     twelve = hour % 12 or 12
     shown = f"{twelve}:{minute:02d}" if minute else f"{twelve}"

@@ -1,7 +1,7 @@
 """2.0.2 bug fixes found in the live log:
 
 * a phone dropping its connection was logged as an asyncio error (hundreds a day) and showed up
-  in "check yourself" as errors of JARVIS's own;
+  in "check yourself" as errors of ORION's own;
 * "no crashes on record" was logged as "couldn't read the event log: PowerShell failed" every
   time an app closed;
 * a tool called without an argument it needs crashed with a TypeError logged as a failure,
@@ -56,7 +56,7 @@ async def test_no_crashes_on_record_is_not_a_failure(monkeypatch, caplog):
         return []
 
     monkeypatch.setattr(troubleshoot, "powershell_json", fake)
-    with caplog.at_level(logging.INFO, logger="jarvis.troubleshoot"):
+    with caplog.at_level(logging.INFO, logger="orion.troubleshoot"):
         assert await troubleshoot.recent_crashes("discord", days=1) == []
     assert scripts[0].startswith("@(Get-WinEvent") and "-ErrorAction SilentlyContinue) | ForEach-Object" in scripts[0]
     assert not [r for r in caplog.records if "couldn't read" in r.getMessage()]

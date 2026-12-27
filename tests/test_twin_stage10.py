@@ -1,4 +1,4 @@
-"""2.0 stage 10: the digital twin -- what JARVIS learns about how you work (the You page),
+"""2.0 stage 10: the digital twin -- what ORION learns about how you work (the You page),
 quiet cards that learn from being ignored, questions asked once, and undoable rules."""
 from __future__ import annotations
 

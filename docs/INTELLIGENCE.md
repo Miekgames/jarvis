@@ -1,7 +1,7 @@
 # The Intelligence Layer
 
 Update 1 built the command centre: something you open and tell what to do.
-This layer makes JARVIS ambient — it watches the state of your computer,
+This layer makes ORION ambient — it watches the state of your computer,
 understands what you're doing, learns your habits, runs long work
 autonomously, and offers help when you allow it.
 
@@ -37,7 +37,7 @@ machine unless you include them in a question. One switch turns it all off.
 
 `backend/intelligence/patterns.py`
 
-Commands are fingerprinted (`"JARVIS, could you open Spotify"` and
+Commands are fingerprinted (`"ORION, could you open Spotify"` and
 `"open spotify"` collapse to one pattern), counted, and stamped with the hour
 and weekday. Consecutive commands within 10 minutes record a transition.
 
@@ -52,7 +52,7 @@ No embeddings and no model. For one person's command history, counting is both
 sufficient and *explainable* — every prediction shows its evidence:
 `"You've run this 14 times, 78% of them around 09:00, and last 26h ago."`
 
-**Personal vocabulary.** Tell JARVIS "the site means my portfolio at example.dev"
+**Personal vocabulary.** Tell ORION "the site means my portfolio at example.dev"
 and later commands using that shorthand carry the meaning.
 
 Rows are visible and deletable in Settings → Awareness → Learned habits.
@@ -123,7 +123,7 @@ ask one focused question.
 
 **Ambiguity is caught** before acting. A short command built from referential
 words ("delete that") is flagged, and the resolution context — what's on
-screen, active tasks, next events — is supplied so JARVIS resolves it rather
+screen, active tasks, next events — is supplied so ORION resolves it rather
 than guessing. Vague *and* destructive means it must ask.
 
 **"Why did you do that?"** answers from a real decision log — what was decided,
@@ -137,7 +137,7 @@ reconstruction after the fact.
 
 `backend/intelligence/goals.py`
 
-State an outcome. JARVIS decomposes it into up to 8 concrete steps, works out
+State an outcome. ORION decomposes it into up to 8 concrete steps, works out
 the dependency graph, assigns each step a specialist agent, and runs them
 through the existing task engine — so every step inherits checkpointing,
 retries, cancellation and crash recovery.
@@ -238,7 +238,7 @@ Every intelligence feature works without a cloud key. What that took, and what
 was measured rather than assumed:
 
 **Capability-aware routing.** Ollama reports per-model capabilities via
-`/api/show`, so JARVIS derives its local routing instead of guessing:
+`/api/show`, so ORION derives its local routing instead of guessing:
 
 | Purpose | Chosen on this machine | Why |
 | --- | --- | --- |
@@ -314,7 +314,7 @@ That selection had a failure which looked exactly like the model being dim:
 ```
 
 Every slot went to a tool whose name begins with `list_`, on the strength of
-the word "list". There was no web search in the set, so JARVIS answered
+the word "list". There was no web search in the set, so ORION answered
 *"I don't have that on this computer. Let me check the web for you."* -- and
 then didn't, because it had nothing to check it with. "What are the best X"
 failed the same way through `what_am_i_doing` and `what_should_i_do_next`.
@@ -348,7 +348,7 @@ broken as one that cannot search at all.
 
 ### Search region
 
-`JARVIS_SEARCH_REGION` defaults to `us-en`, not DuckDuckGo's "no region"
+`ORION_SEARCH_REGION` defaults to `us-en`, not DuckDuckGo's "no region"
 code `wt-wt`. The search library turns the language half of the region into a
 Wikipedia subdomain, and `wt.wikipedia.org` does not exist -- so every single
 search opened with a DNS lookup that could never resolve. With a real region

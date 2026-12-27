@@ -66,13 +66,13 @@ const PANELS: { key: Exclude<Panel, null>; label: string; keywords?: string }[] 
   { key: 'mypages', label: 'Your pages', keywords: 'trackers counters custom pages' },
   { key: 'assist', label: 'Assistant', keywords: 'watch my screen use apps control' },
   { key: 'directions', label: 'Directions', keywords: 'map navigate route drive walk' },
-  { key: 'howitworks', label: 'How JARVIS works', keywords: 'diagram picture explain show people' },
+  { key: 'howitworks', label: 'How ORION works', keywords: 'diagram picture explain show people' },
   { key: 'whatsnew', label: 'What’s new', keywords: 'whats new tour update version features added' },
   { key: 'setupcheck', label: 'Is everything set up?', keywords: 'setup check connected switched off microphone email spotify new' },
   { key: 'devices', label: 'Devices', keywords: 'phone tablet paired trusted' },
   { key: 'remote', label: 'Remote control', keywords: 'phone authorize pc screen mouse' },
   { key: 'discord', label: 'Discord', keywords: 'pair call text bot' },
-  { key: 'self', label: 'JARVIS itself', keywords: 'about version update errors log release' },
+  { key: 'self', label: 'ORION itself', keywords: 'about version update errors log release' },
 ];
 
 interface Item extends Candidate {
@@ -132,7 +132,7 @@ export function Palette() {
       keywords: entry.keywords,
       // Directions is a full-screen view of its own, opened by event (components/Navigation.tsx).
       run: () => (entry.key === 'directions'
-        ? window.dispatchEvent(new CustomEvent('jarvis:directions', { detail: {} }))
+        ? window.dispatchEvent(new CustomEvent('orion:directions', { detail: {} }))
         : setPanel(entry.key)),
     }));
 
@@ -185,7 +185,7 @@ export function Palette() {
     ];
   }, [setPanel, send, sleep, utterances, notify, clearConversation]);
 
-  // Everything JARVIS holds -- conversations, notes, memory, research... -- searched on
+  // Everything ORION holds -- conversations, notes, memory, research... -- searched on
   // the server once typing pauses. Rows only appear for things that were really found.
   const [found, setFound] = useState<{ query: string; items: Item[]; failed: string[] } | null>(null);
   const [searching, setSearching] = useState(false);
@@ -365,10 +365,10 @@ export function Palette() {
 // ---------------------------------------------------------------------------
 /** The conversation as plain Markdown: who, when, what. */
 function transcript(turns: Utterance[]): string {
-  const lines = [`# Conversation with JARVIS`, '',
+  const lines = [`# Conversation with ORION`, '',
                  `Saved ${new Date().toLocaleString()}`, ''];
   for (const turn of turns) {
-    const who = turn.role === 'jarvis' ? 'JARVIS' : 'You';
+    const who = turn.role === 'orion' ? 'ORION' : 'You';
     const when = turn.ts ? new Date(turn.ts).toLocaleString() : '';
     lines.push(`## ${who}${when ? ` · ${when}` : ''}`, '', turn.text.trim(), '');
   }
@@ -378,7 +378,7 @@ function transcript(turns: Utterance[]): string {
 function transcriptName(): string {
   const now = new Date();
   const pad = (n: number) => String(n).padStart(2, '0');
-  return `jarvis-conversation-${now.getFullYear()}-${pad(now.getMonth() + 1)}-`
+  return `orion-conversation-${now.getFullYear()}-${pad(now.getMonth() + 1)}-`
     + `${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}.md`;
 }
 

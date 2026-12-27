@@ -1,7 +1,7 @@
 """
 Command interpretation 2.0.
 
-    "JARVIS, take care of this."
+    "ORION, take care of this."
     "Finish what I was doing yesterday."
     "Continue that project."
     "Find out why this isn't working."
@@ -24,7 +24,7 @@ from typing import Any, Dict, List, Optional
 
 from ..core.util import clock, humanize_duration, iso, now_iso, parse_iso, since, truncate, utcnow
 
-logger = logging.getLogger("jarvis.resolver")
+logger = logging.getLogger("orion.resolver")
 
 # Phrases that mean "you work out what I mean".
 # Order matters: the most specific pattern must win. "finish what I was doing
@@ -330,7 +330,7 @@ class ContextResolver:
             return ""
 
         lines = [f"The user's request is referential ({resolution['kind']}). "
-                 f"Candidates JARVIS can see right now:"]
+                 f"Candidates ORION can see right now:"]
         for candidate in resolution.get("candidates", [])[:4]:
             lines.append(f"- {candidate['label']} ({candidate['why']})")
 

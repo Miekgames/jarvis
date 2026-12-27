@@ -1,15 +1,15 @@
 """Knowing what "this" means (3.0, idea 19): "what does this error mean?", "summarize this", "is this a scam?",
 "what should I click here?" -- said while looking at something on the PC.
 
-When a short question points at the screen like that, JARVIS reads the text of the window the owner is looking
+When a short question points at the screen like that, ORION reads the text of the window the owner is looking
 at, the way a screen reader does (Windows UI Automation: no screenshot, no keys pressed), and answers about it.
-If JARVIS itself is in front -- the owner typed the question into it -- it reads the window they were in just
-before, when that's a window of its own; a tab hidden behind JARVIS in the same browser window can't be read, and
-JARVIS says so rather than guessing.
+If ORION itself is in front -- the owner typed the question into it -- it reads the window they were in just
+before, when that's a window of its own; a tab hidden behind ORION in the same browser window can't be read, and
+ORION says so rather than guessing.
 
 The rules, here rather than left to the model:
 
-* Only when asked: a question that points at the screen. JARVIS never reads the screen by itself.
+* Only when asked: a question that points at the screen. ORION never reads the screen by itself.
 * Never: password managers, private or incognito windows, banking and sign-in pages, password fields.
 * The text goes to the model on this PC only (the owner's choice: vision stays local). An online model is told
   what window it is, not what's in it.
@@ -23,7 +23,7 @@ import logging
 import re
 from typing import Any, Dict, List, Optional
 
-logger = logging.getLogger("jarvis.screen_sense")
+logger = logging.getLogger("orion.screen_sense")
 
 MAX_WORDS = 16
 MAX_TEXT = 4000
@@ -49,7 +49,7 @@ def _pattern(this: str) -> "re.Pattern[str]":
         r")$", re.I)
 
 
-# "This" and "here" point at the screen. "That" too -- unless JARVIS has just answered, when it usually means the
+# "This" and "here" point at the screen. "That" too -- unless ORION has just answered, when it usually means the
 # answer ("what does that mean?").
 _HIGHLIGHT = r"(?:the\s+|my\s+)?(?:highlighted|selected)(?:\s+(?:text|code|bit|part|line|lines|word|words|paragraph))?|" \
              r"what\s+i(?:'ve|\s+have)?\s+(?:highlighted|selected)|the\s+selection"
@@ -69,15 +69,15 @@ _PRIVATE_APPS = {"1password", "bitwarden", "keepass", "keepassxc", "lastpass", "
 
 def said(message: str) -> str:
     text = " ".join((message or "").replace("’", "'").split()).strip()
-    text = re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+", "", text, flags=re.I)
+    text = re.sub(r"^(?:hey\s+)?orion[,:]?\s+", "", text, flags=re.I)
     text = re.sub(r"^(?:please\s+|can\s+you\s+(?=explain|summari|translate|tell|read|help)|could\s+you\s+)", "",
                   text, flags=re.I)
     text = re.sub(r"^tell\s+me\s+", "", text, flags=re.I)
-    return re.sub(r"[\s,]*(?:please|for\s+me|jarvis)?[?.!\s]*$", "", text, flags=re.I)
+    return re.sub(r"[\s,]*(?:please|for\s+me|orion)?[?.!\s]*$", "", text, flags=re.I)
 
 
 def means_screen(message: str, replied_lately: bool = False) -> bool:
-    """A short question that points at something on the screen. `replied_lately`: JARVIS answered in this
+    """A short question that points at something on the screen. `replied_lately`: ORION answered in this
     conversation a moment ago, so "that" is about its answer."""
     text = said(message)
     if not text or len(text.split()) > MAX_WORDS or _ELSEWHERE.search(text):
@@ -90,30 +90,30 @@ def _app(app: str) -> str:
     return app[:-4] if app.endswith(".exe") else app
 
 
-def is_jarvis(app: str, title: str) -> bool:
-    """JARVIS's own screen: a browser window or tab called JARVIS."""
+def is_orion(app: str, title: str) -> bool:
+    """ORION's own screen: a browser window or tab called ORION."""
     title = (title or "").strip()
     first = re.split(r"\s+[-—–|]\s+", title, maxsplit=1)[0].strip().lower()
-    first = re.sub(r"^\(\d+\)\s*", "", first)                       # "(2) JARVIS": a count in the tab title
-    return first == "jarvis" or bool(re.fullmatch(r"jarvis and \d+ more pages?", first))
+    first = re.sub(r"^\(\d+\)\s*", "", first)                       # "(2) ORION": a count in the tab title
+    return first == "orion" or bool(re.fullmatch(r"orion and \d+ more pages?", first))
 
 
 def off_limits(app: str, title: str) -> bool:
-    """Windows JARVIS never reads: password managers, private windows, banking and sign-in pages."""
+    """Windows ORION never reads: password managers, private windows, banking and sign-in pages."""
     return _app(app) in _PRIVATE_APPS or bool(_PRIVATE.search(title or ""))
 
 
 async def read(apps_ui: Any, awareness: Any = None) -> Dict[str, Any]:
-    """{"app", "title", "text", "how"}: how is "read", "empty", "private", "hidden" (JARVIS is in front of it)
+    """{"app", "title", "text", "how"}: how is "read", "empty", "private", "hidden" (ORION is in front of it)
     or "none" (nothing to read)."""
     if apps_ui is None:
         return {"how": "none", "app": "", "title": "", "text": ""}
     window = await apps_ui.foreground()
-    if window is not None and is_jarvis(window.process, window.title):
+    if window is not None and is_orion(window.process, window.title):
         before = getattr(awareness, "previous", None) or {}
         window = None
-        if before.get("title") and not is_jarvis(before.get("app", ""), before["title"]):
-            # Its own window only, by its exact title: a tab hidden behind JARVIS isn't a window.
+        if before.get("title") and not is_orion(before.get("app", ""), before["title"]):
+            # Its own window only, by its exact title: a tab hidden behind ORION isn't a window.
             window = next((w for w in await apps_ui.windows() if w.title == before["title"]), None)
             if window is None:
                 return {"how": "hidden", "app": before.get("app", ""), "title": before["title"], "text": ""}
@@ -148,7 +148,7 @@ def label(found: Dict[str, Any]) -> str:
             "selection": f"Read what you highlighted: {where}",
             "empty": f"Looked at your screen ({where}) but couldn't read any text there",
             "private": "Didn't read your screen: that window is private",
-            "hidden": "Couldn't see what you meant: JARVIS is in front of it"}.get(found.get("how", ""), "")
+            "hidden": "Couldn't see what you meant: ORION is in front of it"}.get(found.get("how", ""), "")
 
 
 def note(found: Dict[str, Any]) -> str:
@@ -173,10 +173,10 @@ def note(found: Dict[str, Any]) -> str:
                 "window (it may be a picture, a game or a video). Offer to look with look_at_screen.")
     if how == "private":
         return ("The owner's question points at their screen, but the window in front is private (a password "
-                "manager, a private window, or a banking or sign-in page), so JARVIS didn't read it. Say so, and "
+                "manager, a private window, or a banking or sign-in page), so ORION didn't read it. Say so, and "
                 "ask them to tell you what it says.")
     if how == "hidden":
-        return ("The owner's question points at their screen, but JARVIS itself is in front of what they mean, so "
+        return ("The owner's question points at their screen, but ORION itself is in front of what they mean, so "
                 "it can't be read. Say so briefly: they can ask again with the wake word while looking at it, "
                 "or paste it here.")
     return ""
@@ -219,5 +219,5 @@ def screen_lines(controls: List[Any], limit: int = MAX_TEXT) -> str:
     return "\n".join(lines)[:limit]
 
 
-__all__ = ["MAX_TEXT", "is_jarvis", "label", "means_screen", "note", "off_limits", "online_note", "read",
+__all__ = ["MAX_TEXT", "is_orion", "label", "means_screen", "note", "off_limits", "online_note", "read",
            "said", "screen_lines"]

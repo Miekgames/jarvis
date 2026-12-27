@@ -4,8 +4,8 @@ import { api, ApiError } from '../../lib/api';
 
 /**
  * Spotify on screen (2.1): what's playing and where, back / pause / next, the volume and shuffle -- the
- * same tools as saying it. While Spotify isn't taking requests from JARVIS's app it says so, and when it can
- * try again, and JARVIS doesn't ask Spotify before then. Spotify is asked when this opens or a button is
+ * same tools as saying it. While Spotify isn't taking requests from ORION's app it says so, and when it can
+ * try again, and ORION doesn't ask Spotify before then. Spotify is asked when this opens or a button is
  * pressed, never on a timer, so it doesn't use up the app's allowance.
  */
 interface Playing {
@@ -72,9 +72,9 @@ export function SpotifySection() {
         <div className="control__help control__help--warn" role="status">
           {held.used_up
             ? 'Your Spotify app has used up its Spotify allowance for now, so Spotify isn’t taking requests from it.'
-            : 'Spotify asked JARVIS to slow down.'}{' '}
+            : 'Spotify asked ORION to slow down.'}{' '}
           It can try again at {new Date(held.until_ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
-          {held.wait ? ` (in about ${held.wait})` : ''}. JARVIS won’t ask Spotify before then.
+          {held.wait ? ` (in about ${held.wait})` : ''}. ORION won’t ask Spotify before then.
         </div>
       )}
       {state?.connected && !held && (

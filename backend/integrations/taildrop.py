@@ -3,7 +3,7 @@
 Taildrop is part of Tailscale: `tailscale file cp <file> <device>:` pushes a
 file straight to another machine on the same tailnet. No cloud service in
 the middle, no account anywhere else, nothing uploaded to anyone -- the file
-goes device to device over the same encrypted link JARVIS is already
+goes device to device over the same encrypted link ORION is already
 reachable on.
 
 That makes it the right way to get a wallpaper onto a phone. The alternative
@@ -33,7 +33,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-logger = logging.getLogger("jarvis.taildrop")
+logger = logging.getLogger("orion.taildrop")
 
 SEND_TIMEOUT_S = 900.0
 STATUS_TIMEOUT_S = 30.0

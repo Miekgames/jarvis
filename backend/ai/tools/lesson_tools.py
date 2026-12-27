@@ -1,4 +1,4 @@
-"""What JARVIS learned from being corrected: listed, and forgotten on request (ai/lessons.py)."""
+"""What ORION learned from being corrected: listed, and forgotten on request (ai/lessons.py)."""
 from __future__ import annotations
 
 from ...core.permissions import Risk
@@ -9,7 +9,7 @@ from .registry import ToolRegistry, fail, ok
 def register(registry: ToolRegistry) -> None:
     @registry.add(
         "list_lessons",
-        "What JARVIS has learned from the owner's corrections ('no, I meant …'): what their words mean, and "
+        "What ORION has learned from the owner's corrections ('no, I meant …'): what their words mean, and "
         "standing rules. 'what have you learned from me', 'show your lessons'.",
         {"type": "object", "properties": {}},
         category="lessons learned corrections mistakes memory",
@@ -22,7 +22,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "forget_lesson",
-        "Forget something JARVIS learned from a correction: 'forget that lesson' (the newest), 'forget lesson 2', "
+        "Forget something ORION learned from a correction: 'forget that lesson' (the newest), 'forget lesson 2', "
         "or every lesson with all=true.",
         {"type": "object", "properties": {
             "number": {"type": "integer", "description": "Which lesson, as listed (1 = oldest); none = the newest"},
@@ -31,7 +31,7 @@ def register(registry: ToolRegistry) -> None:
         # Forgetting one is easy to redo by correcting again; forgetting all of them asks first.
         risk=Risk.LOW,
         risk_for=lambda ctx, a: Risk.HIGH if a.get("all") else Risk.LOW,
-        confirm_summary=lambda a: "Forget everything JARVIS learned from your corrections?",
+        confirm_summary=lambda a: "Forget everything ORION learned from your corrections?",
         category="lessons forget unlearn delete corrections",
     )
     async def forget_lesson(ctx, number: int = 0, all: bool = False):  # noqa: A002 -- the parameter's name

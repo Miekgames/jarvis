@@ -2,7 +2,7 @@
 
 Add one in the API hub panel -- a name, its address, how it wants its key
 (a bearer token, a header, or a query parameter) and the key itself -- and
-JARVIS can call it: "ask my Home Lab API for /status", "get today's forecast
+ORION can call it: "ask my Home Lab API for /status", "get today's forecast
 from Pirate Weather", "post a note to my Notion API" (writes ask first).
 
 Kept honest and safe:
@@ -28,7 +28,7 @@ from urllib.parse import urljoin, urlsplit
 from ..core import secrets
 from ..core.util import now_iso, truncate
 
-logger = logging.getLogger("jarvis.api_hub")
+logger = logging.getLogger("orion.api_hub")
 
 AUTH_KINDS = ("none", "bearer", "header", "query")
 MAX_RESPONSE = 200_000
@@ -118,7 +118,7 @@ class ApiHub:
               params: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         """The request, key included (never returned to the model)."""
         url = safe_url(api["base_url"], path)
-        headers = {"Accept": "application/json, text/plain;q=0.9, */*;q=0.5", "User-Agent": "JARVIS-API-hub"}
+        headers = {"Accept": "application/json, text/plain;q=0.9, */*;q=0.5", "User-Agent": "ORION-API-hub"}
         query = dict(params or {})
         key = secrets.unseal(api["secret"]) if api.get("secret") else ""
         if api["auth"] == "bearer" and key:

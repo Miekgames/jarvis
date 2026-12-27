@@ -32,7 +32,7 @@ from typing import Any, Dict, List, Optional
 from ..core.events import Events, bus
 from ..core.util import now_iso
 
-logger = logging.getLogger("jarvis.desktop_notifications")
+logger = logging.getLogger("orion.desktop_notifications")
 
 IS_WINDOWS = sys.platform == "win32"
 

@@ -1,7 +1,7 @@
 """v21 -- the agents (stage 6): teams, hand-offs, retries and one-task permissions.
 
 `agent_runs` gains:
-  * kind              -- single (one agent on one job), team (JARVIS Core splitting
+  * kind              -- single (one agent on one job), team (ORION Core splitting
                          a job between agents), step (one agent's part of a team
                          job) or handoff (one agent asking another for help).
   * parent_id         -- the team or agent run this one works for.
@@ -13,7 +13,7 @@
 
 The old helper agents are folded into the six the owner chose: coder became
 Developer, researcher Research, files and system Computer, planner, comms and
-meeting Manager, and general JARVIS Core. Their past runs are renamed to match,
+meeting Manager, and general ORION Core. Their past runs are renamed to match,
 so each agent's record covers its whole history.
 
 Never edit a migration that has shipped -- add a new one.

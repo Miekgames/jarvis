@@ -2,10 +2,10 @@
 
 The owner's answers (stage 4):
 
-* **Outdated** -- "I moved to Denver" after JARVIS remembered "I live in
+* **Outdated** -- "I moved to Denver" after ORION remembered "I live in
   Chicago": the new one replaces the old, the owner is told in one line, and
   the old one is kept as history ("put it back" undoes it).
-* **Assumptions** -- what JARVIS picked up on its own is assumed until the
+* **Assumptions** -- what ORION picked up on its own is assumed until the
   owner confirms it, and it asks in a short batch now and then (the evening
   wrap-up), never mid-conversation: "I picked up 2 things today -- right?"
 * **Temporary facts** -- "I'm in Paris this week" stops being used when the
@@ -297,7 +297,7 @@ def replaced_note(old: Dict[str, Any], new: Dict[str, Any]) -> str:
 
 
 def batch_text(memories: Sequence[Dict[str, Any]]) -> str:
-    """The evening wrap-up's question about what JARVIS assumed."""
+    """The evening wrap-up's question about what ORION assumed."""
     count = len(memories)
     lines = [f"🤔 I picked up {count} thing{'s' if count != 1 else ''} about you — "
              f"{'are these' if count != 1 else 'is this'} right?"]

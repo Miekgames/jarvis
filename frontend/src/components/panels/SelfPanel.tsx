@@ -4,7 +4,7 @@ import { api, ApiError } from '../../lib/api';
 import { useStore } from '../../state/store';
 
 /**
- * JARVIS itself: what it knows about itself (version, code, uptime, its log), its GitHub
+ * ORION itself: what it knows about itself (version, code, uptime, its log), its GitHub
  * (releases, downloads, stars, issues), checking itself, and publishing its own updates.
  *
  * Every button does what it says through the same path as asking in chat: "Publish" always
@@ -84,7 +84,7 @@ function day(iso: string | undefined | null): string {
   return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-interface JarvisUpdateState {
+interface OrionUpdateState {
   current: string;
   downloaded: boolean;
   can_install: string;
@@ -98,9 +98,9 @@ interface JarvisUpdateState {
 }
 
 /** Updating this copy from the download (2.1): what's out, the alerts switch, and "Update" -- which asks first,
- *  exactly as saying "update JARVIS" does. */
-function UpdatingJarvis() {
-  const [state, setState] = useState<JarvisUpdateState | null>(null);
+ *  exactly as saying "update ORION" does. */
+function UpdatingOrion() {
+  const [state, setState] = useState<OrionUpdateState | null>(null);
   const [checked, setChecked] = useState(false);
   const [looking, setLooking] = useState(false);
   const [problem, setProblem] = useState('');
@@ -110,7 +110,7 @@ function UpdatingJarvis() {
     setProblem('');
     if (fresh) setLooking(true);
     try {
-      setState(await api.get<JarvisUpdateState>(`/self/jarvis-update${fresh ? '?fresh=true' : ''}`));
+      setState(await api.get<OrionUpdateState>(`/self/orion-update${fresh ? '?fresh=true' : ''}`));
       if (fresh) setChecked(true);
     } catch (error) {
       setProblem(error instanceof ApiError ? error.message : (error as Error).message);
@@ -124,7 +124,7 @@ function UpdatingJarvis() {
   const alerts = async (on: boolean) => {
     setProblem('');
     try {
-      const done = await api.put<{ said?: string }>('/self/jarvis-update/alerts', { on });
+      const done = await api.put<{ said?: string }>('/self/orion-update/alerts', { on });
       setNote(done.said ?? '');
       void load();
     } catch (error) {
@@ -135,7 +135,7 @@ function UpdatingJarvis() {
   const install = async () => {
     setProblem('');
     try {
-      const done = await api.post<{ said?: string }>('/self/jarvis-update/install', {});
+      const done = await api.post<{ said?: string }>('/self/orion-update/install', {});
       setNote(done.said ?? '');
     } catch (error) {
       setProblem(error instanceof ApiError ? error.message : (error as Error).message);
@@ -146,7 +146,7 @@ function UpdatingJarvis() {
   const undo = async () => {
     setProblem('');
     try {
-      const done = await api.post<{ said?: string }>('/self/jarvis-update/undo', {});
+      const done = await api.post<{ said?: string }>('/self/orion-update/undo', {});
       setNote(done.said ?? '');
     } catch (error) {
       setProblem(error instanceof ApiError ? error.message : (error as Error).message);
@@ -155,12 +155,12 @@ function UpdatingJarvis() {
 
   return (
     <div className="panel__section">
-      <div className="panel__section-title">Updating JARVIS</div>
+      <div className="panel__section-title">Updating ORION</div>
       {!state && !problem && <div className="control__help">Loading…</div>}
       {state && (
         <>
           <div className="control__help">
-            You have <strong>JARVIS {state.current}</strong>.{' '}
+            You have <strong>ORION {state.current}</strong>.{' '}
             {checked && !state.problem && (state.newer && state.release
               ? <>Version <strong>{state.release.version}</strong> is out
                   {state.release.size ? ` (${Math.round(state.release.size / 1048576)} MB)` : ''}.{' '}
@@ -234,9 +234,9 @@ function ProblemReport() {
     <div className="panel__section">
       <div className="panel__section-title">Problem report</div>
       <div className="control__help">
-        One text file for whoever helps you with JARVIS: version, start-up, what's switched on, the AI set-up and
+        One text file for whoever helps you with ORION: version, start-up, what's switched on, the AI set-up and
         recent errors. No conversations, memories, notes, emails or keys, and names, emails, addresses and folder
-        names are taken out. JARVIS sends it nowhere -- you choose who gets it.
+        names are taken out. ORION sends it nowhere -- you choose who gets it.
       </div>
       <div className="checklist__actions">
         <button className="btn btn--small" disabled={!!busy} onClick={() => void run('look')}>
@@ -349,7 +349,7 @@ export function SelfPanel() {
         {facts && (
           <>
             <div className="control__help">
-              <strong>JARVIS {facts.version}</strong> — {facts.edition === 'own' ? 'your own copy, with everything allowed'
+              <strong>ORION {facts.version}</strong> — {facts.edition === 'own' ? 'your own copy, with everything allowed'
                 : 'the public edition'}. Up {uptime(facts.uptime_s)}, Python {facts.python}.
             </div>
             <div className="control__help">
@@ -367,12 +367,12 @@ export function SelfPanel() {
           </>
         )}
         <div className="checklist__actions">
-          <button className="btn btn--small" onClick={() => useStore.getState().setPanel('howitworks')}>How JARVIS works</button>
+          <button className="btn btn--small" onClick={() => useStore.getState().setPanel('howitworks')}>How ORION works</button>
           <button className="btn btn--small" onClick={() => useStore.getState().setPanel('whatsnew')}>What’s new</button>
         </div>
       </div>
 
-      <UpdatingJarvis />
+      <UpdatingOrion />
 
       <ProblemReport />
 

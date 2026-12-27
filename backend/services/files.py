@@ -18,7 +18,7 @@ from typing import Any, Dict, List, Optional
 
 from ..core.util import new_id
 
-logger = logging.getLogger("jarvis.files")
+logger = logging.getLogger("orion.files")
 
 TEXT_SUFFIXES = {
     ".txt", ".md", ".py", ".js", ".ts", ".tsx", ".jsx", ".json", ".yaml", ".yml",
@@ -46,22 +46,22 @@ class FileService:
         self.settings = settings
         self.user_roots = [Path(r).expanduser().resolve() for r in settings.FILE_ROOTS]
         self.roots = list(self.user_roots)
-        # JARVIS's own project folders: what Claude Code builds, finished apps,
+        # ORION's own project folders: what Claude Code builds, finished apps,
         # and the while-away workspaces. Always usable, and deleting in them
-        # doesn't ask -- they're JARVIS's working files, not the owner's.
+        # doesn't ask -- they're ORION's working files, not the owner's.
         data = Path(settings.DATA_DIR).expanduser().resolve()
         self.project_roots = [data / name for name in PROJECT_FOLDERS]
         self.roots += [root for root in self.project_roots if root not in self.roots]
         self.trash = Path(settings.DATA_DIR) / "trash"
         self.trash.mkdir(parents=True, exist_ok=True)
-        # Folders the owner allowed on the Documents screen, on top of JARVIS_FILE_ROOTS
+        # Folders the owner allowed on the Documents screen, on top of ORION_FILE_ROOTS
         # (documents/index.py remembers them and takes them away again).
         self.allowed: List[Path] = []
 
     # ==================================================================
     def why_not(self, folder: Path) -> str:
         """Why a folder can't be allowed, or "" if it can: a folder of the owner's own, never a
-        whole drive, Windows, a program's settings, someone else's files or JARVIS itself."""
+        whole drive, Windows, a program's settings, someone else's files or ORION itself."""
         def inside(child: Path, parent: Path) -> bool:
             return child == parent or parent in child.parents
 
@@ -82,11 +82,11 @@ class FileService:
         for own in (Path(getattr(self.settings, "ROOT", self.settings.DATA_DIR)), Path(self.settings.DATA_DIR)):
             own = own.expanduser().resolve()
             if inside(folder, own) or inside(own, folder):
-                return "JARVIS itself lives there. Use a folder of your own somewhere else."
+                return "ORION itself lives there. Use a folder of your own somewhere else."
         return ""
 
     def allow(self, path: str) -> Path:
-        """Let JARVIS use a folder outside JARVIS_FILE_ROOTS. Only for the owner's own say-so."""
+        """Let ORION use a folder outside ORION_FILE_ROOTS. Only for the owner's own say-so."""
         candidate = Path(os.path.expandvars(str(path or "").strip().strip('"'))).expanduser()
         if not candidate.is_absolute():
             raise PathNotAllowed("Give the whole path, like D:\\Documents.")
@@ -113,7 +113,7 @@ class FileService:
                 self.roots = [root for root in self.roots if root != folder]
 
     def in_project(self, path: str) -> bool:
-        """Inside one of JARVIS's own project folders (not the folder itself)."""
+        """Inside one of ORION's own project folders (not the folder itself)."""
         try:
             resolved = self.resolve(path)
         except PathNotAllowed:
@@ -139,7 +139,7 @@ class FileService:
             # to guess that the real problem is an empty line in a .env file.
             raise PathNotAllowed(
                 "No file roots are configured, so I'm not allowed to touch any "
-                "folder at all. Set JARVIS_FILE_ROOTS in .env to the folders I "
+                "folder at all. Set ORION_FILE_ROOTS in .env to the folders I "
                 "may use (it defaults to your home folder when left unset)."
             )
 
@@ -160,7 +160,7 @@ class FileService:
         raise PathNotAllowed(
             f"'{resolved}' is outside the folders I'm allowed to touch "
             f"({', '.join(str(r) for r in self.roots)}). If that's a folder you want me to use, add it on the "
-            "Documents screen at the PC (or to JARVIS_FILE_ROOTS)."
+            "Documents screen at the PC (or to ORION_FILE_ROOTS)."
         )
 
     def is_allowed(self, path: str) -> bool:
@@ -423,7 +423,7 @@ class FileService:
         return {"from": str(target), "to": str(destination)}
 
     async def delete(self, path: str) -> Dict[str, Any]:
-        """Move to JARVIS's own trash rather than unlinking, so 'delete' is
+        """Move to ORION's own trash rather than unlinking, so 'delete' is
         always recoverable."""
         target = self.resolve(path)
         if not target.exists():
@@ -440,7 +440,7 @@ class FileService:
         return {
             "deleted": str(target),
             "recoverable_at": str(destination),
-            "message": f"Moved to JARVIS trash. Recover it from {destination} if that was wrong.",
+            "message": f"Moved to ORION trash. Recover it from {destination} if that was wrong.",
         }
 
     async def restore(self, trash_path: str, to: str = "") -> Dict[str, Any]:

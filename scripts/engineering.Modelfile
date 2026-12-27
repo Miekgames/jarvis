@@ -1,4 +1,4 @@
-# JARVIS's engineering model, with Gemma 4's chat format.
+# ORION's engineering model, with Gemma 4's chat format.
 # The download from Hugging Face has no chat format of its own, so without
 # this its replies start with stray words like "thought" or "user".
 #   ollama pull hf.co/JThomas-CoE/coe-gemma4-engineering-hc-14b-a4b-q4_k_m

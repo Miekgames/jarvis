@@ -1,4 +1,4 @@
-"""v3 ideas 13-14: share to JARVIS and Siri (services/shortcut_keys.py, /phone/ask, /phone/shortcut-key, the share
+"""v3 ideas 13-14: share to ORION and Siri (services/shortcut_keys.py, /phone/ask, /phone/shortcut-key, the share
 target in the manifest and service worker, components/ShareCard.tsx)."""
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ def _run(coro):
         loop.close()
 
 
-# -- what JARVIS is asked ---------------------------------------------------------------------------------------
+# -- what ORION is asked ---------------------------------------------------------------------------------------
 def test_what_was_asked_and_what_was_shared():
     assert sk.compose("What's the weather?") == "What's the weather?"
     assert sk.compose("Summarize it", "https://example.com/a") == (
@@ -45,7 +45,7 @@ def test_the_steps_never_hold_the_key():
     steps = sk.steps("https://pc.example.ts.net")
     assert steps["url"] == "https://pc.example.ts.net/api/phone/ask"
     text = json.dumps(steps)
-    assert "Get Contents of URL" in text and "X-Jarvis-Device" in text and "Show in Share Sheet" in text
+    assert "Get Contents of URL" in text and "X-Orion-Device" in text and "Show in Share Sheet" in text
     assert "Speak Text" in text and "Dictate Text" in text
     assert sk.steps("")["url"] == "" and "/api/phone/ask" in sk.steps("")["siri"][2]
 
@@ -98,17 +98,17 @@ def test_asking_with_a_key(monkeypatch):
     monkeypatch.setitem(container.services, "devices", _Devices())
     monkeypatch.setitem(container.services, "orchestrator", brain)
     body = device_routes.PhoneAskBody(text="Summarize it", shared="https://example.com/a")
-    got = _run(device_routes.phone_ask(body, x_jarvis_device="good"))
+    got = _run(device_routes.phone_ask(body, x_orion_device="good"))
     assert got["said"] == "Sunny today." and got["conversation_id"] == "c1"
     message, kw = brain.asked[0]
     assert message.endswith("Shared from my phone:\nhttps://example.com/a") and kw["source"] == "shortcut"
     for key in (None, "", "revoked"):
         with pytest.raises(HTTPException) as refused:
-            _run(device_routes.phone_ask(device_routes.PhoneAskBody(text="hi"), x_jarvis_device=key))
+            _run(device_routes.phone_ask(device_routes.PhoneAskBody(text="hi"), x_orion_device=key))
         assert refused.value.status_code == 401
     assert len(brain.asked) == 1                                              # nothing asked without a key
     with pytest.raises(HTTPException) as empty:
-        _run(device_routes.phone_ask(device_routes.PhoneAskBody(text="  "), x_jarvis_device="good"))
+        _run(device_routes.phone_ask(device_routes.PhoneAskBody(text="  "), x_orion_device="good"))
     assert empty.value.status_code == 400
 
 
@@ -121,7 +121,7 @@ def test_a_failed_answer_is_not_a_success(monkeypatch):
     monkeypatch.setitem(container.services, "devices", _Devices())
     monkeypatch.setitem(container.services, "orchestrator", _Orchestrator([{"type": "error", "error": "Ollama is down"}]))
     with pytest.raises(HTTPException) as failed:
-        _run(device_routes.phone_ask(device_routes.PhoneAskBody(text="hi"), x_jarvis_device="good"))
+        _run(device_routes.phone_ask(device_routes.PhoneAskBody(text="hi"), x_orion_device="good"))
     assert failed.value.status_code == 502 and "Ollama" in failed.value.detail
 
 
@@ -173,7 +173,7 @@ def test_the_share_menu_target(tmp_path):
 
 def test_the_share_card_and_the_key_on_the_screen():
     card = (SRC / "components" / "ShareCard.tsx").read_text(encoding="utf-8")
-    assert "'jarvis:share'" in card and "caches.open(CACHE)" in card and "sendPhoto(photo" in card
+    assert "'orion:share'" in card and "caches.open(CACHE)" in card and "sendPhoto(photo" in card
     assert "Put it away" in card and "Summarize it" in card and "Save it as a note" in card
     opener = (SRC / "lib" / "notificationOpen.ts").read_text(encoding="utf-8")
     assert "name === 'share'" in opener and "searchParams.delete('missed')" in opener

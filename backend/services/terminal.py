@@ -19,7 +19,7 @@ import subprocess
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-logger = logging.getLogger("jarvis.terminal")
+logger = logging.getLogger("orion.terminal")
 
 DEFAULT_TIMEOUT_S = 60
 MAX_TIMEOUT_S = 600

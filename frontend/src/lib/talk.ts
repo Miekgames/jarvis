@@ -3,7 +3,7 @@
  *
  * The browser's own speech recognition is missing or unreliable on phones
  * (an iPhone home-screen app has none at all). This records what you say
- * with the microphone, notices when you stop talking, and has JARVIS's own
+ * with the microphone, notices when you stop talking, and has ORION's own
  * Whisper -- on the PC, not a cloud service -- write it down. The reply is
  * spoken, and then it listens again: a conversation, not a button per line.
  *
@@ -26,12 +26,12 @@ export interface ListenOptions {
   finished?: () => boolean;
   /** This browser won't say how loud it is, so it can't tell when they stop: they have to tap. */
   onNoMeter?: () => void;
-  /** Already talking (they spoke over JARVIS): don't wait to start, and don't learn their voice as the room's noise. */
+  /** Already talking (they spoke over ORION): don't wait to start, and don't learn their voice as the room's noise. */
   primed?: boolean;
 }
 
 /**
- * The JARVIS iPhone app (ios/, 2.0 stage 8) records natively: iOS won't give a
+ * The ORION iPhone app (ios/, 2.0 stage 8) records natively: iOS won't give a
  * plain-http page the microphone, but it gives the app one.
  */
 interface NativeListen {
@@ -43,7 +43,7 @@ interface NativeListen {
 }
 
 function native(): NativeListen | null {
-  const bridge = (window as any).JarvisNative;
+  const bridge = (window as any).OrionNative;
   return bridge && typeof bridge.listenOnce === 'function' ? bridge as NativeListen : null;
 }
 
@@ -230,7 +230,7 @@ export async function listenOnce(options: ListenOptions = {}): Promise<Blob | nu
   return new Blob(chunks, { type: recorder.mimeType || type || 'audio/webm' });
 }
 
-/** What was said, written down by JARVIS's Whisper on the PC. */
+/** What was said, written down by ORION's Whisper on the PC. */
 export async function transcribe(audio: Blob): Promise<string> {
   const extension = audio.type.includes('mp4') ? 'mp4' : audio.type.includes('ogg') ? 'ogg' : 'webm';
   const response = await api.raw('/voice/transcribe', {
@@ -243,16 +243,16 @@ export async function transcribe(audio: Blob): Promise<string> {
   return String(body.text ?? '').trim();
 }
 
-/** Said to end a conversation rather than to JARVIS. */
+/** Said to end a conversation rather than to ORION. */
 export function endsTalk(text: string): boolean {
   return /^(?:(?:ok(?:ay)?|thanks?|thank\s+you)[,.]?\s+)?(?:stop\s+(?:listening|talking)|that'?s\s+(?:all|it)|goodbye|bye|i'?m\s+done|end\s+(?:the\s+)?conversation)[.!]?$/i
     .test(text.trim());
 }
 
 /**
- * While JARVIS is answering in talk mode: has the owner started talking over it? (2.0)
+ * While ORION is answering in talk mode: has the owner started talking over it? (2.0)
  *
- * The microphone is opened with echo cancellation, which takes most of JARVIS's own
+ * The microphone is opened with echo cancellation, which takes most of ORION's own
  * voice back out. What's left is judged against the level heard in the first moments
  * of the reply, and only a voice that keeps going (about 0.4 s) counts: a cough, a
  * door or a word of agreement doesn't cut it off. The iPhone app records natively and
@@ -273,7 +273,7 @@ export async function waitForBargeIn(options: { speaking: () => boolean; stopped
         const level = ear.level();
         const now = Date.now();
         if (now - started < 700) {
-          floor = Math.max(floor, level);               // JARVIS's own voice, as it leaks back
+          floor = Math.max(floor, level);               // ORION's own voice, as it leaks back
         } else if (level > Math.max(0.045, floor * 2.5)) {
           if (!voicedSince || now - lastVoiced > 150) voicedSince = now;
           lastVoiced = now;

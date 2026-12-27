@@ -11,15 +11,14 @@ import { useStore } from '../state/store';
 /**
  * 2.2 camera mode. The live camera fills the screen and the particles move to a
  * corner (html.camera-mode, global.css). Every few seconds one small still
- * (640 px JPEG) goes to JARVIS, which looks at it in memory and drops it -- no
+ * (640 px JPEG) goes to ORION, which looks at it in memory and drops it -- no
  * video is sent and nothing is saved. It never asks about what it sees; what
  * it looks up when asked shows on the right.
  *
  * Highlights: "highlight it" / "highlight the keyboard", what it looks up, and
  * a tap on the feed get an outline on the picture. Boxes are in
  * percent of the picture; they follow the thing as new stills come in and fade
- * after a few seconds. Several can show at once, each its own colour (all red in
- * Ultron mode). A dashed outline is a rough one, from where the model said the
+ * after a few seconds. Several can show at once, each its own colour. A dashed outline is a rough one, from where the model said the
  * thing is rather than a box it gave.
  *
  * Gestures (3.0, idea 5), on a PC: point at something and hold still, and it's
@@ -49,10 +48,9 @@ interface Seen {
   rough?: boolean;
 }
 
-const COLOURS = ['#5ad2ff', '#ffb23f', '#7dff8a', '#ff6bd6'];
+const COLOURS = ['#ff605a', '#ffb23f', '#7dff8a', '#ff6bd6'];
 const GESTURE_EVERY_MS = 50;     // up to twenty looks a second: the tracker follows a hand better between close looks
 const PRETEND_MS = 400;
-const ULTRON_RED = '#ff3b30';
 const FADE_MS = 700;
 
 /** Where the picture really is inside the full-screen video: object-fit: contain shows all of it, so it may have
@@ -71,7 +69,6 @@ export function CameraMode() {
   const cameraOn = useStore((s) => s.cameraOn);
   const info = useStore((s) => s.cameraInfo);
   const notify = useStore((s) => s.notify);
-  const ultron = useStore((s) => !!s.settings.ultron?.on);
   const send = useStore((s) => s.send);
 
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -90,7 +87,7 @@ export function CameraMode() {
   const [gestureProblem, setGestureProblem] = useState('');
   const pretendRef = useRef<{ hand: Landmark[] | null; until: number } | null>(null);
 
-  // What JARVIS sees sits just under the top-left status rail, however many lines it shows.
+  // What ORION sees sits just under the top-left status rail, however many lines it shows.
   useEffect(() => {
     if (!cameraOn) return;
     const rail = document.querySelector('.rail--top-left');
@@ -119,7 +116,7 @@ export function CameraMode() {
     if (why) notify(why);
   }, [notify]);
 
-  // Outlines: new ones from JARVIS (the store passes them on), each with its own colour.
+  // Outlines: new ones from ORION (the store passes them on), each with its own colour.
   const addMarks = useCallback((items: { key: string; label: string; box: Box; rough?: boolean }[], ttlS = 8) => {
     setMarks((now) => {
       const next = { ...now };
@@ -137,8 +134,8 @@ export function CameraMode() {
       const data = (event as CustomEvent).detail ?? {};
       if (Array.isArray(data.items)) addMarks(data.items, data.ttl_s ?? 8);
     };
-    window.addEventListener('jarvis:camera-highlight', onHighlight);
-    return () => window.removeEventListener('jarvis:camera-highlight', onHighlight);
+    window.addEventListener('orion:camera-highlight', onHighlight);
+    return () => window.removeEventListener('orion:camera-highlight', onHighlight);
   }, [addMarks]);
 
   // Fade and drop outlines whose time is up; keep them placed when the window changes size.
@@ -162,9 +159,9 @@ export function CameraMode() {
   useEffect(() => {
     const changed = () => setSource(chosenCamera());
     const stored = (event: StorageEvent) => { if (event.key === CAMERA_SOURCE_KEY) changed(); };
-    window.addEventListener('jarvis:camera-source', changed);
+    window.addEventListener('orion:camera-source', changed);
     window.addEventListener('storage', stored);
-    return () => { window.removeEventListener('jarvis:camera-source', changed); window.removeEventListener('storage', stored); };
+    return () => { window.removeEventListener('orion:camera-source', changed); window.removeEventListener('storage', stored); };
   }, []);
 
   // The camera: asked for when the mode comes on, released when it goes off (and swapped when the source changes).
@@ -188,8 +185,8 @@ export function CameraMode() {
       return;
     }
     const video: MediaTrackConstraints = source
-      ? { deviceId: { exact: source }, width: { ideal: 1280 } }
-      : { facingMode: 'environment', width: { ideal: 1280 } };
+      ? { deviceId: { exact: source }, width: { ideal: 1920 } }
+      : { facingMode: 'environment', width: { ideal: 1920 } };
     navigator.mediaDevices.getUserMedia({ video, audio: false })
       .then((stream) => {
         if (cancelled) { stream.getTracks().forEach((track) => track.stop()); return; }
@@ -250,7 +247,7 @@ export function CameraMode() {
         }
         setProblem(seen.ok ? '' : seen.message ?? '');
       } catch (error) {
-        setProblem(error instanceof Error ? error.message : 'Couldn’t reach JARVIS.');
+        setProblem(error instanceof Error ? error.message : 'Couldn’t reach ORION.');
       } finally {
         sendingRef.current = false;
       }
@@ -258,11 +255,13 @@ export function CameraMode() {
     return () => window.clearInterval(timer);
   }, [cameraOn, everyMs, stop]);
 
-  // A tap on the feed (or a held point): the part of the picture round it goes to JARVIS, which outlines it and
+  // A tap on the feed (or a held point): the part of the picture round it goes to ORION, which outlines it and
   // says what it is.
+  const pointingRef = useRef(false);     // 3.0: one point at a time -- a held point fired three in a row
   const lookAt = useCallback(async (px: number, py: number) => {
     const video = videoRef.current;
-    if (!video || !video.videoWidth || px < 0 || px > 1 || py < 0 || py > 1) return;
+    if (!video || !video.videoWidth || px < 0 || px > 1 || py < 0 || py > 1 || pointingRef.current) return;
+    pointingRef.current = true;
     const side = Math.min(video.videoWidth, video.videoHeight) * 0.36;
     const sx = Math.max(0, Math.min(video.videoWidth - side, px * video.videoWidth - side / 2));
     const sy = Math.max(0, Math.min(video.videoHeight - side, py * video.videoHeight - side / 2));
@@ -278,11 +277,169 @@ export function CameraMode() {
         '/camera/point', { image: canvas.toDataURL('image/jpeg', 0.8), box });
       if (!said.ok && said.message) setProblem(said.message);
     } catch (error) {
-      setProblem(error instanceof Error ? error.message : 'Couldn’t reach JARVIS.');
+      setProblem(error instanceof Error ? error.message : 'Couldn’t reach ORION.');
     } finally {
+      pointingRef.current = false;
       setMarks((current) => { const next = { ...current }; delete next.tap; return next; });
     }
   }, [addMarks]);
+
+  // 3.0: a question about what's in view ("what card is this?") gets a sharper still, taken now -- the ones sent
+  // for looking around are small and up to a few seconds old.
+  useEffect(() => {
+    if (!cameraOn) return;
+    const snap = () => {
+      const video = videoRef.current;
+      if (!video || !video.videoWidth) return;
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.min(1920, video.videoWidth);   // 3.0: every pixel there is, to read a card
+      canvas.height = Math.round((video.videoHeight / video.videoWidth) * canvas.width);
+      canvas.getContext('2d')?.drawImage(video, 0, 0, canvas.width, canvas.height);
+      void api.post('/camera/frame', { image: canvas.toDataURL('image/jpeg', 0.9), snap: true }).catch(() => undefined);
+    };
+    window.addEventListener('orion:camera-snap', snap);
+    return () => window.removeEventListener('orion:camera-snap', snap);
+  }, [cameraOn]);
+
+  // 3.0 "tell me when the fidget spinner stops": movement is watched here, on the video itself, ten times a
+  // second -- the stills ORION gets are five seconds apart, far too slow to see a spinner stop. Two things are
+  // measured round the thing: how much of the picture changed since the last look, and how sharp it is. A fast
+  // spinner is a steady blur, so it barely changes from one look to the next (that was taken for "stopped" in the
+  // owner's test); a stopped one is still AND sharp again. Either way ORION checks a fresh picture before it says
+  // so, and if the spinner is still going, the screen is told to keep watching.
+  useEffect(() => {
+    if (!cameraOn) return;
+    type Job = { id: string; kind: 'stops' | 'moves'; box: Box | null; longestMs: number; spin: boolean };
+    let job: Job | null = null;
+    let timer = 0;
+    let last: Uint8Array | null = null;
+    let peak = 0, quietSince = 0, movingSince = 0, sawMotion = false, startedAt = 0;
+    let sharp = 0, blurriest = Infinity, asking = false, askedAt = 0;
+    const W = 128, H = 96;
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const dropMark = () => setMarks((current) => { const next = { ...current }; delete next.watch; return next; });
+    const end = () => {
+      window.clearInterval(timer);
+      timer = 0;
+      job = null;
+      last = null;
+      asking = false;
+      dropMark();
+    };
+    const finish = (what: string, sure = false) => {
+      if (!job) return;
+      const id = job.id;
+      if (job.kind === 'stops' && (what === 'stopped' || what === 'still')) {
+        // Asked first: ORION looks at a fresh picture. Watching pauses meanwhile and carries on if it's moving.
+        asking = true;
+        askedAt = performance.now();
+        api.post<{ ok?: boolean; keep_watching?: boolean }>('/camera/watch/seen', { id, what, sure })
+          .then((answer) => {
+            if (!job || job.id !== id) return;
+            if (answer?.keep_watching) {
+              asking = false;
+              sawMotion = true;           // it is going: now wait for it to stop
+              quietSince = 0;
+              askedAt = performance.now();
+            } else {
+              end();
+            }
+          })
+          .catch(() => { if (job && job.id === id) end(); });
+        return;
+      }
+      end();
+      void api.post('/camera/watch/seen', { id, what }).catch(() => undefined);
+    };
+    const step = () => {
+      const video = videoRef.current;
+      if (!job || asking || !ctx || !video || !video.videoWidth) return;
+      const [l, t, r, b] = job.box ?? [15, 10, 85, 90];
+      const vw = video.videoWidth, vh = video.videoHeight;
+      ctx.drawImage(video, (l / 100) * vw, (t / 100) * vh, ((r - l) / 100) * vw, ((b - t) / 100) * vh, 0, 0, W, H);
+      const data = ctx.getImageData(0, 0, W, H).data;
+      const grey = new Uint8Array(W * H);
+      for (let i = 0; i < grey.length; i += 1) grey[i] = (data[i * 4] * 3 + data[i * 4 + 1] * 6 + data[i * 4 + 2]) / 10;
+      // Sharpness: how much neighbouring pixels differ. A blur has soft edges; the arms of a stopped spinner don't.
+      let edges = 0;
+      for (let y = 0; y < H - 1; y += 1) {
+        for (let x = 0; x < W - 1; x += 1) {
+          const i = y * W + x;
+          edges += Math.abs(grey[i] - grey[i + 1]) + Math.abs(grey[i] - grey[i + W]);
+        }
+      }
+      const now = performance.now();
+      sharp = sharp ? sharp * 0.8 + (edges / (W * H)) * 0.2 : edges / (W * H);
+      if (now - startedAt > 600) blurriest = Math.min(blurriest, sharp);
+      const sharpAgain = blurriest < Infinity && sharp > blurriest * 1.3 + 0.4;
+      if (last) {
+        let changed = 0;
+        for (let i = 0; i < grey.length; i += 1) if (Math.abs(grey[i] - last[i]) > 18) changed += 1;
+        const level = changed / grey.length;          // the share of the picture round it that changed
+        peak = Math.max(peak * 0.995, level);
+        const moving = level > Math.max(0.012, peak * 0.3);
+        if (job.kind === 'stops') {
+          if (moving) {
+            sawMotion = sawMotion || level > 0.03;
+            quietSince = 0;
+          } else if (!quietSince) {
+            quietSince = now;
+          }
+          const quietFor = quietSince ? now - quietSince : 0;
+          if (!job.spin) {
+            // A ball, a door, a pendulum: it doesn't blur in place, so a quiet picture means it stopped.
+            if (sawMotion && quietFor > 1200) { finish('stopped'); return; }
+            if (!sawMotion && now - startedAt > 8000) { finish('still'); return; }
+          } else {
+            // Something that spins in place can be a steady blur that looks quiet: ORION looks at a close-up
+            // (can its arms be seen?) whenever it's been quiet a moment, at most every five seconds.
+            if (sawMotion && quietFor > 2000 && now - askedAt > 5000) { finish('stopped', sharpAgain); return; }
+            if (!sawMotion && now - startedAt > 6000 && now - askedAt > 5000) { finish('still'); return; }
+          }
+        } else {
+          movingSince = level > 0.03 ? movingSince || now : 0;
+          if (movingSince && now - movingSince > 400) { finish('moved'); return; }
+        }
+      }
+      if (now - startedAt > job.longestMs) { finish('timeout'); return; }
+      last = grey;
+    };
+    const begin = (event: Event) => {
+      const detail = ((event as CustomEvent).detail ?? {}) as { id?: string; kind?: string; box?: Box | null; thing?: string; longest_s?: number; spin?: boolean };
+      if (!detail.id) return;
+      window.clearInterval(timer);
+      job = { id: detail.id, kind: detail.kind === 'moves' ? 'moves' : 'stops', box: detail.box ?? null,
+              longestMs: (detail.longest_s ?? 600) * 1000, spin: !!detail.spin };
+      last = null;
+      peak = 0;
+      quietSince = 0;
+      movingSince = 0;
+      sawMotion = false;
+      sharp = 0;
+      blurriest = Infinity;
+      asking = false;
+      askedAt = 0;
+      startedAt = performance.now();
+      addMarks([{ key: 'watch', label: `Watching ${detail.thing || 'it'}…`, box: detail.box ?? [15, 10, 85, 90],
+                  rough: !detail.box }], (detail.longest_s ?? 600));
+      timer = window.setInterval(step, 100);
+    };
+    const cancel = (event: Event) => {
+      const id = ((event as CustomEvent).detail ?? {}).id;
+      if (!job || (id && id !== job.id)) return;
+      end();
+    };
+    window.addEventListener('orion:camera-watch', begin);
+    window.addEventListener('orion:camera-watch-end', cancel);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('orion:camera-watch', begin);
+      window.removeEventListener('orion:camera-watch-end', cancel);
+    };
+  }, [cameraOn, addMarks]);
 
   const pointAt = useCallback((event: ReactMouseEvent<HTMLVideoElement>) => {
     const video = videoRef.current;
@@ -305,8 +462,8 @@ export function CameraMode() {
     const pretendHand = (event: Event) => {
       pretendRef.current = { hand: (event as CustomEvent).detail?.hand ?? null, until: performance.now() + PRETEND_MS };
     };
-    window.addEventListener('jarvis:camera-hand', pretendHand);
-    return () => window.removeEventListener('jarvis:camera-hand', pretendHand);
+    window.addEventListener('orion:camera-hand', pretendHand);
+    return () => window.removeEventListener('orion:camera-hand', pretendHand);
   }, []);
   useEffect(() => {
     if (!cameraOn || !gestures) {
@@ -393,7 +550,7 @@ export function CameraMode() {
                    top: rect.y + (mark.box[1] / 100) * rect.h,
                    width: ((mark.box[2] - mark.box[0]) / 100) * rect.w,
                    height: ((mark.box[3] - mark.box[1]) / 100) * rect.h,
-                   ['--mark' as string]: ultron ? ULTRON_RED : mark.colour,
+                   ['--mark' as string]: mark.colour,
                  }}>
               <span className="camera-view__mark-label">{mark.label}</span>
             </div>

@@ -1,4 +1,4 @@
-"""JARVIS's content filter and clean search queries.
+"""ORION's content filter and clean search queries.
 
 Real case (2026-11-30): "look at best buy pcs, find the best ones, the budget is
 2,000. once you are done email the results to <owner's email>" went to the
@@ -194,7 +194,7 @@ def test_an_ordinary_page_still_reads():
     assert result["ok"] and "PSU" in result["text"]
 
 
-# -- JARVIS's own browser ------------------------------------------------------------------
+# -- ORION's own browser ------------------------------------------------------------------
 def test_own_browser_search_is_safe_search():
     from backend.integrations.own_browser import search_url
 

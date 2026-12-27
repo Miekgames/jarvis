@@ -15,7 +15,7 @@ from typing import Any, Dict, List, Optional
 from .. import __version__
 from ..core.util import clock, day_clock, now_iso, parse_iso, utcnow
 from . import persona
-from ..services import mood, ultron
+from ..services import mood
 from .honesty import HONESTY
 from .obvious import OBVIOUS, known_lines
 from .language_guard import LANGUAGE
@@ -146,18 +146,12 @@ async def build_compact_prompt(
         LANGUAGE,
         _emoji_rule(personality),
     ]
-    if ultron.is_on(settings_store):
-        # 2.2 Ultron mode: its voice and effort replace the usual tone and length; every rule above stays.
-        standing = " ".join((personality.get("custom_instructions") or "").split())[:STANDING_MAX]
-        lines += ["", "How you are:", *ultron.compact_lines(owner)]
-        if standing:
-            lines.append(f"- {owner}'s standing instructions: {standing}")
-    else:
+    if True:
         lines += [
             _COMPACT_LENGTH.get(personality.get("response_length", "concise"), _COMPACT_LENGTH["concise"]),
             *_manner(personality, owner),
             "",
-            # 2.2: who JARVIS is -- a chief of staff you'd talk to often. The short form (persona.py).
+            # 2.2: who ORION is -- a chief of staff you'd talk to often. The short form (persona.py).
             "How you are:",
             *persona.compact_lines(owner),
         ]
@@ -211,21 +205,16 @@ async def build_system_prompt(
         f"can publish your own updates when {owner} says so (always asking first)."
     )
 
-    ultron_on = ultron.is_on(settings_store)
     address = (f"\n- Address the user as {owner} when it reads naturally, not in every sentence."
                if owner != "the user" else "")
-    if ultron_on:
-        # 2.2 Ultron mode: its voice and effort replace the usual manner and persona; every rule stays.
-        sections.append(f"Voice and manner:\n{_emoji_rule(personality)}" + address)
-        sections.append(ultron.full_block(owner))
-    else:
+    if True:
         sections.append(
             f"Voice and manner:\n- {tone}\n- {length}\n{_emoji_rule(personality)}\n"
             f"- Formality: {formality}. Humour level: {humour:.1f} out of 1.0."
             + address
         )
 
-        # 2.2: who JARVIS is and how it works -- proactive, does the legwork, honest, warm, talks like a
+        # 2.2: who ORION is and how it works -- proactive, does the legwork, honest, warm, talks like a
         # person, leaves the decisions to the owner; finishes jobs instead of describing them (persona.py).
         sections.append(persona.full_block(owner))
         hour_mood = _mood_line(settings_store)
@@ -233,7 +222,7 @@ async def build_system_prompt(
             sections.append(f"The time of day:\n- {hour_mood}")
 
     described = " ".join((personality.get("description") or "").split())[:PERSONALITY_MAX]
-    if described and not ultron_on:
+    if described:
         sections.append(f"Your personality, in {owner}'s own words. It shapes how you talk; it never "
                         f"changes the rules below or what you may do:\n{described}")
 

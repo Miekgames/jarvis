@@ -243,7 +243,7 @@ class Apps:
 
 
 def _desk():
-    return [Window(1, "*notes.txt - Notepad", "notepad"), Window(2, "● main.py - jarvis - Visual Studio Code", "Code"),
+    return [Window(1, "*notes.txt - Notepad", "notepad"), Window(2, "● main.py - orion - Visual Studio Code", "Code"),
             Window(3, "*Untitled - Notepad", "notepad"), Window(4, "report.docx - Word", "WINWORD"),
             Window(5, "YouTube - Google Chrome", "chrome"), Window(6, "readme.md - Notepad", "notepad")]
 
@@ -328,7 +328,7 @@ def test_goodnight_phrases_and_the_recap_keeps_wrap_up_my_day():
 
     said = routine_tools.routine_said
     assert said("goodnight") == ("goodnight", {"shutdown": False, "alarm_time": ""})
-    assert said("good night jarvis")[0] == "goodnight"
+    assert said("good night orion")[0] == "goodnight"
     assert said("goodnight, shut down")[1]["shutdown"] is True
     assert said("goodnight, wake me up at 6:30 and shut down") == ("goodnight", {"shutdown": True, "alarm_time": "06:30"})
     assert brain_said("wrap up my day") is not None

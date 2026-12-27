@@ -37,18 +37,18 @@ interface DirectionsEvent {
 
 interface Progress { next: number; toNext: number; remaining: number; off: boolean }
 
-/** GET /phone/https: can this phone have an https address for JARVIS, and what's the next step. */
+/** GET /phone/https: can this phone have an https address for ORION, and what's the next step. */
 interface HttpsState {
   tailscale: boolean; running: boolean; certs: boolean; url: string;
   next: 'install' | 'connect' | 'certs' | 'serve' | 'open' | '';
 }
 
-const UNITS_KEY = 'jarvis.nav.units';
+const UNITS_KEY = 'orion.nav.units';
 // Read when used rather than once: a page can't become https, but this keeps
 // the answer honest in every case (and testable).
-// The JARVIS iPhone app answers location itself (ios/JARVIS/bridge.js), even on http.
+// The ORION iPhone app answers location itself (ios/ORION/bridge.js), even on http.
 const secure = () => typeof window !== 'undefined'
-  && (window.isSecureContext || !!(window as any).JarvisNative);
+  && (window.isSecureContext || !!(window as any).OrionNative);
 const hasGeo = () => typeof navigator !== 'undefined' && 'geolocation' in navigator;
 const gpsOk = () => secure() && hasGeo();
 
@@ -99,7 +99,7 @@ export function Navigation() {
   const [units, setUnits] = useState<Units>(firstUnits);
   const [awake, setAwake] = useState<'held' | 'unavailable' | ''>('');
   const voiceOn = useStore((s) => s.settings.voice?.enabled !== false);
-  const sendToJarvis = useStore((s) => s.send);
+  const sendToOrion = useStore((s) => s.send);
   const [https, setHttps] = useState<HttpsState | null>(null);
 
   const prepared = useMemo<Prepared | null>(() => (route ? prepare(route) : null), [route]);
@@ -126,7 +126,7 @@ export function Navigation() {
   // -- speech: the app's own voice, through the command bar's one gate -------
   const say = useCallback((text: string) => {
     setSaid(text);
-    window.dispatchEvent(new CustomEvent('jarvis:speak', { detail: text }));
+    window.dispatchEvent(new CustomEvent('orion:speak', { detail: text }));
   }, []);
 
   // -- the map's configuration, once opened ---------------------------------
@@ -412,8 +412,8 @@ export function Navigation() {
   };
   useEffect(() => {
     const listener = (event: Event) => handle.current((event as CustomEvent<DirectionsEvent>).detail ?? {});
-    window.addEventListener('jarvis:directions', listener);
-    return () => window.removeEventListener('jarvis:directions', listener);
+    window.addEventListener('orion:directions', listener);
+    return () => window.removeEventListener('orion:directions', listener);
   }, []);
 
   useEffect(() => () => endFollowing(), [endFollowing]);
@@ -428,7 +428,7 @@ export function Navigation() {
 
   // Over plain http, what would give this phone GPS: asked when opened, again on coming back to the
   // page (say, from turning certificates on in the Tailscale console), and every 20 s while open --
-  // so "Set it up" turns into the link once JARVIS has set the address up.
+  // so "Set it up" turns into the link once ORION has set the address up.
   useEffect(() => {
     if (!open || secure()) return;
     let live = true;
@@ -502,8 +502,8 @@ export function Navigation() {
         e.sim = null;
       },
     };
-    (window as unknown as { __jarvisNav?: typeof hook }).__jarvisNav = hook;
-    return () => { delete (window as unknown as { __jarvisNav?: typeof hook }).__jarvisNav; };
+    (window as unknown as { __orionNav?: typeof hook }).__orionNav = hook;
+    return () => { delete (window as unknown as { __orionNav?: typeof hook }).__orionNav; };
   }, [open, begin, onFix, source]);
 
   if (!open) return null;
@@ -530,21 +530,21 @@ export function Navigation() {
         <strong>GPS isn’t available on this connection.</strong> This page is open over plain http://, and phones
         only share their location with https:// pages.{' '}
         {https?.next === 'open' && httpsHere ? (
-          <>JARVIS already has an https address: <a href={httpsHere}>open Directions there</a> (and add that page
+          <>ORION already has an https address: <a href={httpsHere}>open Directions there</a> (and add that page
             to your home screen instead of this one). GPS works on it.</>
         ) : https?.next === 'serve' ? (
-          <>Your tailnet’s HTTPS certificates are on, so JARVIS can give this phone an https address.{' '}
-            <button className="mini-action" onClick={() => void sendToJarvis('set up https for my phone')}>
+          <>Your tailnet’s HTTPS certificates are on, so ORION can give this phone an https address.{' '}
+            <button className="mini-action" onClick={() => void sendToOrion('set up https for my phone')}>
               Set it up
-            </button>{' '}(JARVIS asks you first), then open the address it gives you.</>
+            </button>{' '}(ORION asks you first), then open the address it gives you.</>
         ) : https?.next === 'connect' ? (
-          <>Tailscale isn’t connected on the PC right now; once it is, JARVIS can give this phone an https
+          <>Tailscale isn’t connected on the PC right now; once it is, ORION can give this phone an https
             address.</>
         ) : https?.next === 'install' ? (
           <>Tailscale isn’t installed on the PC, so there’s no https address to give this phone.</>
         ) : (
           <>To fix it: in the Tailscale admin console, open <em>DNS</em> and turn on <em>HTTPS Certificates</em>.
-            Then come back here: JARVIS will offer to set up the https address.</>
+            Then come back here: ORION will offer to set up the https address.</>
         )}{' '}
         {https?.next === 'open' ? 'Here' : 'Until then'}, type a start and a destination: you’ll get the route and
         every turn, but it can’t follow you live.
@@ -682,7 +682,7 @@ export function Navigation() {
             {following && (
               <div className="nav__status">
                 {said && <div className="nav__said">{voiceOn ? '🔊' : '🔇'} “{said}”</div>}
-                {!voiceOn && <div className="nav__note">Turns aren’t spoken: JARVIS’s voice is off in Settings.</div>}
+                {!voiceOn && <div className="nav__note">Turns aren’t spoken: ORION’s voice is off in Settings.</div>}
                 {awake === 'unavailable' && (
                   <div className="nav__note">This browser can’t keep the screen on: set Auto-Lock to Never while driving, or navigation pauses when the phone locks.</div>
                 )}

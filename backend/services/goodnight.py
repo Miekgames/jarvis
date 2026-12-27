@@ -6,7 +6,7 @@ and -- only when asked ("goodnight, shut down") -- shuts the PC down.
     A file with no name yet would open a Save As box, so it's left alone and named. Office apps don't show
     unsaved work in their title, so they're named as "check yourself" rather than guessed at.
   * The alarm: "goodnight, wake me at 7" sets it (services/wake_routine.py); otherwise the one set is said.
-  * Dimming: JARVIS goes to sleep -- the screen goes dark, the PC stays on, so the alarm can still ring.
+  * Dimming: ORION goes to sleep -- the screen goes dark, the PC stays on, so the alarm can still ring.
   * Shutting down: only when said. Windows waits 60 seconds ("cancel shutdown" stops it), and with the PC off the
     alarm can't ring, which is said before it happens.
 
@@ -20,7 +20,7 @@ import logging
 import re
 from typing import Any, Callable, Dict, List, Optional
 
-logger = logging.getLogger("jarvis.goodnight")
+logger = logging.getLogger("orion.goodnight")
 
 SHUTDOWN_DELAY_S = 60
 _EDITORS = {"notepad", "notepad++", "code", "code - insiders", "sublime_text", "devenv", "pycharm64", "idea64",
@@ -131,7 +131,7 @@ class Goodnight:
                     await presence.sleep(reason="goodnight", greeting=False)
                     result["dimmed"] = True
                 except Exception:
-                    logger.debug("couldn't put JARVIS to sleep", exc_info=True)
+                    logger.debug("couldn't put ORION to sleep", exc_info=True)
         return result
 
     @staticmethod

@@ -6,5 +6,5 @@
 export type Moment = 'heard' | 'sent' | 'remembered' | 'timer' | 'failed';
 
 export function moment(kind: Moment): void {
-  window.dispatchEvent(new CustomEvent('jarvis:moment', { detail: kind }));
+  window.dispatchEvent(new CustomEvent('orion:moment', { detail: kind }));
 }

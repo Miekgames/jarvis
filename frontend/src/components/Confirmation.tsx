@@ -7,7 +7,7 @@ import { useStore } from '../state/store';
  *
  * This is genuinely blocking: the backend tool call is awaiting the answer, so
  * nothing happens until the user decides. Rejecting means the action was not
- * performed, and JARVIS is told exactly that.
+ * performed, and ORION is told exactly that.
  */
 export function Confirmation() {
   const confirmations = useStore((s) => s.confirmations);

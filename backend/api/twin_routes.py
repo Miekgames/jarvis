@@ -1,4 +1,4 @@
-"""The You page (2.0 stage 10): what JARVIS has learned about you, and the quiet cards."""
+"""The You page (2.0 stage 10): what ORION has learned about you, and the quiet cards."""
 from __future__ import annotations
 
 from typing import Any, Dict, Optional

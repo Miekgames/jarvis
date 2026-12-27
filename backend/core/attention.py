@@ -3,7 +3,7 @@
 Read by the notification centre: in a game, a full-screen video or
 presentation, a Discord call or a focus session, routine notifications wait
 and arrive together afterwards; when the owner has walked away, nothing is
-held (there's no one to interrupt). Every input is something JARVIS can see
+held (there's no one to interrupt). Every input is something ORION can see
 directly -- nothing here is guessed by a model.
 """
 from __future__ import annotations
@@ -13,7 +13,7 @@ import logging
 import sys
 from typing import Any, Dict, Optional
 
-logger = logging.getLogger("jarvis.attention")
+logger = logging.getLogger("orion.attention")
 
 AWAY_AFTER_S = 600
 

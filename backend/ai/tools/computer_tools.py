@@ -1,4 +1,4 @@
-"""Stage 5, universal computer control: the pieces JARVIS didn't have yet.
+"""Stage 5, universal computer control: the pieces ORION didn't have yet.
 
 - terminal commands (look-only ones run; the rest wait for the owner's OK,
   texted to them on Discord -- the Guardian judges which is which),
@@ -9,7 +9,7 @@
 - Chrome tabs (switch, close), tidying Downloads, dark mode and Settings pages.
 
 Opening and closing apps, files, the clipboard, screenshots, reading the
-screen, JARVIS's own browser and driving app windows were already here.
+screen, ORION's own browser and driving app windows were already here.
 """
 from __future__ import annotations
 
@@ -139,7 +139,7 @@ def register(registry: ToolRegistry) -> None:
             return fail(f"I couldn't check for updates: {exc}")
         if not rows:
             return ok({"updates": []}, "Every app is up to date.")
-        lines = [f"- {r['name']}: {r['version']} → {r['available']}" + (" (only when named: JARVIS runs on it)"
+        lines = [f"- {r['name']}: {r['version']} → {r['available']}" + (" (only when named: ORION runs on it)"
                                                                         if r["careful"] else "") for r in rows]
         return ok({"updates": rows}, f"{len(rows)} apps can update:\n" + "\n".join(lines[:60])
                   + "\nSay “update them” or name the ones you want.")
@@ -165,7 +165,7 @@ def register(registry: ToolRegistry) -> None:
     @registry.add(
         "install_updates",
         "Install software updates through winget -- only when the owner asks: 'update them', 'update "
-        "Chrome and Spotify'. apps: names, or 'all'. 'all' leaves out what JARVIS runs on (Python, Ollama, "
+        "Chrome and Spotify'. apps: names, or 'all'. 'all' leaves out what ORION runs on (Python, Ollama, "
         "Tailscale, Node.js), which update only when named. Never restarts the PC.",
         {"type": "object", "properties": {
             "apps": {"type": "array", "items": {"type": "string"}, "description": "App names or ids, or ['all']"},
@@ -196,7 +196,7 @@ def register(registry: ToolRegistry) -> None:
         if _missing:
             lines.append("No update waiting for: " + ", ".join(_missing) + ".")
         if _left:
-            lines.append("Left alone because JARVIS runs on them (name one to update it): " + ", ".join(_left) + ".")
+            lines.append("Left alone because ORION runs on them (name one to update it): " + ", ".join(_left) + ".")
         text = "\n".join(lines) or "Nothing changed."
         return ok({"results": results}, text) if done else fail(text, data={"results": results})
 
@@ -556,7 +556,7 @@ def register(registry: ToolRegistry) -> None:
             if not hits:
                 return fail(f"No open tab matches “{match}”.")
             if hits[0].get("id") is None:
-                return fail("The JARVIS extension needs updating to switch tabs: reload it in chrome://extensions "
+                return fail("The ORION extension needs updating to switch tabs: reload it in chrome://extensions "
                             "(edge://extensions in Edge).")
             done = await ctx.get("browser_extension").ask("switch", tab=hits[0]["id"], **_in(hits[0]))
         except (ConnectionError, RuntimeError) as exc:
@@ -577,7 +577,7 @@ def register(registry: ToolRegistry) -> None:
             if not hits:
                 return fail(f"No open tab matches “{match}”.")
             if any(t.get("id") is None for t in hits):
-                return fail("The JARVIS extension needs updating to close tabs: reload it in chrome://extensions "
+                return fail("The ORION extension needs updating to close tabs: reload it in chrome://extensions "
                             "(edge://extensions in Edge).")
             if len(hits) > 3:
                 confirmations = ctx.get("confirmations")
@@ -615,7 +615,7 @@ def register(registry: ToolRegistry) -> None:
             done = await extension.ask("reopen", count=max(1, min(int(count or 1), 10)))
         except (ConnectionError, RuntimeError) as exc:
             if "unknown request" in str(exc).lower() or "sessions" in str(exc).lower():
-                return fail("The JARVIS extension needs updating to reopen tabs: reload it in chrome://extensions "
+                return fail("The ORION extension needs updating to reopen tabs: reload it in chrome://extensions "
                             "(edge://extensions in Edge) and allow it.")
             return fail(str(exc))
         tabs = (done or {}).get("tabs") or []

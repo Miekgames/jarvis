@@ -156,7 +156,7 @@ def test_the_newest_bundled_claude_code_is_used(tmp_path, monkeypatch):
 # -- saying it ---------------------------------------------------------------
 @pytest.mark.parametrize("said, task, minutes", [
     ("build me a habit tracker app", "build me a habit tracker app", 0),
-    ("Jarvis, make me a Discord bot that rolls dice", "make me a Discord bot that rolls dice", 0),
+    ("Orion, make me a Discord bot that rolls dice", "make me a Discord bot that rolls dice", 0),
     ("while I'm away for two hours, build me a budgeting website", "build me a budgeting website", 120),
     ("work on my snake game for an hour", "Work on my snake game", 60),
     ("can you build me a website?", "build me a website", 0),
@@ -327,6 +327,11 @@ async def test_start_project_creates_the_job(registry, permissions, tmp_path, mo
     monkeypatch.setattr(cc, "find_claude", lambda: None)
     result = await registry.dispatch("start_project", {"task": "build me a snake game"})
     assert "the local coder will build what it can" in result.message
+
+    # "...with the local coder": the local coder, even with Claude Code installed (it went to Claude Code before).
+    monkeypatch.setattr(cc, "find_claude", lambda: Path("claude.exe"))
+    result = await registry.dispatch("start_project", {"task": "build me a racing game", "engine": "local"})
+    assert result.ok and made[-1]["params"]["engine"] == "local" and "the local coder is building" in result.message
 
 
 @pytest.mark.windows            # the code page is Windows' (elsewhere the system's encoding is UTF-8)

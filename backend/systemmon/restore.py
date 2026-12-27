@@ -1,16 +1,16 @@
-"""Putting JARVIS's data back from one of its own backups (follows 2.0 stage 11).
+"""Putting ORION's data back from one of its own backups (follows 2.0 stage 11).
 
-Asking (the running JARVIS, see Reliability.restore): only one of JARVIS's own
+Asking (the running ORION, see Reliability.restore): only one of ORION's own
 copies in its backup folder, and only one that passes its check. A checked copy
 of how things are right now is made first, so a restore can itself be undone.
-Then a note is left for the next start and JARVIS shuts down; the supervisor
+Then a note is left for the next start and ORION shuts down; the supervisor
 (scripts/autostart.py) starts it again.
 
 Doing it (the next start, before the database is opened): the same file,
 unchanged since it was chosen, is checked again and copied in with SQLite's own
 backup API -- all or nothing, and safe with the write-ahead log. If anything is
 wrong, the data is left exactly as it was. Either way the outcome is written
-down and said on screen once JARVIS is up.
+down and said on screen once ORION is up.
 """
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ from typing import Any, Dict, Optional
 
 from ..core.util import now_iso
 
-logger = logging.getLogger("jarvis.restore")
+logger = logging.getLogger("orion.restore")
 
 PENDING = "restore-pending.json"
 RESULT = "restore-result.json"
@@ -102,15 +102,15 @@ def apply_pending(data_dir: Path, db_path: Path) -> Optional[Dict[str, Any]]:
             if not sound:
                 result["why"] = detail
             elif schema_version(backup) > newest_schema():
-                result["why"] = "it was made by a newer JARVIS than this one"
+                result["why"] = "it was made by a newer ORION than this one"
             else:
                 _copy_in(backup, db_path)
                 result["ok"] = True
-    except Exception as exc:                       # never stop JARVIS starting
+    except Exception as exc:                       # never stop ORION starting
         logger.exception("restoring the backup failed")
         result["why"] = f"{type(exc).__name__}: {exc}"
     if result["ok"]:
-        logger.warning("restored JARVIS's data from %s (how it was before: %s)", result["path"], result["before"])
+        logger.warning("restored ORION's data from %s (how it was before: %s)", result["path"], result["before"])
     else:
         logger.error("the restore from %s didn't happen: %s", result["path"], result.get("why"))
     try:
@@ -152,8 +152,8 @@ def take_result(data_dir: Path) -> Optional[Dict[str, Any]]:
 
 # -- starting again -----------------------------------------------------------------------------------
 def supervised() -> bool:
-    """Whether something will start JARVIS again after it stops (the Startup supervisor)."""
-    if os.environ.get("JARVIS_SUPERVISED") == "1":
+    """Whether something will start ORION again after it stops (the Startup supervisor)."""
+    if os.environ.get("ORION_SUPERVISED") == "1":
         return True
     try:
         import psutil

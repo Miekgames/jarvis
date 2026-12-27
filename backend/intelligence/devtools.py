@@ -30,7 +30,7 @@ from ..core.events import bus
 from ..core.util import now_iso, since, truncate
 from ..db.database import dumps, loads
 
-logger = logging.getLogger("jarvis.devtools")
+logger = logging.getLogger("orion.devtools")
 
 GIT_TIMEOUT = 30
 RUN_TIMEOUT = 900          # a full test suite can legitimately take minutes

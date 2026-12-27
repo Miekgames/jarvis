@@ -158,7 +158,7 @@ def test_signing_in_while_the_allowance_is_used_up_says_so():
 
 
 def test_no_new_sign_in_is_needed():
-    """The player commands use what JARVIS was already allowed: nobody has to sign in to Spotify again for them.
+    """The player commands use what ORION was already allowed: nobody has to sign in to Spotify again for them.
     Only saving songs (2.1.1) needs one more permission, and it says so when it's missing."""
     assert sp.SCOPES.split()[:4] == ["user-read-playback-state", "user-modify-playback-state",
                                      "playlist-read-private", "playlist-read-collaborative"]
@@ -186,7 +186,7 @@ def _music_registry(spotify):
 @pytest.mark.parametrize("said,expected", [
     ("play Yellow by Coldplay", ("spotify_play_music", {"name": "Yellow", "kind": "track", "artist": "Coldplay"})),
     ("play the song Yellow", ("spotify_play_music", {"name": "Yellow", "kind": "track", "artist": ""})),
-    ("Jarvis, play some Daft Punk", ("spotify_play_music", {"name": "Daft Punk", "kind": "artist", "artist": ""})),
+    ("Orion, play some Daft Punk", ("spotify_play_music", {"name": "Daft Punk", "kind": "artist", "artist": ""})),
     ("play the album Discovery by Daft Punk",
      ("spotify_play_music", {"name": "Discovery", "kind": "album", "artist": "Daft Punk"})),
     ("whats playing", ("spotify_now_playing", {})),
@@ -368,7 +368,7 @@ def test_not_connected_says_how_and_no_new_permissions_are_asked_for():
 # -- 2.1, second list: "play X next", the limit's "try again at", Spotify on screen -------------------------
 @pytest.mark.parametrize("said,expected", [
     ("play Yellow next", ("spotify_queue", {"name": "Yellow", "artist": ""})),
-    ("Jarvis, play Mr. Brightside by The Killers next",
+    ("Orion, play Mr. Brightside by The Killers next",
      ("spotify_queue", {"name": "Mr. Brightside", "artist": "The Killers"})),
     ("queue up Yellow by Coldplay", ("spotify_queue", {"name": "Yellow", "artist": "Coldplay"})),
     ("add Yellow to the queue", ("spotify_queue", {"name": "Yellow", "artist": ""})),
@@ -454,7 +454,7 @@ def test_a_connection_from_before_asks_to_connect_again():
         _run(unknown.like_playing(True))
 
 
-@pytest.mark.parametrize("said, on", [("like this song", True), ("save this song", True), ("Jarvis, like this track", True),
+@pytest.mark.parametrize("said, on", [("like this song", True), ("save this song", True), ("Orion, like this track", True),
                                       ("add this to my liked songs", True), ("heart this song", True),
                                       ("remove this song from my likes", False), ("unlike this", False),
                                       ("take this song out of my liked songs", False)])

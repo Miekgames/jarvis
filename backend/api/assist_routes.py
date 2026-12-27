@@ -23,7 +23,7 @@ def _need(name: str):
     return service
 
 
-# -- JARVIS's own browser -----------------------------------------------------
+# -- ORION's own browser -----------------------------------------------------
 class BrowserGo(BaseModel):
     go: str = Field("", max_length=2000)    # a website, a search, or nothing for its start page
 
@@ -49,7 +49,7 @@ async def _own_browser_tool(name: str, arguments: Dict[str, Any]) -> Dict[str, A
     fake-site warnings and the audit log."""
     orchestrator = container.get("orchestrator")
     if orchestrator is None or orchestrator.registry is None:
-        raise HTTPException(status_code=503, detail="JARVIS isn't ready yet.")
+        raise HTTPException(status_code=503, detail="ORION isn't ready yet.")
     result = await orchestrator.registry.dispatch(name, arguments)
     if not result.ok:
         raise HTTPException(status_code=400, detail=result.message or "That couldn't be done.")
@@ -93,7 +93,7 @@ async def extension_status(user: Dict[str, Any] = Depends(current_user)):
 
 @router.post("/extension/code", tags=["extension"])
 async def extension_code(user: Dict[str, Any] = Depends(current_user)):
-    """A pairing code to type into the extension (shown in JARVIS, never sent to it)."""
+    """A pairing code to type into the extension (shown in ORION, never sent to it)."""
     return {"code": _need("browser_extension").start_pairing(), "seconds": 300}
 
 
@@ -117,7 +117,7 @@ class PairAsk(BaseModel):
 
 @router.post("/extension/request", tags=["extension"])
 async def extension_request(body: PairAsk, request: Request):
-    """Called by a freshly loaded extension: ask the owner, on JARVIS's screen, to let it connect."""
+    """Called by a freshly loaded extension: ask the owner, on ORION's screen, to let it connect."""
     import asyncio
 
     from ..core.permissions import Risk
@@ -134,7 +134,7 @@ async def extension_request(body: PairAsk, request: Request):
         async def ask_owner():
             approved = await confirmations.request(
                 tool="pair_chrome_extension",
-                summary=(f"Let the JARVIS extension in {asked['name']} connect ({origin})? When you ask JARVIS, "
+                summary=(f"Let the ORION extension in {asked['name']} connect ({origin})? When you ask ORION, "
                          "it can then read your current tab, selection, open tabs, bookmarks, history and "
                          "downloads, and open tabs and add bookmarks; it also has the addresses of sites you "
                          "open checked for fakes."),
@@ -173,7 +173,7 @@ async def extension_socket(websocket: WebSocket):
     pairing = extension.which(token, origin) if extension is not None else None
     if pairing is None:
         # Accepted only to say why: a close before accepting reaches the browser as a bare
-        # failure, and the extension would keep retrying a key JARVIS has forgotten.
+        # failure, and the extension would keep retrying a key ORION has forgotten.
         if extension is not None and origin_ok(origin):
             await websocket.accept()
         await websocket.close(code=4401)
@@ -237,7 +237,7 @@ async def hub_test(name: str, path: str = "/", user: Dict[str, Any] = Depends(cu
 # -- photos ------------------------------------------------------------------------
 @router.get("/assist/photo/{photo_id}", tags=["assist"])
 async def photo_file(photo_id: str, user: Dict[str, Any] = Depends(current_user)):
-    """A picture JARVIS registered, by its id: never an arbitrary path."""
+    """A picture ORION registered, by its id: never an arbitrary path."""
     from fastapi.responses import FileResponse
 
     path = await _need("photos").path_of(photo_id)
@@ -466,7 +466,7 @@ async def loops_stop(loop_id: str, user: Dict[str, Any] = Depends(current_user))
         raise HTTPException(status_code=404, detail=str(exc))
 
 
-# -- JARVIS's own mailbox ----------------------------------------------------------
+# -- ORION's own mailbox ----------------------------------------------------------
 class MailConnect(BaseModel):
     address: str
     password: str
@@ -502,7 +502,7 @@ async def mail_connect(body: MailConnect, user: Dict[str, Any] = Depends(current
     mail = _need("assistant_mail")
     personal = container.get("email")
     if personal is not None and personal.connected and personal.address.lower() == body.address.strip().lower():
-        raise HTTPException(status_code=400, detail="That's your own mailbox. JARVIS's mailbox should be a separate "
+        raise HTTPException(status_code=400, detail="That's your own mailbox. ORION's mailbox should be a separate "
                                                     "account made for it.")
     try:
         await mail.account.connect(body.address, body.password)
@@ -599,9 +599,9 @@ async def graph_about(name: str, user: Dict[str, Any] = Depends(current_user)):
 
 
 # -- Spotify sign-in -----------------------------------------------------------------
-# Where Spotify sends the owner back after they allow JARVIS. No JARVIS login is
+# Where Spotify sends the owner back after they allow ORION. No ORION login is
 # asked for here -- the page opens from Spotify's redirect -- but only the
-# one-time state from the latest sign-in link JARVIS made is accepted.
+# one-time state from the latest sign-in link ORION made is accepted.
 @router.get("/spotify/callback", tags=["spotify"], include_in_schema=False)
 async def spotify_callback(code: str = "", state: str = "", error: str = ""):
     import html
@@ -612,16 +612,16 @@ async def spotify_callback(code: str = "", state: str = "", error: str = ""):
 
     def page(message: str, status: int = 200):
         return HTMLResponse(
-            "<!doctype html><meta charset='utf-8'><title>JARVIS - Spotify</title>"
+            "<!doctype html><meta charset='utf-8'><title>ORION - Spotify</title>"
             "<body style='font-family:system-ui;background:#04070d;color:#cfe8ff;padding:48px'>"
-            f"<h2>JARVIS</h2><p>{html.escape(message)}</p></body>", status_code=status)
+            f"<h2>ORION</h2><p>{html.escape(message)}</p></body>", status_code=status)
 
     spotify = container.get("spotify")
     if spotify is None:
-        return page("Spotify isn't set up in this JARVIS.", 404)
+        return page("Spotify isn't set up in this ORION.", 404)
     import logging
 
-    log = logging.getLogger("jarvis.spotify")
+    log = logging.getLogger("orion.spotify")
     if error:
         log.info("Spotify sign-in came back with an error: %s", error)
         return page(f"Spotify said “{error}”, so nothing was connected. Say “connect Spotify” to try again.", 400)
@@ -634,7 +634,7 @@ async def spotify_callback(code: str = "", state: str = "", error: str = ""):
         log.warning("Spotify sign-in failed: %s", exc, exc_info=True)
         return page(f"Connecting Spotify failed: {type(exc).__name__}. Say “connect Spotify” to try again.", 500)
     log.info("Spotify connected")
-    return page("Spotify is connected. You can close this tab and go back to JARVIS.")
+    return page("Spotify is connected. You can close this tab and go back to ORION.")
 
 
 # -- notifications on the phone (web push) ------------------------------------------------
@@ -706,7 +706,7 @@ async def push_rules_set(body: PhoneRules, user: Dict[str, Any] = Depends(curren
 
 @router.post("/push/test", tags=["push"])
 async def push_test(user: Dict[str, Any] = Depends(current_user)):
-    result = await _need("web_push").send("JARVIS", "Notifications on this device are working. 👋")
+    result = await _need("web_push").send("ORION", "Notifications on this device are working. 👋")
     return {"ok": result["sent"] > 0, **result}
 
 
@@ -754,7 +754,7 @@ async def _spotify_tool(name: str, arguments: Dict[str, Any]) -> Dict[str, Any]:
     """Through the tool runner, as saying it does: the media permission, device switches and the activity log."""
     orchestrator = container.get("orchestrator")
     if orchestrator is None or orchestrator.registry is None:
-        raise HTTPException(status_code=503, detail="JARVIS isn't ready yet.")
+        raise HTTPException(status_code=503, detail="ORION isn't ready yet.")
     result = await orchestrator.registry.dispatch(name, arguments)
     if not result.ok:
         raise HTTPException(status_code=400, detail=result.message or "Spotify didn't do that.")

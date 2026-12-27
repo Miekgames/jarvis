@@ -1,5 +1,5 @@
 """
-Central configuration for JARVIS.
+Central configuration for ORION.
 
 Every value is read from the environment (loaded from the project-root .env).
 Nothing secret is ever hardcoded here, and nothing secret is ever sent to the
@@ -40,6 +40,11 @@ def _load_env(path: Path) -> None:
         os.environ.setdefault(key, value)
 
 
+# 3.0: JARVIS is now ORION. A PC that ran JARVIS has its JARVIS_ settings renamed to ORION_ first (once, with the old
+# .env kept beside it), so only the new names are ever read (core/rebrand.py).
+from .core import rebrand as _rebrand  # noqa: E402
+
+_rebrand.migrate_env(ROOT / ".env")
 _load_env(ROOT / ".env")
 
 
@@ -54,6 +59,9 @@ def _load_sealed_env(path: Path) -> None:
 
 
 _load_sealed_env(ROOT / ".env")
+_rebrand.migrate_environ()
+# ... and its database (data/jarvis.db -> data/orion.db) and logs, before anything opens them.
+_rebrand.migrate_data(Path(os.getenv("ORION_DATA_DIR", str(ROOT / "data"))))
 
 
 def _bool(name: str, default: bool = False) -> bool:
@@ -105,7 +113,7 @@ def _list(name: str, default: str) -> List[str]:
 
     A variable that is *present but empty* falls back too, which is the whole
     point of the second read. `os.getenv` only returns the default when the
-    name is absent, so a bare `JARVIS_FILE_ROOTS=` line in .env -- the way
+    name is absent, so a bare `ORION_FILE_ROOTS=` line in .env -- the way
     anyone writes "leave this one alone" -- came back as "" and produced an
     empty list rather than the intended default.
 
@@ -127,108 +135,108 @@ class Settings:
 
     # -- paths ---------------------------------------------------------------
     ROOT: Path = ROOT
-    DATA_DIR: Path = Path(os.getenv("JARVIS_DATA_DIR", str(ROOT / "data")))
-    BACKUP_DIR: Path = Path(os.getenv("JARVIS_BACKUP_DIR", str(ROOT / "backups")))
-    DB_PATH: Path = DATA_DIR / "jarvis.db"
+    DATA_DIR: Path = Path(os.getenv("ORION_DATA_DIR", str(ROOT / "data")))
+    BACKUP_DIR: Path = Path(os.getenv("ORION_BACKUP_DIR", str(ROOT / "backups")))
+    DB_PATH: Path = _rebrand.db_file(DATA_DIR)          # orion.db (jarvis.db until it could be renamed)
 
     # -- server --------------------------------------------------------------
-    HOST: str = os.getenv("JARVIS_HOST", "127.0.0.1")
-    PORT: int = _int("JARVIS_PORT", 8000)
-    FRONTEND_PORT: int = _int("JARVIS_FRONTEND_PORT", 3000)
+    HOST: str = os.getenv("ORION_HOST", "127.0.0.1")
+    PORT: int = _int("ORION_PORT", 8000)
+    FRONTEND_PORT: int = _int("ORION_FRONTEND_PORT", 3000)
     CORS_ORIGINS: List[str] = _list(
-        "JARVIS_CORS_ORIGINS",
+        "ORION_CORS_ORIGINS",
         "http://localhost:3000,http://127.0.0.1:3000,http://localhost:8000,http://127.0.0.1:8000",
     )
 
     # -- security ------------------------------------------------------------
     # "local"    -> loopback clients are trusted and auto-issued an owner session
-    # "password" -> everybody must POST /api/auth/login with JARVIS_PASSWORD
-    AUTH_MODE: str = os.getenv("JARVIS_AUTH_MODE", "local").strip().lower()
-    PASSWORD: str = os.getenv("JARVIS_PASSWORD", "")
-    SECRET_KEY: str = os.getenv("JARVIS_SECRET_KEY", "")
-    SESSION_HOURS: int = _int("JARVIS_SESSION_HOURS", 24 * 14)
+    # "password" -> everybody must POST /api/auth/login with ORION_PASSWORD
+    AUTH_MODE: str = os.getenv("ORION_AUTH_MODE", "local").strip().lower()
+    PASSWORD: str = os.getenv("ORION_PASSWORD", "")
+    SECRET_KEY: str = os.getenv("ORION_SECRET_KEY", "")
+    SESSION_HOURS: int = _int("ORION_SESSION_HOURS", 24 * 14)
 
     # -- AI providers --------------------------------------------------------
     # "ollama"  -- local only. Nothing is sent to a cloud API, ever, and no
     #              cloud provider is registered even if a key is present.
     # "auto"    -- cloud first (needs ANTHROPIC_API_KEY), local as fallback.
-    # Local-only is the default: JARVIS runs entirely on this machine unless
+    # Local-only is the default: ORION runs entirely on this machine unless
     # you deliberately opt into a cloud provider.
-    AI_PROVIDER: str = os.getenv("JARVIS_AI_PROVIDER", "auto").strip().lower()
+    AI_PROVIDER: str = os.getenv("ORION_AI_PROVIDER", "auto").strip().lower()
     ANTHROPIC_API_KEY: str = os.getenv("ANTHROPIC_API_KEY", "")
     OPENAI_API_KEY: str = os.getenv("OPENAI_API_KEY", "")
-    # JARVIS_OLLAMA_HOST wins over OLLAMA_HOST on purpose. OLLAMA_HOST is
+    # ORION_OLLAMA_HOST wins over OLLAMA_HOST on purpose. OLLAMA_HOST is
     # Ollama's own *server bind* variable and is very commonly set to
     # "0.0.0.0", which is a valid address to listen on and a useless one to
     # connect to. _ollama_url repairs that and supplies a missing scheme.
     OLLAMA_HOST: str = _ollama_url(
-        os.getenv("JARVIS_OLLAMA_HOST") or os.getenv("OLLAMA_HOST", ""))
+        os.getenv("ORION_OLLAMA_HOST") or os.getenv("OLLAMA_HOST", ""))
     # Empty means "pick whichever installed model looks best" at first use.
-    OLLAMA_MODEL: str = os.getenv("JARVIS_OLLAMA_MODEL", "")
+    OLLAMA_MODEL: str = os.getenv("ORION_OLLAMA_MODEL", "")
     # Per-purpose local overrides. Anything left blank is chosen automatically
     # from the capabilities Ollama reports for each installed model.
     OLLAMA_ROUTING: Dict[str, str] = {
-        "conversation": os.getenv("JARVIS_OLLAMA_CONVERSATION", ""),
-        "fast": os.getenv("JARVIS_OLLAMA_FAST", ""),
-        "reasoning": os.getenv("JARVIS_OLLAMA_REASONING", ""),
-        "coding": os.getenv("JARVIS_OLLAMA_CODING", ""),
-        "vision": os.getenv("JARVIS_OLLAMA_VISION", ""),
+        "conversation": os.getenv("ORION_OLLAMA_CONVERSATION", ""),
+        "fast": os.getenv("ORION_OLLAMA_FAST", ""),
+        "reasoning": os.getenv("ORION_OLLAMA_REASONING", ""),
+        "coding": os.getenv("ORION_OLLAMA_CODING", ""),
+        "vision": os.getenv("ORION_OLLAMA_VISION", ""),
     }
 
     # Model routing. Each role can be overridden independently.
-    MODEL_PRIMARY: str = os.getenv("JARVIS_MODEL_PRIMARY", "claude-opus-5-5")
-    MODEL_FAST: str = os.getenv("JARVIS_MODEL_FAST", "claude-haiku-5-5")
-    MODEL_REASONING: str = os.getenv("JARVIS_MODEL_REASONING", "claude-opus-5-5")
-    MODEL_CODING: str = os.getenv("JARVIS_MODEL_CODING", "claude-opus-5-5")
-    MODEL_VISION: str = os.getenv("JARVIS_MODEL_VISION", "claude-opus-5-5")
-    MAX_TOKENS: int = _int("JARVIS_MAX_TOKENS", 4096)
+    MODEL_PRIMARY: str = os.getenv("ORION_MODEL_PRIMARY", "claude-opus-5-5")
+    MODEL_FAST: str = os.getenv("ORION_MODEL_FAST", "claude-haiku-5-5")
+    MODEL_REASONING: str = os.getenv("ORION_MODEL_REASONING", "claude-opus-5-5")
+    MODEL_CODING: str = os.getenv("ORION_MODEL_CODING", "claude-opus-5-5")
+    MODEL_VISION: str = os.getenv("ORION_MODEL_VISION", "claude-opus-5-5")
+    MAX_TOKENS: int = _int("ORION_MAX_TOKENS", 4096)
 
     # Self-editing uses a model of its own, kept separate from the one
     # holding the conversation. Blank = route to the coding model.
-    SELFEDIT_PROVIDER: str = os.getenv("JARVIS_SELFEDIT_PROVIDER", "")
-    SELFEDIT_MODEL: str = os.getenv("JARVIS_SELFEDIT_MODEL", "")
+    SELFEDIT_PROVIDER: str = os.getenv("ORION_SELFEDIT_PROVIDER", "")
+    SELFEDIT_MODEL: str = os.getenv("ORION_SELFEDIT_MODEL", "")
     # How much of a conversation the model may hold at once, in tokens.
     #
     # Ollama does not use a model's full context unless told to: left alone it
     # applies a modest default and silently drops everything past it. qwen2.5
-    # advertises 32768 and was effectively getting a few thousand, so JARVIS
+    # advertises 32768 and was effectively getting a few thousand, so ORION
     # lost the thread of long conversations no matter how much history was
     # sent to it.
     #
     # The cost is memory -- the key/value cache grows with this, roughly half
     # a gigabyte at 8192 for a 7B model -- so it is a dial, not simply the
     # model's maximum. Raise it if you have the RAM and want longer memory.
-    OLLAMA_NUM_CTX: int = _int("JARVIS_OLLAMA_NUM_CTX", 16384)
+    OLLAMA_NUM_CTX: int = _int("ORION_OLLAMA_NUM_CTX", 16384)
     # How long Ollama keeps the model in memory. "-1" holds it indefinitely.
     # Measured on this machine: resident 0.30s per reply, cold 12.18s, of
     # which 11.98s is reloading the weights. Ollama's own default is five
     # minutes, so any ordinary pause lands the next reply on the slow side.
-    OLLAMA_KEEP_ALIVE: str = os.getenv("JARVIS_OLLAMA_KEEP_ALIVE", "-1").strip()
+    OLLAMA_KEEP_ALIVE: str = os.getenv("ORION_OLLAMA_KEEP_ALIVE", "-1").strip()
 
     # Messages of history to send. Deliberately generous now that the context
     # window above is large enough to hold them; the orchestrator trims to fit
     # rather than relying on this number alone.
-    MAX_HISTORY_TURNS: int = _int("JARVIS_MAX_HISTORY_TURNS", 120)
+    MAX_HISTORY_TURNS: int = _int("ORION_MAX_HISTORY_TURNS", 120)
 
     # -- task engine ---------------------------------------------------------
-    WORKER_COUNT: int = _int("JARVIS_WORKERS", 3)
-    TASK_MAX_RETRIES: int = _int("JARVIS_TASK_MAX_RETRIES", 3)
-    SCHEDULER_TICK_SECONDS: int = _int("JARVIS_SCHEDULER_TICK", 20)
-    METRICS_INTERVAL_SECONDS: int = _int("JARVIS_METRICS_INTERVAL", 3)
-    METRICS_RETENTION_HOURS: int = _int("JARVIS_METRICS_RETENTION_HOURS", 48)
+    WORKER_COUNT: int = _int("ORION_WORKERS", 3)
+    TASK_MAX_RETRIES: int = _int("ORION_TASK_MAX_RETRIES", 3)
+    SCHEDULER_TICK_SECONDS: int = _int("ORION_SCHEDULER_TICK", 20)
+    METRICS_INTERVAL_SECONDS: int = _int("ORION_METRICS_INTERVAL", 3)
+    METRICS_RETENTION_HOURS: int = _int("ORION_METRICS_RETENTION_HOURS", 48)
 
     # -- voice ---------------------------------------------------------------
     # base.en, not base: the English-only model is more accurate on
     # English for the same size, and multilingual buys nothing here.
     WHISPER_MODEL: str = os.getenv("WHISPER_MODEL", "base.en")
-    TTS_VOICE: str = os.getenv("JARVIS_TTS_VOICE", "en-GB-RyanNeural")
-    WAKE_WORD: str = os.getenv("JARVIS_WAKE_WORD", "jarvis")
+    TTS_VOICE: str = os.getenv("ORION_TTS_VOICE", "en-US-ChristopherNeural")   # ORION's voice, the owner's pick (3.0)
+    WAKE_WORD: str = os.getenv("ORION_WAKE_WORD", "orion")
     PICOVOICE_ACCESS_KEY: str = os.getenv("PICOVOICE_ACCESS_KEY", "")
 
     # -- filesystem sandbox --------------------------------------------------
     # Tools that touch the filesystem are confined to these roots.
     FILE_ROOTS: List[str] = _list(
-        "JARVIS_FILE_ROOTS",
+        "ORION_FILE_ROOTS",
         str(Path.home()),
     )
 
@@ -240,7 +248,7 @@ class Settings:
     HOME_ASSISTANT_TOKEN: str = os.getenv("HOME_ASSISTANT_TOKEN", "")
     SPOTIFY_CLIENT_ID: str = os.getenv("SPOTIFY_CLIENT_ID", "")
     SPOTIFY_CLIENT_SECRET: str = os.getenv("SPOTIFY_CLIENT_SECRET", "")
-    WEATHER_LOCATION: str = os.getenv("JARVIS_WEATHER_LOCATION", "")
+    WEATHER_LOCATION: str = os.getenv("ORION_WEATHER_LOCATION", "")
     # Which region web search asks for.
     #
     # Not "wt-wt" (DuckDuckGo's "no region"), tempting though it is: the
@@ -248,14 +256,14 @@ class Settings:
     # subdomain, and `wt.wikipedia.org` does not exist -- so every single
     # search began with a DNS lookup that could never succeed. A real region
     # is also about twice as fast.
-    SEARCH_REGION: str = os.getenv("JARVIS_SEARCH_REGION", "us-en")
+    SEARCH_REGION: str = os.getenv("ORION_SEARCH_REGION", "us-en")
 
     # -- misc ----------------------------------------------------------------
-    OWNER_NAME: str = os.getenv("JARVIS_OWNER_NAME", "")
-    ASSISTANT_NAME: str = os.getenv("JARVIS_ASSISTANT_NAME", "JARVIS")
-    LOG_LEVEL: str = os.getenv("JARVIS_LOG_LEVEL", "INFO").upper()
-    TIMEZONE: str = os.getenv("JARVIS_TIMEZONE", "")
-    PRIVACY_MODE: bool = _bool("JARVIS_PRIVACY_MODE", False)
+    OWNER_NAME: str = os.getenv("ORION_OWNER_NAME", "")
+    ASSISTANT_NAME: str = os.getenv("ORION_ASSISTANT_NAME", "ORION")
+    LOG_LEVEL: str = os.getenv("ORION_LOG_LEVEL", "INFO").upper()
+    TIMEZONE: str = os.getenv("ORION_TIMEZONE", "")
+    PRIVACY_MODE: bool = _bool("ORION_PRIVACY_MODE", False)
 
     def __init__(self) -> None:
         self.DATA_DIR.mkdir(parents=True, exist_ok=True)

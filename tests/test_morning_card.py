@@ -58,7 +58,7 @@ def test_a_tap_on_good_morning_opens_the_card():
     assert pp.opens({"source": "brain", "title": "Your day"}) == "/?open=brain"
     assert pp.group_of({"source": "brain", "title": "Good morning"}) == "reminders"
     opener = (ROOT / "frontend" / "src" / "lib" / "notificationOpen.ts").read_text(encoding="utf-8")
-    assert "name === 'morning'" in opener and "'jarvis:morning-card'" in opener
+    assert "name === 'morning'" in opener and "'orion:morning-card'" in opener
 
 
 def test_the_route(monkeypatch):
@@ -76,12 +76,12 @@ def test_the_route(monkeypatch):
 
 def test_the_card_on_the_phone():
     card = (ROOT / "frontend" / "src" / "components" / "MorningCard.tsx").read_text(encoding="utf-8")
-    assert "onPhone()" in card and "'/phone/morning'" in card and "'jarvis:speak'" in card
+    assert "onPhone()" in card and "'/phone/morning'" in card and "'orion:speak'" in card
     assert "Got it" in card and "Read it to me" in card and "Don’t show it in the mornings" in card
     assert "localStorage.setItem(PUT_AWAY, today())" in card
     app = (ROOT / "frontend" / "src" / "App.tsx").read_text(encoding="utf-8")
     assert "<MorningCard />" in app
     phone = (ROOT / "frontend" / "src" / "lib" / "phone.ts").read_text(encoding="utf-8")
-    assert "JarvisNative" in phone and "max-width: 760px" in phone
+    assert "OrionNative" in phone and "max-width: 760px" in phone
     panel = (ROOT / "frontend" / "src" / "components" / "panels" / "PhoneNotifications.tsx").read_text(encoding="utf-8")
     assert "The morning card on this phone" in panel

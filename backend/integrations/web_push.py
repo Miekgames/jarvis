@@ -1,11 +1,11 @@
 """Notifications on the owner's phone (and any other browser they turn them on in).
 
-The JARVIS app on the phone's home screen subscribes once ("Turn on
-notifications on this phone"). After that, JARVIS's notifications -- reminders,
-"Rest's up", "JARVIS answered" -- arrive on the phone even with the app closed.
+The ORION app on the phone's home screen subscribes once ("Turn on
+notifications on this phone"). After that, ORION's notifications -- reminders,
+"Rest's up", "ORION answered" -- arrive on the phone even with the app closed.
 
 Standard Web Push, written out here rather than adding packages:
-  - RFC 8292 (VAPID): JARVIS signs each push with its own key, made once and
+  - RFC 8292 (VAPID): ORION signs each push with its own key, made once and
     sealed with Windows' encryption like the other secrets.
   - RFC 8291 / RFC 8188 (aes128gcm): each message is encrypted for that one
     browser; the push service (Apple's, Google's) can't read it.
@@ -26,7 +26,7 @@ import time
 from typing import Any, Dict, List, Optional
 from urllib.parse import urlparse
 
-logger = logging.getLogger("jarvis.push")
+logger = logging.getLogger("orion.push")
 
 # Who the push services can contact about these pushes (RFC 8292 asks for one).
 CONTACT = "https://github.com/Miekgames/jarvis"
@@ -75,7 +75,7 @@ class WebPush:
         self._http = http
         self._key = None
 
-    # -- JARVIS's own key ---------------------------------------------------------------
+    # -- ORION's own key ---------------------------------------------------------------
     async def _config(self) -> Dict[str, Any]:
         return dict(await self.store.get("web_push", {}) or {})
 
@@ -107,7 +107,7 @@ class WebPush:
                                                     serialization.PublicFormat.UncompressedPoint))
 
     async def _vapid(self, endpoint: str) -> str:
-        """The signed "it's really JARVIS" header for one push service (RFC 8292)."""
+        """The signed "it's really ORION" header for one push service (RFC 8292)."""
         from cryptography.hazmat.primitives import hashes
         from cryptography.hazmat.primitives.asymmetric import ec
         from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature

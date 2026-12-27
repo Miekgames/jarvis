@@ -1,6 +1,6 @@
 """Keeping the model resident.
 
-This is the single biggest thing affecting how fast JARVIS feels, and it is
+This is the single biggest thing affecting how fast ORION feels, and it is
 entirely a configuration detail rather than anything about the model.
 Measured on this machine, same request, same model:
 

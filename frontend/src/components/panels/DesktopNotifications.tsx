@@ -58,8 +58,8 @@ export function DesktopNotifications() {
   // than polling a second time on top of the backend's own poll.
   useEffect(() => {
     const onArrival = () => void load();
-    window.addEventListener('jarvis:desktop-notification', onArrival);
-    return () => window.removeEventListener('jarvis:desktop-notification', onArrival);
+    window.addEventListener('orion:desktop-notification', onArrival);
+    return () => window.removeEventListener('orion:desktop-notification', onArrival);
   }, [load]);
 
   const mute = async (app: string, muted: boolean) => {

@@ -3,13 +3,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '../../lib/api';
 
 /**
- * Remote control of the PC: watch the real screen, give JARVIS a job, tap to
+ * Remote control of the PC: watch the real screen, give ORION a job, tap to
  * click, type -- from the phone (once it's been authorized at the PC) or at
  * the PC itself.
  *
  * Stop, pause and "disconnect all devices" always work, from any signed-in
  * device. Everything else needs this device to be authorized for it, and every
- * tap and keystroke still passes the Security Guardian. While JARVIS is in
+ * tap and keystroke still passes the Security Guardian. While ORION is in
  * control a banner shows on the PC, Ctrl+Alt+End stops it, and moving the
  * mouse there pauses it.
  */
@@ -112,7 +112,7 @@ export function RemotePanel() {
       {inControl && (
         <div className="panel__section remote__live">
           <div className="panel__section-title">
-            JARVIS is {status.state === 'paused' ? 'paused' : 'working'}: {status.goal}
+            ORION is {status.state === 'paused' ? 'paused' : 'working'}: {status.goal}
           </div>
           {status.reason && <p className="remote__hint">{status.reason}</p>}
           <div className="remote__buttons">
@@ -170,7 +170,7 @@ export function RemotePanel() {
 
           {canControl && (
             <div className="panel__section">
-              <div className="panel__section-title">Ask JARVIS to do something on the PC</div>
+              <div className="panel__section-title">Ask ORION to do something on the PC</div>
               <div className="remote__row">
                 <input className="remote__input" value={goal} placeholder="open Notepad and write a shopping list"
                        onChange={(e) => setGoal(e.target.value)} />

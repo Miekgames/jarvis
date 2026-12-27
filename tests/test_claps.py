@@ -1,4 +1,4 @@
-"""3.0 (the owner's list 82): two claps, then "wake up, Jarvis" (voice/claps.py, voice/wake_listener.py).
+"""3.0 (the owner's list 82): two claps, then "wake up, Orion" (voice/claps.py, voice/wake_listener.py).
 
 No test here uses the microphone: every sound is made up here, sample by sample, and the listener's microphone,
 wake-word model and Whisper are replaced. Nothing is written outside tmp_path.
@@ -124,7 +124,7 @@ def test_nothing_is_kept():
     assert all(v.size < detector.block for v in kept.values())  # at most a few samples carried to the next 10 ms
 
 
-# -- the listener, while JARVIS is closed -------------------------------------------------------------------------
+# -- the listener, while ORION is closed -------------------------------------------------------------------------
 class _Ears:
     """A microphone that plays made-up sound, and scores and words from the test."""
 
@@ -169,7 +169,7 @@ def listening(tmp_path, monkeypatch):
     monkeypatch.setattr(wl, "OPEN_MIC_AGAIN_S", 0.01)
     path = tmp_path / "wake_listener.json"
 
-    def make(audio, score=0.0, words="Wake up, Jarvis.", **config):
+    def make(audio, score=0.0, words="Wake up, Orion.", **config):
         path.write_text(json.dumps({"on": True, "port": 8123, **config}), encoding="utf-8")
         ears, opened = _Ears(audio, score, words), []
         listener = wl.Listener(path, ears=lambda _c: ears, is_up=lambda port: bool(opened), busy=lambda: False,
@@ -258,7 +258,7 @@ def test_the_screen_has_the_switch_and_the_route_takes_it():
     assert "clap_only: Optional[bool]" in routes and "set_clap_only" in routes
 
 
-def test_the_running_jarvis_listens_more_readily_after_two_claps_too():
+def test_the_running_orion_listens_more_readily_after_two_claps_too():
     source = (ROOT / "backend" / "voice" / "hotword.py").read_text(encoding="utf-8")
     assert "claps.feed(frame)" in source and "score >= candidate" in source
     assert "CLAPPED_CANDIDATE if now - clapped_at <= CLAP_WINDOW_S else wake_phrase.CANDIDATE" in source

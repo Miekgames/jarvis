@@ -9,7 +9,7 @@ The sentence is read into a trigger and an action by rules, not guessed by
 the model, and the owner sees exactly what was understood -- "When Spotify
 opens → set the volume to 30%" -- before anything is saved. An action that
 isn't one of the built-in ones runs as if the owner had said it ("tell me
-the weather"), so anything JARVIS understands can be automated, and the
+the weather"), so anything ORION understands can be automated, and the
 answer arrives as a notification.
 """
 from __future__ import annotations
@@ -41,7 +41,7 @@ class Plan:
 
 def _clean(text: str) -> str:
     text = " ".join((text or "").strip().rstrip(".!").replace("’", "'").split())
-    text = re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+", "", text, flags=re.I)
+    text = re.sub(r"^(?:hey\s+)?orion[,:]?\s+", "", text, flags=re.I)
     text = re.sub(r"^(?:please\s+|can\s+you\s+|could\s+you\s+)?(?:make|create|set\s+up|add)\s+(?:me\s+)?"
                   r"(?:an?\s+)?(?:new\s+)?(?:automation|rule|routine)\s*(?::|that|so\s+that|where|to)?\s*", "", text, flags=re.I)
     return text.strip()
@@ -156,7 +156,7 @@ def action_of(text: str) -> Optional[Dict[str, Any]]:
         return {"action": {"kind": "notify", "title": "Automation", "body": "{event}", "priority": "normal",
                            "desktop": True}, "says": "tell you"}
     if len(t) >= 4:
-        # Anything else JARVIS understands, as if the owner said it.
+        # Anything else ORION understands, as if the owner said it.
         return {"action": {"kind": "command", "text": t}, "says": f"do “{t}” and tell you the answer"}
     return None
 

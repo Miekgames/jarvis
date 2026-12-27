@@ -1,11 +1,11 @@
-"""What JARVIS didn't do, and why, so "why didn't you do that?" has a true answer (2.4).
+"""What ORION didn't do, and why, so "why didn't you do that?" has a true answer (2.4).
 
-JARVIS's rules stop the model from running a command the owner's words never asked for. Now and then they stop
+ORION's rules stop the model from running a command the owner's words never asked for. Now and then they stop
 one the owner did want. Each time, what was said, the command and the reason are kept here (the last 200, sealed
 like the rest). The owner can ask why, and "do it anyway" runs it: with the same permissions and the same asking
 first as any other time. The next time they say the same words, it isn't held back again.
 
-A command that ran and didn't work is remembered too, until JARVIS restarts, so the answer is whichever happened.
+A command that ran and didn't work is remembered too, until ORION restarts, so the answer is whichever happened.
 """
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from ..core.util import iso, new_id, now_iso, truncate, utcnow
 from ..db.database import dumps
 
-logger = logging.getLogger("jarvis.held_back")
+logger = logging.getLogger("orion.held_back")
 
 MOST = 200
 FRESH_S = 60 * 60              # "why didn't you do that?" is about the last hour

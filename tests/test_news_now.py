@@ -32,7 +32,7 @@ def _story(title, hours=1.0, source="Wire", url=None, snippet=""):
 
 def test_said_instantly():
     for said in ("what's the news?", "what's the latest news today", "headlines", "give me today's headlines",
-                 "what's in the news", "any news today?", "what's new in the news", "jarvis, the news please"):
+                 "what's in the news", "any news today?", "what's new in the news", "orion, the news please"):
         assert news_said(said) == ("news_now", {}), said
     assert news_said("news about SpaceX") == ("news_now", {"topic": "SpaceX"})
     assert news_said("what's the latest on the election?") == ("news_now", {"topic": "election"})
@@ -67,7 +67,11 @@ async def test_a_topic_keeps_only_stories_about_it():
 
 
 async def test_the_tool_reads_them_out_and_says_when_it_cant():
-    web = PretendWeb({"SpaceX": [_story("SpaceX launches Starship", 0.1, "Reuters")]})
+    # The tool reads "the last two days" off the real clock, so this story is dated by it (a fixed date
+    # stopped passing three days after it was written).
+    fresh = dict(_story("SpaceX launches Starship", 0.1, "Reuters"),
+                 date=(datetime.now(timezone.utc) - timedelta(minutes=6)).isoformat())
+    web = PretendWeb({"SpaceX": [fresh]})
     registry = ToolRegistry(ToolContext(web=web))
     news_tools.register(registry)
     result = await registry.get("news_now").handler(registry.context, topic="SpaceX")

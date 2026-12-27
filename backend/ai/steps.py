@@ -14,7 +14,7 @@ is one reminder, "eggs, milk and bread" is one list, "if it rains then remind
 me" is one condition.
 
 **Wishes.** "It's getting annoying having to open Discord every time" isn't an
-order to open Discord. It's a problem JARVIS might solve -- so it offers one
+order to open Discord. It's a problem ORION might solve -- so it offers one
 specific thing it can do, and waits for a yes.
 """
 from __future__ import annotations
@@ -22,7 +22,7 @@ from __future__ import annotations
 import re
 from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
-# A job word starting a step: what the owner asks JARVIS to do.
+# A job word starting a step: what the owner asks ORION to do.
 ACTION = (r"(?:e-?mail|send|text|message|dm|forward|reply|remind|tell|save|add|put|note|log|open|launch|close|"
           r"play|pause|skip|resume|start|stop|set|turn|switch|make|create|build|write|draft|schedule|book|"
           r"call|post|share|delete|remove|move|copy|rename|check|read|summari[sz]e|research|look\s+(?:up|into|at)|"
@@ -73,7 +73,7 @@ _ONE_AGENT_JOB = re.compile(
 
 
 def agent_job(message: str) -> Optional[Tuple[str, str]]:
-    """("team", job) or (agent, job) when the request is addressed to JARVIS's agents, else None."""
+    """("team", job) or (agent, job) when the request is addressed to ORION's agents, else None."""
     text = " ".join((message or "").split()).rstrip(" .!")
     one = _ONE_AGENT_JOB.match(text)
     if one:
@@ -422,7 +422,7 @@ WISH_CONTEXT = ("The owner is describing a problem or a wish, not giving an orde
                 "below, saying exactly what you'd set up, as a short yes/no question. One or two sentences. "
                 "If nothing below would help, say so honestly and say what would be needed.")
 
-# Things JARVIS can set up that solve a recurring annoyance.
+# Things ORION can set up that solve a recurring annoyance.
 _SETUP_TOOLS = ("build_automation", "create_schedule", "start_loop", "schedule_notification", "discord_notify",
                 "discord_servers", "discord_call_reminders", "change_setting", "set_mode", "brain_rhythm",
                 "watch_topic", "launch_app", "continue_on_phone", "auto_reset_checklist", "start_project",
@@ -430,7 +430,7 @@ _SETUP_TOOLS = ("build_automation", "create_schedule", "start_loop", "schedule_n
 
 
 def wish_options(registry) -> str:
-    """The setting-up commands this JARVIS really has, as ways to say them."""
+    """The setting-up commands this ORION really has, as ways to say them."""
     from ..services.help import SECTIONS
 
     lines = []

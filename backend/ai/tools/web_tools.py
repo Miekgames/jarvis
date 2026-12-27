@@ -109,7 +109,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "content_filter",
-        "Show what JARVIS's web content filter blocks, set how strict it is (light: adult sites; standard: "
+        "Show what ORION's web content filter blocks, set how strict it is (light: adult sites; standard: "
         "also gore and weapons shops; strict: also gambling), or turn a category ON. 'what does your filter "
         "block?', 'make the filter strict', 'turn on the gambling filter'. Lowering the level asks first.",
         {"type": "object", "properties": {
@@ -141,7 +141,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "content_filter_off",
-        "Stop blocking one category in JARVIS's web content filter (weapons, gore or gambling). "
+        "Stop blocking one category in ORION's web content filter (weapons, gore or gambling). "
         "The adult filter always stays on. Asks the owner first.",
         {"type": "object", "properties": {
             "category": {"type": "string", "description": "weapons, gore or gambling"},
@@ -282,7 +282,7 @@ def register(registry: ToolRegistry) -> None:
             if isinstance(node, ast.BinOp) and type(node.op) in operators:
                 left, right = evaluate(node.left), evaluate(node.right)
                 if isinstance(node.op, ast.Pow) and isinstance(right, (int, float)) and abs(right) > 1000:
-                    raise ValueError("that power is too big to work out")     # 9**9**9 would hang JARVIS
+                    raise ValueError("that power is too big to work out")     # 9**9**9 would hang ORION
                 return operators[type(node.op)](left, right)
             if isinstance(node, ast.UnaryOp) and type(node.op) in operators:
                 return operators[type(node.op)](evaluate(node.operand))

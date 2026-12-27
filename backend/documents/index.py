@@ -2,7 +2,7 @@
 
 The owner adds a folder; everything readable in it -- notes, markdown, text,
 PDFs, Word documents, code -- is cut into passages (see `chunker`) and put
-in a full-text index. JARVIS's `search_documents` tool then finds the
+in a full-text index. ORION's `search_documents` tool then finds the
 passages that answer a question, and the model answers from them, naming
 the file each part came from.
 
@@ -14,14 +14,14 @@ with the local model's embeddings switched off.
 
 Indexing is incremental: a file is read again only when its size or time
 changed, and files that disappeared are dropped. A folder outside the
-locations JARVIS may already use has to be allowed by the owner, at the PC,
+locations ORION may already use has to be allowed by the owner, at the PC,
 when they add it (`grant`); that is remembered, and "Stop indexing" takes it
 away again at once. What is read is treated as untrusted text like any other
 tool result (screened before the model sees it).
 
 Ported idea: OpenJarvis's connectors -> chunker -> store -> retrieval
 pipeline for its Deep Research agent (Stanford Hazy Research, Apache-2.0).
-The storage and search here are JARVIS's own.
+The storage and search here are ORION's own.
 """
 from __future__ import annotations
 
@@ -35,7 +35,7 @@ from typing import Any, Dict, List
 from ..core.util import now_iso
 from .chunker import chunk
 
-logger = logging.getLogger("jarvis.documents")
+logger = logging.getLogger("orion.documents")
 
 TEXT_TYPES = {".txt", ".md", ".markdown", ".rst", ".csv", ".log", ".json", ".yaml", ".yml",
               ".toml", ".ini", ".py", ".js", ".ts", ".tsx", ".jsx", ".java", ".cs", ".go",
@@ -135,7 +135,7 @@ class DocumentIndex:
         return Path(path).expanduser().resolve()
 
     def needs_allowing(self, path: str) -> bool:
-        """A folder that's there but outside the ones JARVIS may use, and could be allowed."""
+        """A folder that's there but outside the ones ORION may use, and could be allowed."""
         if self.files is None or self.store is None or self.files.is_allowed(path):
             return False
         folder = Path(os.path.expandvars(str(path or "").strip().strip('"'))).expanduser()
@@ -157,8 +157,8 @@ class DocumentIndex:
         return [str(p) for p in (await self.store.get(GRANTS, []) or [])] if self.store is not None else []
 
     async def add_folder(self, path: str, grant: bool = False) -> Dict[str, Any]:
-        """Index a folder. `grant` is the owner saying, at the PC, that JARVIS may use this one
-        even though it's outside JARVIS_FILE_ROOTS."""
+        """Index a folder. `grant` is the owner saying, at the PC, that ORION may use this one
+        even though it's outside ORION_FILE_ROOTS."""
         path = str(path or "").strip().strip('"')
         if grant and self.files is not None and self.store is not None and not self.files.is_allowed(path):
             folder = self.files.allow(path)

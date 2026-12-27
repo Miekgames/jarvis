@@ -1,9 +1,9 @@
-"""The last thing JARVIS did, and how to take it back ("undo that").
+"""The last thing ORION did, and how to take it back ("undo that").
 
-Most of what JARVIS does is a change to what it keeps: a reminder, a list, a page, a countdown, an event, a
+Most of what ORION does is a change to what it keeps: a reminder, a list, a page, a countdown, an event, a
 widget. So for those, the records a command may touch are read just before and just after it runs, and undoing
 puts back exactly what that command changed -- nothing else. If something has been changed again since (you
-ticked things off the list it made), it's left alone and JARVIS says so.
+ticked things off the list it made), it's left alone and ORION says so.
 
 What isn't in those records is undone through the command that does the opposite, which keeps its own
 permission and its own "are you sure?". And what can't be taken back -- an email that's been sent -- is said
@@ -23,7 +23,7 @@ from typing import Any, Awaitable, Callable, Deque, Dict, List, Optional, Tuple
 
 from ..core.events import bus
 
-logger = logging.getLogger("jarvis.undo")
+logger = logging.getLogger("orion.undo")
 
 WINDOW_S = 60 * 60                       # "that" is something recent
 MOST = 20
@@ -67,9 +67,9 @@ _EVENTS = {"schedules": "schedule.changed", "timers": "timers.changed", "checkli
 
 _SLOW = frozenset({"make_page", "change_page"})
 
-# Commands whose change is one of JARVIS's settings, put back through the settings store.
-SETTINGS = frozenset({"jarvis_mood", "wake_word_pause", "announcements", "suggestions",
-                      "jarvis_update_alerts", "set_ai_spending_limit", "use_model", "switch_model", "set_data_limit",
+# Commands whose change is one of ORION's settings, put back through the settings store.
+SETTINGS = frozenset({"orion_mood", "wake_word_pause", "announcements", "suggestions",
+                      "orion_update_alerts", "set_ai_spending_limit", "use_model", "switch_model", "set_data_limit",
                       "follow_ups", "discord_call_reminders", "set_workout_playlist", "leaving_add", "leaving_remove",
                       "leaving_setting", "follow_team", "save_place", "forget_place", "night_restart", "tell_about_me"})
 
@@ -92,18 +92,18 @@ CANT = {
     "make_images": "they're in the image maker, where you can delete them", "create_document": "it's in your documents folder; say “delete” and its name",
     "make_3d_model": "say “delete the” and its name, then “model”", "make_3d_word": "say “delete the” and its name, then “model”",
     "make_3d_gift": "say “delete the” and its name, then “model”", "delete_3d_model": "a deleted model is gone",
-    "im_leaving": "say “never mind, I'm staying”", "ultron_mode": "say “back to JARVIS”",
+    "im_leaving": "say “never mind, I'm staying”",
     "christmas_mode": "say “turn off Christmas mode”", "camera_mode": "say “turn the camera off”",
-    "sleep_mode": "say “wake up”", "wake_launch": "say “turn off wake up Jarvis”", "security_lockdown": "say “unlock JARVIS”", "start_workout": "say “end the workout”",
+    "sleep_mode": "say “wake up”", "wake_launch": "say “turn off wake up Orion”", "security_lockdown": "say “unlock ORION”", "start_workout": "say “end the workout”",
     "start_focus_session": "say “stop the focus session”", "start_away_work": "say “I'm back”", "open_panel": "say “close it”", "show_how_it_works": "say “close it”",
     "browser_open": "say “close your browser”", "chrome_open": "close the tab in Chrome", "open_site": "close the tab",
-    "update_jarvis": "say “undo the last update”", "restore_backup": "say “undo the restore”",
+    "update_orion": "say “undo the last update”", "restore_backup": "say “undo the restore”",
     "restore_settings_files": "say “undo the settings restore”", "apply_code_change": "say “roll back the code change”",
 }
-# Other things JARVIS does that have no undo: named here so "undo that" never reaches past them to something older.
+# Other things ORION does that have no undo: named here so "undo that" never reaches past them to something older.
 DOES = frozenset({
     "app_click", "app_keys", "app_type", "use_app", "do_on_pc", "pc_click", "pc_drag", "pc_keys", "pc_type", "pc_window",
-    "pc_clipboard", "clipboard", "backup_jarvis", "block_site", "unblock_site", "content_filter", "content_filter_off",
+    "pc_clipboard", "clipboard", "backup_orion", "block_site", "unblock_site", "content_filter", "content_filter_off",
     "bluetooth", "sound_output", "display_mode", "printers", "windows_settings", "startup_apps", "restart_app",
     "browser_submit_form", "call_api", "change_with_api", "control_automation", "create_automation", "build_automation",
     "copy_file", "create_folder", "convert_document", "export_research", "save_skill", "data_tidying", "memory_cleanup",
@@ -113,7 +113,7 @@ DOES = frozenset({
     "goal_control", "run_agent", "team_task", "watch_topic", "stop_research_watch", "stop_task", "stop_all_tasks",
     "stop_building", "rollback_code_change", "restore_project", "snapshot_project", "fix_project", "package_desktop_app",
     "make_installable", "build_iphone_app", "create_task", "im_leaving", "leaving_call_off", "start_my_day", "overnight_work",
-    "undo_edit", "undo_jarvis_update", "undo_3d_model", "undo_document_change", "desktop_notifications", "email_watch",
+    "undo_edit", "undo_orion_update", "undo_3d_model", "undo_document_change", "desktop_notifications", "email_watch",
     "redraft_mail_reply", "discard_mail_reply", "draft_message", "change_about_me", "forget_about_me", "forget_lesson",
     "open_document", "open_recent_file", "open_download", "continue_on_phone", "continue_on_computer",
 })
@@ -132,7 +132,7 @@ class Action:
 _done: Deque[Action] = deque(maxlen=MOST)
 # While something is being undone, the command doing it isn't itself the last thing done: "undo that" twice goes
 # back two steps, not back and forth.
-_undoing: ContextVar[bool] = ContextVar("jarvis_undoing", default=False)
+_undoing: ContextVar[bool] = ContextVar("orion_undoing", default=False)
 
 
 def reset() -> None:
@@ -164,7 +164,7 @@ def _first_line(text: str) -> str:
 
 
 # ----------------------------------------------------------------------
-# what JARVIS keeps: the records before, and after
+# what ORION keeps: the records before, and after
 # ----------------------------------------------------------------------
 async def _rows(db: Any, table: str) -> Optional[Dict[Any, Dict[str, Any]]]:
     count = await db.fetch_value(f"SELECT COUNT(*) FROM {table}", default=0)
@@ -486,7 +486,7 @@ async def undo(skip_stuck: bool = False) -> Tuple[bool, str]:
     return True, f"Undone: “{action.said}”." + (f" {says}" if says else "")
 
 
-_PLEASE = r"(?:\s+(?:please|for\s+me|now|jarvis|again))*"
+_PLEASE = r"(?:\s+(?:please|for\s+me|now|orion|again))*"
 _UNDO = re.compile(r"(?:(?:no|oops|wait|never\s*mind|actually)[,.\s]+)*(?:please\s+)?(?:undo(?:\s+(?:that|it|this|the\s+last\s+(?:thing|one|action)"
                    r"(?:\s+(?:that\s+)?you\s+did)?|what\s+you\s+(?:just\s+)?did))?|take\s+that\s+back|reverse\s+that|revert\s+(?:that|it)"
                    r"|(?:change|put|switch|turn)\s+(?:it|that)\s+back(?:\s+(?:to\s+)?(?:how|the\s+way|what)\s+it\s+was)?|go\s+back\s+to\s+(?:how|what|the\s+way)\s+it\s+was)" + _PLEASE, re.I)
@@ -498,7 +498,7 @@ _BRING_BACK = re.compile(r"(?:please\s+)?(?:bring|put|get)\s+(?:that|it|this)(?:
 def undo_said(message: str) -> Optional[Dict[str, Any]]:
     """"Undo that", "take that back"; "get rid of that" for something just added, "bring that back" for something just removed."""
     said = " ".join((message or "").replace("’", "'").strip(" .!?").split())
-    said = re.sub(r"^(?:(?:hey\s+)?jarvis[,\s]+)?(?:(?:can|could|would)\s+you\s+)?", "", said, flags=re.I)
+    said = re.sub(r"^(?:(?:hey\s+)?orion[,\s]+)?(?:(?:can|could|would)\s+you\s+)?", "", said, flags=re.I)
     action = latest()
     if action is None:
         return None

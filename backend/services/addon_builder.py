@@ -1,16 +1,16 @@
-"""Self-upgrade (3.0, the owner's list 67): Claude Code builds an add-on, JARVIS checks it, the owner says yes.
+"""Self-upgrade (3.0, the owner's list 67): Claude Code builds an add-on, ORION checks it, the owner says yes.
 
-An add-on is a JARVIS plugin (services/plugins.py): its own folder with a manifest (plugin.json) and a small program
-that runs as its own process, with none of JARVIS's keys or settings. The builder:
+An add-on is an ORION plugin (services/plugins.py): its own folder with a manifest (plugin.json) and a small program
+that runs as its own process, with none of ORION's keys or settings. The builder:
 
-  1. Looks for an existing way: JARVIS's own everyday words, and the add-ons it has, already do it? Then it says so.
+  1. Looks for an existing way: ORION's own everyday words, and the add-ons it has, already do it? Then it says so.
   2. Prepares a workspace: a fresh folder under add-on builds (never the plugins folder), with the plugin template.
   3-5. Claude Code (headless, in that folder only, standard library only, no installs) designs it (PLAN.md), writes it
      and tests it. Its tool calls move the steps along and fill "Written so far".
-  6. Review: JARVIS itself reads the manifest, checks every file is inside the folder, runs the add-on's own tests,
+  6. Review: ORION itself reads the manifest, checks every file is inside the folder, runs the add-on's own tests,
      and starts it to see the tools it really offers (the live preview).
   7. Your approval: "Built and tested. Not installed yet." -- what it does, where it goes, what it can read, write and
-     reach, that JARVIS's own code isn't touched, and the words to say. Nothing more happens without a yes.
+     reach, that ORION's own code isn't touched, and the words to say. Nothing more happens without a yes.
   8. Install: copied into the plugins folder and turned on with the fingerprint that was shown; changed since? No.
 
 Stop ends it at any step; nothing is installed. Every add-on can be turned off, changed (a new build from it) or
@@ -32,7 +32,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Awaitable, Callable, Dict, List, Optional
 
-logger = logging.getLogger("jarvis.addon_builder")
+logger = logging.getLogger("orion.addon_builder")
 
 STEPS = ("Look for an existing way", "Prepare the workspace", "Design", "Write", "Test", "Review", "Your approval",
          "Install")
@@ -42,7 +42,7 @@ REFUSED = ["WebFetch", "WebSearch", "Bash(pip:*)", "Bash(curl:*)", "Bash(git pus
 TEST_SECONDS, PREVIEW_SECONDS = 90, 12
 _FREE = re.compile(r"^[a-z0-9][a-z0-9-]{0,30}$")
 _FILLER = {"a", "an", "the", "me", "my", "that", "which", "to", "for", "of", "and", "it", "can", "will", "add-on",
-           "addon", "plugin", "build", "make", "write", "create", "jarvis", "please", "new", "so", "i", "you"}
+           "addon", "plugin", "build", "make", "write", "create", "orion", "please", "new", "so", "i", "you"}
 
 _VERBS = {"tells", "tell", "shows", "show", "gives", "give", "says", "say", "lets", "let", "does", "do", "adds", "add",
           "tracks", "track", "keeps", "keep", "helps", "help", "reminds", "remind", "counts", "count", "lists", "list",
@@ -66,10 +66,10 @@ def name_for(ask: str) -> str:
 
 def brief(ask: str) -> str:
     return (
-        f"You are building a JARVIS add-on in this folder, unattended; the owner can't answer questions. "
+        f"You are building an ORION add-on in this folder, unattended; the owner can't answer questions. "
         f"The owner asked for: \"{ask.strip()}\".\n\n"
-        "An add-on is a JARVIS plugin, already started here from the template:\n"
-        "- plugin.json: title, version, author (\"Built by Claude Code for JARVIS\"), description, \"server\": "
+        "An add-on is an ORION plugin, already started here from the template:\n"
+        "- plugin.json: title, version, author (\"Built by Claude Code for ORION\"), description, \"server\": "
         "\"server.py\", \"needs\" (only \"internet\", \"files\" or \"apps\", and only what it really uses), and "
         "\"says\": everyday words that reach its tools, like {\"words\": \"roll {dice}\", \"tool\": \"roll\", "
         "\"arguments\": {\"dice\": \"{dice}\"}}.\n"
@@ -82,7 +82,7 @@ def brief(ask: str) -> str:
         "4. Review: read your code again for mistakes and for anything it does that it doesn't need to; fix them "
         "and run the tests again.\n\n"
         "Rules: stay in this folder. Standard library only: install nothing. No network unless the ask needs it "
-        "(then list \"internet\" in needs). Never read or write JARVIS's own files, keys or settings. Finish with a "
+        "(then list \"internet\" in needs). Never read or write ORION's own files, keys or settings. Finish with a "
         "short report: what it does, its tools and what you tested.")
 
 
@@ -104,7 +104,7 @@ class AddonBuilder:
         self.root = Path(data_dir) / "addon_builds"
         self.removed = Path(data_dir) / "addons_removed"
         self.plugins = plugins
-        self.said = said                     # JARVIS's own everyday words: "say X" if it already does it, else None
+        self.said = said                     # ORION's own everyday words: "say X" if it already does it, else None
         self.notifications, self.audit = notifications, audit
         self.publish = publish
         self.find_claude = find_claude
@@ -193,10 +193,10 @@ class AddonBuilder:
             existing = await self._existing(job["ask"]) if not job["anyway"] and not job["change"] else None
             if existing:
                 job["steps"][0]["note"] = existing
-                await self._end("existing", f"JARVIS can already do that: {existing} Say “build it anyway” to make "
+                await self._end("existing", f"ORION can already do that: {existing} Say “build it anyway” to make "
                                             "an add-on all the same.")
                 return
-            self._step(0, "done", "Nothing JARVIS has does it already." if not job["change"]
+            self._step(0, "done", "Nothing ORION has does it already." if not job["change"]
                        else f"Changing the {job['change']} add-on.")
             # 2. the workspace
             self._step(1, "doing")
@@ -213,11 +213,11 @@ class AddonBuilder:
             ok = await self._claude(exe, folder)
             if not ok:
                 return
-            # 6. JARVIS's own review: tests, manifest, folder, live preview
-            self._step(4, "doing", "JARVIS is running its tests itself")
+            # 6. ORION's own review: tests, manifest, folder, live preview
+            self._step(4, "doing", "ORION is running its tests itself")
             tests = await self._tests(folder)
             if not tests["passed"]:
-                await self._end("failed", f"Its tests didn't pass when JARVIS ran them: {tests['said']}", 4)
+                await self._end("failed", f"Its tests didn't pass when ORION ran them: {tests['said']}", 4)
                 return
             self._step(4, "done", tests["said"])
             self._step(5, "doing")
@@ -282,7 +282,7 @@ class AddonBuilder:
         title = name.replace("-", " ").title()
         template = (EXAMPLES / "template_server.txt").read_text(encoding="utf-8")
         (folder / "server.py").write_text(template.format(title=title, name=name, version="0.1.0"), encoding="utf-8")
-        manifest = {"title": title, "version": "0.1.0", "author": "Built by Claude Code for JARVIS",
+        manifest = {"title": title, "version": "0.1.0", "author": "Built by Claude Code for ORION",
                     "description": "", "server": "server.py", "needs": [], "says": []}
         (folder / "plugin.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
         return folder
@@ -400,14 +400,14 @@ class AddonBuilder:
         return {"passed": True, "count": count, "said": f"{count} test{'s' if count != 1 else ''} passed"}
 
     async def _preview(self, server: str, folder: Path) -> Dict[str, Any]:
-        """Starts the add-on the way JARVIS will (its own process, nothing of JARVIS's) and asks for its tools."""
+        """Starts the add-on the way ORION will (its own process, nothing of ORION's) and asks for its tools."""
         env = {k: v for k, v in os.environ.items() if k.upper() in ("SYSTEMROOT", "PATH", "TEMP", "TMP")}
         process = await asyncio.create_subprocess_exec(
             self.python, "-I", server, cwd=str(folder), env=env, stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
         messages = [{"jsonrpc": "2.0", "id": 1, "method": "initialize",
                      "params": {"protocolVersion": "2025-03-26", "capabilities": {},
-                                "clientInfo": {"name": "jarvis-addon-check", "version": "1"}}},
+                                "clientInfo": {"name": "orion-addon-check", "version": "1"}}},
                     {"jsonrpc": "2.0", "method": "notifications/initialized"},
                     {"jsonrpc": "2.0", "id": 2, "method": "tools/list"}]
         try:
@@ -461,12 +461,12 @@ class AddonBuilder:
             "fingerprint": plugin["fingerprint"], "needs": needs, "tests": tests["said"],
             "preview": preview["tools"],
             "grid": {
-                "goes": f"Its own folder in JARVIS's add-ons ({self.job['change'] or plugin['name']}); off until you say yes",
+                "goes": f"Its own folder in ORION's add-ons ({self.job['change'] or plugin['name']}); off until you say yes",
                 "can_read": "Files on this PC" if "files" in needs else "Only what each request gives it",
                 "can_write": "Files on this PC" if "files" in needs else "Nothing on this PC",
                 "internet": "Yes" if "internet" in needs else "No",
-                "my_code": "Not touched: it runs as its own program, with none of JARVIS's keys or settings",
-                "you_can_say": [s["words"] for s in plugin["says"]] or ["(no words of its own: JARVIS uses its tools)"],
+                "my_code": "Not touched: it runs as its own program, with none of ORION's keys or settings",
+                "you_can_say": [s["words"] for s in plugin["says"]] or ["(no words of its own: ORION uses its tools)"],
                 "programs": "Opens or controls other programs" if "apps" in needs else "",
             },
             "needs_words": [NEEDS[n] for n in needs],

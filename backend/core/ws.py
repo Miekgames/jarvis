@@ -17,7 +17,7 @@ from fastapi import WebSocket
 from .events import Event, bus
 from .util import new_id, now_iso
 
-logger = logging.getLogger("jarvis.ws")
+logger = logging.getLogger("orion.ws")
 
 # Topics a client receives unless it narrows the subscription.
 DEFAULT_TOPICS = ["*"]
@@ -33,7 +33,7 @@ class Connection:
         self.order = next(_ORDER)
         self.ws = ws
         self.user_id = user_id
-        self.here = here                  # a page on the PC JARVIS runs on (2.4: "wake up, Jarvis" shows that one)
+        self.here = here                  # a page on the PC ORION runs on (2.4: "wake up, Orion" shows that one)
         self.topics: List[str] = list(DEFAULT_TOPICS)
         self.queue: asyncio.Queue = asyncio.Queue(maxsize=_QUEUE_LIMIT)
         self.connected_at = now_iso()
@@ -68,7 +68,7 @@ class WebSocketHub:
         return len(self._connections)
 
     def open_here(self) -> bool:
-        """Is JARVIS on screen in a browser on this PC?"""
+        """Is ORION on screen in a browser on this PC?"""
         return any(c.here and c.alive for c in self._connections)
 
     def pick_screen(self, asked: str = "") -> str:

@@ -1,6 +1,6 @@
 # Developer workspace
 
-JARVIS can read a codebase the way you'd want a colleague to: it indexes the
+ORION can read a codebase the way you'd want a colleague to: it indexes the
 files, knows where a symbol is defined and who calls it, resolves a stack trace
 to the actual lines that threw, and drives the project's own git, test and build
 commands. It does not guess. When it cannot answer something it says so.
@@ -12,9 +12,9 @@ This is the layer behind the **Developer** panel and the `find_in_code`,
 
 ## Workspaces
 
-A workspace is a folder JARVIS is allowed to read. It is not "anywhere on disk":
+A workspace is a folder ORION is allowed to read. It is not "anywhere on disk":
 `CodeIntelligence._authorise` resolves the path and rejects anything outside
-`FILE_ROOTS` (from `.env`) or the JARVIS project root itself. A path that escapes
+`FILE_ROOTS` (from `.env`) or the ORION project root itself. A path that escapes
 those roots raises `PermissionError` before a single file is opened.
 
 ```
@@ -97,14 +97,14 @@ Git operations shell out to real `git` and parse porcelain output.
 `_parse_status` reads staged/unstaged/untracked state and ahead/behind counts;
 `_diff_stats` and `_diff_files` summarise a diff.
 
-If the folder is not a repository, JARVIS says exactly that:
+If the folder is not a repository, ORION says exactly that:
 
-> JARVIS is not a git repository.
+> ORION is not a git repository.
 
 Test and build runners are **discovered, not assumed**. `_discover` looks for
 `pytest.ini`/`pyproject.toml`/`tests/` for Python, and reads `package.json` to
 see which scripts actually exist. If `package.json` defines a `build` script but
-no `test` script, JARVIS offers build and reports that it can't tell how to run
+no `test` script, ORION offers build and reports that it can't tell how to run
 the tests — it does not fabricate an `npm test`.
 
 Output parsing covers pytest and jest summaries. Each count is matched

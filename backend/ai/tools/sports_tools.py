@@ -71,9 +71,9 @@ _ALERTS: Tuple[Tuple[str, "re.Pattern"], ...] = (
 
 def _said(message: str) -> str:
     said = " ".join((message or "").replace("’", "'").split())
-    said = re.sub(r"^(?:hey\s+)?(?:jarvis[,:]?\s+)?(?:(?:ok(?:ay)?|so|and|also|now)[,]?\s+)*", "", said, flags=re.I)
+    said = re.sub(r"^(?:hey\s+)?(?:orion[,:]?\s+)?(?:(?:ok(?:ay)?|so|and|also|now)[,]?\s+)*", "", said, flags=re.I)
     said = re.sub(r"^(?:please\s+|(?:can|could|would|will)\s+you\s+(?:please\s+)?)+", "", said, flags=re.I)
-    return re.sub(r"[\s?.!]*(?:,?\s*(?:please|jarvis|thanks))*[\s?.!]*$", "", said, flags=re.I)
+    return re.sub(r"[\s?.!]*(?:,?\s*(?:please|orion|thanks))*[\s?.!]*$", "", said, flags=re.I)
 
 
 def _is_team(words: str) -> List[Team]:

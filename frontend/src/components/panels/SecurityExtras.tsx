@@ -6,10 +6,10 @@ import { useStore, type Panel } from '../../state/store';
 
 /**
  * The Security Center's follow-up sections (2.0 security):
- *  - Check-up: one pass over everything that keeps JARVIS safe, each answered from what is
+ *  - Check-up: one pass over everything that keeps ORION safe, each answered from what is
  *    really there, with the fixes that exist as buttons (each asks first);
  *  - Who may do what: the permission report, with a copy saved to Documents on request;
- *  - What JARVIS keeps: how long each kind of record is kept, and tidying (off until turned on;
+ *  - What ORION keeps: how long each kind of record is kept, and tidying (off until turned on;
  *    turning it on, or shortening a limit while it is on, shows what goes and asks first);
  *  - New downloads: what the download watch checked, and its switch (off only at the PC).
  *  - Recovery code (2.1): made, and used after a Windows reset, at the PC only; shown once, never kept.
@@ -140,7 +140,7 @@ export function CheckupSection({ onOpenKept }: { onOpenKept: () => void }) {
     const action = check.action;
     if (!action) return;
     if (action.kind === 'open' && action.section === 'recovery') {
-      document.getElementById('jarvis-recovery')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      document.getElementById('orion-recovery')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } else if (action.kind === 'open' && action.panel) setPanel(action.panel as Panel);
     else if (action.kind === 'open' && action.section === 'retention') onOpenKept();
     else setAsking(check.id);
@@ -258,7 +258,7 @@ export function PermissionReportSection() {
     <div className="panel__section">
       <div className="panel__section-title">Who may do what</div>
       <div className="control__help">
-        The permission report: what JARVIS may do at all, what each device and agent may do, what's
+        The permission report: what ORION may do at all, what each device and agent may do, what's
         connected, what risky actions and approvals happened in the last 30 days, and every change.
       </div>
       {error && <div className="control__help control__help--bad">{error}</div>}
@@ -311,7 +311,7 @@ export function KeptSection() {
       setView(await api.get<KeptView>('/privacy/retention'));
       setError('');
     } catch (exc) {
-      setError(`Couldn't read what JARVIS keeps: ${message(exc)}`);
+      setError(`Couldn't read what ORION keeps: ${message(exc)}`);
     }
   }, []);
 
@@ -377,8 +377,8 @@ export function KeptSection() {
   const waiting = (view?.kinds ?? []).filter((k) => k.past_limit > 0);
 
   return (
-    <div className="panel__section" id="jarvis-kept">
-      <div className="panel__section-title">What JARVIS keeps</div>
+    <div className="panel__section" id="orion-kept">
+      <div className="panel__section-title">What ORION keeps</div>
       {error && <div className="control__help control__help--bad">{error}</div>}
       {note && <div className="control__help">{note}</div>}
       {!view && !error && <div className="control__help">Reading…</div>}
@@ -390,7 +390,7 @@ export function KeptSection() {
               <div className="control__help">
                 {view.on
                   ? `On: each day, after the backup, records past their limits are removed (last ${when(view.last_run)}).`
-                  : 'Off: JARVIS keeps all its records for ever.'
+                  : 'Off: ORION keeps all its records for ever.'
                     + (view.would_remove ? ` ${view.would_remove} are past the limits below.` : '')}
               </div>
             </div>
@@ -405,7 +405,7 @@ export function KeptSection() {
             <div className="control control--stack">
               <div className="control__help">
                 Turning it on removes now: {waiting.map((k) => `${k.past_limit} × ${k.label.toLowerCase()}`).join(', ')}.
-                They stay in JARVIS's backups for 14 days. Your chats are kept for ever unless you set a limit.
+                They stay in ORION's backups for 14 days. Your chats are kept for ever unless you set a limit.
               </div>
               <div style={{ display: 'flex', gap: '0.5rem' }}>
                 <button className="btn btn--danger btn--small" disabled={!!busy}
@@ -437,7 +437,7 @@ export function KeptSection() {
                 <div className="control control--stack">
                   <div className="control__help">
                     Keep the {kind.label.toLowerCase()} for {lengthSaid(asking.days)}? That removes {asking.removes}{' '}
-                    older ones now. They stay in JARVIS's backups for 14 days.
+                    older ones now. They stay in ORION's backups for 14 days.
                   </div>
                   <div style={{ display: 'flex', gap: '0.5rem' }}>
                     <button className="btn btn--danger btn--small" disabled={!!busy}
@@ -532,7 +532,7 @@ export function BlockedSitesSection() {
     <div className="panel__section">
       <div className="panel__section-title">Blocked sites</div>
       <div className="control__help">
-        Sites JARVIS never contacts: it won't read them, list them in results, open them in its browser, or hand
+        Sites ORION never contacts: it won't read them, list them in results, open them in its browser, or hand
         them to any tool or automation (the Security Guardian refuses). Subdomains count too.
       </div>
       {error && <div className="control__help control__help--bad">{error}</div>}
@@ -559,7 +559,7 @@ export function BlockedSitesSection() {
               </div>
               {asking === site && (
                 <>
-                  <div className="control__help">Allow JARVIS to contact {site} again?</div>
+                  <div className="control__help">Allow ORION to contact {site} again?</div>
                   <div style={{ display: 'flex', gap: '0.5rem' }}>
                     <button className="btn btn--danger btn--small" disabled={busy} onClick={() => void unblock(site)}>
                       {busy ? 'Working…' : 'Yes, unblock it'}
@@ -623,7 +623,7 @@ export function DownloadChecksSection() {
                   ? 'On: a new file in Downloads that could run something (a program, script, shortcut, disk image, '
                     + 'zip or Office file) is scanned by Windows Defender and checked for a fake name, a fake source '
                     + "site, a missing signature and macros. Nothing is opened, moved or deleted; you're told if one needs care."
-                  : 'Off: new downloads are not checked by JARVIS. Windows Defender still runs as usual.'}
+                  : 'Off: new downloads are not checked by ORION. Windows Defender still runs as usual.'}
               </div>
             </div>
             {!asking && (
@@ -636,7 +636,7 @@ export function DownloadChecksSection() {
           {asking && (
             <div className="control control--stack">
               <div className="control__help">
-                Stop checking new downloads? Windows Defender still protects the PC, but JARVIS won't warn about
+                Stop checking new downloads? Windows Defender still protects the PC, but ORION won't warn about
                 programs dressed as documents or files from fake sites. (Only at the PC.)
               </div>
               <div style={{ display: 'flex', gap: '0.5rem' }}>
@@ -649,7 +649,7 @@ export function DownloadChecksSection() {
           )}
           {view.recent.length === 0 ? (
             <div className="control__help">
-              {(view.on ? `Nothing new has been checked since JARVIS started (watching ${view.folder}). ` : '')
+              {(view.on ? `Nothing new has been checked since ORION started (watching ${view.folder}). ` : '')
                 + 'Say “is my last download safe?” or “check setup.exe” to check one now.'}
             </div>
           ) : (
@@ -728,7 +728,7 @@ export function RecoverySection() {
     try {
       setStatus(await api.post<RecoveryStatus>('/security/recovery/saved'));
       setShown('');
-      setNote('Good. JARVIS doesn\'t keep the code, so it\'s only where you saved it.');
+      setNote('Good. ORION doesn\'t keep the code, so it\'s only where you saved it.');
     } catch (exc) {
       setError(message(exc));
     } finally {
@@ -762,7 +762,7 @@ export function RecoverySection() {
 
   const atPc = status?.at_pc ?? false;
   return (
-    <div className="panel__section" id="jarvis-recovery">
+    <div className="panel__section" id="orion-recovery">
       <div className="panel__section-title">Recovery code</div>
       {!status && !error && <div className="control__help">Reading…</div>}
       {status?.locked && status.recoverable && (
@@ -807,7 +807,7 @@ export function RecoverySection() {
                 {shown}
               </div>
               <div className="control__help">
-                Shown once: JARVIS doesn't keep it. Write it down or put it in a password manager -- somewhere that
+                Shown once: ORION doesn't keep it. Write it down or put it in a password manager -- somewhere that
                 isn't this PC. If Windows is ever reset, it's the only way to read your conversations, memories and
                 notes again.
               </div>
@@ -821,7 +821,7 @@ export function RecoverySection() {
           ) : status.has_code ? (
             <>
               <div className="control__help">
-                You have a recovery code{status.made ? `, made ${when(status.made)}` : ''}. JARVIS doesn't keep it, so
+                You have a recovery code{status.made ? `, made ${when(status.made)}` : ''}. ORION doesn't keep it, so
                 it's wherever you saved it.
               </div>
               {atPc && !replacing && (

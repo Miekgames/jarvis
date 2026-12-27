@@ -18,10 +18,10 @@ from typing import Any, Dict, Optional
 
 from ..core.util import now_iso
 
-logger = logging.getLogger("jarvis.show_mode")
+logger = logging.getLogger("orion.show_mode")
 
 SETTING = "show_mode"                # {"on", "since", "conversation": this one's, "before": the one that waits}
-WHY = "showing JARVIS to someone"    # why a notification waits, as it's said afterwards
+WHY = "showing ORION to someone"    # why a notification waits, as it's said afterwards
 SAFE_WIDGETS = ("clock", "weather", "music", "timers", "stats", "santa")
 
 # Commands that would put private things on the screen or say them. Adding a note or sending a mail isn't here:
@@ -32,7 +32,7 @@ READS = frozenset((
     # email
     "check_email", "read_email", "search_email", "important_emails", "summarise_inbox", "packages", "email_watch",
     "check_assistant_mail", "mail_replies_waiting", "redraft_mail_reply",
-    # notes, memory, what JARVIS knows about the owner
+    # notes, memory, what ORION knows about the owner
     "recall", "ask_brain", "brain_brief", "knowledge_about", "memory_explain", "memory_history", "memory_cleanup", "confirm_memories",
     "open_loops", "timeline", "about_me", "my_habits", "follow_ups", "list_lessons", "get_to_know_me", "find_contact",
     "my_documents", "search_documents", "summarise_document", "search_everything",
@@ -77,7 +77,7 @@ def is_on(settings_store: Any) -> bool:
 
 
 def _elsewhere() -> bool:
-    """Discord, or something JARVIS does by itself: nobody is looking at that."""
+    """Discord, or something ORION does by itself: nobody is looking at that."""
     from ..security import context
 
     request = context.current() or {}
@@ -123,9 +123,9 @@ async def turn(services: Dict[str, Any], on: bool) -> Dict[str, Any]:
             orchestrator.active_conversation_id = fresh
         await store.set(SETTING, {"on": True, "since": now_iso(), "conversation": fresh, "before": before}, actor="owner")
         if fresh:
-            # Other people's questions never go into JARVIS's write-up of the day (3.0, services/days.py).
+            # Other people's questions never go into ORION's write-up of the day (3.0, services/days.py).
             kept = [c for c in (await store.get("show_mode_chats", []) or []) if c != fresh]
-            await store.set("show_mode_chats", [*kept, fresh][-200:], actor="jarvis")
+            await store.set("show_mode_chats", [*kept, fresh][-200:], actor="orion")
     else:
         if orchestrator is not None:
             orchestrator.active_conversation_id = was.get("before")

@@ -86,7 +86,7 @@ export function Suggestions() {
     <div className="suggestion" role="status" key={suggestion.id} ref={notice}>
       <div className="suggestion__kind">
         {suggestion.kind}
-        <span className="suggestion__confidence" title="How confident JARVIS is">
+        <span className="suggestion__confidence" title="How confident ORION is">
           {Math.round((suggestion.confidence ?? 0) * 100)}%
         </span>
       </div>

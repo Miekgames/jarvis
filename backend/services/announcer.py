@@ -1,21 +1,21 @@
-"""JARVIS speaking up by itself, without being asked: "You've got an important email from Sam: the lease",
+"""ORION speaking up by itself, without being asked: "You've got an important email from Sam: the lease",
 "The dentist starts in 15 minutes."
 
 A notification whose maker gave it a line to say (`say`, see core/notifications.py) is said out loud as it
 arrives -- an important email (mail_watch.py), a meeting about to start (calendar.py) -- where the owner is:
 
   * at the PC (they used it in the last 10 minutes): from the PC's speakers;
-  * away from it: by the JARVIS app if it's open on their phone (the page that holds the speaker says it);
+  * away from it: by the ORION app if it's open on their phone (the page that holds the speaker says it);
     otherwise it's the notification on the phone that reaches them, as before.
 
 It stays quiet in a call, a game, something full screen or a focus session (it's still on the screen), in quiet
-hours (22:30 to 07:30 unless changed), while JARVIS is asleep or in a quiet mode (the notification isn't
+hours (22:30 to 07:30 unless changed), while ORION is asleep or in a quiet mode (the notification isn't
 delivered then at all), and when voice replies are off. Each kind can be switched off ("stop announcing
 emails"), and "don't say who emails are from" keeps it to "You've got an important email."
 Reminders aren't here: they already speak for themselves.
 
 Proactive mode (3.0) adds the rest of what needs the owner, each with its own switch: work they asked for
-finishing (research, a project, a task, the agents), an OK JARVIS is waiting for, homework due tomorrow, the PC
+finishing (research, a project, a task, the agents), an OK ORION is waiting for, homework due tomorrow, the PC
 running out of space, and security warnings (a dangerous download, an agent stopped). The last three come from
 services/needs_you.py and the Guardian; the rest from the notification their maker gives a line to say.
 """
@@ -29,7 +29,7 @@ from typing import Any, Dict, Optional
 
 from ..core.events import Events, bus
 
-logger = logging.getLogger("jarvis.announcer")
+logger = logging.getLogger("orion.announcer")
 
 SETTING = "announce"
 KINDS = {"mail": "important emails", "calendar": "meetings about to start", "work": "work you asked for finishing",
@@ -48,7 +48,7 @@ SOURCES = {"mail": "mail", "calendar": "calendar", "tasks": "work", "research": 
 DEFAULTS: Dict[str, Any] = {"on": True, **{kind: True for kind in KINDS}, "details": True,
                             "quiet_from": "22:30", "quiet_to": "07:30"}
 SHORT = {"mail": "You've got an important email.", "calendar": "Something on your calendar starts soon."}
-EVENT = "jarvis.announce"          # to the app on the phone: {"text", "where": "app", "pc_too"}
+EVENT = "orion.announce"          # to the app on the phone: {"text", "where": "app", "pc_too"}
 
 
 def _clock(value: str, fallback: str) -> clock:
@@ -166,7 +166,7 @@ class Announcer:
         return await self._say(kind_of(record), text, settings, now, record.get("id", ""))
 
     async def speak(self, kind: str, text: str, now: Optional[datetime] = None) -> str:
-        """Something that needs the owner and has no notification of its own (an OK JARVIS is waiting for):
+        """Something that needs the owner and has no notification of its own (an OK ORION is waiting for):
         said by the same rules. Returns where it went, or ""."""
         settings = await self.settings()
         text = " ".join(str(text or "").split())
@@ -184,7 +184,7 @@ class Announcer:
                 if not spoke:
                     where = "app"
             if where == "app":
-                # Away from the PC, a JARVIS page left open on it stays quiet: only the phone's says it.
+                # Away from the PC, an ORION page left open on it stays quiet: only the phone's says it.
                 bus.publish(EVENT, {"text": text, "where": "app", "pc_too": not self._away, "id": record_id},
                             source="announcer")
         self.last = {"kind": kind, "where": where, "at": datetime.now().astimezone().isoformat(timespec="seconds")}

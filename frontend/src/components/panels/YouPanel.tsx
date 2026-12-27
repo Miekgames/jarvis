@@ -58,12 +58,12 @@ const when = (iso: string) => {
 };
 
 /**
- * The You page: what you've told JARVIS about yourself (AboutYou, 2.0.3), then what it has noticed about how
+ * The You page: what you've told ORION about yourself (AboutYou, 2.0.3), then what it has noticed about how
  * you work (2.0 stage 10).
  *
  * Every item says where it came from, and each one can be corrected in your own
  * words or deleted for good. A whole kind of learning can be switched off, which
- * also forgets what it learned. Questions JARVIS asks once wait here too, and the
+ * also forgets what it learned. Questions ORION asks once wait here too, and the
  * rules you said yes to can be undone from here.
  */
 export function YouPanel() {
@@ -127,7 +127,7 @@ export function YouPanel() {
   return (
     <div className="you-page">
       <AboutYou />
-      <h3 className="you-page__noticed">What JARVIS has noticed by itself</h3>
+      <h3 className="you-page__noticed">What ORION has noticed by itself</h3>
       <p className="remote__hint">
         How you work, going by what you do here. It's learned and kept on this PC, and only a local model
         is ever told about it, never a cloud one. Correct anything that's wrong, or delete it for good.
@@ -187,7 +187,7 @@ export function YouPanel() {
 
       {!anything && (
         <p className="empty">
-          Nothing learned yet. It takes a few days of using the PC and JARVIS; things show up here as they're noticed.
+          Nothing learned yet. It takes a few days of using the PC and ORION; things show up here as they're noticed.
         </p>
       )}
 
@@ -206,7 +206,7 @@ export function YouPanel() {
           <div className="row__meta">{source.what}</div>
           {turningOff === source.key && (
             <div className="you-confirm" role="alert">
-              <span>Stop learning from {source.label.toLowerCase()} and forget what JARVIS learned from it?
+              <span>Stop learning from {source.label.toLowerCase()} and forget what ORION learned from it?
                 Rules you said yes to stay until you undo them.</span>
               <div className="row__actions">
                 <button className="btn btn--small btn--danger" disabled={busy}
@@ -234,11 +234,11 @@ export function YouPanel() {
               ) : (
                 <div className="you-item__text">{item.text}</div>
               )}
-              {item.corrected && <div className="row__meta">JARVIS had learned: {item.learned}</div>}
+              {item.corrected && <div className="row__meta">ORION had learned: {item.learned}</div>}
               <div className="row__meta">Where it came from: {item.evidence}</div>
               {item.muted && (
                 <div className="row__meta">
-                  JARVIS stopped suggesting this on screen because you didn't use it.{' '}
+                  ORION stopped suggesting this on screen because you didn't use it.{' '}
                   <button className="mini-action" disabled={busy}
                           onClick={() => void run(() => api.post(`/twin/items/${item.id}/unmute`), 'It can be suggested again.')}>
                     Suggest it again
@@ -253,15 +253,15 @@ export function YouPanel() {
                 {item.corrected && (
                   <button className="btn btn--small" disabled={busy}
                           onClick={() => void run(() => api.patch(`/twin/items/${item.id}`, { text: '' }),
-                                                  'Back to what JARVIS learned.')}>
-                    Use what JARVIS learned
+                                                  'Back to what ORION learned.')}>
+                    Use what ORION learned
                   </button>
                 )}
                 {deleting === item.id ? (
                   <>
                     <button className="btn btn--small btn--danger" disabled={busy}
                             onClick={() => void run(() => api.del(`/twin/items/${item.id}`),
-                                                    'Deleted. JARVIS won’t learn it again.').then(() => setDeleting(''))}>
+                                                    'Deleted. ORION won’t learn it again.').then(() => setDeleting(''))}>
                       Delete for good
                     </button>
                     <button className="btn btn--small" onClick={() => setDeleting('')}>Cancel</button>
@@ -287,7 +287,7 @@ export function YouPanel() {
           </label>
         </div>
         <div className="row__meta">
-          Small cards on the JARVIS screen, like “Open Spotify? You usually open it around 9:00.” No sound and no
+          Small cards on the ORION screen, like “Open Spotify? You usually open it around 9:00.” No sound and no
           notifications. One you keep ignoring stops showing.
         </div>
       </div>
@@ -296,7 +296,7 @@ export function YouPanel() {
         <div className="panel__section">
           {profile.said_no > 0 && (
             <div className="row__meta">
-              You said no to {profile.said_no} suggestion{profile.said_no === 1 ? '' : 's'}; JARVIS won't ask about
+              You said no to {profile.said_no} suggestion{profile.said_no === 1 ? '' : 's'}; ORION won't ask about
               {profile.said_no === 1 ? ' it' : ' them'} again.
             </div>
           )}
@@ -306,8 +306,8 @@ export function YouPanel() {
                 {profile.deleted} deleted item{profile.deleted === 1 ? '' : 's'} won't be learned again.
               </span>
               <button className="btn btn--small" disabled={busy}
-                      onClick={() => void run(() => api.post('/twin/relearn'), 'JARVIS may learn those again.')}>
-                Let JARVIS learn {profile.deleted === 1 ? 'it' : 'them'} again
+                      onClick={() => void run(() => api.post('/twin/relearn'), 'ORION may learn those again.')}>
+                Let ORION learn {profile.deleted === 1 ? 'it' : 'them'} again
               </button>
             </div>
           )}

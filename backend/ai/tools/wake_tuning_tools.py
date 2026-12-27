@@ -17,8 +17,8 @@ _TUNE = re.compile(r"(?:tune|train|teach|calibrate|set\s+up)\s+(?:the\s+|my\s+|y
 
 def tune_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
-    said = re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+|^(?:please|can\s+you|could\s+you|let's|lets)\s+", "", said, flags=re.I)
-    said = re.sub(r",?\s+(?:please|jarvis)$", "", said, flags=re.I)
+    said = re.sub(r"^(?:hey\s+)?orion[,:]?\s+|^(?:please|can\s+you|could\s+you|let's|lets)\s+", "", said, flags=re.I)
+    said = re.sub(r",?\s+(?:please|orion)$", "", said, flags=re.I)
     return ("tune_wake_word", {}) if _TUNE.fullmatch(said) else None
 
 

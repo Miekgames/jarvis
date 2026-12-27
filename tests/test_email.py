@@ -136,7 +136,7 @@ class FakeIMAP:
         pass
 
     def store(self, *args):                     # must never be called
-        raise AssertionError("JARVIS changed a flag")
+        raise AssertionError("ORION changed a flag")
 
     # --- UID commands ------------------------------------------------
     def uid(self, command, *args):
@@ -388,7 +388,7 @@ async def test_bad_recipients_are_refused_before_anything_is_sent(tmp_path, to):
 
 
 # ---------------------------------------------------------------------------
-# the tools JARVIS gets
+# the tools ORION gets
 # ---------------------------------------------------------------------------
 async def test_sending_is_high_risk_and_never_unattended(tmp_path):
     registry = build_registry({"email": EmailAccount(tmp_path)})
@@ -410,7 +410,7 @@ async def test_the_confirmation_names_sender_recipient_and_subject(tmp_path):
 async def test_not_connected_says_where_to_connect(tmp_path):
     registry = build_registry({"email": EmailAccount(tmp_path)})
     result = await registry.get("check_email").handler(registry.context)
-    assert not result.ok and "Email in JARVIS's menu" in result.message
+    assert not result.ok and "Email in ORION's menu" in result.message
 
 
 async def test_check_email_gives_the_model_short_ids_and_a_warning(tmp_path):

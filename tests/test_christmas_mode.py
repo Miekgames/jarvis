@@ -1,7 +1,7 @@
 """Christmas mode: a Santa hat, falling snow and Christmas music -- on and off by voice, the top bar or the route.
 
 From the owner: "add a christmas mode for a bit, when you activate it, it plays iheart christmas or spotify
-christmas songs (both are fine) and it gives jarvis a santa hat, and a snow falling animation". No real Spotify,
+christmas songs (both are fine) and it gives orion a santa hat, and a snow falling animation". No real Spotify,
 browser or music is used here.
 """
 from __future__ import annotations
@@ -94,7 +94,7 @@ def world(spotify=None, off=(), data=None):
     ("Christmas mode", "ask"), ("turn on Christmas mode", "ask"), ("make it Christmas", "ask"),
     ("let's get festive", "ask"), ("Let’s get festive!", "ask"), ("put on your Santa hat", "ask"),
     ("activate Christmas mode.", "ask"),
-    ("Jarvis, Christmas mode with Spotify", "spotify"), ("turn on Christmas mode with iHeart", "iheart"),
+    ("Orion, Christmas mode with Spotify", "spotify"), ("turn on Christmas mode with iHeart", "iheart"),
     ("christmas mode with iheartradio", "iheart"), ("put on your Santa hat with no music", "none"),
     ("make it Christmas without music", "none"), ("could you turn on christmas mode please", "ask"),
 ])
@@ -104,7 +104,7 @@ def test_the_on_words(said, music):
 
 @pytest.mark.parametrize("said", ["turn off Christmas mode", "Christmas mode off", "Christmas is over",
                                   "no more Christmas", "take off your Santa hat", "take your santa hat off",
-                                  "Jarvis, stop Christmas mode", "exit christmas mode"])
+                                  "Orion, stop Christmas mode", "exit christmas mode"])
 def test_the_off_words(said):
     assert christmas_said(said) == ("christmas_mode", {"on": False})
 

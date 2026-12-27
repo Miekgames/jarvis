@@ -323,7 +323,7 @@ console.log(JSON.stringify({
     assert seen["xmas"] is None and seen["off"] is None and seen["preview"] == "easter"
     for colour in seen["colours"]:
         r, g, b = int(colour[1:3], 16), int(colour[3:5], 16), int(colour[5:7], 16)
-        assert not (r > 180 and g < 90 and b < 90), f"{colour} is red: red is only for Ultron mode"
+        assert not (r > 180 and g < 90 and b < 90), f"{colour} is red: red is ORION's own colour"
 
 
 # -- 80: the weekly report ----------------------------------------------------------------------------------------
@@ -337,7 +337,7 @@ async def test_the_weekly_report_counts_runs_top_commands_and_failures(db, setti
     await weekly_report.add(db, "play_music", False, today)
     await weekly_report.add(db, "web_search", True, today - timedelta(days=9))          # last week: not counted
     stamp = iso(datetime(2026, 12, 26, 9, 0, tzinfo=TZ))
-    for text, source in (("what's the weather", "text"), ("What's the weather?", "voice"), ("jarvis, what's the weather", "text"),
+    for text, source in (("what's the weather", "text"), ("What's the weather?", "voice"), ("orion, what's the weather", "text"),
                          ("play some jazz", "text"), ("hi from discord", "discord")):
         await db.execute("INSERT INTO commands (ts, text, source) VALUES (?, ?, ?)", (stamp, text, source))
     report = await weekly_report.build(db, today)
@@ -376,7 +376,7 @@ async def test_the_sunday_report_arrives_once(db, settings_store):
     sent = await weekly.tick()
     again = await weekly.tick()
     assert (early, sent, again) == (False, True, False)
-    assert notes.sent[0][0] == "Your week with JARVIS"
+    assert notes.sent[0][0] == "Your week with ORION"
 
 
 def test_upkeep_phrases():

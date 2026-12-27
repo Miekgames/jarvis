@@ -6,7 +6,7 @@ import { shownPalette, type Palette } from '../state/skillColours';
 import { useStore } from '../state/store';
 
 /**
- * Hosts the WebGL field and keeps it in step with JARVIS's state.
+ * Hosts the WebGL field and keeps it in step with ORION's state.
  *
  * On sleep the canvas is unmounted and the GL context is destroyed, so the GPU
  * genuinely goes idle rather than rendering behind a black layer.
@@ -102,7 +102,7 @@ export function ParticleStage() {
     fieldRef.current?.setState(state as FieldState);
   }, [state]);
 
-  // -- Field Dynamics: the field reflects what JARVIS is actually doing -----
+  // -- Field Dynamics: the field reflects what ORION is actually doing -----
   useEffect(() => {
     fieldRef.current?.setContext(fieldContext);
   }, [fieldContext]);
@@ -146,16 +146,16 @@ export function ParticleStage() {
     const onDone = () => fieldRef.current?.celebrate();
     // 2.4: the screen opening: the field gathers and lets go as the core's wave passes.
     const onWave = () => fieldRef.current?.pulseCompletion();
-    window.addEventListener('jarvis:done', onDone);
-    window.addEventListener('jarvis:wave', onWave);
+    window.addEventListener('orion:done', onDone);
+    window.addEventListener('orion:wave', onWave);
     return () => {
       unsubscribe();
-      window.removeEventListener('jarvis:done', onDone);
-      window.removeEventListener('jarvis:wave', onWave);
+      window.removeEventListener('orion:done', onDone);
+      window.removeEventListener('orion:wave', onWave);
     };
   }, []);
 
-  // The voice goes straight to the field: it changes on every frame while JARVIS speaks.
+  // The voice goes straight to the field: it changes on every frame while ORION speaks.
   useEffect(() => useStore.subscribe((now, before) => {
     if (now.amplitude !== before.amplitude) fieldRef.current?.setAmplitude(now.amplitude);
   }), []);
@@ -178,7 +178,7 @@ export function ParticleStage() {
         <div className="field-fallback">
           <div>
             <p style={{ letterSpacing: '0.3em', fontSize: '0.8rem', marginBottom: '0.8rem' }}>
-              JARVIS
+              ORION
             </p>
             <p style={{ fontSize: '0.85rem' }}>
               This browser doesn&rsquo;t support WebGL2, so the particle field can&rsquo;t render.
@@ -213,7 +213,7 @@ function paletteOptions(palette: Palette): FieldOptions {
 }
 
 function backdrop(colour: string): string {
-  return `radial-gradient(circle at 50% 45%, ${colour} 0%, #04070d 62%, #02040a 100%)`;
+  return `radial-gradient(circle at 50% 45%, ${colour} 0%, #0d0405 62%, #070203 100%)`;
 }
 
 function qualityToCount(settings: Record<string, any>): number {

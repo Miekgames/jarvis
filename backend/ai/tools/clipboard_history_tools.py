@@ -14,7 +14,7 @@ from typing import Any, Dict, Optional, Tuple
 from ...core.permissions import Risk
 from .registry import ToolRegistry, fail, ok
 
-_LEAD = re.compile(r"^(?:hey\s+)?jarvis[,:]?\s+|^(?:please\s+|can\s+you\s+|could\s+you\s+)", re.I)
+_LEAD = re.compile(r"^(?:hey\s+)?orion[,:]?\s+|^(?:please\s+|can\s+you\s+|could\s+you\s+)", re.I)
 _HISTORY = r"(?:my\s+|the\s+)?clipboard(?:\s+history)?"
 _ON = re.compile(r"(?:turn\s+on|switch\s+on|start|enable)\s+" + _HISTORY + r"|(?:start\s+)?keep(?:ing)?\s+(?:a\s+)?"
                  r"(?:history\s+of\s+)?(?:what\s+i\s+copy|my\s+clipboard)|remember\s+what\s+i\s+copy", re.I)

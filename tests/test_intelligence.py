@@ -67,7 +67,7 @@ async def calendar_service(db, activity, notifications):
 # ===========================================================================
 def test_normalise_collapses_phrasing():
     assert normalise("Open Spotify please") == normalise("open spotify")
-    assert normalise("JARVIS, could you open Spotify") == normalise("open spotify")
+    assert normalise("ORION, could you open Spotify") == normalise("open spotify")
 
 
 def test_normalise_generalises_numbers():

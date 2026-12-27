@@ -11,7 +11,7 @@ from typing import Any, Dict, Optional, Tuple
 from ...core.permissions import Risk
 from .registry import ToolRegistry, fail, ok
 
-_LEAD = re.compile(r"^(?:hey\s+)?jarvis[,:]?\s+|^(?:please\s+|can\s+you\s+|could\s+you\s+|i\s+want\s+to\s+|"
+_LEAD = re.compile(r"^(?:hey\s+)?orion[,:]?\s+|^(?:please\s+|can\s+you\s+|could\s+you\s+|i\s+want\s+to\s+|"
                    r"let\s+me\s+|i'?d\s+like\s+to\s+)", re.I)
 _NOTE = r"(?:voice\s+(?:note|memo|message\s+to\s+myself)|audio\s+note)"
 _RECORD = re.compile(r"(?:take|record|make|start|leave)\s+(?:a\s+|me\s+a\s+)?(?:quick\s+)?" + _NOTE +

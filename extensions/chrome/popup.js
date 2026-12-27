@@ -8,15 +8,15 @@ async function show() {
   $("unpair").hidden = !paired;
   $("ask").hidden = paired;
   if (!paired && got.asking) {
-    $("state").innerHTML = '<span class="ok">Asked JARVIS to connect.</span> Allow it on the JARVIS screen.';
+    $("state").innerHTML = '<span class="ok">Asked ORION to connect.</span> Allow it on the ORION screen.';
   } else if (!paired && got.lastClose === 4401) {
-    $("state").innerHTML = '<span class="bad">JARVIS forgot this browser.</span> Press “Ask JARVIS to connect”, or use a code, to pair it again.';
+    $("state").innerHTML = '<span class="bad">ORION forgot this browser.</span> Press “Ask ORION to connect”, or use a code, to pair it again.';
   } else if (!paired) {
-    $("state").innerHTML = '<span class="bad">Not connected.</span> Press “Ask JARVIS to connect”, or use a code.';
+    $("state").innerHTML = '<span class="bad">Not connected.</span> Press “Ask ORION to connect”, or use a code.';
   } else if (got.connected) {
-    $("state").innerHTML = '<span class="ok">Connected to JARVIS.</span>';
+    $("state").innerHTML = '<span class="ok">Connected to ORION.</span>';
   } else {
-    $("state").innerHTML = '<span class="bad">Paired, but JARVIS isn\'t reachable.</span> Is it running?';
+    $("state").innerHTML = '<span class="bad">Paired, but ORION isn\'t reachable.</span> Is it running?';
   }
 }
 

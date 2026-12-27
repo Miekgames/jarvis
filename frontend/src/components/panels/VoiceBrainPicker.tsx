@@ -4,20 +4,20 @@ import { voice } from '../../lib/voice';
 import { useSwitcher } from '../ModelSwitch';
 import { SwitchModels } from './ModelsPanel';
 
-/** 3.0 (the owner's list 62): pick JARVIS's voice and its brain in Settings.
+/** 3.0 (the owner's list 62): pick ORION's voice and its brain in Settings.
  *  The voice list is the server voice's English voices (Microsoft's neural voices, the ones edge-tts speaks), or
  *  this browser's own English voices when the browser speaks. "Hear it" says one line in that voice; nothing
  *  changes until a voice is picked. The brain is the model switcher (installed models only, nothing downloads). */
 
 export const SERVER_VOICES: { name: string; label: string }[] = [
-  { name: 'en-GB-RyanNeural', label: 'Ryan · British, the usual JARVIS' },
+  { name: 'en-US-ChristopherNeural', label: 'Christopher · American, the usual ORION' },
+  { name: 'en-GB-RyanNeural', label: 'Ryan · British (JARVIS’s old voice)' },
   { name: 'en-GB-ThomasNeural', label: 'Thomas · British' },
   { name: 'en-GB-SoniaNeural', label: 'Sonia · British' },
   { name: 'en-GB-LibbyNeural', label: 'Libby · British' },
   { name: 'en-US-GuyNeural', label: 'Guy · American' },
   { name: 'en-US-AndrewNeural', label: 'Andrew · American' },
   { name: 'en-US-BrianNeural', label: 'Brian · American' },
-  { name: 'en-US-ChristopherNeural', label: 'Christopher · American' },
   { name: 'en-US-EricNeural', label: 'Eric · American' },
   { name: 'en-US-JennyNeural', label: 'Jenny · American' },
   { name: 'en-US-AriaNeural', label: 'Aria · American' },

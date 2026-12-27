@@ -197,7 +197,7 @@ async def test_the_phrases_and_tools(made):
     from backend.ai.tools.registry import ToolContext, ToolRegistry
 
     assert focus_said("focus for 45 minutes on my essay") == ("start_focus_session", {"minutes": 45, "intent": "my essay"})
-    assert focus_said("Jarvis, lock in for an hour") == ("start_focus_session", {"minutes": 60})
+    assert focus_said("Orion, lock in for an hour") == ("start_focus_session", {"minutes": 60})
     assert focus_said("start a focus session for half an hour") == ("start_focus_session", {"minutes": 30})
     assert focus_said("stop focusing") == ("end_focus", {}) and focus_said("I'm done focusing") == ("end_focus", {})
     for other in ("focus on the road", "focus the camera", "lock in the order", "focus"):
@@ -220,7 +220,7 @@ async def test_the_phrases_and_tools(made):
 
 def test_the_pill_and_routes():
     pill = (ROOT / "frontend/src/components/FocusPill.tsx").read_text(encoding="utf-8")
-    assert "'/focus/now'" in pill and "'/focus/end'" in pill and "'jarvis:focus'" in pill
+    assert "'/focus/now'" in pill and "'/focus/end'" in pill and "'orion:focus'" in pill
     assert "<FocusPill />" in (ROOT / "frontend/src/App.tsx").read_text(encoding="utf-8")
     from backend.api import personal_routes
 

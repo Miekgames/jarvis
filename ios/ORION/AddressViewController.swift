@@ -1,6 +1,6 @@
 import UIKit
 
-/// First launch (or "Change address"): where is your JARVIS? Checked before it's kept.
+/// First launch (or "Change address"): where is your ORION? Checked before it's kept.
 final class AddressViewController: UIViewController, UITextFieldDelegate {
     var onConnected: ((URL) -> Void)?
 
@@ -17,13 +17,13 @@ final class AddressViewController: UIViewController, UITextFieldDelegate {
         let cyan = UIColor(red: 0.62, green: 0.85, blue: 1, alpha: 1)
 
         let title = UILabel()
-        title.text = "JARVIS"
+        title.text = "ORION"
         title.font = .monospacedSystemFont(ofSize: 30, weight: .semibold)
         title.textColor = cyan
         title.textAlignment = .center
 
         let about = UILabel()
-        about.text = "Type the address of your JARVIS. Over Tailscale that's your PC's Tailscale address and "
+        about.text = "Type the address of your ORION. Over Tailscale that's your PC's Tailscale address and "
             + "port, for example 100.64.0.10:8000. It stays on this phone."
         about.numberOfLines = 0
         about.font = .preferredFont(forTextStyle: .subheadline)
@@ -104,10 +104,10 @@ final class AddressViewController: UIViewController, UITextFieldDelegate {
                     self.view.endEditing(true)
                     self.onConnected?(address)
                 } else if let error = error {
-                    self.status.text = "Couldn't reach JARVIS at \(address.absoluteString): \(error.localizedDescription) "
-                        + "Is Tailscale on on this phone, and is JARVIS running on the PC?"
+                    self.status.text = "Couldn't reach ORION at \(address.absoluteString): \(error.localizedDescription) "
+                        + "Is Tailscale on on this phone, and is ORION running on the PC?"
                 } else {
-                    self.status.text = "Something answered at \(address.absoluteString), but it isn't JARVIS."
+                    self.status.text = "Something answered at \(address.absoluteString), but it isn't ORION."
                 }
             }
         }.resume()

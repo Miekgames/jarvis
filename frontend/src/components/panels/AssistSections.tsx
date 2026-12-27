@@ -5,7 +5,7 @@ import { api, ApiError } from '../../lib/api';
 // ---------------------------------------------------------------------------
 interface Loop { id: string; what: string; says: string; paused: number; runs: number; kind: string }
 
-/** Loops: anything JARVIS does again and again ("remind me to drink water every hour"). */
+/** Loops: anything ORION does again and again ("remind me to drink water every hour"). */
 export function LoopsSection() {
   const [loops, setLoops] = useState<Loop[]>([]);
   const [busy, setBusy] = useState(false);
@@ -57,7 +57,7 @@ interface Mail {
 }
 
 /**
- * JARVIS's own mailbox (optional). Mail you forward to it gets a drafted reply,
+ * ORION's own mailbox (optional). Mail you forward to it gets a drafted reply,
  * signed as your AI assistant. Nothing is sent until you press Send on the
  * exact text -- there's no setting that changes that. Codes and confirm links
  * that arrive are passed to you at once.
@@ -86,20 +86,20 @@ export function MailSection() {
   if (!mail) return null;
   return (
     <div className="panel__section">
-      <div className="control__label">JARVIS’s own mailbox (optional)</div>
+      <div className="control__label">ORION’s own mailbox (optional)</div>
       {!mail.connected ? (
         <div className="hub-form">
           <div className="control__help">
-            Make an email account just for JARVIS (Gmail works), turn on 2-step verification there and create an
+            Make an email account just for ORION (Gmail works), turn on 2-step verification there and create an
             app password, then connect it here. Forward mail to it, one message or all of it with your mail’s
-            forwarding setting. JARVIS drafts replies signed as your AI assistant, and you approve each one
+            forwarding setting. ORION drafts replies signed as your AI assistant, and you approve each one
             before it’s sent. Verification codes and confirm links that arrive are passed straight to you.
           </div>
-          <input className="text-input" placeholder="JARVIS’s address" value={form.address}
+          <input className="text-input" placeholder="ORION’s address" value={form.address}
                  onChange={(e) => setForm({ ...form, address: e.target.value })} />
           <input className="text-input" type="password" autoComplete="off" placeholder="Its app password"
                  value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
-          <input className="text-input" placeholder="Your own address (so JARVIS recognises your forwards)"
+          <input className="text-input" placeholder="Your own address (so ORION recognises your forwards)"
                  value={form.owner_address} onChange={(e) => setForm({ ...form, owner_address: e.target.value })} />
           <div className="mail-foot">
             <button className="btn" disabled={busy || !form.address || !form.password}
@@ -123,7 +123,7 @@ export function MailSection() {
                       onClick={() => void act(() => api.post('/assist/mail/settings', { on: !mail.on }))} />
               <span>Read forwarded mail and draft replies</span>
             </label>
-            <label className="plugin__switch" title="You get a copy of every reply JARVIS sends.">
+            <label className="plugin__switch" title="You get a copy of every reply ORION sends.">
               <button className={`switch ${mail.copy_owner ? 'switch--on' : ''}`} role="switch" aria-checked={mail.copy_owner}
                       disabled={busy || !mail.owner_address}
                       onClick={() => void act(() => api.post('/assist/mail/settings', { copy_owner: !mail.copy_owner }))} />
@@ -139,7 +139,7 @@ export function MailSection() {
                         onChange={(e) => setEdits({ ...edits, [d.id]: e.target.value })} />
               <div className="mail-foot">
                 <button className="btn" disabled={busy || !(edits[d.id] ?? d.draft).trim()}
-                        title="Sends exactly this text from JARVIS’s mailbox"
+                        title="Sends exactly this text from ORION’s mailbox"
                         onClick={() => void act(() => api.post(`/assist/mail/drafts/${d.id}/send`, { text: edits[d.id] ?? d.draft }), 'Sent.')}>
                   Approve and send
                 </button>

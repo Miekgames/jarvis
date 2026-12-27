@@ -22,7 +22,7 @@ _SWITCH = re.compile(r"(?P<how>turn\s+on|switch\s+on|enable|start|turn\s+off|swi
 
 def weather_alert_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     said = " ".join((message or "").strip().rstrip("?.!").split())
-    said = re.sub(r"^(?:hey\s+)?jarvis,?\s+|,?\s+(?:please|jarvis)$", "", said, flags=re.I)
+    said = re.sub(r"^(?:hey\s+)?orion,?\s+|,?\s+(?:please|orion)$", "", said, flags=re.I)
     if _ASK.fullmatch(said):
         return "weather_alerts", {"action": "check"}
     switch = _SWITCH.fullmatch(said)
@@ -36,7 +36,7 @@ def register(registry: ToolRegistry) -> None:
     @registry.add(
         "weather_alerts",
         "Weather warnings for the owner's city. action 'check' says what's out now (official National Weather "
-        "Service alerts in the US, a heads-up from the forecast elsewhere); 'on' / 'off' turns JARVIS speaking up "
+        "Service alerts in the US, a heads-up from the forecast elsewhere); 'on' / 'off' turns ORION speaking up "
         "by itself when a new one comes in. Use for 'any weather alerts?', 'is there a storm warning?', "
         "'turn off weather alerts'.",
         {"type": "object", "properties": {"action": {"type": "string", "enum": ["check", "on", "off"]}},

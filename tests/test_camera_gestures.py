@@ -84,7 +84,7 @@ console.log(JSON.stringify({poses, afterPoint, aim, wandering, thumbs, open, non
 
 
 async def test_a_thumbs_up_with_nothing_pointed_at_says_how(monkeypatch):
-    # The thumbs up says "look up what I'm pointing at": with nothing tapped, pointed at or talked about, JARVIS
+    # The thumbs up says "look up what I'm pointing at": with nothing tapped, pointed at or talked about, ORION
     # says how, rather than the model guessing. A plain "look it up" with nothing pointed out still goes on to the
     # chat (it may be about something said).
     from backend.ai.tools.camera_tools import camera_said

@@ -1,7 +1,7 @@
-"""The {title} plugin for JARVIS: an MCP server on stdin and stdout, using only Python's standard library.
+"""The {title} plugin for ORION: an MCP server on stdin and stdout, using only Python's standard library.
 
-JARVIS starts this file when the plugin is on and asks it for its tools. To add one, write a function and put it in
-TOOLS with a description and its arguments. Whatever the function returns is what JARVIS is told.
+ORION starts this file when the plugin is on and asks it for its tools. To add one, write a function and put it in
+TOOLS with a description and its arguments. Whatever the function returns is what ORION is told.
 """
 import json
 import sys

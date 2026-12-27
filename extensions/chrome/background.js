@@ -1,11 +1,11 @@
-// JARVIS extension (Chrome and Edge): keeps a connection to your own JARVIS on
+// ORION extension (Chrome and Edge): keeps a connection to your own ORION on
 // this PC and answers its questions -- the current tab, the selection, open
 // tabs, bookmarks, history, downloads -- and opens tabs or adds bookmarks it
 // asks for. It only talks to the address you paired it with.
 //
-// On its own it tells JARVIS just three things: that you switched to this
-// browser (so JARVIS asks the one you're using), that a big download finished,
-// and the address (never the content) of each page you open, so JARVIS can
+// On its own it tells ORION just three things: that you switched to this
+// browser (so ORION asks the one you're using), that a big download finished,
+// and the address (never the content) of each page you open, so ORION can
 // warn you about look-alike and phishing sites. A warning shows on the page.
 
 const BROWSER = /Edg\//.test(navigator.userAgent) ? "Edge" : "Chrome";
@@ -27,7 +27,7 @@ function send(message) {
   else if (message.type === "download_done") { outbox.push(message); outbox.splice(0, outbox.length - 5); connect(); }
 }
 
-// Not paired yet: ask JARVIS to let us connect. JARVIS shows the owner a
+// Not paired yet: ask ORION to let us connect. ORION shows the owner a
 // confirmation; on their yes we collect a key once. No code to type.
 let asking = false;
 async function askToPair(force = false) {
@@ -57,7 +57,7 @@ async function askToPair(force = false) {
       if (answer.status !== "waiting") break;
     }
   } catch (error) {
-    /* JARVIS isn't reachable yet; tried again on the next alarm */
+    /* ORION isn't reachable yet; tried again on the next alarm */
   } finally {
     asking = false;
     await chrome.storage.local.set({ asking: false });
@@ -82,7 +82,7 @@ async function connect() {
     chrome.storage.local.set({ connected: false, lastClose: event.code });
     socket = null;
     if (event.code === 4401) {
-      // JARVIS doesn't know this key any more (it was forgotten there): stop, and don't ask by
+      // ORION doesn't know this key any more (it was forgotten there): stop, and don't ask by
       // ourselves for a day. The popup says so and can ask again.
       chrome.storage.local.remove(["token"]).then(() => chrome.storage.local.set({ refusedAt: Date.now() }));
       return;
@@ -146,12 +146,12 @@ function bookmarkRow(b, titles) {
   return { id: b.id, title: b.title, url: b.url, folder: titles[b.parentId] || "", added: b.dateAdded || 0 };
 }
 
-// -- answering JARVIS ------------------------------------------------------------
+// -- answering ORION ------------------------------------------------------------
 async function answer(request) {
   if (!request || !request.id) return;
   const reply = (data) => socket && socket.send(JSON.stringify({ id: request.id, ok: true, data }));
   const failed = (error) => socket && socket.send(JSON.stringify({ id: request.id, ok: false, error: String(error && error.message || error) }));
-  const needs = (api, what) => { if (!api) throw new Error(`Reload the JARVIS extension in ${BROWSER} and allow ${what}.`); };
+  const needs = (api, what) => { if (!api) throw new Error(`Reload the ORION extension in ${BROWSER} and allow ${what}.`); };
   try {
     const op = request.op;
     if (op === "page_text") {
@@ -261,7 +261,7 @@ async function answer(request) {
   }
 }
 
-// -- telling JARVIS which browser you're in ---------------------------------------
+// -- telling ORION which browser you're in ---------------------------------------
 chrome.windows.onFocusChanged.addListener((windowId) => {
   if (windowId !== chrome.windows.WINDOW_ID_NONE) send({ type: "focus" });
 });
@@ -320,7 +320,7 @@ async function checkTab(tab) {
     password = !!(await inPage(tab, () => !!document.querySelector("input[type=password]")));
   } catch (error) { /* a page extensions can't read */ }
   const first = await firstVisit(url.hostname);
-  // Only the site's address goes to JARVIS: never the path, the page or what you typed.
+  // Only the site's address goes to ORION: never the path, the page or what you typed.
   const address = url.protocol + "//" + (url.username ? "user@" : "") + url.host;
   const key = address + "|" + password + "|" + first;
   const kept = verdicts.get(key);
@@ -335,9 +335,9 @@ async function showWarning(tabId, verdict) {
     target: { tabId },
     args: [verdict.level, (verdict.reasons || []).map(String)],
     func: (level, reasons) => {
-      if (document.getElementById("jarvis-site-warning")) return;
+      if (document.getElementById("orion-site-warning")) return;
       const holder = document.createElement("div");
-      holder.id = "jarvis-site-warning";
+      holder.id = "orion-site-warning";
       holder.style.cssText = "all:initial;position:fixed;top:0;left:0;right:0;z-index:2147483647";
       const root = holder.attachShadow({ mode: "closed" });
       const bar = document.createElement("div");
@@ -346,7 +346,7 @@ async function showWarning(tabId, verdict) {
       const text = document.createElement("div");
       text.style.flex = "1";
       const head = document.createElement("strong");
-      head.textContent = level === "danger" ? "JARVIS: this might be a fake site. " : "JARVIS: worth a second look. ";
+      head.textContent = level === "danger" ? "ORION: this might be a fake site. " : "ORION: worth a second look. ";
       text.append(head, document.createTextNode(reasons.join("; ") + ". Don't type a password or card details unless you're sure."));
       const close = document.createElement("button");
       close.textContent = "Dismiss";
@@ -368,7 +368,7 @@ chrome.tabs.onUpdated.addListener((tabId, info, tab) => {
 });
 
 // Stay connected: the browser may put the worker to sleep; an alarm wakes it.
-chrome.alarms.create("jarvis-keepalive", { periodInMinutes: 0.5 });
+chrome.alarms.create("orion-keepalive", { periodInMinutes: 0.5 });
 chrome.alarms.onAlarm.addListener(() => {
   if (socket && socket.readyState === 1) socket.send(JSON.stringify({ type: "ping" }));
   else connect();

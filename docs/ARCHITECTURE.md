@@ -27,7 +27,7 @@
 │  Monitoring · Health · Integrations · Files · Calendar · Presence     │
 └──────────────────────────┬────────────────────────────────────────────┘
                            │
-                    SQLite (WAL) — data/jarvis.db
+                    SQLite (WAL) — data/orion.db
 ```
 
 How many tools there are isn't written here, because it changes with every version: say **"show me how you work"** and

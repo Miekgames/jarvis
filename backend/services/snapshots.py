@@ -1,6 +1,6 @@
 """Snapshots of a project, kept in git, that never touch the owner's own work.
 
-The owner's choice (2026-12-05): every project is a git repo; JARVIS takes a
+The owner's choice (2026-12-05): every project is a git repo; ORION takes a
 snapshot before and after each change it makes and can put a project back to
 any of them by number, name or date. Nothing leaves the PC.
 
@@ -8,9 +8,9 @@ A snapshot must not be a commit on the owner's branch: a folder that is
 already a repository has its own history, its own staged files, and maybe a
 half-done change of the owner's. So snapshots live apart:
 
-  * files are added to a private index (``.git/jarvis-snapshot-index``),
+  * files are added to a private index (``.git/orion-snapshot-index``),
     never the owner's own, so what they have staged stays staged;
-  * the commit goes on ``refs/jarvis/snapshots/NNNN``, never a branch, so
+  * the commit goes on ``refs/orion/snapshots/NNNN``, never a branch, so
     ``git log`` and ``git status`` look exactly as they did;
   * a folder inside a bigger repository only ever snapshots and restores
     its own files.
@@ -30,19 +30,20 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-logger = logging.getLogger("jarvis.snapshots")
+logger = logging.getLogger("orion.snapshots")
 
-REF_PREFIX = "refs/jarvis/snapshots/"
-INDEX_NAME = "jarvis-snapshot-index"
+REF_PREFIX = "refs/orion/snapshots/"
+OLD_REF_PREFIX = "refs/jarvis/snapshots/"     # where they were kept before the rename (3.0)
+INDEX_NAME = "orion-snapshot-index"
 # Never kept: rebuilt by the project's own tools, and often huge.
 SKIP_DIRS = ("node_modules", ".venv", "venv", "env", "__pycache__", ".pytest_cache", ".mypy_cache",
              ".next", ".cache", ".parcel-cache", ".turbo", ".gradle", "target",
-             "release")                         # JARVIS's own packaged .exe: rebuilt, never worth a snapshot
+             "release")                         # ORION's own packaged .exe: rebuilt, never worth a snapshot
 # A file this big is left out rather than copied into the history on every snapshot.
 MAX_FILE_BYTES = 50 * 1024 * 1024
-# Snapshot commits name JARVIS, not the owner.
-_IDENTITY = {"GIT_AUTHOR_NAME": "JARVIS", "GIT_AUTHOR_EMAIL": "jarvis@localhost",
-             "GIT_COMMITTER_NAME": "JARVIS", "GIT_COMMITTER_EMAIL": "jarvis@localhost"}
+# Snapshot commits name ORION, not the owner.
+_IDENTITY = {"GIT_AUTHOR_NAME": "ORION", "GIT_AUTHOR_EMAIL": "orion@localhost",
+             "GIT_COMMITTER_NAME": "ORION", "GIT_COMMITTER_EMAIL": "orion@localhost"}
 _NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0
 
 
@@ -130,7 +131,25 @@ def _too_big(repo: Repo) -> List[str]:
     return out
 
 
+async def _adopt_old_refs(repo: Repo) -> None:
+    """Snapshots taken while it was JARVIS (refs/jarvis/snapshots/NNNN): moved to ORION's refs, once, same numbers."""
+    try:
+        old = await _ok(["for-each-ref", "--format=%(refname)%09%(objectname)", OLD_REF_PREFIX], repo.top)
+    except Exception:
+        return
+    for line in old.splitlines():
+        ref, _, commit = line.partition("\t")
+        if not commit:
+            continue
+        try:
+            await _ok(["update-ref", REF_PREFIX + ref[len(OLD_REF_PREFIX):], commit], repo.top)
+            await _ok(["update-ref", "-d", ref], repo.top)
+        except Exception:
+            return
+
+
 async def _snapshot_refs(repo: Repo) -> List[Dict[str, Any]]:
+    await _adopt_old_refs(repo)
     out = await _ok(["for-each-ref", "--sort=-refname",
                      "--format=%(refname)%09%(objectname)%09%(creatordate:iso-strict)%09%(contents:subject)",
                      REF_PREFIX], repo.top)

@@ -21,7 +21,7 @@ def _run(coro):
 
 
 def test_questions_that_point_at_the_screen():
-    for said in ("what does this error mean?", "Jarvis, summarize this please", "is this a scam", "what is this",
+    for said in ("what does this error mean?", "Orion, summarize this please", "is this a scam", "what is this",
                  "what should I click here", "explain this code", "what's on my screen", "how do I fix this",
                  "why isn't this working", "can you explain this for me?", "tell me what this says",
                  "translate this to Spanish", "what am I looking at", "what does that mean?"):
@@ -35,12 +35,12 @@ def test_questions_that_point_at_the_screen():
     assert ss.means_screen("what does this mean?", replied_lately=True)
 
 
-def test_which_windows_are_jarvis_and_which_are_private():
-    assert ss.is_jarvis("chrome.exe", "JARVIS - Google Chrome")
-    assert ss.is_jarvis("msedge", "JARVIS and 2 more pages - Personal - Microsoft Edge")
-    assert ss.is_jarvis("chrome", "(3) JARVIS - Google Chrome")
-    assert not ss.is_jarvis("code", "jarvis.py - jarvis-v3 - Visual Studio Code")
-    assert not ss.is_jarvis("chrome", "Jarvis (fictional character) - Wikipedia - Google Chrome")
+def test_which_windows_are_orion_and_which_are_private():
+    assert ss.is_orion("chrome.exe", "ORION - Google Chrome")
+    assert ss.is_orion("msedge", "ORION and 2 more pages - Personal - Microsoft Edge")
+    assert ss.is_orion("chrome", "(3) ORION - Google Chrome")
+    assert not ss.is_orion("code", "orion.py - jarvis-v3 - Visual Studio Code")
+    assert not ss.is_orion("chrome", "Orion (fictional character) - Wikipedia - Google Chrome")
     assert ss.off_limits("1Password.exe", "1Password")
     assert ss.off_limits("msedge", "[InPrivate] News - Microsoft Edge")
     assert ss.off_limits("chrome", "Sign in - Google Accounts - Google Chrome")
@@ -74,17 +74,17 @@ class _Apps:
 
 def test_reading_the_window_they_mean():
     code = Window(1, "main.py - Visual Studio Code", "Code", 11)
-    jarvis = Window(2, "JARVIS - Google Chrome", "chrome", 22)
+    orion = Window(2, "ORION - Google Chrome", "chrome", 22)
     found = _run(ss.read(_Apps(code)))
     assert found == {"how": "read", "app": "Code", "title": code.title, "text": "text of main.py - Visual Studio Code"}
-    # JARVIS in front: the window before it, when that's a window of its own.
-    apps = _Apps(jarvis, [code])
+    # ORION in front: the window before it, when that's a window of its own.
+    apps = _Apps(orion, [code])
     found = _run(ss.read(apps, SimpleNamespace(previous={"app": "Code.exe", "title": code.title})))
     assert found["how"] == "read" and apps.read_from == [code.title]
-    # A tab hidden behind JARVIS in the same browser window can't be read; it says so.
-    found = _run(ss.read(_Apps(jarvis), SimpleNamespace(previous={"app": "chrome.exe", "title": "News - Google Chrome"})))
+    # A tab hidden behind ORION in the same browser window can't be read; it says so.
+    found = _run(ss.read(_Apps(orion), SimpleNamespace(previous={"app": "chrome.exe", "title": "News - Google Chrome"})))
     assert found["how"] == "hidden" and found["text"] == ""
-    assert _run(ss.read(_Apps(jarvis), SimpleNamespace(previous=None)))["how"] == "hidden"
+    assert _run(ss.read(_Apps(orion), SimpleNamespace(previous=None)))["how"] == "hidden"
     # Private windows aren't read at all.
     vault = _Apps(Window(3, "Bitwarden", "Bitwarden", 33))
     assert _run(ss.read(vault))["how"] == "private" and vault.read_from == []
@@ -100,7 +100,7 @@ def test_what_the_models_are_told_and_what_the_owner_sees():
     assert ss.label(found) == "Read from your screen: Code — main.py - Visual Studio Code"
     assert ss.label({"how": "private"}) == "Didn't read your screen: that window is private"
     assert ss.label({"how": "hidden"}).startswith("Couldn't see what you meant")
-    assert "JARVIS itself is in front" in ss.online_note({"how": "hidden"})
+    assert "ORION itself is in front" in ss.online_note({"how": "hidden"})
 
 
 class _Store:
@@ -162,7 +162,7 @@ def test_the_orchestrator_reads_only_when_it_should():
     assert _run(ask(orchestrator, "what is this", blocks=["The owner sent a photo in this conversation"])) is None
 
 
-def test_the_window_before_jarvis_is_remembered():
+def test_the_window_before_orion_is_remembered():
     from backend.intelligence.awareness import AwarenessService
 
     awareness = AwarenessService.__new__(AwarenessService)
@@ -170,8 +170,8 @@ def test_the_window_before_jarvis_is_remembered():
     awareness.current = {"app": "Code.exe", "title": "main.py - Visual Studio Code"}
     awareness._remember_previous()
     assert awareness.previous == {"app": "Code.exe", "title": "main.py - Visual Studio Code"}
-    awareness.current = {"app": "chrome.exe", "title": "JARVIS - Google Chrome"}
-    awareness._remember_previous()                               # JARVIS itself is never "the window before"
+    awareness.current = {"app": "chrome.exe", "title": "ORION - Google Chrome"}
+    awareness._remember_previous()                               # ORION itself is never "the window before"
     assert awareness.previous["title"] == "main.py - Visual Studio Code"
 
 

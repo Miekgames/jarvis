@@ -1,8 +1,8 @@
-"""JARVIS's settings files, backed up with its database (2.0 security: configuration backups).
+"""ORION's settings files, backed up with its database (2.0 security: configuration backups).
 
 Settings, permissions, automations and device switches live in the database, so every daily
-backup has them. A few things don't: `.env` (keys, the address JARVIS answers on), `.env.sealed`
-(the keys the check-up sealed) and the mail accounts JARVIS was connected to. A backup holds them
+backup has them. A few things don't: `.env` (keys, the address ORION answers on), `.env.sealed`
+(the keys the check-up sealed) and the mail accounts ORION was connected to. A backup holds them
 too, as `<backup>.config` beside the database copy.
 
 That file is sealed whole with Windows DPAPI, like the vault key, so the keys in it are never on the
@@ -25,11 +25,11 @@ SUFFIX = ".config"
 BEFORE_PREFIX = "settings_before_restore_"
 KEEP_BEFORE = 5
 MOST_BYTES = 1_000_000
-# (where, name): "root" is JARVIS's folder, "data" its data folder.
+# (where, name): "root" is ORION's folder, "data" its data folder.
 FILES: Tuple[Tuple[str, str], ...] = (("root", ".env"), ("root", ".env.sealed"),
                                       ("data", "email.json"), ("data", "assistant_email.json"))
 LABELS = {".env": ".env", ".env.sealed": "the sealed keys", "email.json": "your mail account",
-          "assistant_email.json": "JARVIS's own mail account"}
+          "assistant_email.json": "ORION's own mail account"}
 
 
 class ConfigBackupError(RuntimeError):
@@ -94,7 +94,7 @@ def read(path: Path) -> Dict[str, str]:
                                 "Windows account, or it's damaged.")
     files = data.get("files") if isinstance(data, dict) else None
     if not isinstance(files, dict):
-        raise ConfigBackupError(f"The settings copy {path.name} isn't one JARVIS made.")
+        raise ConfigBackupError(f"The settings copy {path.name} isn't one ORION made.")
     allowed = {f"{where}/{name}" for where, name in FILES}
     return {key: str(text) for key, text in files.items() if key in allowed}
 

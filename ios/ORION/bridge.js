@@ -1,15 +1,15 @@
-// The page's side of the JARVIS iPhone app (NativeBridge.swift is the phone's side).
-// Injected before the page's own scripts. It adds window.JarvisNative, and gives the
+// The page's side of the ORION iPhone app (NativeBridge.swift is the phone's side).
+// Injected before the page's own scripts. It adds window.OrionNative, and gives the
 // page working location and wake-lock APIs, which iOS turns off on plain http pages.
 (function () {
-  if (window.JarvisNative || !window.webkit || !window.webkit.messageHandlers || !window.webkit.messageHandlers.jarvis) return;
-  var post = function (message) { window.webkit.messageHandlers.jarvis.postMessage(message); };
+  if (window.OrionNative || !window.webkit || !window.webkit.messageHandlers || !window.webkit.messageHandlers.orion) return;
+  var post = function (message) { window.webkit.messageHandlers.orion.postMessage(message); };
   var next = 1;
   var waiting = {};
   var levels = {};
   var watches = {};
 
-  window.__jarvisNative = {
+  window.__orionNative = {
     reply: function (id, ok, value) {
       var w = waiting[id];
       if (!w) return;
@@ -33,7 +33,7 @@
     });
   }
 
-  window.JarvisNative = {
+  window.OrionNative = {
     platform: 'ios',
     version: 2,
     call: call,

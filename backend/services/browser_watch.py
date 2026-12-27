@@ -3,10 +3,10 @@
   * A big or slow download finished: a notification ("Finished downloading
     ubuntu.iso, 5.8 GB, in Edge").
   * A page the owner opened: checked by site_check. The warning itself shows
-    on the page (the extension draws it); a "danger" one is also a JARVIS
+    on the page (the extension draws it); a "danger" one is also an ORION
     notification and an audit entry, at most once an hour per site.
 
-Nothing here can make JARVIS do anything: it only checks and tells.
+Nothing here can make ORION do anything: it only checks and tells.
 """
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ from ..core.util import truncate
 from . import site_check
 from .fileops import human_bytes
 
-logger = logging.getLogger("jarvis.browser_watch")
+logger = logging.getLogger("orion.browser_watch")
 
 WARN_AGAIN_S = 3600
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")

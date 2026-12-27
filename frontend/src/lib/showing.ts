@@ -12,7 +12,7 @@ export const HIDDEN_PANELS: readonly string[] = [
   'integrations', 'discord',
 ];
 
-const HINT = 'jarvis.showing';
+const HINT = 'orion.showing';
 
 /** Until the settings have arrived, what it was the last time this screen was open: nothing private shows in between. */
 export function showing(settings: Record<string, any> | undefined): boolean {

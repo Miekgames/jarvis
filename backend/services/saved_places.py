@@ -1,9 +1,9 @@
 """Saved places for directions (2.0.2): "save home as 12 High Street, Leeds", then "directions home".
 
-Directions never sends what JARVIS remembers about the owner to the map servers
+Directions never sends what ORION remembers about the owner to the map servers
 (services/directions.py), so on its own "home" is refused. A saved place is different: the owner
 typed the address for exactly this, so "directions home" looks it up on OpenStreetMap as if they'd
-typed it again -- that address, and nothing else JARVIS knows. Kept encrypted on disk like their
+typed it again -- that address, and nothing else ORION knows. Kept encrypted on disk like their
 notes; at most MAX_PLACES.
 """
 from __future__ import annotations

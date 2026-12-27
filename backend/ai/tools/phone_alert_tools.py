@@ -7,7 +7,7 @@ from typing import Any, Dict, Optional, Tuple
 from .registry import ToolRegistry, fail, ok
 
 _PHONE = r"(?:my\s+)?phone(?:'s)?\s+(?:notifications|alerts|texts|messages)"
-_ON = re.compile(rf"(?:show|pop\s+up|put|send)\s+{_PHONE}\s+(?:on|to)\s+(?:the|my|this)\s+(?:jarvis\s+)?(?:screen|pc|computer)"
+_ON = re.compile(rf"(?:show|pop\s+up|put|send)\s+{_PHONE}\s+(?:on|to)\s+(?:the|my|this)\s+(?:orion\s+)?(?:screen|pc|computer)"
                  rf"|(?:turn|switch)\s+on\s+phone\s+(?:alerts|notifications)|phone\s+(?:alerts|notifications)\s+on"
                  rf"|(?:let\s+me\s+)?see\s+{_PHONE}\s+on\s+(?:the|my|this)\s+(?:screen|pc|computer)", re.I)
 _OFF = re.compile(rf"(?:stop|don'?t)\s+(?:showing|show|popping\s+up)\s+{_PHONE}(?:\s+on\s+(?:the|my|this)\s+(?:screen|pc|computer))?"
@@ -17,7 +17,7 @@ _OFF = re.compile(rf"(?:stop|don'?t)\s+(?:showing|show|popping\s+up)\s+{_PHONE}(
 
 def phone_alert_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
-    said = re.sub(r"^(?:(?:hey|ok|okay)[,\s]+)?(?:jarvis[,:]?\s+)?(?:(?:please|can\s+you|could\s+you)\s+)?", "", said,
+    said = re.sub(r"^(?:(?:hey|ok|okay)[,\s]+)?(?:orion[,:]?\s+)?(?:(?:please|can\s+you|could\s+you)\s+)?", "", said,
                   flags=re.I)
     said = re.sub(r"\s+(?:please|for\s+me)$", "", said, flags=re.I)
     if _OFF.fullmatch(said):
@@ -31,7 +31,7 @@ def register(registry: ToolRegistry) -> None:
     @registry.add(
         "phone_alerts",
         "Turn phone alerts on the PC on or off: the phone's notifications (through Windows' Phone Link) pop up on "
-        "the JARVIS screen for a few seconds, never saved. 'show my phone notifications on the screen', 'stop "
+        "the ORION screen for a few seconds, never saved. 'show my phone notifications on the screen', 'stop "
         "showing my phone notifications'.",
         {"type": "object", "properties": {"on": {"type": "boolean"}}, "required": ["on"]},
         category="phone notifications alerts texts messages pop up screen phone link",

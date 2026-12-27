@@ -20,7 +20,7 @@ from typing import Any, Dict, Optional
 
 from ..core.proc import run as _run
 
-logger = logging.getLogger("jarvis.control")
+logger = logging.getLogger("orion.control")
 
 IS_WINDOWS = platform.system() == "Windows"
 IS_MAC = platform.system() == "Darwin"
@@ -344,7 +344,7 @@ def display_off() -> Dict[str, Any]:
         import ctypes
 
         HWND_BROADCAST, WM_SYSCOMMAND, SC_MONITORPOWER, OFF = 0xFFFF, 0x0112, 0xF170, 2
-        # Posted, not sent: a window that has hung can't keep JARVIS waiting.
+        # Posted, not sent: a window that has hung can't keep ORION waiting.
         if not ctypes.windll.user32.PostMessageW(HWND_BROADCAST, WM_SYSCOMMAND, SC_MONITORPOWER, OFF):
             return {"ok": False, "message": "Windows didn't take the request to turn the display off."}
         return {"ok": True, "message": "Display off."}
@@ -355,7 +355,7 @@ def display_off() -> Dict[str, Any]:
 def restart_signed_in(delay_seconds: int = 120, note: str = "") -> Dict[str, Any]:
     """Restart with `shutdown /g`: when Windows' "Use my sign-in info to automatically
     finish setting up after an update" is on, it signs the owner back in (locked)
-    afterwards, so JARVIS starts again from the Startup folder with nobody at the PC.
+    afterwards, so ORION starts again from the Startup folder with nobody at the PC.
     `shutdown /a` ("cancel shutdown") stops it during the delay."""
     if not IS_WINDOWS:
         return _NO_WINDOWS

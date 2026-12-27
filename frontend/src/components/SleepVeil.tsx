@@ -17,7 +17,7 @@ export function SleepVeil() {
   const settings = useStore((s) => s.settings);
   const [hint, setHint] = useState(false);
 
-  const wakeWord = settings.wake_word ?? 'jarvis';
+  const wakeWord = settings.wake_word ?? 'orion';
   const wakeWordEnabled = (settings.voice ?? {}).wake_word_enabled;
 
   // -- click / key wake ----------------------------------------------------
@@ -82,7 +82,7 @@ export function SleepVeil() {
   if (!sleeping) return null;
 
   return (
-    <div className="sleep" role="button" tabIndex={0} aria-label="JARVIS is asleep. Click or press any key to wake.">
+    <div className="sleep" role="button" tabIndex={0} aria-label="ORION is asleep. Click or press any key to wake.">
       {hint && (
         <div className="sleep__hint">
           {wakeWordEnabled

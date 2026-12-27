@@ -1,4 +1,4 @@
-"""2.5: the diagram of how JARVIS works, for showing to people who have never used it."""
+"""2.5: the diagram of how ORION works, for showing to people who have never used it."""
 import importlib.util
 import json
 import re
@@ -30,12 +30,12 @@ def step(shown, key):
 
 # -- asking for it --------------------------------------------------------------
 @pytest.mark.parametrize("said", [
-    "how do you work?", "How does JARVIS work", "hey jarvis, show me how you work", "show my friends how you work",
-    "show my mum and dad how jarvis works", "show regular people a diagram of how you work",
-    "can you show people how you work please", "draw a picture of how JARVIS works", "explain to my mum how you work",
+    "how do you work?", "How does ORION work", "hey orion, show me how you work", "show my friends how you work",
+    "show my mum and dad how orion works", "show regular people a diagram of how you work",
+    "can you show people how you work please", "draw a picture of how ORION works", "explain to my mum how you work",
     "what happens when I ask you something?", "show us how you actually work", "give me a simple diagram of how you work",
-    "open how JARVIS works", "open how it works", "explain yourself", "Jarvis, explain yourself to my mum", "show them how you work"])
-def test_it_opens_when_asked_how_jarvis_works(said):
+    "open how ORION works", "open how it works", "explain yourself", "Orion, explain yourself to my mum", "show them how you work"])
+def test_it_opens_when_asked_how_orion_works(said):
     assert how_said(said) == ("show_how_it_works", {})
 
 
@@ -112,7 +112,7 @@ def test_there_is_a_button_for_it_where_people_look():
         file = ROOT / "frontend" / "src" / "components" / name
         if must or file.exists():
             text = file.read_text(encoding="utf-8")
-            assert "setPanel('howitworks')" in text and "How JARVIS works" in text, name
+            assert "setPanel('howitworks')" in text and "How ORION works" in text, name
 
 
 def test_deleting_everything_stops_at_the_check():
@@ -299,10 +299,10 @@ async def test_it_opens_on_the_screen(monkeypatch):
     assert len(spoken()) < 300                                              # it's said out loud
 
 
-@pytest.mark.parametrize("said", ["show me how you work", "open how JARVIS works", "show me how it works"])
+@pytest.mark.parametrize("said", ["show me how you work", "open how ORION works", "show me how it works"])
 def test_the_shortcut_for_panels_leaves_it_to_its_own_tool(said):
-    """It said "Opening How JARVIS works." and, without a screen, only that there was none. And "show me how it
-    works" in the middle of a talk about something else isn't about JARVIS."""
+    """It said "Opening How ORION works." and, without a screen, only that there was none. And "show me how it
+    works" in the middle of a talk about something else isn't about ORION."""
     from backend.ai.orchestrator import Orchestrator
 
     for screens in (0, 1):
@@ -343,7 +343,7 @@ def test_the_screen_knows_it_by_that_name():
     from backend.ai.tools.ui_tools import PANELS, which_panel
 
     assert which_panel("how it works", exact=True) == "howitworks" and which_panel("how you work", exact=True) == "howitworks"
-    assert which_panel("jarvis itself", exact=True) == "self"
+    assert which_panel("orion itself", exact=True) == "self"
     assert "howitworks" in PANELS
     store = (FRONTEND / "src" / "state" / "store.ts").read_text(encoding="utf-8")
     assert "event.data.panel === 'howitworks'" in store and "panel === 'howitworks' ? { howItWorks: true }" in store

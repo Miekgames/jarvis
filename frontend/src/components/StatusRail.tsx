@@ -49,7 +49,7 @@ export function StatusRail() {
     <>
       {/* ---------------- identity ---------------- */}
       <div className="rail rail--top-left">
-        <div className="identity">{classicLook && <ClassicHat />}JARVIS</div>
+        <div className="identity">{classicLook && <ClassicHat />}ORION</div>
         <div className="rail__line">
           <span className={`pulse-dot ${dotClass(state, connected)}`} />
           <span className="identity__state">{STATE_LABEL[state] ?? state.toUpperCase()}</span>
@@ -69,7 +69,7 @@ export function StatusRail() {
         )}
         {screenWatch && (
           // Watching the screen is something you should always be able to see.
-          <div className="rail__line rail__line--extra" title="JARVIS is noting what changes on screen (kept on this PC for two hours). Say “stop watching my screen”.">
+          <div className="rail__line rail__line--extra" title="ORION is noting what changes on screen (kept on this PC for two hours). Say “stop watching my screen”.">
             <span className="pulse-dot pulse-dot--live" />
             <span className="rail__value rail__value--accent">WATCHING SCREEN</span>
           </div>
@@ -101,7 +101,7 @@ export function StatusRail() {
               : wake.phase === 'triggered' ? 'HEARD YOU'
               : wake.phase === 'starting' ? 'WAKE WORD STARTING'
               : hotword?.auto_paused ? `WAKE WORD WAITING — ${hotword.auto_paused.toUpperCase()}`
-              : `LISTENING FOR "${(wakeWord || 'jarvis').toUpperCase()}"`}
+              : `LISTENING FOR "${(wakeWord || 'orion').toUpperCase()}"`}
           </span>
         </div>
       )}

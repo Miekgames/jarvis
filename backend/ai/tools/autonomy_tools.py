@@ -19,7 +19,7 @@ from typing import Any, Dict, List
 from ...core.permissions import Risk
 from .registry import ToolRegistry, fail, ok
 
-logger = logging.getLogger("jarvis.tools.autonomy")
+logger = logging.getLogger("orion.tools.autonomy")
 
 
 def _account(service) -> Dict[str, Any]:
@@ -39,7 +39,7 @@ def _account(service) -> Dict[str, Any]:
     trial = app.get("trial") or {}
     still_wrong: List[str] = list(trial.get("problems") or [])
 
-    # Written in the first person, as JARVIS's own account. A small model
+    # Written in the first person, as ORION's own account. A small model
     # relays the shape of what it is handed: given "It built index.html" it
     # told the owner "it seems you're working on a habit tracker".
     said: List[str] = []
@@ -109,7 +109,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "away_work_report",
-        "Report what JARVIS built or did while the user was away or out: the "
+        "Report what ORION built or did while the user was away or out: the "
         "app it made, which changes are really in the app, which were tried "
         "and thrown away, and whether it is still working. Use for 'what did "
         "you build', 'what did you do while I was out', 'is the app "
@@ -169,7 +169,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "send_built_app_to_device",
-        "Send the app JARVIS built while the user was away to their phone or "
+        "Send the app ORION built while the user was away to their phone or "
         "another of their own devices over Tailscale. Use for 'send the app "
         "to my phone', 'send me what you built', 'put the app on my phone'.",
         {"type": "object", "properties": {

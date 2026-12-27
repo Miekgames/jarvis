@@ -10,7 +10,7 @@ Where the scores come from, all of them free:
   soccer                    football-data.org, with a free key the owner gets themselves
 
 A team with none of those ("Ohio State football") can still be followed: asking about it looks it
-up on the web as before, and JARVIS says that's what it does.
+up on the web as before, and ORION says that's what it does.
 
 Only the team's number and dates are sent, never anything about the owner. While a followed team is
 playing it looks about once a minute; otherwise every few hours. Alerts are the owner's choice: the
@@ -33,7 +33,7 @@ from ..core.events import bus
 from ..security.vault import protect, reveal
 from .sports_teams import BALL, BY_KEY, LEAGUES, Team, plain, resolve
 
-logger = logging.getLogger("jarvis.sports")
+logger = logging.getLogger("orion.sports")
 
 STORE = "sports"
 KEYS = "sports_keys"
@@ -413,7 +413,7 @@ class Sports:
         return level
 
     async def meant(self, words: str) -> List[Team]:
-        """Who these words mean: a team they follow first, then the ones JARVIS knows."""
+        """Who these words mean: a team they follow first, then the ones ORION knows."""
         followed = await self.teams()
         known = resolve(words)
         theirs = [t for t in known if t.key in {f.key for f in followed}]
@@ -524,7 +524,7 @@ class Sports:
 
         if self._http is None:
             self._http = httpx.AsyncClient(timeout=20.0, follow_redirects=True,
-                                           headers={"User-Agent": "JARVIS personal assistant"})
+                                           headers={"User-Agent": "ORION personal assistant"})
         try:
             return await self._http.get(address, params=params, headers=headers or {})
         except httpx.HTTPError as exc:

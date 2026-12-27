@@ -1,4 +1,4 @@
-"""Documents JARVIS writes for the owner (2.0.3): "write me a letter to my landlord about the heating",
+"""Documents ORION writes for the owner (2.0.3): "write me a letter to my landlord about the heating",
 "make a spreadsheet of my monthly bills", "save that as a Word doc".
 
 They're real files in the owner's own documents folder: the one they picked on the Documents screen,
@@ -26,7 +26,7 @@ from ..security.vault import protect, reveal
 from . import formats
 from .formats import FormatError
 
-logger = logging.getLogger("jarvis.documents")
+logger = logging.getLogger("orion.documents")
 
 MADE = "documents_made"
 SAVE_TO = "documents_save_to"

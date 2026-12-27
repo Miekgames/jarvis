@@ -19,7 +19,7 @@ import time
 from datetime import date
 from typing import Any, Awaitable, Callable, Dict, List, Optional
 
-logger = logging.getLogger("jarvis.device_batteries")
+logger = logging.getLogger("orion.device_batteries")
 
 SETTING = "device_batteries"              # {"warn": bool, "told": {name: "YYYY-MM-DD"}}
 LOW_PERCENT = 15
@@ -202,7 +202,7 @@ class DeviceBatteries:
                             else f"{device['name']} battery is {amount(device)}.")
         if said:
             config["told"] = {k: v for k, v in told.items() if v == today}
-            await self.services["settings_store"].set(SETTING, config, actor="jarvis")
+            await self.services["settings_store"].set(SETTING, config, actor="orion")
             notes = self.services.get("notifications")
             for news in said:
                 if notes is not None:

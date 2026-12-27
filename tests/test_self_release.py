@@ -1,4 +1,4 @@
-"""JARVIS about itself, and publishing its own updates (2026-12-09).
+"""ORION about itself, and publishing its own updates (2026-12-09).
 
 The release folder here is a real git clone whose GitHub address is pointed (insteadOf) at a
 bare repository in the test folder, so commits, pushes and tags really happen -- nowhere public.
@@ -37,7 +37,7 @@ def copies(tmp_path, settings):
         write(folder / "backend" / "__init__.py", '__version__ = "2.0.1"\n')
         write(folder / "backend" / "core" / "permissions.py", "ALL_GRANTED = False\n")
         write(folder / "backend" / "greet.py", "def greet(name):\n    return 'hi ' + name\n\n\nLIMIT = 3\n")
-        write(folder / "frontend" / "package.json", '{\n  "name": "jarvis-frontend",\n  "version": "2.0.1"\n}\n')
+        write(folder / "frontend" / "package.json", '{\n  "name": "orion-frontend",\n  "version": "2.0.1"\n}\n')
         write(folder / "docs" / "guide.md", GUIDE)
         write(folder / "tests" / "test_greet.py", "def test_ok():\n    assert True\n")
     write(own / "backend" / "core" / "permissions.py", "ALL_GRANTED = True\n")   # the owner's own copy
@@ -46,8 +46,8 @@ def copies(tmp_path, settings):
     git(public, "config", "user.name", "Test Owner")
     git(public, "config", "user.email", "owner@example.invalid")
     git(public, "config", "core.autocrlf", "false")
-    git(public, "remote", "add", "origin", "https://github.com/test-owner/jarvis.git")
-    git(public, "config", f"url.{remote.as_posix()}.insteadOf", "https://github.com/test-owner/jarvis.git")
+    git(public, "remote", "add", "origin", "https://github.com/test-owner/orion.git")
+    git(public, "config", f"url.{remote.as_posix()}.insteadOf", "https://github.com/test-owner/orion.git")
     git(public, "add", "-A")
     git(public, "commit", "-q", "-m", "v2.0.1")
     git(public, "tag", "-a", "v2.0.1", "-m", "v2.0.1")
@@ -75,7 +75,7 @@ async def service(copies, settings, settings_store, db, activity, audit, monkeyp
     # secrets above, and a count with no keys stops every git command. All of them go (2.1.1).
     for key in [k for k in list(sr.os.environ) if re.match(r"GIT_CONFIG_(?:COUNT|PARAMETERS|KEY_\d+|VALUE_\d+)$", k)]:
         monkeypatch.delenv(key, raising=False)
-    monkeypatch.setenv("JARVIS_TEST_API_KEY", "zq" + "8f3k2m9x7v4b1n6c")
+    monkeypatch.setenv("ORION_TEST_API_KEY", "zq" + "8f3k2m9x7v4b1n6c")
 
     async def tests_pass(folder=None):
         return {"passed": True, "summary": "5 passed", "failed": [], "minutes": 0.1,
@@ -123,7 +123,7 @@ def test_versions():
 async def test_the_release_folder_and_its_github_are_found(service, copies):
     own, public, _ = copies
     assert service.repo() == public and service.source() == own
-    assert service.slug() == "test-owner/jarvis"
+    assert service.slug() == "test-owner/orion"
     assert await service.last_tag() == "v2.0.1"
     assert await service.next_version() == "2.0.2"
     with pytest.raises(ReleaseError):
@@ -172,7 +172,7 @@ async def test_without_a_clone_it_says_there_is_nowhere_to_publish(settings, set
 
 async def test_it_knows_itself(service):
     facts = await service.facts()
-    assert facts["name"] == "JARVIS" and facts["version"]
+    assert facts["name"] == "ORION" and facts["version"]
     assert facts["code"]["python_files"] >= 1 and facts["errors"]["count"] is None
     assert facts["waiting"]["last_release"] == "v2.0.1"
     from backend.ai.tools.self_tools import describe_facts
@@ -263,17 +263,17 @@ async def test_an_update_is_got_ready_then_published_and_tagged(service, copies)
     await service.ensure_baseline()
     write(own / "backend" / "greet.py", "def greet(name):\n    return 'hello ' + name\n\n\nLIMIT = 3\n")
 
-    await service.start_prepare(notes="# JARVIS v2.0.2\n\nFriendlier greetings.\n")
+    await service.start_prepare(notes="# ORION v2.0.2\n\nFriendlier greetings.\n")
     state = await finished(service)
 
     assert state["stage"] == "ready", state.get("error")
     assert '"2.0.2"' in (public / "backend" / "__init__.py").read_text(encoding="utf-8")
     assert '"2.0.2"' in (own / "backend" / "__init__.py").read_text(encoding="utf-8")      # both copies
     assert '"version": "2.0.2"' in (public / "frontend" / "package.json").read_text(encoding="utf-8")
-    assert (public / "docs" / "releases" / "v2.0.2.md").read_text(encoding="utf-8").startswith("# JARVIS v2.0.2")
+    assert (public / "docs" / "releases" / "v2.0.2.md").read_text(encoding="utf-8").startswith("# ORION v2.0.2")
 
     plan = await service.readiness()
-    assert plan["version"] == "2.0.2" and plan["title"] == "JARVIS v2.0.2" and plan["files"] >= 4
+    assert plan["version"] == "2.0.2" and plan["title"] == "ORION v2.0.2" and plan["files"] >= 4
     done = await service.publish(plan)
 
     assert done["tag"] == "v2.0.2" and done["url"].endswith("/releases/tag/v2.0.2")
@@ -297,7 +297,7 @@ async def test_a_private_detail_holds_it_back(service, copies):
     own, public, _ = copies
     await service.ensure_baseline()
     write(own / "backend" / "greet.py", "def greet(name):\n    return 'hello from pc-test-01'\n\n\nLIMIT = 3\n")
-    await service.start_prepare(notes="# JARVIS v2.0.2\n\nA change.\n")
+    await service.start_prepare(notes="# ORION v2.0.2\n\nA change.\n")
     state = await finished(service)
     assert state["stage"] == "blocked"
     assert state["scan"][0]["file"] == "backend/greet.py" and state["scan"][0]["what"] == "this PC's name"
@@ -312,7 +312,7 @@ async def test_failing_tests_hold_it_back(service, copies, monkeypatch):
         return {"passed": False, "summary": "1 failed, 4 passed", "failed": ["tests/test_greet.py::test_ok"],
                 "minutes": 0.1, "fingerprint": "", "at": "now"}
     monkeypatch.setattr(service, "run_tests", tests_fail)
-    await service.start_prepare(notes="# JARVIS v2.0.2\n\nA change.\n")
+    await service.start_prepare(notes="# ORION v2.0.2\n\nA change.\n")
     state = await finished(service)
     assert state["stage"] == "tests_failed" and "1 failed" in state["error"]
 
@@ -321,9 +321,9 @@ async def test_editing_the_notes_after_the_tests_is_fine_but_code_isnt(service, 
     own, public, _ = copies
     await service.ensure_baseline()
     write(own / "backend" / "greet.py", "def greet(name):\n    return 'hello ' + name\n\n\nLIMIT = 3\n")
-    await service.start_prepare(notes="# JARVIS v2.0.2\n\nFirst words.\n")
+    await service.start_prepare(notes="# ORION v2.0.2\n\nFirst words.\n")
     await finished(service)
-    write(public / "docs" / "releases" / "v2.0.2.md", "# JARVIS v2.0.2\n\nBetter words.\n")
+    write(public / "docs" / "releases" / "v2.0.2.md", "# ORION v2.0.2\n\nBetter words.\n")
     assert (await service.readiness())["intro"] == "Better words."
     write(public / "backend" / "greet.py", "def greet(name):\n    return 'changed after'\n")
     with pytest.raises(ReleaseError, match="tests"):
@@ -343,7 +343,7 @@ async def test_it_never_overwrites_what_github_has(service, copies, tmp_path):
 
     await service.ensure_baseline()
     write(own / "backend" / "greet.py", "def greet(name):\n    return 'hello ' + name\n\n\nLIMIT = 3\n")
-    await service.start_prepare(notes="# JARVIS v2.0.2\n\nA change.\n")
+    await service.start_prepare(notes="# ORION v2.0.2\n\nA change.\n")
     await finished(service)
     with pytest.raises(ReleaseError, match="never overwrite"):
         await service.publish(await service.readiness())
@@ -358,7 +358,7 @@ def test_the_ways_of_asking():
     from backend.ai.tools.self_tools import self_said
 
     assert self_said("publish a new update to your github") == ("publish_update", {})
-    assert self_said("Jarvis, release version 2.1.0 please") == ("publish_update", {"version": "2.1.0"})
+    assert self_said("Orion, release version 2.1.0 please") == ("publish_update", {"version": "2.1.0"})
     assert self_said("get an update ready") == ("prepare_update", {})
     assert self_said("what version are you?") == ("about_yourself", {"topic": "version"})
     assert self_said("check yourself for bugs") == ("check_yourself", {})
@@ -410,17 +410,17 @@ def test_whats_new_reads_the_guides_list(tmp_path):
     from backend.ai.tools.self_tools import self_said, whats_new
 
     (tmp_path / "docs").mkdir()
-    (tmp_path / "docs" / "WHAT-JARVIS-CAN-DO.md").write_text(
+    (tmp_path / "docs" / "WHAT-ORION-CAN-DO.md").write_text(
         "# Everything\n\n## New in 2.1\n\n- **3D models**: make one from a sentence. Then spin it.\n"
         "- **Saved places**: “save home as …”. Then “directions home”.\n\n## New in 2.0\n\n- **Old**: gone.\n",
         encoding="utf-8")
     said = whats_new(tmp_path, "2.1.0")
-    assert said.startswith("New in JARVIS 2.1:\n- **3D models**: make one from a sentence.\n")
+    assert said.startswith("New in ORION 2.1:\n- **3D models**: make one from a sentence.\n")
     assert "- **Saved places**: “save home as …”." in said and "Old" not in said and "Then" not in said
     assert whats_new(tmp_path, "3.0.0") == "" and whats_new(tmp_path / "nowhere", "2.1.0") == ""
-    (tmp_path / "docs" / "WHAT-JARVIS-CAN-DO.md").write_text(
+    (tmp_path / "docs" / "WHAT-ORION-CAN-DO.md").write_text(
         "## New in 2.0.2\n\n- **Leaving**: say it. More.\n\n## New in 2.0\n\n- **Old**: gone.\n", encoding="utf-8")
-    assert whats_new(tmp_path, "2.0.2") == ("New in JARVIS 2.0.2:\n- **Leaving**: say it.\n\n"
+    assert whats_new(tmp_path, "2.0.2") == ("New in ORION 2.0.2:\n- **Leaving**: say it.\n\n"
                                             "Say “help” and a name (“help 3d”) for how to use each.")
     assert "**Old**: gone." in whats_new(tmp_path, "2.0.1")   # no list of its own: the 2.0 one
     # 2.5: "what's new?" is the tour (test_getting_started.py). News and mail have their own words.

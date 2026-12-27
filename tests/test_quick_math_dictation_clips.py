@@ -136,11 +136,11 @@ def test_type_this_types_the_words_and_never_presses_enter():
     assert apps.typed == [("notes.txt - Notepad", "see you at six"), ("notes.txt - Notepad", "line one line two")]
 
 
-def test_with_jarvis_in_front_the_window_before_gets_the_words():
+def test_with_orion_in_front_the_window_before_gets_the_words():
     async def go():
         _owner()
         notes = Window("notes.txt - Notepad", handle=2)
-        apps = Apps(Window("JARVIS - Google Chrome", "chrome"), [notes])
+        apps = Apps(Window("ORION - Google Chrome", "chrome"), [notes])
         dictation = Dictation(apps, Awareness())
         window, why = await dictation.target()
         return window, why
@@ -176,7 +176,7 @@ def test_continuous_dictation_types_everything_until_stop():
         return apps, r1, stop, r3, after
     apps, r1, stop, r3, after = _run(go())
     assert [t for _, t in apps.typed] == ["Dear Sam", " what's the weather"]
-    assert r1.meta.get("quiet") is True, "while dictating, JARVIS doesn't talk over it"
+    assert r1.meta.get("quiet") is True, "while dictating, ORION doesn't talk over it"
     assert stop[0] == "stop_dictating" and "Stopped" in r3.message
     assert after is None
 
@@ -271,7 +271,7 @@ def test_no_clip_appearing_is_said_plainly(tmp_path):
 
 
 def test_clip_phrases():
-    for said in ("clip that", "Jarvis, clip that", "clip it", "save the last 30 seconds", "grab a clip", "clip the last bit"):
+    for said in ("clip that", "Orion, clip that", "clip it", "save the last 30 seconds", "grab a clip", "clip the last bit"):
         assert clip_tools.clip_said(said) == ("clip_that", {}), said
     for said in ("save that", "clip art", "clipboard history", "copy that"):
         assert clip_tools.clip_said(said) is None, said

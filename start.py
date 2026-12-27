@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 """
-Start JARVIS.
+Start ORION.
 
     python start.py            backend + frontend dev server, opens the browser
     python start.py --backend  backend only
@@ -9,7 +9,7 @@ Start JARVIS.
     python start.py --no-open  don't open a browser
     python start.py --prebuilt serve the interface that came built in a
                                release download -- no Node.js needed
-                               (JARVIS.bat does this)
+                               (ORION.bat does this)
 
 The startup sequence itself (database -> AI core -> task engine -> scheduler ->
 ...) is reported by the backend and rendered by the UI; this script just brings
@@ -33,8 +33,8 @@ ROOT = Path(__file__).resolve().parent
 FRONTEND = ROOT / "frontend"
 IS_WINDOWS = platform.system() == "Windows"
 
-BACKEND_PORT = int(os.getenv("JARVIS_PORT", "8000"))
-FRONTEND_PORT = int(os.getenv("JARVIS_FRONTEND_PORT", "3000"))
+BACKEND_PORT = int(os.getenv("ORION_PORT", "8000"))
+FRONTEND_PORT = int(os.getenv("ORION_FRONTEND_PORT", "3000"))
 
 C_DIM, C_CYAN, C_GREEN, C_RED, C_YELLOW, C_RESET = (
     ("\033[38;5;244m", "\033[38;5;81m", "\033[38;5;84m", "\033[38;5;203m", "\033[38;5;214m", "\033[0m")
@@ -80,12 +80,12 @@ def banner() -> None:
     say("", "")
     if FANCY:
         say("   ┌───────────────────────────────────────────────┐", C_CYAN)
-        say("   │   J A R V I S                                 │", C_CYAN)
+        say("   │   O R I O N                                 │", C_CYAN)
         say("   │   personal AI command centre - local-first    │", C_DIM)
         say("   └───────────────────────────────────────────────┘", C_CYAN)
     else:
         say("   +-----------------------------------------------+", C_CYAN)
-        say("   |   J A R V I S                                 |", C_CYAN)
+        say("   |   O R I O N                                 |", C_CYAN)
         say("   |   personal AI command centre - local-first    |", C_DIM)
         say("   +-----------------------------------------------+", C_CYAN)
     say("", "")
@@ -116,7 +116,7 @@ def preflight(build_mode: bool, prebuilt: bool = False) -> bool:
             shutil.copy(example, ROOT / ".env")
             say("  !  Created .env from .env.example - add your API key to it", C_YELLOW)
         else:
-            say("  !  No .env file; JARVIS will run with local models only", C_YELLOW)
+            say("  !  No .env file; ORION will run with local models only", C_YELLOW)
     else:
         say(f"  {TICK}  Configuration found (.env)", C_GREEN)
 
@@ -167,14 +167,14 @@ def _importable(name: str) -> bool:
 
 
 def apply_waiting_update() -> None:
-    """A downloaded update JARVIS got ready before it stopped (scripts/apply_update.py) goes in now,
+    """A downloaded update ORION got ready before it stopped (scripts/apply_update.py) goes in now,
     before the backend starts -- never while it's running."""
     if not (ROOT / ".update" / "pending.json").exists():
         return
     try:
         import importlib.util
 
-        spec = importlib.util.spec_from_file_location("jarvis_apply_update", str(ROOT / "scripts" / "apply_update.py"))
+        spec = importlib.util.spec_from_file_location("orion_apply_update", str(ROOT / "scripts" / "apply_update.py"))
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         module.apply_and_install(ROOT, lambda line: say(f"  {ARROW}  {line}", C_DIM))
@@ -228,13 +228,13 @@ def shutdown(*_args) -> None:
             process.wait(timeout=remaining)
         except subprocess.TimeoutExpired:
             process.kill()
-    say("  JARVIS offline.\n", C_DIM)
+    say("  ORION offline.\n", C_DIM)
     sys.exit(0)
 
 
 # ---------------------------------------------------------------------------
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Start JARVIS")
+    parser = argparse.ArgumentParser(description="Start ORION")
     parser.add_argument("--backend", action="store_true", help="backend only")
     parser.add_argument("--build", action="store_true",
                         help="build the frontend and serve it from the backend")
@@ -275,7 +275,7 @@ def main() -> int:
         url = f"http://127.0.0.1:{BACKEND_PORT}"
 
     say("", "")
-    say(f"  JARVIS is online at  {url}", C_CYAN)
+    say(f"  ORION is online at  {url}", C_CYAN)
     say("  Press Ctrl+C to stop.", C_DIM)
     say("", "")
 

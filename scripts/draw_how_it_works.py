@@ -1,9 +1,9 @@
-"""Draws docs/how-jarvis-works.svg, the picture of how JARVIS works that the guides show.
+"""Draws docs/how-orion-works.svg, the picture of how ORION works that the guides show.
 
     python scripts/draw_how_it_works.py
 
 The same words (backend/services/how_it_works.py) and the same drawing (frontend/src/lib/howItWorks.ts) as the screen
-JARVIS opens for "show me how you work", with no particular setup. tests/test_how_it_works.py checks it's up to date.
+ORION opens for "show me how you work", with no particular setup. tests/test_how_it_works.py checks it's up to date.
 Needs node and an installed frontend.
 """
 from __future__ import annotations
@@ -16,7 +16,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PICTURE = ROOT / "docs" / "how-jarvis-works.svg"
+PICTURE = ROOT / "docs" / "how-orion-works.svg"
 
 
 def compiled(folder: Path) -> Path:

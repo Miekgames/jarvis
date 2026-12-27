@@ -2,7 +2,7 @@
 
 The main model is a small all-rounder. For a maths problem, physics, an
 engineering question, science, code, or something medical there are local
-models built for exactly that, and the owner asked for JARVIS to hand those over on its own: "Thinking
+models built for exactly that, and the owner asked for ORION to hand those over on its own: "Thinking
 this through with the maths model…", then the answer.
 
 * **Which subject** is decided plainly, from the words (subject_of): a sum or
@@ -15,7 +15,7 @@ this through with the maths model…", then the answer.
   best first; physics goes to the science model when the physics model isn't
   there. Failing all that, the main model answers as before; nothing pretends.
 * **Checked where it can be.** When a maths question holds plain arithmetic,
-  JARVIS works it out exactly itself and compares; a wrong number is said,
+  ORION works it out exactly itself and compares; a wrong number is said,
   with the right one.
 * **Health answers carry the caveat**, and anything that sounds like an
   emergency starts with what to do now.
@@ -33,7 +33,7 @@ import time
 from dataclasses import dataclass
 from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple
 
-logger = logging.getLogger("jarvis.specialists")
+logger = logging.getLogger("orion.specialists")
 
 KEEP_ALIVE = "3m"                   # quick for a follow-up, then the GPU is the main model's again
 NUM_CTX = 8192
@@ -67,7 +67,7 @@ ENGINEERING_MODEL = "coe-gemma4-engineering"
 _PLAIN = ("Answer in plain text for someone reading it on a phone: no LaTeX, no \\boxed{}, no headings. "
           "Put the answer first.")
 # For a model that doesn't think first: an answer stated before the working is a guess
-# (it wrote "5 kN·m", then worked out 10). It answers last, and JARVIS moves it up.
+# (it wrote "5 kN·m", then worked out 10). It answers last, and ORION moves it up.
 _WORKED = ("Answer in plain text for someone reading it on a phone: no LaTeX, no \\boxed{}, no headings. "
            "Work the key calculation out first in a few short lines, then finish with the answer on its own "
            "line, starting \"Answer:\".")
@@ -316,7 +316,7 @@ def pick_installed(installed: List[str], wanted: str) -> Optional[str]:
 
 
 def announcement(specialist: Specialist) -> str:
-    """What JARVIS says while the specialist works -- the owner asked to be told."""
+    """What ORION says while the specialist works -- the owner asked to be told."""
     return f"{specialist.icon} Thinking this through with {specialist.label}…"
 
 
@@ -374,12 +374,12 @@ _WORD_OPERATORS = [(re.compile(r"\s+(?:times|multiplied\s+by)\s+", re.I), " * ")
                    (re.compile(r"\s+plus\s+", re.I), " + "), (re.compile(r"\s+minus\s+", re.I), " - "),
                    (re.compile(r"\s+to\s+the\s+power\s+of\s+", re.I), " ^ ")]
 _JUST_A_SUM = re.compile(
-    r"^[^\w(+-]*(?:(?:hey\s+)?jarvis\W+)?(?:what'?s|whats|what\s+is|calculate|compute|work\s+out|how\s+much\s+is|"
+    r"^[^\w(+-]*(?:(?:hey\s+)?orion\W+)?(?:what'?s|whats|what\s+is|calculate|compute|work\s+out|how\s+much\s+is|"
     r"evaluate)?\s*(?P<sum>[-+(\d][^a-wyz]*?|\d[\d,.]*\s*(?:%|percent)\s+of\s+\d[\d,.]*)\s*[=?.!'\"”]*\s*$", re.I)
 
 
 _ROOT = re.compile(
-    r"(?:(?:hey\s+)?jarvis\W+)?(?:what'?s|whats|what\s+is|calculate|work\s+out|find)?\s*(?:the\s+)?(?:"
+    r"(?:(?:hey\s+)?orion\W+)?(?:what'?s|whats|what\s+is|calculate|work\s+out|find)?\s*(?:the\s+)?(?:"
     r"(?P<root>square|cube|cubed)\s+root\s+of\s+(?P<of>\d[\d,]*(?:\.\d+)?)|(?P<base>\d[\d,]*(?:\.\d+)?)\s+(?P<power>squared|cubed))"
     r"\s*[?.!]*", re.I)
 

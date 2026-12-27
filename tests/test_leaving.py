@@ -1,4 +1,4 @@
-"""Telling JARVIS you're leaving (2.0.2): locking up, its upkeep, the leaving list, keeping watch,
+"""Telling ORION you're leaving (2.0.2): locking up, its upkeep, the leaving list, keeping watch,
 and the catch-up when you're back.
 
 Nothing here locks the real PC, pauses real music or reads the real idle clock: the tool
@@ -83,7 +83,7 @@ class Reliability:
 
     async def backup_now(self, note="", spare=""):
         self.notes.append(note)
-        return {"id": "b1", "path": "X:/backups/jarvis_test.db", "size": 1024, "verified": True}
+        return {"id": "b1", "path": "X:/backups/orion_test.db", "size": 1024, "verified": True}
 
 
 class Watches:
@@ -103,7 +103,7 @@ class Notifications:
         self.made: List[Dict[str, Any]] = []
         self.listed: List[Dict[str, Any]] = []
 
-    async def create(self, title, body="", priority="normal", source="jarvis", action=None, say=""):
+    async def create(self, title, body="", priority="normal", source="orion", action=None, say=""):
         record = {"title": title, "body": body, "priority": priority, "source": source, "action": action}
         self.made.append(record)
         return record
@@ -322,7 +322,7 @@ async def test_the_leaving_list():
 @pytest.mark.parametrize("said, expected", [
     ("I'm leaving", ("im_leaving", {})),
     ("I’m heading out for 2 hours", ("im_leaving", {"minutes": 120})),
-    ("Bye Jarvis, I'm off", ("im_leaving", {})),
+    ("Bye Orion, I'm off", ("im_leaving", {})),
     ("leaving now", ("im_leaving", {})),
     ("okay I'm off to work", ("im_leaving", {})),
     ("I'm going out for half an hour, bye!", ("im_leaving", {"minutes": 30})),
@@ -330,12 +330,12 @@ async def test_the_leaving_list():
     ("I'm going out for a couple of hours, can you make me a budgeting app?",
      ("im_leaving", {"minutes": 120, "task": "make me a budgeting app"})),
     ("I'm back", ("welcome_back", {})),
-    ("hey jarvis I'm home now", ("welcome_back", {})),
+    ("hey orion I'm home now", ("welcome_back", {})),
     ("what happened while I was out?", ("welcome_back", {})),
     ("never mind, I'm staying", ("leaving_call_off", {})),
     ("actually I'm not leaving after all", ("leaving_call_off", {})),
     ("I changed my mind, I'm staying", ("leaving_call_off", {})),
-    ("Jarvis, cancel I'm leaving", ("leaving_call_off", {})),
+    ("Orion, cancel I'm leaving", ("leaving_call_off", {})),
     ("I'm not going", None),
     ("so what did I miss while I was gone", ("welcome_back", {})),
     ("what happened while I was asleep", None),
@@ -369,7 +369,7 @@ def test_how_long():
     assert how_long(130) == "2 h 10 min" and how_long(60) == "1 h" and how_long(26 * 60) == "1 d 2 h"
 
 
-# -- the rest of JARVIS while you're out ------------------------------------------------
+# -- the rest of ORION while you're out ------------------------------------------------
 
 async def test_nothing_waits_for_the_owner_once_they_have_left():
     from backend.core import attention as attention_module

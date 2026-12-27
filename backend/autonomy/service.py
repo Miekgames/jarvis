@@ -18,9 +18,9 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from .runner import Runner
-from .session import HIDDEN, MAX_WORK_MINUTES, RECORD, AutonomySession
+from .session import HIDDEN, MAX_WORK_MINUTES, RECORD, AutonomySession, adopt_hidden
 
-logger = logging.getLogger("jarvis.autonomy.service")
+logger = logging.getLogger("orion.autonomy.service")
 
 # How many finished runs to keep for the interface.
 KEEP = 20
@@ -77,8 +77,9 @@ class AutonomyService:
 
     # -- lifecycle ---------------------------------------------------------
     async def start(self, prompt: str, away_minutes: float,
-                    work_minutes: float, allow_shell: bool = False
-                    ) -> Dict[str, Any]:
+                    work_minutes: float, allow_shell: bool = False,
+                    reach: Optional[List[Path]] = None) -> Dict[str, Any]:
+        """`reach` (3.0): the owner's folders the local coder may read files from, when they're named."""
         if self.orchestrator is None:
             raise RuntimeError("The AI core is not available.")
         if self.busy:
@@ -95,6 +96,7 @@ class AutonomyService:
             prompt=prompt, away_minutes=away_minutes, work_minutes=work_minutes,
             workspace=workspace, allow_shell=allow_shell,
             settings=self.settings, activity=self.activity, audit=self.audit)
+        session.reach = list(reach or [])
         self.current = session
 
         runner = Runner(self.orchestrator, self.registry, session)
@@ -102,7 +104,7 @@ class AutonomyService:
         return session.status()
 
     async def _run(self, runner: Runner) -> None:
-        # The local coder gives way to the owner when they're talking to JARVIS.
+        # The local coder gives way to the owner when they're talking to ORION.
         from ..core.background import mark_background
 
         mark_background()
@@ -213,7 +215,7 @@ class AutonomyService:
             return current.status()
         try:
             record = json.loads(
-                (workspace / HIDDEN / RECORD).read_text(encoding="utf-8"))
+                (adopt_hidden(workspace) / RECORD).read_text(encoding="utf-8"))
             return record if isinstance(record, dict) else {}
         except (OSError, ValueError):
             return {}

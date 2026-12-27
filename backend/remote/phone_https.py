@@ -1,7 +1,7 @@
-"""Can the phone reach JARVIS at an https:// address, and if not, what's the next step?
+"""Can the phone reach ORION at an https:// address, and if not, what's the next step?
 
 Phones only give a web page GPS, the microphone, a screen that stays awake and
-notifications when the page is https://. JARVIS itself serves plain http on the
+notifications when the page is https://. ORION itself serves plain http on the
 tailnet, so the https address comes from Tailscale ("tailscale serve"), which
 needs HTTPS certificates switched on for the tailnet in the Tailscale admin
 console -- something only the owner can do, signed in there.

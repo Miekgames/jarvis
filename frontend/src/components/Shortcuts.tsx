@@ -51,8 +51,8 @@ export function Shortcuts() {
 
   const bound = settings.shortcuts ?? {};
   const rows: Row[] = [
-    { keys: pretty(bound.command_bar ?? 'ctrl+space'), what: 'Type to JARVIS' },
-    { keys: pretty(bound.push_to_talk ?? 'ctrl+shift+space'), what: 'Talk to JARVIS' },
+    { keys: pretty(bound.command_bar ?? 'ctrl+space'), what: 'Type to ORION' },
+    { keys: pretty(bound.push_to_talk ?? 'ctrl+shift+space'), what: 'Talk to ORION' },
     { keys: '↑ / ↓', what: 'In the message box: step through earlier messages' },
     { keys: pretty(bound.palette ?? 'ctrl+k'),
       what: 'Command palette — panels, ask again, save or copy the conversation' },

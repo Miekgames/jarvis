@@ -1,6 +1,6 @@
 """Understanding a request however it's put.
 
-JARVIS does a request straight away when it's said one of the ways it knows:
+ORION does a request straight away when it's said one of the ways it knows:
 "check off eggs", "remind me at 7 to call Dad". Put any other way, like
 "stop bugging me about water", "skip this song" or "hows my pc doing", it went
 to the model with only the eight tools whose descriptions shared a word with
@@ -10,7 +10,7 @@ understood.
 
 So the model does two small jobs that it does reliably, one at a time:
 
-1. Which command? It sees every command JARVIS has, numbered, each with one
+1. Which command? It sees every command ORION has, numbered, each with one
    way to say it (the /help list), and answers with a number and the request
    reworded the way that command is said. The rewording goes through the same
    plain phrases as anything typed.
@@ -27,7 +27,7 @@ import logging
 import re
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-logger = logging.getLogger("jarvis.understand")
+logger = logging.getLogger("orion.understand")
 
 # Ways to say things that the /help list doesn't show, for commands people
 # word in many ways.
@@ -67,7 +67,7 @@ UNDOING_TOOLS = frozenset({
     "delete_page", "delete_3d_model", "forget_about_me", "forget_place", "forget_lesson", "leaving_remove",
     "remove_bookmark", "unblock_site",
 })
-# These lose something kept (a page, a model, what JARVIS knows) or lift a block, so a passing "don't" or "done"
+# These lose something kept (a page, a model, what ORION knows) or lift a block, so a passing "don't" or "done"
 # isn't enough: "I'm done with my lego page for now" isn't "delete it", "I don't go to that gym anymore" isn't
 # "forget it", "reddit is fine to look at now" isn't "unblock it".
 _DELETING = r"delete|remove|get\s+rid\s+of|erase|trash|bin|wipe|scrap"
@@ -138,7 +138,7 @@ _ASKS_FOR = {
     "make_checklist": r"\b(?:list|checklist|check\s*list)\b",
     "add_to_checklist": r"\b(?:list|checklist|check\s*list|groceries|grocery)\b",
     "set_mode": r"\bmode\b",
-    "show_mode": r"\b(?:showing|show\s+(?:mode|(?:you|jarvis)\s+(?:off|to))|demo|guests?|hide\s+my)\b",
+    "show_mode": r"\b(?:showing|show\s+(?:mode|(?:you|orion)\s+(?:off|to))|demo|guests?|hide\s+my)\b",
     "study_mode": r"\b(?:to|let'?s|lemme|me|start|stop|done|finish\w*|end|am|i'?m)\s+(?:with\s+)?study(?:ing)?\b"
                   r"|\bstudy(?:ing)?\s+(?:mode|session|time|for)\b",
     "study_playlist": r"\bstudy(?:ing)?\b.*\b(?:playlist|music|songs?)\b|\b(?:playlist|music|songs?)\b.*\bstudy(?:ing)?\b",
@@ -161,7 +161,6 @@ _ASKS_FOR = {
     "plan_my_time": r"\b(?:plan|organi[sz]e|sort\s+out)\b.*\b(?:day|morning|afternoon|evening|tonight|night|tomorrow|today)\b",
     "camera_mode": r"\bcamera\b",
     "camera_highlight": r"\b(?:highlight|outline|circle|mark|point\s+(?:at|to|out))\b",
-    "ultron_mode": r"\b(?:ultron|jarvis\s+mode|back\s+to\s+(?:jarvis|normal))\b",
     "christmas_mode": r"\b(?:christmas\s+mode|festive|santa\s+hat|make\s+it\s+christmas|christmas\s+is\s+over|"
                       r"no\s+more\s+christmas)\b",
     "camera_learn_more": r"\b(?:it'?s|that'?s|this\s+is|look\s+(?:it|that)\s+up|tell\s+me\s+(?:more\s+)?about|what\s+is)\b",
@@ -176,7 +175,7 @@ _ASKS_FOR = {
     "ask_brain": r"\b(?:did\s+i|i\s+said|i\s+told|i\s+wrote|i\s+noted|my\s+notes?|second\s+brain|my\s+brain|remember\s+when)\b",
     "system_status": r"\b(?:pc|computer|cpu|ram|memory|disk|drive|gpu|laptop|machine|system|fans?|temps?|"
                      r"temperature|slow|lag\w*|usage)\b",
-    # JARVIS's own setup, not the PC: "find which apps use the most memory" was taken for it.
+    # ORION's own setup, not the PC: "find which apps use the most memory" was taken for it.
     "run_diagnostics": r"\b(?:diagnos\w*|broken|wrong|not\s+working|isn'?t\s+working|repair|setup|set\s+up|"
                        r"self[\s-]?test|health\s*check|check\s*up|what'?s\s+failing)\b",
     "team_task": r"\bagents?\b|\bteam\b",
@@ -216,7 +215,7 @@ _ASKS_FOR = {
     "remote_enable": r"\bremote\s+control\b",
     "pc_screenshot": r"\b(?:screen|screenshot|desktop)\b",
     "spotify_control": r"^(?!.*\b(?:kill|close|quit|exit|shut)\b).*\bspotify\b",
-    # One of JARVIS's own jobs: "kill spotify" is an app to close, not a task to stop.
+    # One of ORION's own jobs: "kill spotify" is an app to close, not a task to stop.
     "stop_task": r"\b(?:tasks?|research\w*|project|build\w*|jobs?|background|running|download\w*|that\s+one"
                  r"|the\s+[\w ]{1,30}?\s+one|it|that|this)\b",
     "what_went_wrong": r"\b(?:went\s+wrong|go(?:ne)?\s+wrong|mistakes?|errors?\s+(?:have\s+you|did\s+you|lately)"
@@ -234,7 +233,7 @@ _ASKS_FOR = {
     "auto_reset_checklist": r"\b(?:reset|untick|uncheck|clear)\w*\b",
     "log_set": r"\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty)\b",
     # "Translate good morning into spanish" isn't the morning brief.
-    "brain_brief": r"^(?:hey\s+)?(?:jarvis[,\s]+)?(?:good\s+(?:morning|night|evening)|morning|night)\b|\bbrief(?:ing)?\b|"
+    "brain_brief": r"^(?:hey\s+)?(?:orion[,\s]+)?(?:good\s+(?:morning|night|evening)|morning|night)\b|\bbrief(?:ing)?\b|"
                    r"\bwrap[\s-]?up\b|\b(?:weekly\s+)?review\b|\bjournal\b|\bsummar\w+\s+(?:my|the)\s+(?:day|week)\b",
     # "How do I fix a squeaky door" is a question, not "what do you know about Sam?".
     "knowledge_about": r"\b(?:know\s+about|knowledge|connected|connection|linked|related\s+to|who\s+is\s+\w+\s+to\s+me)\b",
@@ -271,7 +270,7 @@ _ASKS_FOR = {
     "clear_chat_secrets": r"\b(?:keys?|tokens?|secrets?|passwords?|credentials?)\b",
     # "My favourite colour is green" is telling, not asking: it got a read-out of everything noticed so far.
     # "Tell me a joke" got the mood. "Stop being so sleepy" asks for it; "I'm so sleepy" is about them.
-    "jarvis_mood": r"\bmood\b|\b(?:morning|day\s*time|evening|night)\s+(?:mode|manner|voice)\b"
+    "orion_mood": r"\bmood\b|\b(?:morning|day\s*time|evening|night)\s+(?:mode|manner|voice)\b"
                    r"|\b(?:you|be|being|act|acting|sound|sounding|talk|talking|speak|get)\b[^.?!\n]{0,24}\b(?:sleepy|tired|drowsy|"
                    r"groggy|awake|livel(?:y|ier)|perk(?:y|ier)|energetic|chipper|calm(?:er)?|(?:it'?s\s+)?(?:morning|evening|night\s*time|night|day\s*time))\b"
                    r"|\bperk\s+up\b|\b(?:cheer|brighten|liven)\s+up\b",
@@ -281,12 +280,12 @@ _ASKS_FOR = {
                    r"(?:away|down|off|back|up)\b|\bget\s+rid\s+of\s+(?:all\s+(?:of\s+)?)?(?:that|this|it|them|those|these|everything)\b"
                    r"|\b(?:hide|close|dismiss)\s+(?:that|this|it|them|those|these|everything)\b|\btidy\s+up\b(?!\s+my)",
     "next_exercise": r"\b(?:exercises?|sets?|lifts?|workout|work\s+out|gym)\b",      # "what's next" with no workout going
-    "jarvis_update_alerts": r"\b(?:versions?|updates?|releases?|upgrades?)\b"         # "I had a rough day" turned them off
-                            r"|\bnew\s+jarvis\b|\bjarvis\s+(?:news|stuff|things)\b|\bnew(?:s|er)?\b[^.?!\n]{0,30}\bjarvis\b",
+    "orion_update_alerts": r"\b(?:versions?|updates?|releases?|upgrades?)\b"         # "I had a rough day" turned them off
+                            r"|\bnew\s+orion\b|\borion\s+(?:news|stuff|things)\b|\bnew(?:s|er)?\b[^.?!\n]{0,30}\borion\b",
     # "What time is it" listed the timers.
     "timer": r"\b(?:timers?|stop\s*-?watch|count\s*down|minutes?|mins?|seconds?|secs?|hours?|hrs?|left|remaining|alarm)\b",
     # Asking, not telling: "what's my favourite colour", but "my favourite colour is green, remember that" is kept.
-    "about_me": r"^(?!\s*(?:(?:hey\s+)?jarvis[,\s]+)?my\s+fav[^?\n]*\b(?:is|are)\b).*\b(?:about\s+me|know|learn\w*|habits?|routines?|profile|"
+    "about_me": r"^(?!\s*(?:(?:hey\s+)?orion[,\s]+)?my\s+fav[^?\n]*\b(?:is|are)\b).*\b(?:about\s+me|know|learn\w*|habits?|routines?|profile|"
                 r"told\s+you|notic\w+|remember\w*|who\s+am\s+i)\b"
                 r"|\b(?:what|who|which|when|where)(?:'s|\s+is|\s+are|\s+was|\s+were)?\s+(?:\w+\s+){0,2}?(?:my\s+fav\w*|i\s+(?:like|love|hate))\b",
     # "Summarise what I did today" isn't mail; "anything new from Sam?" is.
@@ -308,9 +307,9 @@ _ASKS_FOR = {
     "change_widget": r"\b(?:widgets?|cards?|on\s+(?:the|my)\s+(?:main\s+)?screen)\b",
     "remove_widget": r"\b(?:widgets?|cards?)\b|\b(?:off|from)\s+(?:the|my)\s+(?:main\s+)?screen\b",
     "widget_preset": r"\b(?:widgets?|cards?|presets?|layouts?)\b",
-    # How JARVIS itself works, not a car or a washing machine.
-    "show_how_it_works": r"^(?=.*\b(?:you|your|yourself|jarvis)\b)(?=.*\b(?:works?|working|diagram|happens)\b).+",
-    "about_yourself": r"^(?!.*\b(?:mood|feeling|feel)\b)(?=.*\b(?:you|your|yourself|jarvis|version|release|updates?|"
+    # How ORION itself works, not a car or a washing machine.
+    "show_how_it_works": r"^(?=.*\b(?:you|your|yourself|orion)\b)(?=.*\b(?:works?|working|diagram|happens)\b).+",
+    "about_yourself": r"^(?!.*\b(?:mood|feeling|feel)\b)(?=.*\b(?:you|your|yourself|orion|version|release|updates?|"
                       r"errors?|new|code)\b).+",
 }
 # The 3D printer's commands only for words about 3D printing: "check for any purchase failures
@@ -331,10 +330,10 @@ _ASKS_FOR["santa_where"] = r"\b(?:santa|father\s+christmas|saint\s+nick|st\.?\s+
 _ASKS_FOR = {tool: re.compile(pattern, re.I) for tool, pattern in _ASKS_FOR.items()}
 
 
-# Looking at something, or changing how JARVIS looks and sounds: "bigger", "and the other one?" or "not that one"
+# Looking at something, or changing how ORION looks and sounds: "bigger", "and the other one?" or "not that one"
 # straight after one of these carries on with it. Never anything that sends, spends, deletes or starts work.
 _CARRIES_ON = frozenset({
-    "screen_view", "jarvis_mood", "summarise_inbox", "my_images", "navigation_view", "about_me", "timer",
+    "screen_view", "orion_mood", "summarise_inbox", "my_images", "navigation_view", "about_me", "timer",
     "calendar_view", "weather", "define_word", "how_long_until", "life_goals", "goal_progress", "system_status",
     "add_widget", "my_widgets", "change_widget", "widget_preset",
 })
@@ -367,7 +366,7 @@ def asked_for(tool: str, said: str) -> bool:
 
 
 # Telling it something: "I had a rough day", "my back hurts". Not "I want you to...", nor a question.
-_TELLING = re.compile(r"^\s*(?:(?:hey\s+)?jarvis[,\s]+)?(?:i|i'?m|i'?ve|i'?d|i'?ll|my|we|we'?re|it|it'?s|that|that'?s|this|he|he'?s|she|she'?s|"
+_TELLING = re.compile(r"^\s*(?:(?:hey\s+)?orion[,\s]+)?(?:i|i'?m|i'?ve|i'?d|i'?ll|my|we|we'?re|it|it'?s|that|that'?s|this|he|he'?s|she|she'?s|"
                       r"they|they'?re|today|work|school|everything|nothing)\s+(?!want\s+you|need\s+you|would\s+like\s+you|said\b|told\s+you)[^?]*$",
                       re.I)
 # What people say about a thing without naming it: "it's too loud" is about the volume, "it's freezing in
@@ -382,7 +381,7 @@ _SAYS_IT["spotify_volume"] = _SAYS_IT["volume_control"]
 
 _FILLER = frozenset("the and for that this with was were have has had are not but you your its just really very today day "
                     "been being got get went going one some any all too much more good bad can't don't didn't i'm it's "
-                    "jarvis owner owner's what when how out now then there here from about they them she her him his who "
+                    "orion owner owner's what when how out now then there here from about they them she her him his who "
                     "will would could should did does doing like know think feel feeling want need".split())
 
 
@@ -391,7 +390,7 @@ def _stems(text: str) -> set:
 
 
 def is_about(tool: Any, said: str, examples: Sequence[str] = ()) -> bool:
-    """Whether something they're telling JARVIS has anything to do with this command at all.
+    """Whether something they're telling ORION has anything to do with this command at all.
 
     Questions and requests are the model's call. But "I had a rough day" turned off the news about new
     versions, and no list of exceptions ever catches the next one: what they say has to share a word with the
@@ -410,9 +409,9 @@ def is_about(tool: Any, said: str, examples: Sequence[str] = ()) -> bool:
 _UNDONE = re.compile(r"\bun(?:check|tick|mark|do)\w*|\bnot\s+(?:done|finished)|\bdidn'?t\b|\bhaven'?t\b|\bundone\b",
                      re.I)
 
-SYSTEM = "You match what someone said to the JARVIS command they mean. Reply with JSON only."
+SYSTEM = "You match what someone said to the ORION command they mean. Reply with JSON only."
 
-PROMPT = """JARVIS's commands. Each has one way to say it, then its tool in brackets:
+PROMPT = """ORION's commands. Each has one way to say it, then its tool in brackets:
 {commands}
 
 Someone said: "{said}"
@@ -420,14 +419,14 @@ Someone said: "{said}"
 Is it one of these commands? Only if that command does exactly what they asked.
 Questions and requests about their own things -- their PC, apps, music, lists, plate, notes, goals,
 reminders, calendar, email, the weather, the time somewhere -- are commands.
-Reply {{"tool": ""}} -- JARVIS answers it itself -- for general knowledge, an explanation, advice, ideas,
+Reply {{"tool": ""}} -- ORION answers it itself -- for general knowledge, an explanation, advice, ideas,
 a plan for a day out, a workout, a recipe, something to write (a message, a text, an email to draft), a joke,
-a story, maths in words, or an opinion. Also for small talk, a reply to something JARVIS asked, or when no
+a story, maths in words, or an opinion. Also for small talk, a reply to something ORION asked, or when no
 command fits.
 Otherwise reply with JSON:
 {{"tool": "<the tool name from the brackets>", "say": "<their request, worded like that command's example but with their own details, never the example's>"}}"""
 
-ARGS_SYSTEM = "You fill in the details of one JARVIS command from what someone said. Reply with JSON only."
+ARGS_SYSTEM = "You fill in the details of one ORION command from what someone said. Reply with JSON only."
 
 ARGS_PROMPT = """The command: {tool}
 Its parameters, as JSON schema: {parameters}
@@ -440,7 +439,7 @@ say, unless it's required."""
 
 
 def commands(registry: Any) -> List[Tuple[str, str]]:
-    """(a way to say it, its tool) for every command this copy of JARVIS has."""
+    """(a way to say it, its tool) for every command this copy of ORION has."""
     from ..services.help import SECTIONS
 
     found: List[Tuple[str, str]] = []
@@ -495,7 +494,7 @@ def _which(data: dict, menu: List[Tuple[str, str]], registry: Any) -> str:
 
 
 _QUICKLY = re.compile(r"\b(?:quick(?:ly)?|briefly|fast|in\s+a\s+(?:minute|hurry|few\s+(?:seconds|minutes)))[\s.!?]*$"
-                      r"|^\W*(?:(?:hey\s+)?jarvis\W+)?(?:please\s+|can\s+you\s+)?(?:do\s+(?:a|some)\s+)?quick", re.I)
+                      r"|^\W*(?:(?:hey\s+)?orion\W+)?(?:please\s+|can\s+you\s+)?(?:do\s+(?:a|some)\s+)?quick", re.I)
 
 
 def _menu(registry: Any, learned: Sequence[Tuple[str, str]] = ()) -> List[Tuple[str, str]]:
@@ -562,10 +561,10 @@ async def get_ready(ask, registry: Any, learned: Sequence[Tuple[str, str]] = ())
 async def understand(ask, registry: Any, said: str, learned: Sequence[Tuple[str, str]] = (),
                      held: Optional[List[Tuple[str, str]]] = None,
                      wanted: Sequence[str] = ()) -> Optional[Tuple[str, str]]:
-    """(the request reworded as a JARVIS command, its tool), or None if it isn't one.
+    """(the request reworded as an ORION command, its tool), or None if it isn't one.
 
     `ask(prompt, system)` is one short, deterministic model call. `learned`: the
-    owner's own wordings, learned when they corrected JARVIS (ai/lessons.py) --
+    owner's own wordings, learned when they corrected ORION (ai/lessons.py) --
     more ways to say each command, so wordings close to them are understood too.
     `held`: told (tool, why) when a command was picked but not taken, for "why didn't
     you do that?". `wanted`: commands these same words were held back from and the
@@ -642,10 +641,10 @@ def borrowed(reworded: str, said: str, examples: List[str], others: List[str] = 
 
 
 # Greetings, thanks and one-word replies are talk, never a command: "hello
-# jarvis" was taken as "good morning" and read out the morning brief.
+# orion" was taken as "good morning" and read out the morning brief.
 _TALK_WORD = (r"(?:hi|hello|hey|yo|sup|hiya|howdy|thanks?|thank\s+you|thx|ty|ok(?:ay)?|cool|nice|great|"
               r"awesome|perfect|yes|yeah|yep|no|nope|nah|sure|alright|all\s+right|lol|haha|bye|goodbye|see\s+ya|"
-              r"later|jarvis|buddy|man|mate|so\s+much|that'?s\s+all|for\s+that|you|again)")
+              r"later|orion|buddy|man|mate|so\s+much|that'?s\s+all|for\s+that|you|again)")
 _TALK = re.compile(rf"{_TALK_WORD}(?:[\s,!.?]+{_TALK_WORD})*[\s!.?]*", re.I)
 
 

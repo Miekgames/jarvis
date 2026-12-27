@@ -3,7 +3,7 @@ name: translate-doc
 description: Translate text or a document into another language, keeping its formatting
   and tone.
 version: 1.0.0
-author: jarvis (adapted from OpenJarvis)
+author: orion (adapted from OpenJarvis)
 color: "#ff4fd8"
 ---
 

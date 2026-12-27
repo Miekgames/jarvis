@@ -81,7 +81,7 @@ from .integrations.desktop_notifications import DesktopNotificationService
 from .voice.hotword import HotwordService
 from .voice.service import VoiceService
 
-logger = logging.getLogger("jarvis.container")
+logger = logging.getLogger("orion.container")
 
 
 BOOT_STEPS = [
@@ -226,7 +226,7 @@ class Container:
         from .ai.spending import Spending
 
         orchestrator.spending = self.services["spending"] = Spending(db, settings_store, notifications)
-        # What JARVIS learns when the owner corrects it ("no, I meant ...").
+        # What ORION learns when the owner corrects it ("no, I meant ...").
         from .ai.lessons import Lessons
 
         orchestrator.lessons = self.services["lessons"] = Lessons(db)
@@ -428,7 +428,7 @@ class Container:
         await proactive.expire_stale()
         await proactive.start()
 
-        # The digital twin (2.0 stage 10): what JARVIS learns about how you work, on the You page.
+        # The digital twin (2.0 stage 10): what ORION learns about how you work, on the You page.
         from .intelligence.twin import DigitalTwin
         twin = DigitalTwin(db, settings_store, activity, self.services)
         self.services["twin"] = twin
@@ -456,7 +456,7 @@ class Container:
         hotword = HotwordService(self.settings, settings_store, voice, activity, audit)
         hotword.run_command = self._run_spoken_command
         hotword.why_quiet = self._why_wake_quiet       # 2.0: waits during calls and games
-        # "Wake up, Jarvis": awake, and on this PC's screen; from a listener of its own while JARVIS is closed (2.4).
+        # "Wake up, Orion": awake, and on this PC's screen; from a listener of its own while ORION is closed (2.4).
         from .services.wake_up import WakeUp
 
         wake_up = WakeUp(self.settings, settings_store, self.get("presence"), activity, audit,
@@ -552,7 +552,7 @@ class Container:
         asyncio.create_task(plugins.start(), name="plugins-start")
 
         # Discord: the owner's own bot, if they set one up. Connects in the
-        # background; only paired accounts get JARVIS (see discord_bridge).
+        # background; only paired accounts get ORION (see discord_bridge).
         from .integrations.discord_bridge import DiscordBridge
         discord_bridge = DiscordBridge(settings_store, orchestrator, permissions, confirmations,
                                        activity, audit, voice=self.services.get("voice"))
@@ -562,10 +562,10 @@ class Container:
         try:
             await wake_up.start()
         except Exception:
-            logger.warning("couldn't look after the “wake up, Jarvis” listener", exc_info=True)
+            logger.warning("couldn't look after the “wake up, Orion” listener", exc_info=True)
 
         # Beside everything else (2.4.1): its library took 40 to 60 s of every start at sign-in, and nobody
-        # could reach JARVIS until it was done. The status says it's getting ready until it really listens.
+        # could reach ORION until it was done. The status says it's getting ready until it really listens.
         self._wake_task = asyncio.create_task(self._start_wake_word(hotword, voice, settings_store),
                                               name="wake-word-start")
 
@@ -670,7 +670,7 @@ class Container:
 
         # Reliability (2.0 stage 11): daily backups on another drive, the daily integrity
         # check, and a Discord DM + notification for what restarting can't fix.
-        # Security follow-up: how long JARVIS keeps its own records, the weekly check-up and the
+        # Security follow-up: how long ORION keeps its own records, the weekly check-up and the
         # permission report. Tidying and the check-up run from the reliability check below.
         from .security.checkup import CheckUp
         from .security.permission_report import PermissionReport
@@ -747,11 +747,11 @@ class Container:
         }
         bus.publish(Events.BOOT_COMPLETE, summary, source="boot")
         await activity.record(
-            f"JARVIS online in {elapsed:.1f}s ({len(registry.names())} tools, "
+            f"ORION online in {elapsed:.1f}s ({len(registry.names())} tools, "
             f"{self.settings.WORKER_COUNT} workers).",
             source="boot",
         )
-        logger.info("JARVIS ........... ONLINE  (%.1fs)", elapsed)
+        logger.info("ORION ........... ONLINE  (%.1fs)", elapsed)
         return summary
 
     # ==================================================================
@@ -762,7 +762,7 @@ class Container:
         if prefs.get("auto_pause_calls", True):
             calls = getattr(self.get("discord"), "calls", None)
             if calls is not None and getattr(calls, "active", False):
-                return "on a Discord call with JARVIS"
+                return "on a Discord call with ORION"
             from .voice.hotword import apps_using_microphone, call_app
 
             app = call_app(await asyncio.get_running_loop().run_in_executor(None, apps_using_microphone))
@@ -901,7 +901,7 @@ class Container:
             agents.guardian = guardian                    # shown with the agents it watches
 
         async def close_link(why: str):
-            online = self.get("online")                   # 3.0: a lockdown takes JARVIS offline
+            online = self.get("online")                   # 3.0: a lockdown takes ORION offline
             return await online.lockdown(why) if online is not None else ""
 
         async def stop_ordering(why: str):
@@ -953,7 +953,7 @@ class Container:
             return
 
         # Continue the conversation already in play. Without this every
-        # spoken command opened a fresh thread with no history, so JARVIS
+        # spoken command opened a fresh thread with no history, so ORION
         # repeated itself and could not refer back to anything -- including
         # what it had just said a moment earlier.
         if orchestrator.is_echo(text, "wake_word"):
@@ -1038,7 +1038,7 @@ class Container:
 
     async def _start_assist_layer(self) -> None:
         """Using other apps, screen watching, pictures by look, the knowledge
-        graph, research watches, the API hub, JARVIS's own browser, the Chrome
+        graph, research watches, the API hub, ORION's own browser, the Chrome
         extension, context-aware notifications and the doctor."""
         from .core.attention import attention
         from .integrations.api_hub import ApiHub
@@ -1136,13 +1136,13 @@ class Container:
         from .services.desk import Desk
         s["desk"] = Desk(s)                               # 3.0: the virtual desk's menu, on and off
         from .services.online import Online
-        s["online"] = Online(s, self.settings)            # 3.0: how JARVIS is reached; the public link (off)
+        s["online"] = Online(s, self.settings)            # 3.0: how ORION is reached; the public link (off)
         await s["online"].boot()
         from .services.shopping import Shopping
         s["shopping"] = Shopping(s, self.settings)        # 3.0: ordering from trusted shops, inside the limits
         from .services.ai_apps import AiApps
         from .online import connector as _connector
-        s["ai_apps"] = AiApps(s)                          # 3.0: JARVIS as a connector for AI apps; a cloud brain
+        s["ai_apps"] = AiApps(s)                          # 3.0: ORION as a connector for AI apps; a cloud brain
         s["online"].door.add("the AI app connector", lambda door_app: _connector.attach(door_app, s["ai_apps"]))
         from .services.phone_line import PhoneLine
         s["phone_line"] = PhoneLine(s, self.settings)     # 3.0: calls and texts, off until the owner adds a key
@@ -1188,7 +1188,7 @@ class Container:
             logger.debug("Spotify's wait couldn't be read back", exc_info=True)
         from .services.photos import PhotoShelf
         s["photos"] = PhotoShelf(s["db"], data_dir)
-        # JARVIS about itself: its code, tests, log and GitHub, and publishing its own updates.
+        # ORION about itself: its code, tests, log and GitHub, and publishing its own updates.
         from .services.self_release import SelfRelease
         orchestrator = s.get("orchestrator")
         s["self_release"] = SelfRelease(self.settings, s["settings_store"], s["db"], s["activity"], s.get("audit"),
@@ -1256,24 +1256,24 @@ class Container:
             restart=_control.restart_signed_in if on_this_pc else None, idle=_idle_seconds,
             signs_in=_control.signs_back_in if on_this_pc else None, booted=_booted)
         s["night_restart"].start()
-        # 3.0 (87): the phone's notifications popping up on the JARVIS screen (services/phone_alerts.py), off
+        # 3.0 (87): the phone's notifications popping up on the ORION screen (services/phone_alerts.py), off
         # until the owner turns it on; the notification reader's own permission still rules.
         from .services.phone_alerts import PhoneAlerts
         s["phone_alerts"] = PhoneAlerts(s["settings_store"], s.get("desktop_notifications"))
         if "PYTEST_CURRENT_TEST" not in _os.environ:
             await s["phone_alerts"].start()
-        # A downloaded copy updating itself (services/jarvis_update.py): told once when a new version is out,
-        # "update JARVIS" installs it. What the last update did is said once, now.
-        from .config import ROOT as _jarvis_root
-        from .services.jarvis_update import JarvisUpdate
-        s["jarvis_update"] = JarvisUpdate(_jarvis_root, s["settings_store"], notifications=s.get("notifications"),
+        # A downloaded copy updating itself (services/orion_update.py): told once when a new version is out,
+        # "update ORION" installs it. What the last update did is said once, now.
+        from .config import ROOT as _orion_root
+        from .services.orion_update import OrionUpdate
+        s["orion_update"] = OrionUpdate(_orion_root, s["settings_store"], notifications=s.get("notifications"),
                                           audit=s.get("audit"))
         try:
-            await s["jarvis_update"].after_start()
+            await s["orion_update"].after_start()
         except Exception:
             logger.exception("couldn't read what the last update did")
         if "PYTEST_CURRENT_TEST" not in _os.environ:
-            s["jarvis_update"].start()
+            s["orion_update"].start()
         # 3.0 (the owner's list 71-80): dictation, clips, the alarm and goodnight, GitHub, backups, holidays, the week.
         from .services.dictation import Dictation
         from .services.folder_backups import FolderBackups
@@ -1315,7 +1315,7 @@ class Container:
         from .services.problem_report import ProblemReport
         from .services.self_release import _private_terms
         s["problem_report"] = ProblemReport(
-            _jarvis_root, self.settings, lambda name: self.boot_log if name == "boot_log" else self.get(name),
+            _orion_root, self.settings, lambda name: self.boot_log if name == "boot_log" else self.get(name),
             owner=getattr(self.settings, "OWNER_NAME", ""), extra_private=[t[1] for t in _private_terms()])
         # The recovery code (security/vault.py): said plainly when this Windows account can't open the data key
         # (a reset), and asked for once when there isn't one yet -- on a new install, that's at setup.
@@ -1347,7 +1347,7 @@ class Container:
             logger.exception("brain rhythm not scheduled")
 
         # Held notifications go out when the owner is free again; the graph
-        # fills in from what JARVIS already keeps, a little after boot.
+        # fills in from what ORION already keeps, a little after boot.
         async def release_loop() -> None:
             while True:
                 await asyncio.sleep(30)
@@ -1367,7 +1367,7 @@ class Container:
 
         self._assist_tasks.append(asyncio.create_task(build_graph(), name="graph-build"))
 
-        # Study mode (2.5): on as JARVIS closed, it goes on from where its timer is.
+        # Study mode (2.5): on as ORION closed, it goes on from where its timer is.
         from .services.study import Study
         s["study"] = Study(s)
         s["study"].watch()
@@ -1472,9 +1472,9 @@ class Container:
         notes = self.services.get("notifications")
         if notice and notes is not None:
             try:
-                await notes.create(notice["title"], notice["body"], priority="high", source="jarvis")
+                await notes.create(notice["title"], notice["body"], priority="high", source="orion")
             except Exception:
-                logger.exception("couldn't say JARVIS restarted")
+                logger.exception("couldn't say ORION restarted")
 
     async def stop(self) -> None:
         if not self.started:
@@ -1517,8 +1517,8 @@ class Container:
                 await self.get("screen_recorder").stop()                   # the clip so far is saved
             except Exception:
                 logger.exception("error stopping the screen recording")
-        if self.get("jarvis_update") is not None:
-            await self.get("jarvis_update").stop()
+        if self.get("orion_update") is not None:
+            await self.get("orion_update").stop()
         if self.get("calendar_feeds") is not None:
             await self.get("calendar_feeds").stop()
         desktop = self.get("desktop_notifications")

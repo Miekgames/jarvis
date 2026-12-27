@@ -11,11 +11,11 @@ part-way. Two things now:
    Claude Code token from `claude setup-token`): when Windows shuts down
    (systemmon/shutdown_watch.py) -- or when asked ("keep working on it
    overnight") -- an unfinished project job is handed to the cloud. Its files
-   go, as one commit, to a branch of the owner's PRIVATE `jarvis-overnight`
+   go, as one commit, to a branch of the owner's PRIVATE `orion-overnight`
    repository on GitHub; a GitHub Actions run carries the job on with Claude
    Code on the owner's own subscription, for a set time (60 minutes by
    default: private repositories get 2,000 free Actions minutes a month), and
-   commits what it did. When the PC is on again, JARVIS brings the changed
+   commits what it did. When the PC is on again, ORION brings the changed
    files home -- a local snapshot first, and a file the owner changed since is
    never overwritten (the cloud's copy is put beside it as `.overnight`) -- and
    deletes the branch: the copy on GitHub was only ever temporary.
@@ -41,11 +41,11 @@ from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple
 
 from ..core.util import truncate
 
-logger = logging.getLogger("jarvis.overnight")
+logger = logging.getLogger("orion.overnight")
 
 API = "https://api.github.com"
 SETTING = "overnight"
-REPO_NAME = "jarvis-overnight"
+REPO_NAME = "orion-overnight"
 WORKFLOW = "overnight.yml"
 SECRET = "CLAUDE_CODE_OAUTH_TOKEN"
 DEFAULT_MINUTES = 60
@@ -59,10 +59,10 @@ NEVER_STARTED_SECONDS = 45 * 60
 TOKEN_SHAPE = re.compile(r"^sk-ant-oat01-[A-Za-z0-9_\-]{20,}$")
 
 WORKFLOW_TEXT = """\
-# Made by JARVIS. Carries on a project job from the owner's PC while it's switched off.
-# Started by JARVIS (workflow_dispatch) with the job's branch; Claude Code signs in with the
+# Made by ORION. Carries on a project job from the owner's PC while it's switched off.
+# Started by ORION (workflow_dispatch) with the job's branch; Claude Code signs in with the
 # owner's own subscription token (a repository secret) and commits what it did to that branch.
-name: JARVIS overnight
+name: ORION overnight
 run-name: overnight ${{ inputs.branch }}
 on:
   workflow_dispatch:
@@ -94,18 +94,18 @@ jobs:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           MINUTES: ${{ inputs.minutes }}
         run: |
-          mkdir -p .jarvis
-          timeout "$(( MINUTES * 60 ))" claude -p "$(cat .jarvis/job.md)" \\
+          mkdir -p .orion
+          timeout "$(( MINUTES * 60 ))" claude -p "$(cat .orion/job.md)" \\
             --permission-mode acceptEdits \\
             --allowedTools "Read,Write,Edit,MultiEdit,Glob,Grep,LS,Bash,TodoWrite" \\
-            --output-format json > .jarvis/claude.json || echo '{"stopped": true}' > .jarvis/stopped.json
+            --output-format json > .orion/claude.json || echo '{"stopped": true}' > .orion/stopped.json
       - name: Save the work
         if: always()
         env:
           BRANCH: ${{ inputs.branch }}
         run: |
-          git config user.name "JARVIS overnight"
-          git config user.email "jarvis-overnight@users.noreply.github.com"
+          git config user.name "ORION overnight"
+          git config user.email "orion-overnight@users.noreply.github.com"
           git add -A
           git commit -m "Overnight work" || echo "Nothing changed."
           git push origin "HEAD:refs/heads/$BRANCH"
@@ -119,7 +119,7 @@ The job was: {task}
 
 Look at what is already here, then finish the job. Test it the way the project is meant to be
 tested. Don't add secrets or credentials to any file. When you stop, write a short report to
-.jarvis/report.md: what you did, what you tested and how, and anything left undone. You have
+.orion/report.md: what you did, what you tested and how, and anything left undone. You have
 about {minutes} minutes.
 """
 
@@ -143,7 +143,7 @@ def project_files(folder: Path) -> List[Path]:
         relative = path.relative_to(folder)
         if any(part in _SKIP_FOLDERS for part in relative.parts[:-1]) or not path.is_file():
             continue
-        if _SKIP_NAMES.match(path.name) or relative.parts[0] == ".jarvis":
+        if _SKIP_NAMES.match(path.name) or relative.parts[0] in (".orion", ".jarvis"):
             continue
         size = path.stat().st_size
         if size > MAX_FILE_BYTES:
@@ -195,7 +195,7 @@ class Overnight:
             await asyncio.sleep(CHECK_SECONDS)
 
     async def _save_jobs(self) -> None:
-        await self.settings_store.patch(SETTING, {"jobs": list(self.jobs.values())}, actor="jarvis")
+        await self.settings_store.patch(SETTING, {"jobs": list(self.jobs.values())}, actor="orion")
 
     # -- settings and tokens -----------------------------------------------------------------
     async def config(self) -> Dict[str, Any]:
@@ -323,7 +323,7 @@ class Overnight:
         if not info.get("full_name"):
             await self._call("POST", "/user/repos", json={
                 "name": REPO_NAME, "private": True, "auto_init": True, "has_wiki": False, "has_projects": False,
-                "description": "JARVIS: project work carried on while the PC is off. Temporary: each job's branch "
+                "description": "ORION: project work carried on while the PC is off. Temporary: each job's branch "
                                "is deleted once its work is back on the PC."})
             info = await self._ready_repo(repo)
         elif not info.get("private"):
@@ -334,7 +334,7 @@ class Overnight:
         existing = await self._call("GET", f"/repos/{repo}/contents/{path}?ref={branch}", ok=(200, 404))
         wanted = WORKFLOW_TEXT.encode("utf-8")
         if base64.b64decode(existing.get("content", "") or "") != wanted:
-            body = {"message": "JARVIS: the overnight workflow", "branch": branch,
+            body = {"message": "ORION: the overnight workflow", "branch": branch,
                     "content": base64.b64encode(wanted).decode("ascii")}
             if existing.get("sha"):
                 body["sha"] = existing["sha"]
@@ -345,7 +345,7 @@ class Overnight:
         if token and (force_secret or config["secret_for"] != fingerprint):
             await self._set_secret(repo, token)
         await self.settings_store.patch(SETTING, {"repo": repo, "default_branch": branch,
-                                                  "secret_for": fingerprint if token else ""}, actor="jarvis")
+                                                  "secret_for": fingerprint if token else ""}, actor="orion")
         return repo
 
     async def _ready_repo(self, repo: str) -> Dict[str, Any]:
@@ -415,7 +415,7 @@ class Overnight:
 
         tree = list(await asyncio.gather(*(upload(p) for p in files)))
         job_text = JOB_TEXT.format(task=task, minutes=minutes).encode("utf-8")
-        tree.append({"path": ".jarvis/job.md", "mode": "100644", "type": "blob",
+        tree.append({"path": ".orion/job.md", "mode": "100644", "type": "blob",
                      "sha": (await self._call("POST", f"/repos/{repo}/git/blobs", json={
                          "content": base64.b64encode(job_text).decode("ascii"), "encoding": "base64"}))["sha"]})
         made = await self._call("POST", f"/repos/{repo}/git/trees", json={"tree": tree})
@@ -551,7 +551,7 @@ class Overnight:
     async def _bring_home(self, job: Dict[str, Any]) -> None:
         repo, folder = job["repo"], Path(job["folder"])
         compare = await self._call("GET", f"/repos/{repo}/compare/{job['base']}...{job['branch']}")
-        changes = [f for f in compare.get("files") or [] if not f.get("filename", "").startswith(".jarvis/")]
+        changes = [f for f in compare.get("files") or [] if not f.get("filename", "").startswith((".orion/", ".jarvis/"))]
         try:
             manifest = json.loads(self._manifest_path(job["task_id"]).read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -603,7 +603,8 @@ class Overnight:
         await self._finish(job)
 
     async def _report(self, job: Dict[str, Any]) -> str:
-        for path in (".jarvis/report.md", ".jarvis/claude.json"):
+        # .jarvis/: a night run sent off before the rename (3.0) writes where it was told to then
+        for path in (".orion/report.md", ".orion/claude.json", ".jarvis/report.md", ".jarvis/claude.json"):
             got = await self._call("GET", f"/repos/{job['repo']}/contents/{path}?ref={job['branch']}", ok=(200, 404))
             if not got.get("content"):
                 continue

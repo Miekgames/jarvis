@@ -89,7 +89,7 @@ def test_the_weather_is_asked_for_in_fahrenheit_and_mph():
 
 @pytest.mark.parametrize("said,units", [("use fahrenheit", "fahrenheit"), ("show the weather in Celsius", "celsius"),
                                         ("make the weather widget farenheit", "farenheit"),
-                                        ("switch to fahrenheit", "fahrenheit"), ("Jarvis, use celsius please", "celsius")])
+                                        ("switch to fahrenheit", "fahrenheit"), ("Orion, use celsius please", "celsius")])
 def test_saying_it(said, units):
     assert getting_started_tools.started_said(said) == ("weather_units", {"units": units})
 

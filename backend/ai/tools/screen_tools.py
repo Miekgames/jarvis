@@ -30,7 +30,7 @@ _SAID: List[Tuple[str, "re.Pattern[str]"]] = [
 
 def screen_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
-    said = re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+", "", said, flags=re.I)
+    said = re.sub(r"^(?:hey\s+)?orion[,:]?\s+", "", said, flags=re.I)
     said = re.sub(r"^(?:please\s+|can\s+you\s+|could\s+you\s+)", "", said, flags=re.I)
     for action, pattern in _SAID:
         m = pattern.fullmatch(said)
@@ -66,7 +66,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "watch_screen",
-        "Switch screen watching on or off. While on, JARVIS notes what changes on screen (window "
+        "Switch screen watching on or off. While on, ORION notes what changes on screen (window "
         "text, and now and then a local picture description) so it can say what just happened. "
         "'watch my screen', 'stop watching my screen'.",
         {"type": "object", "properties": {"on": {"type": "boolean"}}, "required": ["on"]},

@@ -71,7 +71,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "list_plugins",
-        "The plugins in JARVIS's plugins folder: what each is, whether it's on, its words and tools.",
+        "The plugins in ORION's plugins folder: what each is, whether it's on, its words and tools.",
         {"type": "object", "properties": {}},
         category="plugins plugin list installed skills add-ons",
     )

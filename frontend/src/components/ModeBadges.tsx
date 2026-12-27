@@ -16,7 +16,7 @@ function useEnd(): [Mode | '', (what: Mode) => Promise<void>] {
       const done = await api.post<{ said?: string }>(`/${what}`, { on: false });
       if (done.said) notify(done.said.replace(/\*\*/g, ''));
     } catch (error) {
-      notify(error instanceof ApiError ? error.message : 'JARVIS didn’t answer. Try again.');
+      notify(error instanceof ApiError ? error.message : 'ORION didn’t answer. Try again.');
     } finally {
       setBusy('');
     }
@@ -32,22 +32,21 @@ export function ModeBadges() {
   const [busy, end] = useEnd();
   const show = showing(settings);
   const study = studying(settings);
-  const ultron = settings.ultron?.on === true;
   const rows = (show ? 1 : 0) + (study ? 1 : 0);
 
   useEffect(() => {
     const root = document.documentElement;
     root.classList.toggle('showing', show);
     root.classList.toggle('studying', study);
-    // The same room Ultron mode's badge gets, for each of these (global.css).
-    if (rows) root.style.setProperty('--badge', `${(rows + (ultron ? 1 : 0)) * 3}rem`);
+    // A line of room under the model's name for each of these (global.css).
+    if (rows) root.style.setProperty('--badge', `${rows * 3}rem`);
     else root.style.removeProperty('--badge');
-  }, [show, study, rows, ultron]);
+  }, [show, study, rows]);
 
   if (!rows) return null;
 
   return (
-    <div className={`mode-badges ${ultron ? 'mode-badges--lower' : ''}`}>
+    <div className="mode-badges">
       {show && (
         <div className="mode-badge" role="status">
           <span className="mode-badge__dot" />
@@ -77,7 +76,7 @@ export function HiddenWhileShowing() {
   const [busy, end] = useEnd();
   return (
     <div className="empty hidden-panel">
-      <strong>Hidden while you’re showing JARVIS</strong>
+      <strong>Hidden while you’re showing ORION</strong>
       <span>It’s back as soon as you’re done.</span>
       <button className="btn btn--small" disabled={!!busy} onClick={() => void end('show-mode')}>I’m done showing</button>
     </div>

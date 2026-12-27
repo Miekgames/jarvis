@@ -3,7 +3,7 @@
     /.well-known/oauth-protected-resource      where to sign in (RFC 9728)
     /.well-known/oauth-authorization-server    how (RFC 8414): PKCE S256, public clients
     /register                                  an AI app introduces itself (RFC 7591)
-    /authorize                                 a page that waits while JARVIS asks the owner on their own screens
+    /authorize                                 a page that waits while ORION asks the owner on their own screens
     /authorize/status                          what the owner said (the page asks every 2 seconds)
     /token                                     the code (with its PKCE verifier) or a refresh token -> tokens
     /mcp                                       initialize, tools/list, tools/call, ping -- with a token only
@@ -22,26 +22,26 @@ from urllib.parse import parse_qs, urlencode
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 
-logger = logging.getLogger("jarvis.online.connector")
+logger = logging.getLogger("orion.online.connector")
 
 VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
 # What an AI app is told when it connects. Claude Duet checks in on its own every so often: these are the plain
-# questions JARVIS answers straight away, without its model guessing (3.0, idea 9).
-INSTRUCTIONS = ("JARVIS is the owner's personal assistant. Use ask_jarvis to talk to it. To check in on the owner's "
+# questions ORION answers straight away, without its model guessing (3.0, idea 9).
+INSTRUCTIONS = ("ORION is the owner's personal assistant. Use ask_orion to talk to it. To check in on the owner's "
                 "day, ask it \"what's on my plate?\", \"what's on my calendar today?\" or \"what's due this week?\".")
 CHECK_INS = ("what's on my plate?", "what's on my calendar today?", "what's due this week?")
 ASK_TOOL = {
-    "name": "ask_jarvis",
-    "description": ("Say something to JARVIS, the owner's personal assistant on their PC, and get its answer. It can "
+    "name": "ask_orion",
+    "description": ("Say something to ORION, the owner's personal assistant on their PC, and get its answer. It can "
                     "look things up and do things on the PC; anything risky asks the owner first. Your message is "
                     "marked as coming from you, an AI app."),
     "inputSchema": {"type": "object", "properties": {"message": {"type": "string", "description": "what to say"}},
                     "required": ["message"]},
 }
 _PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
-<title>JARVIS</title><style>body{{font:16px system-ui,sans-serif;background:#05080d;color:#cfe8ff;display:grid;
+<title>ORION</title><style>body{{font:16px system-ui,sans-serif;background:#05080d;color:#cfe8ff;display:grid;
 place-items:center;min-height:100vh;margin:0}}main{{max-width:28rem;padding:2rem;text-align:center}}
-p{{color:#8fb3d1}}</style></head><body><main><h1>JARVIS</h1><p id="s">{text}</p></main>{script}</body></html>"""
+p{{color:#8fb3d1}}</style></head><body><main><h1>ORION</h1><p id="s">{text}</p></main>{script}</body></html>"""
 _POLL = """<script>const id={ask};async function look(){{try{{const r=await fetch('authorize/status?id='+
 encodeURIComponent(id));const d=await r.json();if(d.go){{location.replace(d.go);return}}if(d.said){{
 document.getElementById('s').textContent=d.said;return}}}}catch(e){{}}setTimeout(look,2000)}}look()</script>"""
@@ -116,12 +116,12 @@ def attach(app: FastAPI, apps: Any) -> None:
     async def authorize(request: Request):
         q = request.query_params
         if q.get("response_type") != "code" or q.get("code_challenge_method") != "S256" or not q.get("code_challenge"):
-            return _page("This sign-in request isn't one JARVIS accepts (it needs a code with PKCE S256).", status=400)
+            return _page("This sign-in request isn't one ORION accepts (it needs a code with PKCE S256).", status=400)
         ask_id, problem = await apps.ask_owner(q.get("client_id", ""), q.get("redirect_uri", ""),
                                                q.get("code_challenge", ""), q.get("state", ""))
         if problem:
             return _page(problem, status=400)
-        return _page("JARVIS is asking its owner, on their own screens, whether this AI app may connect. "
+        return _page("ORION is asking its owner, on their own screens, whether this AI app may connect. "
                      "Waiting for their answer…", _POLL.format(ask=json.dumps(ask_id)))
 
     @app.get("/authorize/status")
@@ -189,12 +189,12 @@ async def _one(apps: Any, client_id: str, client: Dict[str, Any], message: Any) 
         asked = str(params.get("protocolVersion") or "")
         return _rpc(id_, {"protocolVersion": asked if asked in VERSIONS else VERSIONS[0],
                           "capabilities": {"tools": {"listChanged": False}},
-                          "serverInfo": {"name": "JARVIS", "version": "3.0"},
+                          "serverInfo": {"name": "ORION", "version": "3.0"},
                           "instructions": INSTRUCTIONS})
     if method == "ping":
         return _rpc(id_, {})
     if not apps.allowed():
-        return _rpc(id_, error={"code": -32001, "message": "The AI app connector is off in JARVIS's Permissions."})
+        return _rpc(id_, error={"code": -32001, "message": "The AI app connector is off in ORION's Permissions."})
     if method == "tools/list":
         return _rpc(id_, {"tools": await tools_for(apps)})
     if method == "tools/call":
@@ -209,7 +209,7 @@ async def _one(apps: Any, client_id: str, client: Dict[str, Any], message: Any) 
 
 
 def direct_tools(apps: Any) -> List[Any]:
-    """JARVIS's own tools an AI app may call itself, when the owner allows it: low-risk only, never one whose risk
+    """ORION's own tools an AI app may call itself, when the owner allows it: low-risk only, never one whose risk
     depends on what's asked, never another connector's tools."""
     from ..core.permissions import Risk
 
@@ -221,7 +221,7 @@ def direct_tools(apps: Any) -> List[Any]:
     for name in names:
         tool = registry.get(name)
         if tool is None or tool.risk != Risk.LOW or tool.risk_for is not None or name.startswith("mcp_") \
-                or name in ("ask_jarvis",):
+                or name in ("ask_orion",):
             continue
         found.append(tool)
     return found
@@ -244,13 +244,13 @@ async def call(apps: Any, client_id: str, client: Dict[str, Any], name: str, arg
     security_context.set_origin(local=False, device=f"connector:{client_id}",
                                 authorized={"id": f"connector:{client_id}", "name": who})
     conversation = f"conv_app_{client_id}"[:60]          # its own conversation, never the owner's
-    if name == "ask_jarvis":
+    if name == "ask_orion":
         said = " ".join(str(arguments.get("message") or "").split())[:4000]
         if not said:
-            return "Say something for JARVIS.", False
+            return "Say something for ORION.", False
         orchestrator = apps.services.get("orchestrator")
         if orchestrator is None:
-            return "JARVIS's brain isn't running.", False
+            return "ORION's brain isn't running.", False
         final, problem = "", ""
         try:
             async for event in orchestrator.chat(f"[{who}] {said}", conversation_id=conversation, source="connector",
@@ -260,11 +260,11 @@ async def call(apps: Any, client_id: str, client: Dict[str, Any], name: str, arg
                 elif event.get("type") == "error":
                     problem = str(event.get("message") or event.get("text") or "")
         except Exception as exc:
-            logger.exception("ask_jarvis failed")
+            logger.exception("ask_orion failed")
             problem = str(exc)[:200]
-        return (final, True) if final else (problem or "JARVIS didn't answer.", False)
+        return (final, True) if final else (problem or "ORION didn't answer.", False)
     if not (await apps._state()).get("direct_tools") or name not in {t.name for t in direct_tools(apps)}:
-        return f"JARVIS doesn't offer “{name}” to AI apps.", False
+        return f"ORION doesn't offer “{name}” to AI apps.", False
     registry = apps.services.get("registry")
     result = await registry.dispatch(name, arguments, conversation_id=conversation)
     return (result.message or ("Done." if result.ok else "That didn't work.")), bool(result.ok)

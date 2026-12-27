@@ -1,7 +1,7 @@
 """Stage 6, the agents.
 
 The owner's choices this follows (2026-12-04):
-* six under JARVIS Core -- Developer, Research, Computer, Memory, Manager -- with the Security
+* six under ORION Core -- Developer, Research, Computer, Memory, Manager -- with the Security
   Guardian watching every step; the old helpers folded in, their names still accepted;
 * the owner goes first on the one graphics card: agents wait between steps;
 * hand-offs: Core splits a job, parts that don't wait on each other run at once, agents ask each
@@ -45,7 +45,7 @@ class Brain:
             return self.plan or ""
         return "Summary: everything the reports say."
 
-    async def say_later(self, conversation_id, text, source="jarvis"):
+    async def say_later(self, conversation_id, text, source="orion"):
         self.said.append((conversation_id, text))
 
     async def run_agent(self, objective, system="", purpose="conversation", max_iterations=10, on_step=None,
@@ -130,7 +130,7 @@ async def test_each_agent_is_handed_only_its_own_tools(hub):
     assert {"run_command", "delete_file", "sound_output", "troubleshoot", "do_on_pc"} <= computer
     assert {"run_tests", "git_commit", "start_project", "run_command"} <= developer
     every = set().union(*[await h.allowed_tools(spec) for spec in AGENTS.values()])
-    assert not every & NEVER_TOOLS, "nothing that changes JARVIS itself, its security or who reaches it"
+    assert not every & NEVER_TOOLS, "nothing that changes ORION itself, its security or who reaches it"
     assert "send_email" in await h.allowed_tools(AGENTS["manager"]), "drafting and sending -- which always asks"
 
 
@@ -540,7 +540,7 @@ async def test_one_agent_started_from_a_chat_answers_in_that_chat(hub):
                                    "Identify memory-intensive applications and check if their memory usage is normal",
                                    "what's hogging my CPU"])
 def test_what_is_using_the_memory_is_answered_from_the_processes(asked):
-    """"Memory" pulled in JARVIS's own memory tools and "apps" the screen-time one, whose share of the
+    """"Memory" pulled in ORION's own memory tools and "apps" the screen-time one, whose share of the
     day an agent reported as a share of the RAM."""
     names = [s["name"] for s in build_registry({}).select_schemas(asked, limit=8)]
     assert "list_processes" in names and "system_status" in names, names
@@ -608,7 +608,7 @@ def test_filing_the_findings_in_memory_is_dropped_unless_the_owner_asked_to_keep
     keeps = json.dumps({"steps": [{"id": "a", "agent": "computer", "task": "Update the memory usage chart",
                                    "after": []},
                                   {"id": "b", "agent": "research", "task": "Look it up", "after": ["a"]}]})
-    assert len(parse_plan(keeps, "chart my memory usage")) == 2, "RAM isn't JARVIS's memory"
+    assert len(parse_plan(keeps, "chart my memory usage")) == 2, "RAM isn't ORION's memory"
 
 
 def test_a_part_that_finished_with_a_warning_isnt_a_plain_tick():

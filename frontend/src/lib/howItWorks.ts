@@ -1,8 +1,8 @@
 /**
- * The drawing of how JARVIS works (2.5): where everything goes, as shapes.
+ * The drawing of how ORION works (2.5): where everything goes, as shapes.
  *
  * One drawing, three uses. The screen shows it and lets you tap it (components/HowItWorks.tsx), "Save as a
- * picture" turns it into a PNG, and the guides carry it as docs/how-jarvis-works.svg. The words and the facts
+ * picture" turns it into a PNG, and the guides carry it as docs/how-orion-works.svg. The words and the facts
  * aren't here: they come from the backend (services/how_it_works.py), which knows how this copy is set up.
  *
  * `wide` is for a computer: the steps side by side, what goes over the internet underneath them. `tall` is for a
@@ -39,8 +39,8 @@ export interface Paint {
 }
 /** For a picture that stands on its own: the normal blue, written out. */
 export const PRINTED: Paint = {
-  accent: '#5ad2ff', ink: '#e9f5ff', soft: '#b4cadc', faint: '#5d7488', card: '#0d1b2a', cardOn: '#123049',
-  zone: '#081220', net: '#b9a7ff', netCard: '#151a33', on: '#04070d',
+  accent: '#ff605a', ink: '#ffebe9', soft: '#dcb8b4', faint: '#885354', card: '#2a110d', cardOn: '#491812',
+  zone: '#200c08', net: '#ffc8a7', netCard: '#331c15', on: '#0d0405',
 };
 
 export interface Drawing {
@@ -402,7 +402,7 @@ export function page(picture: Picture): string {
   svg { display: block; width: 100%; height: auto; margin: 1.6rem 0; } .tall { display: none; max-width: 480px; margin-inline: auto; }
   ol { padding-left: 1.4rem; } li { margin: 0 0 1.1rem; } li::marker { color: ${PRINTED.accent}; font-weight: 650; }
   @media (max-width: 720px) { .wide { display: none; } .tall { display: block; } }
-  @media print { body { background: #fff; color: #111; } p { color: #333; } h2, li::marker { color: #0a6f96; } svg { background: ${PRINTED.on}; border-radius: 12px; } }
+  @media print { body { background: #fff; color: #111; } p { color: #333; } h2, li::marker { color: #96100a; } svg { background: ${PRINTED.on}; border-radius: 12px; } }
 </style>
 </head>
 <body>

@@ -33,7 +33,7 @@ from .builder import DEFAULT_NUM_CTX, Builder, choose_target, wants_a_build
 from .guard import Verdict
 from .session import AutonomySession, Job, Phase
 
-logger = logging.getLogger("jarvis.autonomy.runner")
+logger = logging.getLogger("orion.autonomy.runner")
 
 # Rounds of tool use allowed per job before moving on. A job that cannot be
 # done in this many is a job that was described too vaguely, and grinding on
@@ -245,8 +245,23 @@ class Runner:
         target = choose_target(session.prompt)
         num_ctx = int(getattr(session.settings, "OLLAMA_NUM_CTX", 0)
                       or DEFAULT_NUM_CTX)
-        builder = self.builder = Builder(self.orchestrator, session, target,
-                                         num_ctx=num_ctx)
+        # 3.0: big apps (3D, realistic, simulators, driving games) are built as several files on ORION's
+        # kits -- the studio -- instead of one file the model has to rewrite whole for every change.
+        from .studio import Studio, wants_studio
+
+        if target.kind == "html" and wants_studio(session.prompt):
+            builder = self.builder = Studio(self.orchestrator, session, target, num_ctx=num_ctx)
+        else:
+            builder = self.builder = Builder(self.orchestrator, session, target,
+                                             num_ctx=num_ctx)
+        # 3.0: files the owner named, from the folders ORION may use: read in, or copied beside the app.
+        from .brief import named_files
+
+        try:
+            builder.context = named_files(session.prompt, getattr(session, "reach", []),
+                                          Path(session.workspace))
+        except OSError as exc:
+            session.note("note", f"couldn't bring in the files named: {exc}")
 
         session.phase = Phase.WORKING
         session.note("phase", f"building {target.filename}")
@@ -293,7 +308,7 @@ class Runner:
                     "Each change means rewriting the whole file, and past "
                     f"about {builder.max_bytes / 1000:.0f} KB this model "
                     "starts dropping parts of it. A larger context window "
-                    "(JARVIS_OLLAMA_NUM_CTX) raises that limit.")
+                    "(ORION_OLLAMA_NUM_CTX) raises that limit.")
                 break
 
             job = session.next_job
@@ -373,11 +388,15 @@ class Runner:
         tried = [step["title"] for step in session.steps if not step["kept"]]
         waiting = [job.title for job in session.jobs if job.state == "pending"]
 
-        prompt = (
-            f"We are building: {session.prompt}\n\n"
-            f"This is the current `{builder.target.filename}`. It works.\n\n"
-            f"```{builder.target.language}\n{builder.current}```\n\n"
-        )
+        if hasattr(builder, "overview"):              # the studio: several files, shown by what they define
+            prompt = (f"We are building: {session.prompt}\n\n"
+                      f"This is the app now (it works):\n\n{builder.overview()}\n\n")
+        else:
+            prompt = (
+                f"We are building: {session.prompt}\n\n"
+                f"This is the current `{builder.target.filename}`. It works.\n\n"
+                f"```{builder.target.language}\n{builder.current}```\n\n"
+            )
         if findings:
             prompt += findings + "\n\n"
         if have:
@@ -398,10 +417,12 @@ class Runner:
             f"List the {count} most valuable features to add next, most "
             "valuable first. Each one must be:\n"
             "- one concrete thing the user can see or use, in one sentence\n"
-            "- not already in the file above\n"
-            "- possible inside this one self-contained file: no server, no "
-            "accounts, no network, no external libraries\n\n"
-            "Reply with nothing but a JSON array of strings."
+            "- not already in the app above\n"
+            + ("- possible in this app: no server, no accounts, no network, no "
+               "libraries beyond ORION's kits it already uses\n\n" if hasattr(builder, "overview") else
+               "- possible inside this one self-contained file: no server, no "
+               "accounts, no network, no external libraries\n\n")
+            + "Reply with nothing but a JSON array of strings."
         )
         try:
             reply = await self.orchestrator.ask(
@@ -874,7 +895,7 @@ class Runner:
     def _system(self) -> str:
         session = self.session
         return (
-            "You are JARVIS, working unattended while your owner is out. "
+            "You are ORION, working unattended while your owner is out. "
             "Nobody can answer a question right now, so do not ask one — "
             "make a reasonable choice and record it.\n\n"
             f"Your workspace is {session.workspace}. Create, edit and delete "

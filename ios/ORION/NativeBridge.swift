@@ -6,12 +6,12 @@ import WebKit
 
 /// What the phone itself does for the page (bridge.js is the page's side).
 ///
-/// JARVIS is reached at a plain http:// address over Tailscale, and iOS only lets
+/// ORION is reached at a plain http:// address over Tailscale, and iOS only lets
 /// web pages use the microphone and location on https. So the app does those
 /// natively and hands the page the results:
 ///
 ///   listen          record one thing said (starts when you speak, ends when you pause);
-///                   the page sends the audio to JARVIS's own Whisper on the PC
+///                   the page sends the audio to ORION's own Whisper on the PC
 ///   location.*      one fix, or follow along (directions)
 ///   keepAwake       the screen stays on (directions)
 ///   notify          a notification banner
@@ -19,7 +19,7 @@ import WebKit
 ///   menu / info     the app's own menu; its version and address
 ///
 /// Every message is {id, cmd, args}; every answer goes back through
-/// window.__jarvisNative.reply(id, ok, value).
+/// window.__orionNative.reply(id, ok, value).
 final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDelegate {
     weak var webView: WKWebView?
     weak var host: WebViewController?
@@ -58,7 +58,7 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
     }
 
     private func reply(_ id: Int, ok: Bool, value: Any?) {
-        send("window.__jarvisNative && window.__jarvisNative.reply(\(id), \(ok ? "true" : "false"), \(json(value)))")
+        send("window.__orionNative && window.__orionNative.reply(\(id), \(ok ? "true" : "false"), \(json(value)))")
     }
 
     private func send(_ script: String) {
@@ -96,7 +96,7 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
             DispatchQueue.main.async {
                 guard let self = self else { return }
                 guard allowed else {
-                    self.reply(id, ok: false, value: "The microphone is off for JARVIS. Turn it on in Settings → JARVIS.")
+                    self.reply(id, ok: false, value: "The microphone is off for ORION. Turn it on in Settings → ORION.")
                     return
                 }
                 self.startRecording(id: id, args: args)
@@ -116,7 +116,7 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
             reply(id, ok: false, value: "The microphone couldn't start: \(error.localizedDescription)")
             return
         }
-        let file = FileManager.default.temporaryDirectory.appendingPathComponent("jarvis-\(id).m4a")
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("orion-\(id).m4a")
         try? FileManager.default.removeItem(at: file)
         let settings: [String: Any] = [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 44100,
                                        AVNumberOfChannelsKey: 1,
@@ -145,7 +145,7 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
             guard let self = self, let recorder = self.recorder else { return }
             recorder.updateMeters()
             let level = pow(10, Double(recorder.averagePower(forChannel: 0)) / 20)
-            self.send("window.__jarvisNative && window.__jarvisNative.level(\(id), \(level))")
+            self.send("window.__orionNative && window.__orionNative.level(\(id), \(level))")
             let now = Date()
             let elapsed = now.timeIntervalSince(started) * 1000
             recent.append(level)
@@ -230,7 +230,7 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
 
     private func locationRefused() -> String? {
         switch locations.authorizationStatus {
-        case .denied: return "Location is off for JARVIS. Turn it on in Settings → JARVIS → Location."
+        case .denied: return "Location is off for ORION. Turn it on in Settings → ORION → Location."
         case .restricted: return "Location isn't allowed on this phone."
         default: return nil
         }
@@ -251,18 +251,18 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
         for id in waitingOnce { reply(id, ok: true, value: value) }
         waitingOnce.removeAll()
         for watch in watchers {
-            send("window.__jarvisNative && window.__jarvisNative.location(\(watch), \(json(value)))")
+            send("window.__orionNative && window.__orionNative.location(\(watch), \(json(value)))")
         }
     }
 
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
         let message = (error as? CLError)?.code == .denied
-            ? "Location is off for JARVIS. Turn it on in Settings → JARVIS → Location."
+            ? "Location is off for ORION. Turn it on in Settings → ORION → Location."
             : "Couldn't get a location fix: \(error.localizedDescription)"
         for id in waitingOnce { reply(id, ok: false, value: message) }
         waitingOnce.removeAll()
         for watch in watchers {
-            send("window.__jarvisNative && window.__jarvisNative.locationError(\(watch), \(json(message)))")
+            send("window.__orionNative && window.__orionNative.locationError(\(watch), \(json(message)))")
         }
     }
 
@@ -283,11 +283,11 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
         let center = UNUserNotificationCenter.current()
         center.requestAuthorization(options: [.alert, .sound]) { [weak self] allowed, _ in
             guard allowed else {
-                self?.reply(id, ok: false, value: "Notifications are off for JARVIS in Settings.")
+                self?.reply(id, ok: false, value: "Notifications are off for ORION in Settings.")
                 return
             }
             let content = UNMutableNotificationContent()
-            content.title = (args["title"] as? String) ?? "JARVIS"
+            content.title = (args["title"] as? String) ?? "ORION"
             content.body = (args["body"] as? String) ?? ""
             content.sound = .default
             let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)

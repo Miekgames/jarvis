@@ -19,7 +19,7 @@ from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 from urllib.robotparser import RobotFileParser
 
-logger = logging.getLogger("jarvis.price_watch")
+logger = logging.getLogger("orion.price_watch")
 
 SETTING = "price_watches"
 CHECK_EVERY_S = 12 * 3600
@@ -28,7 +28,7 @@ MOST = 20
 HISTORY = 30
 DROP_SHARE = 0.05
 ROBOTS_FOR_S = 24 * 3600
-AGENT = "JARVIS"
+AGENT = "ORION"
 _SYMBOLS = {"$": "USD", "£": "GBP", "€": "EUR", "¥": "JPY", "C$": "CAD", "A$": "AUD"}
 
 Fetch = Callable[[str, int], Awaitable[Dict[str, Any]]]
@@ -274,7 +274,7 @@ class PriceWatch:
             # Merged by id with what's kept now, so a watch added or stopped meanwhile stays that way.
             checked = {r["id"]: r for r in rows}
             now = [checked.get(r["id"], r) for r in await self.watches()]
-            await self.store.set(SETTING, now, actor="jarvis")
+            await self.store.set(SETTING, now, actor="orion")
         return said
 
     async def _tell(self, news: str) -> None:

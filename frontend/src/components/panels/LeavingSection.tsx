@@ -4,7 +4,7 @@ import { api, ApiError } from '../../lib/api';
 import { useStore } from '../../state/store';
 
 /**
- * "When you say I'm leaving" (2.0.2), at the top of the While away panel: which parts JARVIS
+ * "When you say I'm leaving" (2.0.2), at the top of the While away panel: which parts ORION
  * does when the owner leaves, the leaving list it builds from, whether they're out now, and
  * "I'm back". The buttons do exactly what saying it does, through the same tools.
  */

@@ -1,10 +1,10 @@
 # Troubleshooting
 
-Start here: **`http://127.0.0.1:8000/api/health/full`**, or ask JARVIS
+Start here: **`http://127.0.0.1:8000/api/health/full`**, or ask ORION
 *"run diagnostics"*. It checks every subsystem, the network, the AI providers,
 voice and every integration, and tells you which one is unhappy.
 
-Logs are in `data/logs/jarvis.log` (structured JSON, credentials scrubbed) and
+Logs are in `data/logs/orion.log` (structured JSON, credentials scrubbed) and
 in the terminal.
 
 ---
@@ -25,8 +25,8 @@ wrong, expired, or has a stray quote/space. Get a fresh one at
 ollama pull llama3.2
 ```
 
-JARVIS auto-selects whichever model you have. Pin one with
-`JARVIS_OLLAMA_MODEL=` if you prefer.
+ORION auto-selects whichever model you have. Pin one with
+`ORION_OLLAMA_MODEL=` if you prefer.
 
 With no cloud key and no Ollama, conversation cannot work — but tasks, the
 scheduler, monitoring and every non-AI tool still do.
@@ -39,7 +39,7 @@ netstat -ano | findstr :8000
 taskkill /PID <pid> /F
 ```
 
-Or move it: `JARVIS_PORT=8010` and `JARVIS_FRONTEND_PORT=3010` in `.env`.
+Or move it: `ORION_PORT=8010` and `ORION_FRONTEND_PORT=3010` in `.env`.
 
 ### `ModuleNotFoundError`
 
@@ -152,7 +152,7 @@ that reason. Look for *"Startup recovery"* in the activity log.
 Working as intended. Settings → Permissions. Destructive, outbound, financial
 and physical-security capabilities ship **off**.
 
-### JARVIS says it can't do something you know it can
+### ORION says it can't do something you know it can
 
 If a permission is off, the tool isn't even offered to the model. Turn it on
 and ask again.
@@ -175,8 +175,8 @@ consent. The action was not performed. Ask again.
 ### Where is everything?
 
 ```
-data/jarvis.db          everything (SQLite, WAL mode)
-data/logs/jarvis.log    structured logs
+data/orion.db          everything (SQLite, WAL mode)
+data/logs/orion.log    structured logs
 data/trash/             recoverable deleted files
 data/screenshots/       captured screenshots
 backups/                verified database backups
@@ -184,7 +184,7 @@ backups/                verified database backups
 
 ### Recovering a deleted file
 
-Deletion moves files to `data/trash/`. Ask JARVIS to *"show me the trash"*, or
+Deletion moves files to `data/trash/`. Ask ORION to *"show me the trash"*, or
 `GET /api/files/trash`. Nothing is erased outright.
 
 ### Backup and restore
@@ -193,7 +193,7 @@ Ask *"back up now"*, or `POST /api/backups`. Backups are verified with
 `PRAGMA integrity_check` before being reported as successful — a backup that
 fails verification fails the task rather than lying.
 
-To restore: stop the backend, copy the backup over `data/jarvis.db`, delete any
+To restore: stop the backend, copy the backup over `data/orion.db`, delete any
 `-wal`/`-shm` files beside it, and start again.
 
 ### Database is locked
@@ -211,8 +211,8 @@ netstat -ano | findstr :8000
 ### Locking down a shared machine
 
 ```bash
-JARVIS_AUTH_MODE=password
-JARVIS_PASSWORD=something-long-and-random
+ORION_AUTH_MODE=password
+ORION_PASSWORD=something-long-and-random
 ```
 
 Restart. `local` mode already rejects non-loopback connections, but on a shared
@@ -220,13 +220,13 @@ machine any local user is "you".
 
 ### Exposing it to your phone
 
-`JARVIS_HOST=0.0.0.0` **plus** `JARVIS_AUTH_MODE=password`, and add your
-machine's LAN origin to `JARVIS_CORS_ORIGINS`. Do not do the first without the
+`ORION_HOST=0.0.0.0` **plus** `ORION_AUTH_MODE=password`, and add your
+machine's LAN origin to `ORION_CORS_ORIGINS`. Do not do the first without the
 second. Better still, use a VPN or an SSH tunnel and leave it on loopback.
 
-### Reducing what JARVIS can reach
+### Reducing what ORION can reach
 
-- `JARVIS_FILE_ROOTS` — restrict the filesystem sandbox to specific folders.
+- `ORION_FILE_ROOTS` — restrict the filesystem sandbox to specific folders.
 - Settings → Permissions → **Revoke all**, then re-enable only what you need.
 - Settings → Privacy → **Privacy mode** — local model only, memory paused, no
   external integrations.
@@ -237,6 +237,6 @@ second. Better still, use a VPN or an SSH tunnel and leave it on loopback.
 
 ```bash
 python -m pytest              # 86 tests; failures localise the problem fast
-JARVIS_LOG_LEVEL=DEBUG python -m backend
+ORION_LOG_LEVEL=DEBUG python -m backend
 curl http://127.0.0.1:8000/api/system/observability
 ```

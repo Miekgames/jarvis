@@ -1,8 +1,8 @@
-""""Wake up, Jarvis" (2.4): awake, the monitor on, and JARVIS on this PC's screen, in the browser.
+""""Wake up, Orion" (2.4): awake, the monitor on, and ORION on this PC's screen, in the browser.
 
-  * While JARVIS runs, its own wake word hears it (voice/hotword.py, voice/wake_phrase.py) and calls `show()`.
-  * While JARVIS is closed, a small listener does (voice/wake_listener.py), and only when that's switched on. It
-    starts JARVIS, which then opens in the browser.
+  * While ORION runs, its own wake word hears it (voice/hotword.py, voice/wake_phrase.py) and calls `show()`.
+  * While ORION is closed, a small listener does (voice/wake_listener.py), and only when that's switched on. It
+    starts ORION, which then opens in the browser.
 
 Version 2.4.0 also made a program, JARVIS.exe. `tidy_240()` takes that off the PC again.
 """
@@ -27,12 +27,13 @@ from ..core.events import bus
 from ..core.ws import hub
 from ..systemmon import control
 
-logger = logging.getLogger("jarvis.wake_up")
+logger = logging.getLogger("orion.wake_up")
 ROOT = Path(__file__).resolve().parents[2]
 IS_WINDOWS = os.name == "nt"
 BROWSERS = ("chrome", "msedge", "firefox", "brave", "opera", "vivaldi", "arc", "librewolf", "zen")
-SHORTCUT = "JARVIS wake-up.lnk"
-# JARVIS was started by the listener when the listener says so and did so this long ago, or less.
+SHORTCUT = "ORION wake-up.lnk"
+OLD_SHORTCUT = "JARVIS wake-up.lnk"           # what it was called before the rename (3.0): same command
+# ORION was started by the listener when the listener says so and did so this long ago, or less.
 JUST_OPENED_S = 300.0
 PAGE_OPENS_S = 20.0
 
@@ -48,8 +49,8 @@ def startup_folder() -> Optional[Path]:
 
 
 def make_shortcut(target: Path, arguments: str, destination: Path) -> bool:
-    """With scripts/autostart.py, which makes the one JARVIS itself starts from."""
-    spec = importlib.util.spec_from_file_location("jarvis_autostart_script", str(ROOT / "scripts" / "autostart.py"))
+    """With scripts/autostart.py, which makes the one ORION itself starts from."""
+    spec = importlib.util.spec_from_file_location("orion_autostart_script", str(ROOT / "scripts" / "autostart.py"))
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module.create_shortcut(target, arguments, destination)
@@ -62,11 +63,11 @@ def start_detached(command: List[str]) -> None:
 
 
 # The page puts "(2) " and "✓ " before its name while something new is waiting and the tab isn't on show.
-_OURS = re.compile(r"(?:\(\d+\)\s+|✓\s+)*JARVIS\b(?!\.)")
+_OURS = re.compile(r"(?:\(\d+\)\s+|✓\s+)*ORION\b(?!\.)")
 
 
 def to_front() -> bool:
-    """Bring JARVIS's browser window forward. False when it isn't the tab on show (then a page is opened instead)."""
+    """Bring ORION's browser window forward. False when it isn't the tab on show (then a page is opened instead)."""
     if not IS_WINDOWS:
         return False
     user32 = ctypes.windll.user32
@@ -121,18 +122,18 @@ class WakeUp:
         self._greeting: Optional[asyncio.Task] = None
         self._shown_at = -60.0
 
-    # -- the listener for when JARVIS is closed ------------------------------------------------------
+    # -- the listener for when ORION is closed ------------------------------------------------------
     async def switched_on(self) -> bool:
         return bool((await self.settings_store.get("launcher", {}) or {}).get("wake_launch"))
 
     def can_listen(self) -> Dict[str, Any]:
-        """Can "wake up, Jarvis" work while JARVIS is closed, and if not, why."""
+        """Can "wake up, Orion" work while ORION is closed, and if not, why."""
         if not IS_WINDOWS:
             return {"ok": False, "why": "This works on Windows only."}
         for name, what in (("openwakeword", "the wake word"), ("sounddevice", "the microphone"),
                            ("faster_whisper", "offline speech recognition")):
             if importlib.util.find_spec(name) is None:
-                return {"ok": False, "why": f"The package for {what} isn't installed: start JARVIS with "
+                return {"ok": False, "why": f"The package for {what} isn't installed: start ORION with "
                                             "“start.bat --setup” once."}
         return {"ok": True, "why": ""}
 
@@ -155,7 +156,7 @@ class WakeUp:
                 "clap_only": bool(voice.get("wake_clap_only"))}
 
     async def set_clap_only(self, on: bool) -> Dict[str, Any]:
-        """3.0 (82): open JARVIS only when two claps came first ("clap clap, wake up, Jarvis")."""
+        """3.0 (82): open ORION only when two claps came first ("clap clap, wake up, Orion")."""
         voice = await self.settings_store.get("voice", {}) or {}
         await self.settings_store.set("voice", {**voice, "wake_clap_only": bool(on)}, actor="user")
         await self.write_config()
@@ -182,7 +183,7 @@ class WakeUp:
         voice = await self.settings_store.get("voice", {}) or {}
         config = {
             "on": await self.switched_on(), "port": self.settings.PORT,
-            "model": voice.get("wake_model") or "hey_jarvis", "whisper": self.settings.WHISPER_MODEL,
+            "model": voice.get("wake_model") or "orion", "whisper": self.settings.WHISPER_MODEL,
             "device": voice.get("wake_device"), "device_proven": voice.get("wake_device_proven"),
             "hold_until": voice.get("wake_hold_until") or 0, "pause_calls": voice.get("auto_pause_calls", True),
             "clap_only": bool(voice.get("wake_clap_only")),          # 3.0 (82): only after two claps
@@ -205,6 +206,15 @@ class WakeUp:
         if folder is None:
             return
         link = folder / SHORTCUT
+        old = folder / OLD_SHORTCUT
+        if old.exists():                          # made while it was JARVIS: it starts the same listener
+            try:
+                if on and not link.exists():
+                    old.rename(link)
+                else:
+                    old.unlink()
+            except OSError:
+                pass
         if on:
             command = self._command()
             make_shortcut(Path(command[0]), subprocess.list2cmdline(command[1:]), link)
@@ -212,8 +222,8 @@ class WakeUp:
             link.unlink()
 
     async def start(self) -> None:
-        """At start-up: the listener knows this JARVIS and is there for when it closes. If it was the one that
-        started it just now, JARVIS is awake and says so."""
+        """At start-up: the listener knows this ORION and is there for when it closes. If it was the one that
+        started it just now, ORION is awake and says so."""
         said = self._last_said()
         if said.get("state") == "opening" and 0 <= time.time() - float(said.get("at") or 0) < JUST_OPENED_S:
             self._greeting = asyncio.create_task(self._opened_by_voice(), name="wake-up-greeting")
@@ -234,7 +244,7 @@ class WakeUp:
             await self.write_config()
 
     async def _opened_by_voice(self) -> None:
-        """The browser is opened by what started JARVIS; this is the rest of `show()`, once that page is there."""
+        """The browser is opened by what started ORION; this is the rest of `show()`, once that page is there."""
         self._shown_at = time.monotonic()
         await asyncio.get_running_loop().run_in_executor(None, control.display_on)
         said = ""
@@ -247,7 +257,7 @@ class WakeUp:
 
     async def _say_hello(self, said: str) -> None:
         if self.activity is not None:
-            await self.activity.record("Opened by “wake up, Jarvis”.", source="wake_up")
+            await self.activity.record("Opened by “wake up, Orion”.", source="wake_up")
         speaker = self.speaker()
         if speaker is not None:
             await speaker.say(said or greeting())

@@ -1,6 +1,6 @@
 /**
  * Browser voice: speech synthesis, speech recognition, and the audio analyser
- * that drives the particle field while JARVIS speaks.
+ * that drives the particle field while ORION speaks.
  *
  * Server-side voice (edge-tts / Whisper) is used when the user selects it in
  * settings; this module handles both paths behind one interface, and tells the
@@ -53,7 +53,7 @@ class VoiceController {
   private speaking = false;
   /** When speech last finished, and what was said.
 
-   *  Recognition buffers audio, so a transcript of JARVIS's own voice can
+   *  Recognition buffers audio, so a transcript of ORION's own voice can
    *  arrive *after* `speaking` has gone false. Without these two the wake word
    *  hears the reply, triggers again, and the assistant talks to itself. */
   lastSpokeEndedAt = 0;
@@ -75,7 +75,7 @@ class VoiceController {
    *  be explainable afterwards instead of invisible. */
   trace: { at: number; event: string; detail: string; mode: string }[] = [];
 
-  /** 3.0 one voice: this page's own name when it tells JARVIS it's speaking, so the backend can let one place
+  /** 3.0 one voice: this page's own name when it tells ORION it's speaking, so the backend can let one place
    *  speak at a time -- and tell this one to stop when another takes over. */
   readonly speakerId = `s${Math.random().toString(36).slice(2, 10)}`;
 
@@ -137,8 +137,14 @@ class VoiceController {
   // ======================================================================
   // speaking
   // ======================================================================
-  async speak(text: string, options: { engine?: 'browser' | 'edge'; voice?: string; rate?: number } = {}) {
-    if (!text.trim()) return;
+  /** Which `speak` is the current one: a newer line replaces an older one even while the older one's sound is
+   *  still being fetched (3.0: three lines arriving together were all fetched, then all played at once). */
+  private speakGeneration = 0;
+
+  /** Says `text`. Resolves true when it was said to the end; false when it was cut short, replaced by a newer line
+   *  before it began, or not said here. */
+  async speak(text: string, options: { engine?: 'browser' | 'edge'; voice?: string; rate?: number } = {}): Promise<boolean> {
+    if (!text.trim()) return false;
 
     // Refuse to repeat what we are already saying, or just said. A feedback
     // path that asks for the same line again -- an echoed event, a duplicated
@@ -149,33 +155,36 @@ class VoiceController {
       && Date.now() - this.lastSpokeEndedAt < REPEAT_GUARD_MS;
     if (sameAsCurrent || justSaidIt) {
       this.note('speak-suppressed', 'same text');
-      return;
+      return false;
     }
     this.lastSpokenText = text;
 
     this.stopSpeaking();
     this.lastSpeakInterrupted = false;
+    const mine = ++this.speakGeneration;
 
     const engine = options.engine ?? 'edge';
-    // 3.0 one voice: JARVIS speaks from one place at a time. Another screen, or the PC's speakers, already saying
+    // 3.0 one voice: ORION speaks from one place at a time. Another screen, or the PC's speakers, already saying
     // this very line: this one stays quiet. (A different line takes over there instead.)
     const verdict = await this.reportState('speaking_start', text);
+    if (mine !== this.speakGeneration) return false;     // a newer line took over while this one was asking
     if (verdict && verdict.go === false) {
       this.note('speak-suppressed', 'being said elsewhere');
       this.lastSpokeEndedAt = Date.now();
-      return;
+      return false;
     }
     this.speaking = true;
 
     try {
       if (engine === 'edge') {
-        await this.speakServer(text, options.voice, options.rate ?? 1);
+        await this.speakServer(text, options.voice, options.rate ?? 1, mine);
         this.engineFallback = null;
       } else {
         await this.speakBrowser(text, options.rate ?? 1, options.voice);
       }
     } catch (error) {
-      // The server voice failing means the *sound* of JARVIS changes: a
+      if (mine !== this.speakGeneration) return false;
+      // The server voice failing means the *sound* of ORION changes: a
       // British server voice becomes whatever this browser offers. That is
       // audible, so it is recorded rather than swallowed -- "it suddenly
       // spoke in a different voice" should have an answer.
@@ -188,28 +197,34 @@ class VoiceController {
         /* speech is best-effort — never break the conversation over it */
       }
     } finally {
-      this.speaking = false;
-      this.lastSpokeEndedAt = Date.now();
-      this.lastSpokenText = text;
-      this.onAmplitude?.(0);
-      await this.reportState('speaking_end');
+      // Replaced by a newer line: that one's `stopSpeaking` already said this one ended, and it's speaking now.
+      if (mine === this.speakGeneration) {
+        this.speaking = false;
+        this.lastSpokeEndedAt = Date.now();
+        this.lastSpokenText = text;
+        this.onAmplitude?.(0);
+        await this.reportState('speaking_end');
+      }
     }
+    return mine === this.speakGeneration && !this.lastSpeakInterrupted;
   }
 
   /** Server voice: fetch MP3, play it, and run an analyser so the particles
    *  react to the actual waveform rather than a fake oscillation. */
-  private async speakServer(text: string, voice?: string, rate = 1) {
+  private async speakServer(text: string, voice?: string, rate = 1, mine?: number) {
     const response = await api.raw('/voice/speak', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text, voice, rate }),
     });
+    if (mine !== undefined && mine !== this.speakGeneration) return;    // replaced while it was being made
     if (!response.ok) {
       const detail = await response.text();
       throw new Error(detail.slice(0, 200));
     }
 
     const blob = await response.blob();
+    if (mine !== undefined && mine !== this.speakGeneration) return;
     const url = URL.createObjectURL(blob);
     const audio = new Audio(url);
     this.currentAudio = audio;
@@ -265,12 +280,12 @@ class VoiceController {
 
     // Otherwise translate the configured edge-tts voice into the nearest
     // browser equivalent: same language, same apparent gender where we can
-    // tell. `en-GB-RyanNeural` is a British male voice, so prefer one.
+    // tell. `en-US-ChristopherNeural` (3.0) is an American male voice, so prefer one.
     if (!chosen && configured) {
       const locale = configured.slice(0, 5).toLowerCase();       // "en-gb"
       const sameLocale = voices.filter(
         (v) => v.lang.toLowerCase().replace('_', '-') === locale);
-      chosen = sameLocale.find((v) => /daniel|ryan|george|male/i.test(v.name)
+      chosen = sameLocale.find((v) => /christopher|guy|david|mark|daniel|ryan|george|male/i.test(v.name)
                                       && !/female/i.test(v.name))
             ?? sameLocale[0];
     }
@@ -294,7 +309,8 @@ class VoiceController {
   private async speakBrowser(text: string, rate = 1, voiceName?: string) {
     if (!this.synthesisSupported) throw new Error('This browser has no speech synthesis.');
 
-    const utterance = new SpeechSynthesisUtterance(text);
+    // The name is written ORION; said in capitals, a voice may spell it out letter by letter (3.0).
+    const utterance = new SpeechSynthesisUtterance(text.replace(/\bORION\b/g, 'Orion'));
     const shaped = browserVoice(this.mood);
     utterance.rate = rate * shaped.rate;
     utterance.pitch = shaped.pitch;
@@ -392,7 +408,7 @@ class VoiceController {
       return {
         ok: false, reason: 'insecure',
         detail: 'The microphone needs a secure page. Use http://localhost:3000 rather than a '
-              + 'LAN IP address, or serve JARVIS over HTTPS.',
+              + 'LAN IP address, or serve ORION over HTTPS.',
       };
     }
     if (!navigator.mediaDevices?.getUserMedia) {
@@ -600,7 +616,7 @@ class VoiceController {
     }
   }
 
-  /** 3.0 one voice: another place started speaking, and JARVIS said this page should stop. */
+  /** 3.0 one voice: another place started speaking, and ORION said this page should stop. */
   hush(speaker: string) {
     if (speaker !== this.speakerId || !this.speaking) return;
     this.note('hushed', 'another place is speaking');
@@ -611,7 +627,7 @@ class VoiceController {
 export const voice = new VoiceController();
 
 // Chrome populates its voice list asynchronously and fires this when it is
-// ready. Without it the first thing JARVIS says can use a different voice
+// ready. Without it the first thing ORION says can use a different voice
 // from everything after it -- which, with several tabs open, was most of what
 // made it sound like a room full of different assistants.
 if (typeof window !== 'undefined' && window.speechSynthesis) {

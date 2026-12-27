@@ -1,6 +1,6 @@
 """What the Guardian knows about the request being handled right now.
 
-Every action JARVIS takes is judged against what the owner actually asked. The
+Every action ORION takes is judged against what the owner actually asked. The
 request, where it came from, and whether anything read along the way (a web
 page, an email) tried to give orders, travel with the turn as context
 variables, so a check deep inside the tool runner can see them without every
@@ -17,8 +17,8 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Any, Dict, Iterator, Optional
 
-_REQUEST: "ContextVar[Optional[Dict[str, Any]]]" = ContextVar("jarvis_security_request", default=None)
-_ORIGIN: "ContextVar[Dict[str, Any]]" = ContextVar("jarvis_security_origin", default={})
+_REQUEST: "ContextVar[Optional[Dict[str, Any]]]" = ContextVar("orion_security_request", default=None)
+_ORIGIN: "ContextVar[Dict[str, Any]]" = ContextVar("orion_security_origin", default={})
 
 # Sources that are the PC itself: the wake word hears the room the PC is in.
 LOCAL_SOURCES = frozenset({"wake_word"})
@@ -28,13 +28,13 @@ def set_origin(local: bool, device: str = "", authorized: Optional[Dict[str, Any
                screen: str = "") -> None:
     """Where the request physically came from (set by the route that received it), and -- for
     another device -- what that device was authorized to do with the PC (remote/devices.py).
-    `screen` is the JARVIS screen (one browser tab) that sent it, when one did (3.0)."""
+    `screen` is the ORION screen (one browser tab) that sent it, when one did (3.0)."""
     _ORIGIN.set({"local": bool(local), "device": device, "authorized": authorized or {},
                  "screen": clean_screen(screen)})
 
 
 # 3.0 (the owner, 2026-12-23: camera mode "only on the screen that asked"; "each [screen] that everyone has should
-# always be separate"): every screen makes up its own id and sends it with what it asks (X-Jarvis-Screen).
+# always be separate"): every screen makes up its own id and sends it with what it asks (X-Orion-Screen).
 _SCREEN = re.compile(r"^[A-Za-z0-9_-]{6,64}$")
 
 

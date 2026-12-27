@@ -1,5 +1,5 @@
 """
-Goals 2.0 — give JARVIS an objective, not a command.
+Goals 2.0 — give ORION an objective, not a command.
 
     "I need to get ready for this project by Friday."
 
@@ -27,7 +27,7 @@ from ..core.events import bus
 from ..core.util import humanize_duration, iso, new_id, now_iso, parse_iso, truncate, utcnow
 from ..db.database import dumps, loads
 
-logger = logging.getLogger("jarvis.goals2")
+logger = logging.getLogger("orion.goals2")
 
 MAX_MILESTONES = 6
 

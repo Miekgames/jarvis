@@ -1,7 +1,7 @@
 """The way people say times, lists and several jobs at once, in one table each (2.1).
 
 Everything is read against a fixed "now": Sunday 13 December 2026, 1:30 in the afternoon. Each row is
-something the owner might say and what JARVIS should take it to mean. A row that reads None means "ask":
+something the owner might say and what ORION should take it to mean. A row that reads None means "ask":
 better a question than a guess that fires at the wrong time.
 
 Reminders and the calendar share one reader for the time of day (event_dates.read_clock), so "at 2:30",

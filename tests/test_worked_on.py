@@ -55,7 +55,7 @@ def test_what_a_title_names(app, title, category, kind, name):
 @pytest.mark.parametrize("app, title, category", [
     ("winword", "Document1 - Word", "productivity"), ("code", "Welcome - Visual Studio Code", "development"),
     ("code", "Untitled-1 - Visual Studio Code", "development"), ("chrome", "YouTube - Google Chrome", "browser"),
-    ("chrome", "AC/DC: Back in Black - YouTube - Google Chrome", "browser"), ("chrome", "JARVIS - Google Chrome", "browser"),
+    ("chrome", "AC/DC: Back in Black - YouTube - Google Chrome", "browser"), ("chrome", "ORION - Google Chrome", "browser"),
     ("discord", "general - Discord", "communication"), ("steam", "Steam", "gaming"), ("spotify", "Spotify Premium", "media"),
 ])
 def test_what_isnt_work(app, title, category):
@@ -196,7 +196,7 @@ async def test_catching_up_writes_up_a_day_with_only_work(db, days):
 # -- what's said ----------------------------------------------------------------------------------------------------------------
 @pytest.mark.parametrize("said, tool, arguments", [
     ("pick up where I left off", "open_worked_on", {}),
-    ("Jarvis, let's pick up where we left off", "open_worked_on", {}),
+    ("Orion, let's pick up where we left off", "open_worked_on", {}),
     ("open what I was working on yesterday", "open_worked_on", {"when": "yesterday"}),
     ("open the last thing I worked on", "open_worked_on", {}),
     ("pull up the essay I worked on on Tuesday", "open_worked_on", {"what": "essay", "when": "on Tuesday"}),

@@ -47,7 +47,7 @@ _DONE = re.compile(r"(?:i'?m\s+)?(?:done\s+with|finished|i\s+finished|i\s+did|i'
                    r"|(?P<c>.+?)\s+is\s+(?:done|finished|sorted|taken\s+care\s+of)", re.I)
 _DROP = re.compile(r"(?:drop|forget\s+about|never\s*mind|scrap|cancel)\s+(?:the\s+)?(?:to-?do\s+)?(?P<a>.+)", re.I)
 _BRIEF = [
-    ("morning", re.compile(r"good\s+morning(?:\s+jarvis)?|(?:give\s+me\s+)?(?:my\s+|the\s+)?(?:morning\s+)?(?:brief|briefing|rundown)(?:\s+for\s+today)?"
+    ("morning", re.compile(r"good\s+morning(?:\s+orion)?|(?:give\s+me\s+)?(?:my\s+|the\s+)?(?:morning\s+)?(?:brief|briefing|rundown)(?:\s+for\s+today)?"
                            r"|start\s+my\s+day", re.I)),
     ("evening", re.compile(r"(?:wrap\s+up|sum\s+up|recap)\s+(?:my\s+|the\s+)?day|(?:my\s+|the\s+)?evening\s+(?:wrap(?:-?up)?|recap|summary)"
                            r"|(?:give\s+me\s+)?(?:my\s+|the\s+|tonight'?s\s+)?night(?:ly)?\s+(?:recap|wrap(?:-?up)?|summary)"
@@ -77,7 +77,7 @@ def goal_command(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     """Setting, reviewing and updating life goals, plainly worded."""
     from ...services.life_goals import goal_said
 
-    said = " ".join(re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+", "", (message or "").strip(), flags=re.I).split()).rstrip(".!?")
+    said = " ".join(re.sub(r"^(?:hey\s+)?orion[,:]?\s+", "", (message or "").strip(), flags=re.I).split()).rstrip(".!?")
     if _GOALS.fullmatch(said):
         return "life_goals", {}
     m = _MILESTONE.fullmatch(said)
@@ -143,7 +143,7 @@ def classify(text: str) -> Tuple[Optional[str], str]:
 
 def brain_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     raw = (message or "").strip()
-    said = re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+", "", raw, flags=re.I)
+    said = re.sub(r"^(?:hey\s+)?orion[,:]?\s+", "", raw, flags=re.I)
     said = re.sub(r"^(?:please\s+|can\s+you\s+|could\s+you\s+)", "", said, flags=re.I)
     one_line = " ".join(said.split()).rstrip(".!")
     m = _RHYTHM.fullmatch(one_line.rstrip("?"))
@@ -171,7 +171,7 @@ def brain_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
 
 def done_said(message: str) -> Optional[Tuple[str, str]]:
     """('done'|'drop', what) -- only worth claiming if an open loop matches."""
-    said = " ".join(re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+", "", (message or "").strip(), flags=re.I).split()).rstrip(".!")
+    said = " ".join(re.sub(r"^(?:hey\s+)?orion[,:]?\s+", "", (message or "").strip(), flags=re.I).split()).rstrip(".!")
     m = _DONE.fullmatch(said)
     if m:
         return "done", next(v for v in m.groupdict().values() if v)
@@ -229,7 +229,7 @@ def register(registry: ToolRegistry) -> None:
     @registry.add(
         "ask_brain",
         "Answer from the owner's own second brain -- their notes, ideas, to-dos, lasting memories, what they've "
-        "said to JARVIS before, checklists and research: 'what did I say about Sam's birthday?', 'what was that "
+        "said to ORION before, checklists and research: 'what did I say about Sam's birthday?', 'what was that "
         "app idea?'. Says when, and where it came from.",
         {"type": "object", "properties": {"question": {"type": "string"}}, "required": ["question"]},
         category="brain recall remember what did i say notes search find idea memory past",

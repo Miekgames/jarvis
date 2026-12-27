@@ -42,7 +42,7 @@ _ADD = re.compile(
 
 def _said(message: str) -> str:
     said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
-    said = re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+", "", said, flags=re.I)
+    said = re.sub(r"^(?:hey\s+)?orion[,:]?\s+", "", said, flags=re.I)
     return re.sub(r"^(?:please\s+|can\s+you\s+|could\s+you\s+)", "", said, flags=re.I)
 
 
@@ -111,7 +111,7 @@ def described(page: Dict[str, Any]) -> str:
 
 
 def _show_on_screen(page_id: str = "") -> None:
-    """Open Your pages on any JARVIS screen, at this page (or the list)."""
+    """Open Your pages on any ORION screen, at this page (or the list)."""
     bus.publish("ui.open_panel", {"panel": "mypages"}, source="ui")
     bus.publish("custom_pages.show", {"id": page_id}, source="custom_pages")
 

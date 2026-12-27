@@ -82,7 +82,7 @@ async def test_the_owners_own_repository_is_left_exactly_as_it_was(tmp_path):
     assert (project / "main.py").read_text() == "print('hi there')\n"
     assert _git(project, "rev-parse", "HEAD") == head and _git(project, "log", "--oneline") == log
     assert _git(project, "status", "--porcelain") == status, "the owner's staged and untracked files as they were"
-    assert "refs/jarvis/snapshots/" in _git(project, "for-each-ref", "--format=%(refname)")
+    assert "refs/orion/snapshots/" in _git(project, "for-each-ref", "--format=%(refname)")
     assert _git(project, "branch", "--list").strip().lstrip("* ") in ("master", "main"), "no new branch"
 
 
@@ -246,6 +246,17 @@ async def test_nothing_to_check_and_already_passing_are_said_as_they_are(tmp_pat
     (notes / "ideas.txt").write_text("a game about frogs")
     nothing = await AutoFix(snaps.Snapshots()).run(notes, never)
     assert nothing["status"] == "uncheckable" and "no tests, no build" in report("notes", nothing)
+
+    # Inside a folder whose pytest.ini adds -q (ORION's own does), pytest finds no tests and says
+    # nothing at all: still "no tests", never a blank failure handed to a fixer.
+    (tmp_path / "pytest.ini").write_text("[pytest]\naddopts = -q\n")
+    quiet = tmp_path / "projects" / "sim"
+    (quiet / "tests").mkdir(parents=True)
+    (quiet / "requirements.txt").write_text("")
+    (quiet / "tests" / "check_page.py").write_text("print('not a pytest test')\n")
+    (quiet / "notes.txt").write_text("a simulation")
+    silent = await AutoFix(snaps.Snapshots()).run(quiet, never)
+    assert silent["status"] == "uncheckable", silent
 
     app = _python_project(tmp_path)
     (app / "calc.py").write_text(FIXED)

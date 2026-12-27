@@ -1,7 +1,7 @@
-""""Wake up, Jarvis" (2.4): while JARVIS is closed and while it runs, the opening it shows, and JARVIS.exe being gone.
+""""Wake up, Orion" (2.4): while ORION is closed and while it runs, the opening it shows, and JARVIS.exe being gone.
 
-From the owner: keep "wake up, Jarvis", without a program, and open JARVIS in the browser. No test here uses the
-microphone, the screen, a browser, the Startup folder or a running JARVIS: each is replaced.
+From the owner: keep "wake up, Orion", without a program, and open ORION in the browser. No test here uses the
+microphone, the screen, a browser, the Startup folder or a running ORION: each is replaced.
 """
 from __future__ import annotations
 
@@ -43,17 +43,17 @@ def _script(name: str):
 
 # -- the phrase ------------------------------------------------------------------------------------------------------
 @pytest.mark.parametrize("said", [
-    "Wake up, Jarvis", "Jarvis, wake up", "wake up jarvis", "Wake up. Jarvis!", "Jarvis. Wake up.", "Hey Jarvis, wake up!",
-    "Okay, wake up, Jarvis.", "Please wake up, Jarvis", "Wake up please, Jarvis", "Jarvis, wake up now",
-    "Wakeup, Jarvis", "Wake up, Travis.", "Jarvis, please wake up.", "So anyway. Wake up, Jarvis."])
+    "Wake up, Orion", "Orion, wake up", "wake up orion", "Wake up. Orion!", "Orion. Wake up.", "Hey Orion, wake up!",
+    "Okay, wake up, Orion.", "Please wake up, Orion", "Wake up please, Orion", "Orion, wake up now",
+    "Wakeup, Orion", "Wake up, O'Ryan.", "Orion, please wake up.", "So anyway. Wake up, Orion."])
 def test_what_opens_it(said):
     assert is_wake_phrase(said)
 
 
 @pytest.mark.parametrize("said", [
-    "", "Jarvis", "Hey Jarvis", "Hey Jarvis, what's the time?", "I had to wake up Jarvis at six", "wake up", "Wake up, Dad",
-    "Wake up, Jarvis was saying, or we'll be late", "Jarvis, wake me up at seven", "Jarvis, wake up the living room lights",
-    "Don't wake up Jarvis", "Jarvis is a name from a movie", "When do you wake up, James?", "Did Jarvis wake up?"])
+    "", "Orion", "Hey Orion", "Hey Orion, what's the time?", "I had to wake up Orion at six", "wake up", "Wake up, Dad",
+    "Wake up, Orion was saying, or we'll be late", "Orion, wake me up at seven", "Orion, wake up the living room lights",
+    "Don't wake up Orion", "Orion is a name from a movie", "When do you wake up, James?", "Did Orion wake up?"])
 def test_what_does_not(said):
     assert not is_wake_phrase(said)
 
@@ -64,7 +64,7 @@ def test_whisper_may_leave_the_name_out_only_when_the_name_was_certainly_heard()
     assert not is_wake_phrase("Wake up the kids.", 0.9)
 
 
-# -- the listener, while JARVIS is closed ------------------------------------------------------------------------------
+# -- the listener, while ORION is closed ------------------------------------------------------------------------------
 class _Ears:
     """Scores and words from a script, and a microphone that is really silence."""
 
@@ -105,7 +105,7 @@ def listening(tmp_path, monkeypatch):
     monkeypatch.setattr(wl, "OPEN_MIC_AGAIN_S", 0.01)
     path = tmp_path / "wake_listener.json"
 
-    def make(scores=(), words="Wake up, Jarvis.", up=lambda: False, busy=lambda: False, **config):
+    def make(scores=(), words="Wake up, Orion.", up=lambda: False, busy=lambda: False, **config):
         path.write_text(json.dumps({"on": True, "port": 8123, **config}), encoding="utf-8")
         ears, opened = _Ears(scores, words), []
         listener = wl.Listener(path, ears=lambda _c: ears, is_up=lambda port: bool(opened) or up(), busy=busy,
@@ -125,7 +125,7 @@ def _no_microphone(why):
     return ears
 
 
-def test_the_phrase_opens_jarvis_once(listening):
+def test_the_phrase_opens_orion_once(listening):
     it = listening([0.0] * 5 + [0.3])
     assert it.listener.run() == "opened"
     assert len(it.opened) == 1 and it.opened[0]["port"] == 8123
@@ -134,7 +134,7 @@ def test_the_phrase_opens_jarvis_once(listening):
 
 
 def test_something_like_the_name_is_not_enough(listening):
-    it = listening([0.0, 0.6], words="Jarvis is a name from a movie.")
+    it = listening([0.0, 0.6], words="Orion is a name from a movie.")
     _turn_off_after(it.path, 0.5)
     assert it.listener.run() == "off"
     assert it.opened == [] and it.ears.looked == 1 and it.ears.forgot == 1
@@ -147,9 +147,9 @@ def test_ordinary_talk_is_never_turned_into_words(listening):
     assert it.ears.looked == 0 and it.opened == []
 
 
-def test_the_microphone_stays_closed_while_jarvis_runs(listening):
+def test_the_microphone_stays_closed_while_orion_runs(listening):
     it = listening([0.9] * 50, up=lambda: True)
-    it.listener._make_ears = _no_microphone("JARVIS is running and listens for itself")
+    it.listener._make_ears = _no_microphone("ORION is running and listens for itself")
     _turn_off_after(it.path, 0.2)
     assert it.listener.run() == "off"
     assert it.opened == [] and it.status()["state"] == "off"
@@ -173,10 +173,10 @@ def test_not_during_a_call_unless_the_owner_wants_that(listening):
 
 
 def test_one_missed_answer_is_not_closed(listening):
-    """JARVIS busy for a moment mustn't open a second microphone."""
+    """ORION busy for a moment mustn't open a second microphone."""
     answers = iter([True, False, True, False, True])
     it = listening([0.9], up=lambda: next(answers, True))
-    it.listener._make_ears = _no_microphone("JARVIS is running")
+    it.listener._make_ears = _no_microphone("ORION is running")
     _turn_off_after(it.path, 0.2)
     assert it.listener.run() == "off"
 
@@ -195,7 +195,7 @@ def test_a_microphone_that_fails_is_said_and_tried_again(listening):
 
 
 def test_what_was_said_is_never_written_down(listening, caplog):
-    caplog.set_level("DEBUG", logger="jarvis.wake_listener")
+    caplog.set_level("DEBUG", logger="orion.wake_listener")
     it = listening([0.0, 0.6], words="my secret garden code is 4411")
     _turn_off_after(it.path, 0.4)
     it.listener.run()
@@ -220,17 +220,17 @@ def test_there_is_only_ever_one_listener(tmp_path):
     again.close()
 
 
-def test_it_starts_jarvis_the_way_signing_in_does(monkeypatch):
-    """No program of its own: scripts/autostart.py, which opens JARVIS in the browser once it answers."""
+def test_it_starts_orion_the_way_signing_in_does(monkeypatch):
+    """No program of its own: scripts/autostart.py, which opens ORION in the browser once it answers."""
     started = []
     monkeypatch.setattr(wl.subprocess, "Popen", lambda command, **kw: started.append((command, kw)))
-    wl.open_jarvis({"port": 8123, "exe": "C:/somewhere/JARVIS.exe"})                  # a 2.4.0 settings file
+    wl.open_orion({"port": 8123, "exe": "C:/somewhere/JARVIS.exe"})                  # a 2.4.0 settings file
     (command, how), = started
     assert command == [sys.executable, str(ROOT / "scripts" / "autostart.py"), "run", "--delay", "0"]
     assert how["cwd"] == str(ROOT) and "--no-browser" not in command
 
 
-def test_who_has_the_microphone_is_not_looked_up_while_jarvis_runs(listening):
+def test_who_has_the_microphone_is_not_looked_up_while_orion_runs(listening):
     def look():
         raise AssertionError("looked at the other programs for nothing")
     it = listening(up=lambda: True, busy=look)
@@ -244,12 +244,12 @@ def test_the_listener_loads_the_light_way():
     assert "from faster_whisper" not in text and text.index("wake_word()") < text.index("from openwakeword")
 
 
-# -- the same phrase while JARVIS runs ---------------------------------------------------------------------------------
+# -- the same phrase while ORION runs ---------------------------------------------------------------------------------
 class _Voice:
     def __init__(self, text, wait=0.0):
         self.text, self.wait = text, wait
 
-    async def transcribe_samples(self, _samples):
+    async def transcribe_samples(self, _samples, background=False):
         await asyncio.sleep(self.wait)
         return self.text
 
@@ -284,7 +284,7 @@ SOUND = np.zeros(hw.FRAME * 10, np.int16)
 
 
 async def test_the_phrase_wakes_it_and_is_not_a_command(hotword):
-    service, woken, published = hotword("Wake up, Jarvis.")
+    service, woken, published = hotword("Wake up, Orion.")
     service._look_for_wake_phrase(SOUND, 0.2)
     await asyncio.sleep(0.1)
     assert woken == [1] and not service._looking
@@ -292,7 +292,7 @@ async def test_the_phrase_wakes_it_and_is_not_a_command(hotword):
 
 
 async def test_heard_by_both_ways_in_it_still_wakes_once(hotword):
-    service, woken, _ = hotword("Wake up, Jarvis.")
+    service, woken, _ = hotword("Wake up, Orion.")
     service._look_for_wake_phrase(SOUND, 0.2)
     await asyncio.sleep(0.05)
     service._look_for_wake_phrase(SOUND, 0.9, recording=True)
@@ -301,7 +301,7 @@ async def test_heard_by_both_ways_in_it_still_wakes_once(hotword):
 
 
 async def test_hey_jarvis_goes_on_as_before(hotword):
-    service, woken, published = hotword("Hey Jarvis.", wait=0.05)
+    service, woken, published = hotword("Hey Orion.", wait=0.05)
     service._look_for_wake_phrase(SOUND, 0.9, recording=True)
     assert service._looking
     service._nothing_followed = True                                # the recording ended with nothing said
@@ -322,7 +322,7 @@ async def test_a_failed_look_changes_nothing(hotword):
 
 
 def test_said_just_before_the_name():
-    """"Wake up, Jarvis" has words before the name; "Hey Jarvis" has quiet there. Measured on recorded voices."""
+    """"Wake up, Orion" has words before the name; "Hey Orion" has quiet there. Measured on recorded voices."""
     rng = np.random.default_rng(4)
 
     def frames(*levels):
@@ -410,12 +410,12 @@ async def test_a_page_hidden_behind_another_tab_gets_a_new_one(pc):
 
 
 @pytest.mark.parametrize("title, ours", [
-    ("JARVIS", True), ("JARVIS - Google Chrome", True), ("(1) JARVIS", True), ("(12) JARVIS - Personal - Microsoft Edge", True),
-    ("✓ JARVIS", True), ("✓ (2) JARVIS and 4 more pages", True), ("(3) ✓ JARVIS", True),
-    ("How JARVIS works - Google Chrome", False), ("JARVISES", False), ("(x) JARVIS", False), ("jarvis.py - editor", False), ("", False),
+    ("ORION", True), ("ORION - Google Chrome", True), ("(1) ORION", True), ("(12) ORION - Personal - Microsoft Edge", True),
+    ("✓ ORION", True), ("✓ (2) ORION and 4 more pages", True), ("(3) ✓ ORION", True),
+    ("How ORION works - Google Chrome", False), ("ORIONES", False), ("(x) ORION", False), ("orion.py - editor", False), ("", False),
 ])
 def test_its_tab_is_known_with_messages_waiting(title, ours):
-    """A waiting message puts "(1) " before the tab's name, and JARVIS opened a second tab beside it (2.5)."""
+    """A waiting message puts "(1) " before the tab's name, and ORION opened a second tab beside it (2.5)."""
     assert bool(wu._OURS.match(title)) is ours
 
 
@@ -429,7 +429,7 @@ def test_the_greeting_fits_the_time():
         "Good evening", "Good morning", "Good afternoon", "Good evening"]
 
 
-# -- switching on what listens while JARVIS is closed -----------------------------------------------------------------------
+# -- switching on what listens while ORION is closed -----------------------------------------------------------------------
 async def test_nothing_listens_until_it_is_switched_on(pc):
     await pc.up.start()
     assert await pc.up.switched_on() is False
@@ -525,21 +525,21 @@ async def test_the_setting_needs_a_session(pc, monkeypatch):
 
 
 @pytest.mark.parametrize("said, action", [
-    ("turn on wake up jarvis", "on"), ("Open when I say \u201cwake up, Jarvis\u201d", "on"),
-    ("listen for me when you're closed", "on"), ("turn off wake up jarvis", "off"),
-    ("stop listening when you\u2019re closed", "off"), ("is wake up jarvis on?", "status")])
+    ("turn on wake up orion", "on"), ("Open when I say \u201cwake up, Orion\u201d", "on"),
+    ("listen for me when you're closed", "on"), ("turn off wake up orion", "off"),
+    ("stop listening when you\u2019re closed", "off"), ("is wake up orion on?", "status")])
 def test_the_phrases(said, action):
     assert wake_up_said(said) == ("wake_launch", {"action": action})
 
 
 @pytest.mark.parametrize("said", [
-    "wake up, jarvis", "close jarvis", "shut down", "stop", "stop listening", "open youtube in my browser",
+    "wake up, orion", "close orion", "shut down", "stop", "stop listening", "open youtube in my browser",
     "wake me up at seven", "close that", "go to sleep"])
 def test_other_things_stay_what_they_were(said):
     assert wake_up_said(said) is None
 
 
-# -- scripts/autostart.py: signing in and "wake up, Jarvis" never start two ---------------------------------------------------
+# -- scripts/autostart.py: signing in and "wake up, Orion" never start two ---------------------------------------------------
 @pytest.mark.windows
 def test_two_starters_never_start_two(tmp_path, monkeypatch):
     starter, opened = _script("autostart"), []
@@ -547,7 +547,7 @@ def test_two_starters_never_start_two(tmp_path, monkeypatch):
         monkeypatch.setattr(starter, name, value)
 
     def spawn(_log):
-        raise AssertionError("a second JARVIS")
+        raise AssertionError("a second ORION")
     answers = iter([False, False, True])
     monkeypatch.setattr(starter, "spawn_backend", spawn)
     monkeypatch.setattr(starter, "already_running", lambda _port: next(answers, True))
@@ -564,14 +564,14 @@ def test_two_starters_never_start_two(tmp_path, monkeypatch):
 def left(tmp_path):
     """A folder where 2.4.0 made its program, next to what stays."""
     (tmp_path / "data").mkdir()
-    for name in ("JARVIS.exe", "JARVIS.old.exe", "start.bat", "data/jarvis-exe.txt", "data/wake_listener.json", "data/jarvis.db"):
+    for name in ("JARVIS.exe", "JARVIS.old.exe", "start.bat", "data/jarvis-exe.txt", "data/wake_listener.json", "data/orion.db"):
         (tmp_path / name).write_text("x", encoding="utf-8")
     return tmp_path
 
 
 def test_the_program_goes_and_nothing_else(left):
     assert wu.tidy_240(left) == ["JARVIS.exe", "JARVIS.old.exe", "jarvis-exe.txt"]
-    assert sorted(p.name for p in left.rglob("*") if p.is_file()) == ["jarvis.db", "start.bat", "wake_listener.json"]
+    assert sorted(p.name for p in left.rglob("*") if p.is_file()) == ["orion.db", "start.bat", "wake_listener.json"]
     assert wu.tidy_240(left) == []
 
 
@@ -599,7 +599,7 @@ def test_nothing_makes_or_starts_a_program_any_more():
                  "backend/ai/tools/launcher_tools.py", "frontend/src/components/LauncherSettings.tsx"):
         assert not (ROOT / gone).exists(), gone
     names = {tool.name for tool in build_registry({}).all()}
-    assert {"sleep_mode", "wake_launch"} <= names and "close_jarvis" not in names
+    assert {"sleep_mode", "wake_launch"} <= names and "close_orion" not in names
     for rel in ("README.md", "scripts/install.py", "scripts/autostart.py", "start.bat", "backend/voice/wake_listener.py"):
         text = (ROOT / rel).read_text(encoding="utf-8") if (ROOT / rel).exists() else ""
         assert "JARVIS.exe" not in text, rel
@@ -700,16 +700,16 @@ def test_the_opening_plays_again_with_the_question_and_after_the_setup_screen():
     setup = ROOT / "frontend" / "src" / "components" / "SetupScreen.tsx"          # the public copy's first run
     if setup.exists():
         text = setup.read_text(encoding="utf-8")
-        assert "if (covered.current && !open) window.dispatchEvent(new CustomEvent('jarvis:show'));" in text
+        assert "if (covered.current && !open) window.dispatchEvent(new CustomEvent('orion:show'));" in text
 
 
-def test_a_page_newer_than_its_jarvis_waits_instead_of_breaking():
-    """While an update goes in, the new page can still be talking to the old JARVIS, which has no widgets."""
+def test_a_page_newer_than_its_orion_waits_instead_of_breaking():
+    """While an update goes in, the new page can still be talking to the old ORION, which has no widgets."""
     store = _read("state/widgets.ts")
     assert "if (!Array.isArray(view?.widgets)) return;" in store and "if (Array.isArray(timers)) set(" in store
 
 
-def test_a_page_that_was_there_before_jarvis_loads_once_it_answers():
+def test_a_page_that_was_there_before_orion_loads_once_it_answers():
     """A tab left open in the browser: it used to stay on OFFLINE, without settings or history, until something happened."""
     store = _read("state/store.ts")
     status = store[store.index("eventStream.onStatus("):store.index("eventStream.subscribe(")]
@@ -721,7 +721,7 @@ def test_a_page_that_was_there_before_jarvis_loads_once_it_answers():
 
 
 def test_only_a_page_on_this_pc_opens_up_again():
-    """The PC's "wake up, Jarvis" doesn't restart the animation on the phone."""
+    """The PC's "wake up, Orion" doesn't restart the animation on the phone."""
     store = _read("state/store.ts")
     at = store.index("case 'screen.open'")
     assert "localhost" in store[at:at + 400] and "127.0.0.1" in store[at:at + 400]

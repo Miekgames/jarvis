@@ -48,7 +48,7 @@ def register(registry: ToolRegistry) -> None:
             return fail(f"{exc} Nothing was scheduled. Ask the owner when.")
         lead = ("Repeating reminder set" if item["repeats"] else "Reminder set")
         text = (f"{lead}: “{item['message']}” — {item['says']}. "
-                f"Next: {item['next_said']}. It will pop up as a notification in JARVIS and in "
+                f"Next: {item['next_said']}. It will pop up as a notification in ORION and in "
                 "Windows.")
         if item["assumed"]:
             text += " " + item["assumed"]

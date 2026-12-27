@@ -11,11 +11,11 @@ import { corePlace, stageMode } from '../lib/stage';
 import { useStore } from '../state/store';
 
 /**
- * The assistant core: JARVIS's own mark (a hexagon round a point, as on its icon) inside layered rings --
+ * The assistant core: ORION's own mark (a hexagon round a point, as on its icon) inside layered rings --
  * a thick glowing ring, a dial ring with tick marks, a faint inner circle, its name along the bottom arc --
  * framed by four corner brackets, with a few particles drifting round the outside.
  *
- * It sits in the middle while idle and shrinks to the bottom-right corner while JARVIS works, shows results
+ * It sits in the middle while idle and shrinks to the bottom-right corner while ORION works, shows results
  * or has the camera up. It assembles itself when the screen wakes (the rings fly in tilted, a laser line cuts
  * through them, then they lie flat and lock) and comes apart the same way when it goes to sleep.
  *
@@ -98,7 +98,7 @@ export function HudCore() {
     return () => window.clearTimeout(timer);
   }, [sleeping, reduced, bootOver]);
 
-  // "Wake up, Jarvis" while it's already on screen: it assembles again (lib/opening.ts).
+  // "Wake up, Orion" while it's already on screen: it assembles again (lib/opening.ts).
   useEffect(() => {
     let timer = 0;
     const again = () => {
@@ -107,8 +107,8 @@ export function HudCore() {
       window.clearTimeout(timer);
       timer = window.setTimeout(() => setPhase('live'), WAKE_MS);
     };
-    window.addEventListener('jarvis:open-again', again);
-    return () => { window.clearTimeout(timer); window.removeEventListener('jarvis:open-again', again); };
+    window.addEventListener('orion:open-again', again);
+    return () => { window.clearTimeout(timer); window.removeEventListener('orion:open-again', again); };
   }, []);
 
   const rootRef = useRef<HTMLDivElement>(null);
@@ -202,7 +202,7 @@ export function HudCore() {
         if (canvas && ctx) {
           const k = canvas.width / 400;
           ctx.clearRect(0, 0, canvas.width, canvas.height);
-          // The dots' colour is the theme's (it changes with Ultron mode): looked up now and then, not every frame.
+          // The dots' colour is the theme's: looked up now and then, not every frame.
           if (frames % 90 === 0) dotColour = getComputedStyle(canvas).color;
           frames += 1;
           ctx.fillStyle = dotColour;
@@ -237,14 +237,14 @@ export function HudCore() {
 
   if (phase === 'gone') return null;
   const word = STATE_WORD[state] ?? String(state).toUpperCase();
-  const label = `${(name || 'JARVIS').toUpperCase().split('').join('.')} · ${word}`;
+  const label = `${(name || 'ORION').toUpperCase().split('').join('.')} · ${word}`;
 
   return (
     <>
       <div ref={backRef} className="core-backdrop" aria-hidden="true" />
       <div ref={rootRef}
            className={`core core--${place} core--${phase} core--${state} ${reduced ? 'core--still' : ''}${faceShown(faceMode, state) ? ' core--face' : ''}${look === 'hologram' ? ' core--holo' : ''}`}
-           role="img" aria-label={`${name || 'JARVIS'}: ${word.toLowerCase()}`}>
+           role="img" aria-label={`${name || 'ORION'}: ${word.toLowerCase()}`}>
         <div ref={bloomRef} className="core__bloom" />
         <div className="core__layer core__layer--dial">
           <div ref={spinRefs.dial} className="core__spin">

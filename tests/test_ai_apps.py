@@ -1,4 +1,4 @@
-"""3.0 AI apps: JARVIS as an MCP connector behind the connector door (OAuth with PKCE, finished only by the owner's yes
+"""3.0 AI apps: ORION as an MCP connector behind the connector door (OAuth with PKCE, finished only by the owner's yes
 on their own screen; tokens kept as hashes; an AI app is a device away from the PC, in its own conversation), and an
 optional cloud brain with a sealed key. No AI app, cloud API or real key is ever used."""
 from __future__ import annotations
@@ -88,7 +88,7 @@ class Online:
 
 
 class Brain:
-    """Stands in for JARVIS's orchestrator: notes who asked, from where, in which conversation."""
+    """Stands in for ORION's orchestrator: notes who asked, from where, in which conversation."""
 
     def __init__(self):
         self.heard = []
@@ -205,12 +205,12 @@ def test_the_connector_talks_mcp_as_a_device_away_from_the_pc():
         client_id, tokens = full_tokens(client, apps)
         token = tokens["access_token"]
         hello = rpc(client, token, "initialize", {"protocolVersion": "2025-06-18"}).json()["result"]
-        assert hello["protocolVersion"] == "2025-06-18" and hello["serverInfo"]["name"] == "JARVIS"
+        assert hello["protocolVersion"] == "2025-06-18" and hello["serverInfo"]["name"] == "ORION"
         assert client.post("/mcp", json={"jsonrpc": "2.0", "method": "notifications/initialized"},
                            headers={"Authorization": f"Bearer {token}"}).status_code == 202
         listed = rpc(client, token, "tools/list").json()["result"]["tools"]
-        assert [t["name"] for t in listed] == ["ask_jarvis"]
-        answer = rpc(client, token, "tools/call", {"name": "ask_jarvis",
+        assert [t["name"] for t in listed] == ["ask_orion"]
+        answer = rpc(client, token, "tools/call", {"name": "ask_orion",
                                                    "arguments": {"message": "what's the weather?"}}).json()["result"]
         assert answer == {"content": [{"type": "text", "text": "It's sunny."}], "isError": False}
         heard = services["orchestrator"].heard[-1]
@@ -221,7 +221,7 @@ def test_the_connector_talks_mcp_as_a_device_away_from_the_pc():
         refused = rpc(client, token, "tools/call", {"name": "time_now", "arguments": {}}).json()["result"]
         assert refused["isError"] and "doesn't offer" in refused["content"][0]["text"]
         assert services["audit"].records[-1][0] == "connector.call"
-        assert "Claude is connected to JARVIS" in services["notifications"].made[-1]["title"]
+        assert "Claude is connected to ORION" in services["notifications"].made[-1]["title"]
 
 
 async def _turn_on_direct(apps):
@@ -373,7 +373,7 @@ async def test_the_brain_is_used_only_when_chosen_and_privacy_allows():
 @pytest.mark.parametrize("said, tool", [("which AI apps are connected?", "ai_apps_status"),
                                         ("show the connected AI apps", "ai_apps_status"),
                                         ("disconnect the AI apps", "ai_apps_disconnect"),
-                                        ("Jarvis, disconnect all AI apps", "ai_apps_disconnect")])
+                                        ("Orion, disconnect all AI apps", "ai_apps_disconnect")])
 def test_the_words(said, tool):
     assert ai_apps_said(said)[0] == tool
 
@@ -400,7 +400,7 @@ def test_the_wiring():
 async def test_claude_duet_is_named_and_its_check_ins_are_answered_plainly():
     from backend.ai.tools.assist_phrases import assist_said
 
-    # A connected app is told which questions to check in with, and each is one JARVIS answers without its model.
+    # A connected app is told which questions to check in with, and each is one ORION answers without its model.
     assert all(said in connector.INSTRUCTIONS for said in connector.CHECK_INS)
     for said in connector.CHECK_INS:
         assert await assist_said(said, None) is not None, said

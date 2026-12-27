@@ -1,18 +1,18 @@
 """Restarting the PC once a night: "restart my pc every night at 12 am".
 
-At the time set (12 AM unless changed), JARVIS restarts Windows with two
+At the time set (12 AM unless changed), ORION restarts Windows with two
 minutes' warning ("cancel shutdown" stops it), but only when:
 
-  * nobody has touched the PC for 10 minutes, or JARVIS is in sleep mode;
-  * JARVIS isn't in the middle of a job;
+  * nobody has touched the PC for 10 minutes, or ORION is in sleep mode;
+  * ORION isn't in the middle of a job;
   * the restart permission (system.power) is still on.
 
 Until then it waits; three hours after the time set, it gives that night up.
 
 It restarts with `shutdown /g` (systemmon/control.py). When Windows' "Use my
 sign-in info to automatically finish setting up after an update" is on, that
-signs the owner back in afterwards, locked, so JARVIS starts again with nobody
-at the PC; when it's off, JARVIS starts at the next sign-in. Sleep mode is
+signs the owner back in afterwards, locked, so ORION starts again with nobody
+at the PC; when it's off, ORION starts at the next sign-in. Sleep mode is
 remembered across the restart (services/presence.py, resume).
 """
 from __future__ import annotations
@@ -25,7 +25,7 @@ from typing import Any, Callable, Dict, Optional
 
 from ..core.util import clock as say_clock
 
-logger = logging.getLogger("jarvis.night_restart")
+logger = logging.getLogger("orion.night_restart")
 
 SETTING = "night_restart"
 STATE = "night_restart_state"          # {"last": the night's date, "restarted_at": ISO, "skip": a night's date}
@@ -34,7 +34,7 @@ IDLE_NEEDED = 10 * 60
 GIVE_UP_AFTER = timedelta(hours=3)
 WARNING_SECONDS = 120
 CHECK_EVERY = 30
-NOTE = ("JARVIS: the nightly restart is in 2 minutes. Tell JARVIS \"cancel shutdown\", "
+NOTE = ("ORION: the nightly restart is in 2 minutes. Tell ORION \"cancel shutdown\", "
         "or run shutdown /a, to stop it.")
 TURN_ON_SIGN_IN = ("Settings > Accounts > Sign-in options: turn on \"Use my sign-in info to "
                    "automatically finish setting up after an update\"")
@@ -220,7 +220,7 @@ class NightRestart:
         if now - due >= GIVE_UP_AFTER:
             await self._mark(night)
             self.waiting = ""
-            if self._why and self.activity is not None:      # it waited all night (not: JARVIS wasn't running)
+            if self._why and self.activity is not None:      # it waited all night (not: ORION wasn't running)
                 await self.activity.record(f"Skipped the nightly restart: {self._why} until "
                                            f"{say_clock(due + GIVE_UP_AFTER)}.", source="night_restart")
             self._why = ""
@@ -264,7 +264,7 @@ class NightRestart:
             except Exception:
                 running = 0
             if running:
-                return f"JARVIS is in the middle of {running} job{'s' if running != 1 else ''}"
+                return f"ORION is in the middle of {running} job{'s' if running != 1 else ''}"
         return ""
 
     async def came_back(self) -> bool:
@@ -279,7 +279,7 @@ class NightRestart:
             return False
         booted = self.booted() if self.booted is not None else None
         if booted is not None and booted < when:
-            return False                       # the restart was cancelled; JARVIS restarted on its own
+            return False                       # the restart was cancelled; ORION restarted on its own
         state = await self._state()
         state["restarted_at"] = ""
         state["back_at"] = datetime.now().isoformat(timespec="seconds")

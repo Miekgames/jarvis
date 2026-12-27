@@ -5,7 +5,7 @@ import { addedText, clockText, hexId, primary, type WorkItem } from '../lib/stag
 import { useStore } from '../state/store';
 
 /**
- * While JARVIS works: a card slides in from the right with the job's kind and state, an elapsed timer, its
+ * While ORION works: a card slides in from the right with the job's kind and state, an elapsed timer, its
  * name, what it's doing now, a segmented progress bar and its live counts. Everything on it comes from the
  * job's own events (lib/stage.ts); a count the job doesn't report shows as a dash, not a guess.
  *

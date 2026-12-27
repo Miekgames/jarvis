@@ -2,13 +2,13 @@
 
 PC -> phone: "send a screenshot to my phone", "send number 2 to my phone" (after "find ..."), "send budget.xlsx to
 my phone". A copy goes on the drop shelf (data/phone_drop), the phone gets a notification if it has them on, and
-JARVIS on the phone shows it under "From your PC" with a Download button.
+ORION on the phone shows it under "From your PC" with a Download button.
 
-Phone -> PC: the drop card's "Send a file to the PC" (or a photo shared to JARVIS) is saved in the PC's
+Phone -> PC: the drop card's "Send a file to the PC" (or a photo shared to ORION) is saved in the PC's
 Downloads\\From your phone folder, and the PC says so.
 
 Only the owner's signed-in devices can reach it (the same sign-in as everything else). Files are sent only from
-the folders JARVIS may use; nothing is sent anywhere else. Old things leave the shelf after a week.
+the folders ORION may use; nothing is sent anywhere else. Old things leave the shelf after a week.
 """
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-logger = logging.getLogger("jarvis.phone_drop")
+logger = logging.getLogger("orion.phone_drop")
 
 SETTING = "phone_drop_items"
 MAX_BYTES = 200_000_000                      # one file at a time, either way
@@ -173,7 +173,7 @@ class PhoneDrop:
         files = self.services.get("files")
         if files is None:
             raise RuntimeError("Files aren't available yet.")
-        source = files.resolve(path)                     # only from the folders JARVIS may use
+        source = files.resolve(path)                     # only from the folders ORION may use
         if not source.is_file():
             raise FileNotFoundError(f"There's no file at {source}.")
         size = source.stat().st_size

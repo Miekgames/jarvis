@@ -100,8 +100,8 @@ export function useSwitcher() {
   useEffect(() => {
     void load();
     const again = () => void load();
-    window.addEventListener('jarvis:models', again);
-    return () => window.removeEventListener('jarvis:models', again);
+    window.addEventListener('orion:models', again);
+    return () => window.removeEventListener('orion:models', again);
   }, [load]);
   return { view, setView, error, setError, load };
 }
@@ -179,7 +179,7 @@ export function ModelSwitch() {
             </div>
           )}
           <div className="model-switch__note">
-            {role === 'talking' ? 'Chat, quick answers and reasoning' : 'Coding questions, the coding specialist and changes to JARVIS itself'}
+            {role === 'talking' ? 'Chat, quick answers and reasoning' : 'Coding questions, the coding specialist and changes to ORION itself'}
             {': '}{shortName(current)} ({how}).
           </div>
           {note && <div className="model-switch__note model-switch__note--ok" role="status">{note}</div>}
@@ -189,7 +189,7 @@ export function ModelSwitch() {
               <button type="button" className={`model-switch__item ${how === 'automatic' ? 'model-switch__item--on' : ''}`}
                       disabled={!!busy} onClick={() => void pick('')}>
                 <span className="model-switch__name">Automatic</span>
-                <span className="model-switch__facts">JARVIS picks the best installed model for the job</span>
+                <span className="model-switch__facts">ORION picks the best installed model for the job</span>
               </button>
             </li>
             {view.models.map((model) => {
@@ -207,7 +207,7 @@ export function ModelSwitch() {
                     <span className="model-switch__facts">{facts(model, view.card_gb)}</span>
                     {role === 'talking' && !model.tools && (
                       <span className="model-switch__facts model-switch__facts--warn">
-                        Can't use JARVIS's tools (calendar, email, the PC)
+                        Can't use ORION's tools (calendar, email, the PC)
                       </span>
                     )}
                   </button>

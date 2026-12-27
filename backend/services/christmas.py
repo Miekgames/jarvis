@@ -1,12 +1,12 @@
-"""Christmas mode: a Santa hat on JARVIS, snow falling across the screen, and Christmas music.
+"""Christmas mode: a Santa hat on ORION, snow falling across the screen, and Christmas music.
 
 From the owner (2026-12-20): "add a christmas mode for a bit, when you activate it, it plays iheart
-christmas or spotify christmas songs (both are fine) and it gives jarvis a santa hat, and a snow falling
+christmas or spotify christmas songs (both are fine) and it gives orion a santa hat, and a snow falling
 animation".
 
 * **On:** the hat and the snow (and fireworks on New Year's Eve) are the screen's (components/Christmas.tsx,
   HudCore.tsx), following the
-  `christmas` setting below, so they come back after a restart. Then JARVIS asks "Want some Christmas
+  `christmas` setting below, so they come back after a restart. Then ORION asks "Want some Christmas
   music?" (the owner, 2026-12-23: it should ask) and plays only on a yes in the next two minutes ("yes",
   "sure", "with iHeart"; "no thanks" closes it). Said with the music ("Christmas mode with Spotify", "with
   iHeart", "with no music"), it doesn't ask. Music never starts again by itself after a restart.
@@ -19,7 +19,7 @@ animation".
 * **The Santa tracker:** from 1 December to 6 January, turning it on also puts Google's Santa Tracker on the
   screen as a widget (services/widgets.py), back where it was if it's been up before; off takes it down again.
 * **Off:** the hat and snow go. If the mode started Spotify and Christmas music is still what's on, it's
-  paused (something else the owner put on since is left alone). If it opened iHeart, JARVIS says to close
+  paused (something else the owner put on since is left alone). If it opened iHeart, ORION says to close
   that tab: it can't close a browser tab.
 """
 from __future__ import annotations
@@ -28,7 +28,7 @@ import datetime as dt
 import logging
 from typing import Any, Awaitable, Callable, Dict, Optional, Tuple
 
-logger = logging.getLogger("jarvis.christmas")
+logger = logging.getLogger("orion.christmas")
 
 SETTING = "christmas"          # {"on", "music", "playing", "context", "since", "offered"}
 IHEART = "https://www.iheart.com/live/iheartchristmas-pop-10050/"
@@ -170,7 +170,7 @@ async def _santa(services: Dict[str, Any], up: bool) -> str:
 
 
 async def santa_at_start(services: Dict[str, Any]) -> None:
-    """Christmas mode on as JARVIS starts, and never a Santa tracker yet (it was turned on before there was one):
+    """Christmas mode on as ORION starts, and never a Santa tracker yet (it was turned on before there was one):
     it goes up, once. One the owner took down stays down."""
     shelf = services.get("widgets")
     if shelf is None or not is_on(services.get("settings_store")):

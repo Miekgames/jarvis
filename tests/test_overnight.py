@@ -225,18 +225,18 @@ class FakeGitHub:
         path = url.replace(on.API, "")
         self.calls.append(f"{method} {path}")
         assert headers and headers["Authorization"] == "Bearer ghp_test"
-        repo = "/repos/owner/jarvis-overnight"
+        repo = "/repos/owner/orion-overnight"
         if method == "GET" and path == "/user":
             return Response(200, {"login": "owner"})
         if path == repo and method == "GET":
             if not self.repo_exists:
                 return Response(404, {"message": "Not Found"})
-            return Response(200, {"full_name": "owner/jarvis-overnight", "private": self.private,
+            return Response(200, {"full_name": "owner/orion-overnight", "private": self.private,
                                   "default_branch": "main"})
         if method == "POST" and path == "/user/repos":
             assert json["private"] is True
             self.repo_exists = True
-            return Response(201, {"full_name": "owner/jarvis-overnight"})
+            return Response(201, {"full_name": "owner/orion-overnight"})
         if path.startswith(f"{repo}/git/ref/heads/"):
             name = path.rsplit("/", 1)[1]
             return Response(200, {"object": {"sha": self.refs[name]}}) if name in self.refs else Response(404, {})
@@ -334,7 +334,7 @@ class FakeGitHub:
         self.commits[commit] = {"tree": tree, "parents": [self.refs[branch]]}
         self.refs[branch] = commit
         self.run = {"id": 77, "name": f"overnight {branch}", "status": "completed", "conclusion": "success",
-                    "html_url": "https://github.com/owner/jarvis-overnight/actions/runs/77",
+                    "html_url": "https://github.com/owner/orion-overnight/actions/runs/77",
                     "run_started_at": "2026-12-05T02:00:00Z", "updated_at": "2026-12-05T02:41:00Z"}
 
 
@@ -469,8 +469,8 @@ async def test_shutdown_hands_off_and_the_work_comes_home(tmp_path, settings_sto
     job = service.job_for("task-1")
     branch = job["branch"]
     sent = fake._tree_of(fake.refs[branch])
-    assert sorted(sent) == [".jarvis/job.md", "notes.md", "src/app.js", "src/old.js"]   # no .env
-    assert "build a habit tracker" in fake.blobs[sent[".jarvis/job.md"]].decode()
+    assert sorted(sent) == [".orion/job.md", "notes.md", "src/app.js", "src/old.js"]   # no .env
+    assert "build a habit tracker" in fake.blobs[sent[".orion/job.md"]].decode()
     assert fake.dispatched == [{"ref": "main", "inputs": {"branch": branch, "minutes": "60"}}]
 
     # Nothing from the cloud yet: still working.
@@ -480,7 +480,7 @@ async def test_shutdown_hands_off_and_the_work_comes_home(tmp_path, settings_sto
     (folder / "notes.md").write_text("mine, edited on the PC\n")
     fake.cloud_works(branch, {"src/app.js": b"let a = 2;\n", "notes.md": b"cloud notes\n",
                               "src/app.test.js": b"test\n", "src/old.js": None,
-                              ".jarvis/report.md": b"Finished the tracker; 3 tests pass."})
+                              ".orion/report.md": b"Finished the tracker; 3 tests pass."})
     changed = await service.check()
     assert len(changed) == 1
     assert (folder / "src" / "app.js").read_text() == "let a = 2;\n"
@@ -510,7 +510,7 @@ async def test_a_job_with_a_credential_in_its_files_stays_home(tmp_path, setting
     outcome = await service.on_shutdown()
     assert outcome["handed"] == [] and outcome["paused"] == ["Leaky"] and engine.paused == []
     assert "credential" in outcome["why"]
-    assert not any(c.startswith("POST /repos/owner/jarvis-overnight/git/blobs") for c in fake.calls)
+    assert not any(c.startswith("POST /repos/owner/orion-overnight/git/blobs") for c in fake.calls)
     assert "picks up where it stopped" in services["reach_out"].told[0]
 
 

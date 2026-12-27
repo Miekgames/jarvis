@@ -1,6 +1,6 @@
-"""Sites JARVIS may not contact (2.0 security: network access permissions).
+"""Sites ORION may not contact (2.0 security: network access permissions).
 
-The owner blocks a site ("block example.com"): it's refused everywhere JARVIS touches the web --
+The owner blocks a site ("block example.com"): it's refused everywhere ORION touches the web --
 pages read, search results, its own browser -- and the Security Guardian refuses any tool handed
 its address, an automation's web request included. Unblocking asks first.
 """
@@ -129,7 +129,7 @@ async def test_an_automation_cant_send_to_a_blocked_site(db, settings_store, not
     web_safety.set_own_sites(["example.com"])
     runner = ActionRunner({"guardian": guardian, "audit": audit})
     out = await runner.run({"kind": "webhook", "url": "https://hooks.example.com/in", "body": {}})
-    assert out["status"] == "error" and "blocked JARVIS from contacting example.com" in out["message"] and sent == []
+    assert out["status"] == "error" and "blocked ORION from contacting example.com" in out["message"] and sent == []
     out = await runner.run({"kind": "webhook", "url": "https://hooks.example.org/in", "body": {}})
     assert out["status"] == "ok" and sent == ["https://hooks.example.org/in"]
 
@@ -186,8 +186,8 @@ async def test_unblocking_says_when_the_filter_still_blocks_it(tools):
 
 @pytest.mark.parametrize("said, expected", [
     ("block example.com", ("block_site", {"site": "example.com"})),
-    ("never let JARVIS visit example.com again", ("block_site", {"site": "example.com"})),
-    ("stop jarvis contacting tracker.io", ("block_site", {"site": "tracker.io"})),
+    ("never let ORION visit example.com again", ("block_site", {"site": "example.com"})),
+    ("stop orion contacting tracker.io", ("block_site", {"site": "tracker.io"})),
     ("unblock example.com", ("unblock_site", {"site": "example.com"})),
     ("allow example.com again", ("unblock_site", {"site": "example.com"})),
     ("which sites have I blocked?", ("blocked_sites", {})),
@@ -239,5 +239,5 @@ async def test_the_report_and_its_history(db, audit, settings_store):
 
     web_safety.set_own_sites(["example.com"])
     report = await PermissionReport({"settings_store": settings_store, "audit": audit, "db": db}).build()
-    assert "Sites JARVIS may not contact (you blocked them): example.com." in text(report)
-    assert describe_change("network.site_blocked", "example.com", {}) == "example.com blocked: JARVIS may not contact it"
+    assert "Sites ORION may not contact (you blocked them): example.com." in text(report)
+    assert describe_change("network.site_blocked", "example.com", {}) == "example.com blocked: ORION may not contact it"

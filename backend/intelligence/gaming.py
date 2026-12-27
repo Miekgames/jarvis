@@ -22,7 +22,7 @@ from ..core.events import bus
 from ..core.util import humanize_duration, new_id, now_iso
 from .awareness import _LAUNCHERS, categorise
 
-logger = logging.getLogger("jarvis.gaming")
+logger = logging.getLogger("orion.gaming")
 
 try:
     import psutil
@@ -111,7 +111,7 @@ class GamingService:
         elif self._session and not detected:
             # Distinguish a quit from a crash: if the process is gone entirely
             # while the session was very short, treat it as a crash.
-            still_alive = _process_alive(self._session["process"])
+            still_alive = await asyncio.to_thread(_process_alive, self._session["process"])
             await self._end_session(crashed=not still_alive and self._elapsed() < 120)
 
     def _elapsed(self) -> int:
@@ -140,7 +140,8 @@ class GamingService:
         if is_known:
             return {"game": _pretty(app), "process": app, "confidence": "known"}
 
-        if config.get("heuristic_detection", True) and _looks_like_a_game(app):
+        # 3.0: off the event loop, and remembered: reading every program's details froze ORION for seconds.
+        if config.get("heuristic_detection", True) and await _looks_like_a_game_soon(app):
             return {"game": _pretty(app), "process": app, "confidence": "heuristic"}
         return None
 
@@ -398,15 +399,32 @@ def _looks_like_a_game(name: str) -> bool:
         return False
 
     lowered = name.lower()
-    for process in psutil.process_iter(["name", "memory_info", "exe"]):
+    # Names first (cheap); memory and the file's place only for the programs with that name (3.0).
+    for process in psutil.process_iter(["name"]):
         try:
             if (process.info.get("name") or "").lower() != lowered:
                 continue
-            memory = process.info.get("memory_info")
+            memory = process.memory_info()
             if not memory or memory.rss / 1_048_576 < _MIN_GAME_MEMORY_MB:
                 continue
-            if _in_a_game_library(process.info.get("exe") or ""):
+            if _in_a_game_library(process.exe() or ""):
                 return True
-        except (psutil.NoSuchProcess, psutil.AccessDenied):
+        except (psutil.NoSuchProcess, psutil.AccessDenied, OSError):
             continue
     return False
+
+
+_GAME_LOOKS: Dict[str, Tuple[float, bool]] = {}     # program name -> (when it was looked at, whether it's a game)
+GAME_LOOK_KEEP_S = 300.0
+
+
+async def _looks_like_a_game_soon(name: str) -> bool:
+    """`_looks_like_a_game`, on a thread and remembered for a few minutes: the program in front doesn't change from
+    a game into something else, and reading every program on the PC each few seconds held up everything else."""
+    key = (name or "").lower()
+    seen = _GAME_LOOKS.get(key)
+    if seen and time.monotonic() - seen[0] < GAME_LOOK_KEEP_S:
+        return seen[1]
+    answer = await asyncio.to_thread(_looks_like_a_game, name)
+    _GAME_LOOKS[key] = (time.monotonic(), answer)
+    return answer

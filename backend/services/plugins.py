@@ -1,11 +1,11 @@
-"""Plugins (3.0): new skills for JARVIS without changing JARVIS.
+"""Plugins (3.0): new skills for ORION without changing ORION.
 
 A plugin is a folder in the data folder's `plugins` folder:
 
     plugins/dice/plugin.json     what it is, who made it, what it says it uses, and the words that reach it
     plugins/dice/server.py       the program: an MCP server on stdin/stdout (Python's standard library is enough)
 
-Its tools become JARVIS tools through the MCP plug-in machinery (integrations.mcp_manager), so the same protections
+Its tools become ORION tools through the MCP plug-in machinery (integrations.mcp_manager), so the same protections
 hold: each use is asked about unless the owner says not to for that plugin, none run while the owner is away, its
 descriptions and results are screened. On top of that:
 
@@ -13,12 +13,12 @@ descriptions and results are screened. On top of that:
     the owner turns it on. A plugin is a program on the PC: the panel says so plainly.
   * **Pinned to what was looked at.** Turning one on keeps a fingerprint of its files. If they change afterwards, it's
     turned off, and the owner is told, until they look at it again.
-  * **Nothing of JARVIS's.** It runs as its own process (`python -I`), in its own folder, with a bare environment: no
-    keys, no tokens, none of JARVIS's settings. It gets the arguments of each call and nothing else.
+  * **Nothing of ORION's.** It runs as its own process (`python -I`), in its own folder, with a bare environment: no
+    keys, no tokens, none of ORION's settings. It gets the arguments of each call and nothing else.
   * **Written down.** Turning one on or off, and every call, goes in the audit log.
 
-Its words ("roll {dice}", "flip a coin") reach its tools without the model, after JARVIS's own words, so a plugin
-can never take over something JARVIS already understands.
+Its words ("roll {dice}", "flip a coin") reach its tools without the model, after ORION's own words, so a plugin
+can never take over something ORION already understands.
 """
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-logger = logging.getLogger("jarvis.plugins")
+logger = logging.getLogger("orion.plugins")
 
 STATE = "plugins"                                    # settings: {name: {"on", "fingerprint", "ask"}}
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,30}$")
@@ -93,7 +93,7 @@ def read(folder: Path) -> Dict[str, Any]:
                   description=text("description", 300))
     for words in (plugin["title"], plugin["description"]):
         if screener.scan(words):
-            return {**plugin, "problem": "its description tries to give JARVIS orders"}
+            return {**plugin, "problem": "its description tries to give ORION orders"}
     server = (folder / str(manifest.get("server") or "server.py")).resolve()
     if folder.resolve() not in server.parents or server.suffix != ".py" or not server.is_file():
         return {**plugin, "problem": "its server must be a .py file inside its own folder"}
@@ -122,7 +122,7 @@ def read(folder: Path) -> Dict[str, Any]:
             return {**plugin, "problem": f"its words “{words[:40]}” use a {{slot}} they don't have"}
         plugin["says"].append({"words": words, "tool": entry["tool"], "arguments": arguments})
     # 3.0 ordering: a shop. Its quote stays a tool the model can use; its order and cancel are only ever called by
-    # JARVIS's orderer, inside the owner's limits (services/shopping.py).
+    # ORION's orderer, inside the owner's limits (services/shopping.py).
     shop = manifest.get("shop")
     if shop is not None:
         tool = lambda v: isinstance(v, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,64}", v) is not None   # noqa: E731
@@ -371,7 +371,7 @@ class Plugins:
                  "can_cancel": bool(p["shop"]["cancel"])} for p in self.found.values() if p.get("shop")]
 
     async def call_shop(self, name: str, which: str, arguments: Dict[str, Any]) -> Tuple[bool, str]:
-        """A shop plugin's quote, order or cancel, for JARVIS's orderer only. The same checks as any call: on,
+        """A shop plugin's quote, order or cancel, for ORION's orderer only. The same checks as any call: on,
         unchanged since the owner looked at it, and written down. (done, what it said)"""
         self.scan()
         plugin = self.found.get(name)
@@ -385,7 +385,7 @@ class Plugins:
             return False, f"the {plugin['title']} plugin isn't on (Plugins)."
         remote = plugin["shop"].get(which) or ""
         if not remote:
-            return False, f"the {plugin['title']} shop can't {which} through JARVIS."
+            return False, f"the {plugin['title']} shop can't {which} through ORION."
         server = (getattr(self.mcp, "servers", None) or {}).get(server_of(name))
         client = getattr(server, "client", None)
         if client is None or getattr(server, "state", "") != "connected":

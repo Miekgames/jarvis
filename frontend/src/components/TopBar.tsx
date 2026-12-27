@@ -23,7 +23,7 @@ import { inSeason, useChristmas } from './Christmas';
  *   CHRISTMAS    Christmas mode on or off (1 December to 6 January, and whenever it's on)
  */
 
-export const CAMERA_SOURCE_KEY = 'jarvis.camera-source';
+export const CAMERA_SOURCE_KEY = 'orion.camera-source';
 
 export function chosenCamera(): string {
   try {
@@ -87,7 +87,7 @@ export function TopBar() {
       if (id) window.localStorage.setItem(CAMERA_SOURCE_KEY, id);
       else window.localStorage.removeItem(CAMERA_SOURCE_KEY);
     } catch { /* private mode: it lasts until the page closes */ }
-    window.dispatchEvent(new CustomEvent('jarvis:camera-source', { detail: id }));
+    window.dispatchEvent(new CustomEvent('orion:camera-source', { detail: id }));
   };
 
   const toggleCamera = async () => {
@@ -102,7 +102,7 @@ export function TopBar() {
     }
   };
 
-  // 3.0 JARVIS online: the sign shows while a public link is on; one click takes JARVIS offline (no asking).
+  // 3.0 ORION online: the sign shows while a public link is on; one click takes ORION offline (no asking).
   useEffect(() => {
     api.get<{ link: boolean }>('/online/brief')
       .then((found) => useStore.setState({ onlineLink: !!found.link }))
@@ -218,14 +218,14 @@ export function TopBar() {
       )}
       {onlineLink && (
         <button className="pill pill--on pill--online" onClick={() => void takeOffline()} disabled={busy === 'online'}
-                aria-pressed title="A public link leads to JARVIS's connector door. Click to take JARVIS offline.">
+                aria-pressed title="A public link leads to ORION's connector door. Click to take ORION offline.">
           Online
         </button>
       )}
       <button className={`pill ${cameraOn ? 'pill--on' : ''}`} onClick={() => void toggleCamera()}
               disabled={busy === 'camera'} aria-pressed={cameraOn}
               title={cameraOn ? 'Stop camera mode (the camera turns off)'
-                : 'Camera mode: tap or point at something and JARVIS says what it is'}>Camera</button>
+                : 'Camera mode: tap or point at something and ORION says what it is'}>Camera</button>
       {desk && (
         <button className={`pill ${deskOn ? 'pill--on' : ''}`} onClick={() => void toggleDesk()}
                 disabled={busy === 'desk'} aria-pressed={deskOn}
@@ -241,7 +241,7 @@ export function TopBar() {
       </select>
       <button className={`pill ${screenWatch ? 'pill--on' : ''}`} onClick={() => void toggleScreen()}
               disabled={busy === 'screen'} aria-pressed={screenWatch}
-              title="Screen watching: JARVIS keeps an eye on what's on your screen">Screen</button>
+              title="Screen watching: ORION keeps an eye on what's on your screen">Screen</button>
       {(christmas || inSeason()) && (
         <button className={`pill pill--christmas ${christmas ? 'pill--on' : ''}`} onClick={() => void toggleChristmas()}
                 disabled={busy === 'christmas'} aria-pressed={christmas}

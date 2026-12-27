@@ -24,7 +24,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     headers: {
       ...(init.body && !(init.body instanceof Blob) ? { 'Content-Type': 'application/json' } : {}),
       ...(init.headers ?? {}),
-      'X-Jarvis-Screen': SCREEN_ID,       // 3.0: which screen asked (camera mode opens on that one)
+      'X-Orion-Screen': SCREEN_ID,       // 3.0: which screen asked (camera mode opens on that one)
     },
   });
 
@@ -55,7 +55,7 @@ export const api = {
   del: <T,>(path: string) => request<T>(path, { method: 'DELETE' }),
   raw: (path: string, init: RequestInit = {}) => {
     const headers = new Headers(init.headers);
-    headers.set('X-Jarvis-Screen', SCREEN_ID);
+    headers.set('X-Orion-Screen', SCREEN_ID);
     return fetch(`${BASE}${path}`, { credentials: 'include', ...init, headers });
   },
 };
@@ -71,12 +71,12 @@ export interface ChatEvent {
   ok?: boolean;
   summary?: string;
   error?: string;
-  /** With `error`: something JARVIS can do about it ("start_ollama"). */
+  /** With `error`: something ORION can do about it ("start_ollama"). */
   fix?: string;
   conversation_id?: string;
   /** Pictures a tool produced (screenshots, found photos), by id. */
   photos?: { id: string; caption?: string }[];
-  /** Buttons a tool offered ("Sign in to Spotify"): https, made by JARVIS's own code. */
+  /** Buttons a tool offered ("Sign in to Spotify"): https, made by ORION's own code. */
   links?: { label: string; url: string }[];
   /** Tool output that looked like an attempt to instruct the model. */
   flagged?: boolean;
@@ -128,7 +128,7 @@ export async function streamChat(
   const response = await fetch(`${BASE}/ai/chat`, {
     method: 'POST',
     credentials: 'include',
-    headers: { 'Content-Type': 'application/json', 'X-Jarvis-Screen': SCREEN_ID },
+    headers: { 'Content-Type': 'application/json', 'X-Orion-Screen': SCREEN_ID },
     body: JSON.stringify({ message, conversation_id: conversationId, stream: true, source }),
     signal,
   });

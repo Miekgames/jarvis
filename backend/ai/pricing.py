@@ -9,7 +9,7 @@ last list prices of models those pages no longer show (retired, renamed or "cont
 used, but marked as estimates. All are list prices without caching discounts, batch or off-peak prices
 or free tiers, so the provider's own bill is the real figure. The owner can give their own price for any
 model (settings "spending" -> "prices"), which wins over the table -- that's also how a custom
-OpenAI-compatible server gets a price, since nothing here can know it. JARVIS says when the table is
+OpenAI-compatible server gets a price, since nothing here can know it. ORION says when the table is
 more than STALE_AFTER_DAYS old (ai/spending.py).
 """
 from __future__ import annotations

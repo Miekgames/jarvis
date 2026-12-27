@@ -1,7 +1,7 @@
-"""The connector door (3.0): the only part of JARVIS a public link reaches.
+"""The connector door (3.0): the only part of ORION a public link reaches.
 
-A public link (Tailscale Funnel) hands every request to a local address, so to JARVIS's main server it would
-look like this PC itself -- which JARVIS trusts. So the link never points at the main server. It points here:
+A public link (Tailscale Funnel) hands every request to a local address, so to ORION's main server it would
+look like this PC itself -- which ORION trusts. So the link never points at the main server. It points here:
 a separate, small server on its own port, in its own thread, that knows nothing of the main app's routes and
 trusts nobody for where they come from. What's behind it is added on purpose (the AI-app connector, which asks
 whoever knocks to sign in); with nothing added, all it says is that it's a door.
@@ -21,7 +21,7 @@ from fastapi.responses import JSONResponse
 
 from ..core.util import now_iso
 
-logger = logging.getLogger("jarvis.online.door")
+logger = logging.getLogger("orion.online.door")
 
 MAX_BODY = 1_000_000
 PER_MINUTE = 120
@@ -75,7 +75,7 @@ class Door:
 
         @app.get("/")
         async def hello() -> Dict[str, Any]:
-            return {"service": "JARVIS connector door", "behind_it": door.behind()}
+            return {"service": "ORION connector door", "behind_it": door.behind()}
 
         return app
 
@@ -94,7 +94,7 @@ class Door:
         config = uvicorn.Config(self.app, host=self.host, port=self.port, log_level="warning", lifespan="off",
                                 access_log=False, server_header=False, log_config=None)
         server = uvicorn.Server(config)
-        thread = threading.Thread(target=server.run, name="jarvis-connector-door", daemon=True)
+        thread = threading.Thread(target=server.run, name="orion-connector-door", daemon=True)
         self._server, self._thread = server, thread
         thread.start()
         deadline = time.monotonic() + START_WAIT_S

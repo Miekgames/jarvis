@@ -1,4 +1,4 @@
-"""Tools for JARVIS's own machinery: tasks, schedules, automations, memory,
+"""Tools for ORION's own machinery: tasks, schedules, automations, memory,
 notifications, modes and sleep."""
 from __future__ import annotations
 
@@ -15,10 +15,10 @@ from ..plainly import listed
 from .registry import ToolRegistry, fail, ok
 
 
-# "Activate sleep mode" used to reach set_mode("sleep"), which only switched a quiet profile: JARVIS said it was
+# "Activate sleep mode" used to reach set_mode("sleep"), which only switched a quiet profile: ORION said it was
 # asleep and the screen stayed on. These go straight to sleep_mode -- the same presence.sleep() as the button.
 _SLEEP = re.compile(r"(?:please\s+)?(?:(?:activate|start|turn\s+on|switch\s+on|enable|enter|engage|go\s+(?:in)?to|"
-                    r"switch\s+to|put\s+(?:yourself|jarvis)\s+in(?:to)?)\s+)?(?:the\s+)?sleep\s+mode(?:\s+on)?"
+                    r"switch\s+to|put\s+(?:yourself|orion)\s+in(?:to)?)\s+)?(?:the\s+)?sleep\s+mode(?:\s+on)?"
                     # "activate sleep." (the owner, 2026-12-23)
                     r"(?:\s+(?:now|please))?|(?:activate|enable|engage)\s+sleep"
                     r"(?:\s+(?:now|please))?|(?:you\s+can\s+)?(?:go\s+(?:to\s+)?)?sleep(?:\s+(?:now|please))?|"
@@ -41,9 +41,9 @@ def _next_time(schedule: Dict[str, Any]) -> str:
 def sleep_said(message: str):
     """("sleep_mode", {"action": "sleep" | "wake"}) for "activate sleep mode", "go to sleep", "wake up"..."""
     said = " ".join((message or "").strip().rstrip("?!.").replace("\u2019", "'").split())
-    if is_wake_phrase(said):                              # "wake up, Jarvis"
+    if is_wake_phrase(said):                              # "wake up, Orion"
         return "sleep_mode", {"action": "wake"}
-    said = re.sub(r"^(?:(?:hey|ok|okay)\s+)?jarvis[,:]?\s+", "", said, flags=re.I)
+    said = re.sub(r"^(?:(?:hey|ok|okay)\s+)?orion[,:]?\s+", "", said, flags=re.I)
     if _WAKE.fullmatch(said):
         return "sleep_mode", {"action": "wake"}
     if _SLEEP.fullmatch(said):
@@ -450,7 +450,7 @@ def register(registry: ToolRegistry) -> None:
                         await memory.confirm([same["id"]])
                     return ok({"id": same["id"], "category": same["category"], "replaced": "", "until": ""},
                               f"I already had that: {said_back(same['value'])}.")
-            record = await memory.remember(value, category, key, importance, source="jarvis", expires_at=expires)
+            record = await memory.remember(value, category, key, importance, source="orion", expires_at=expires)
         except PermissionError as exc:
             return fail(str(exc))
         old = record.get("replaced") or old
@@ -508,15 +508,15 @@ def register(registry: ToolRegistry) -> None:
         category="notifications",
     )
     async def notify(ctx, title: str, body: str = "", priority: str = "normal"):
-        record = await ctx.get("notifications").create(title, body, priority, source="jarvis")
+        record = await ctx.get("notifications").create(title, body, priority, source="orion")
         return ok({"id": record["id"]}, "Notification posted.")
 
     @registry.add(
         "check_notifications",
-        "Read JARVIS's OWN alerts -- the ones this assistant raised itself about tasks, "
+        "Read ORION's OWN alerts -- the ones this assistant raised itself about tasks, "
         "schedules, disk space and the like. NOT the notifications other applications "
         "sent to this computer: those are desktop_notifications. Use when asked about "
-        "'your alerts' or 'what JARVIS flagged'.",
+        "'your alerts' or 'what ORION flagged'.",
         {"type": "object", "properties": {"summarise": {"type": "boolean"}}},
         category="notifications",
     )
@@ -531,7 +531,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "set_mode",
-        "Switch JARVIS into a mode: normal, focus, work, gaming, study, meeting, away, developer, "
+        "Switch ORION into a mode: normal, focus, work, gaming, study, meeting, away, developer, "
         "privacy or sleep. Each mode changes notifications, voice and AI routing.",
         {"type": "object", "properties": {"mode": {"type": "string"}}, "required": ["mode"]},
         category="modes",
@@ -550,9 +550,8 @@ def register(registry: ToolRegistry) -> None:
             return await registry.dispatch(tool, arguments)
         if wanted in ("christmas", "xmas"):
             return await registry.dispatch("christmas_mode", {"on": True})
-        if wanted in ("camera", "ultron"):
-            return fail(f"{wanted.title()} mode has its own switch: call {wanted}_mode with on true"
-                        + (" (it asks the owner first)." if wanted == "ultron" else "."))
+        if wanted == "camera":
+            return fail("Camera mode has its own switch: call camera_mode with on true.")
         try:
             record = await ctx.get("modes").activate(wanted)
         except KeyError as exc:
@@ -566,7 +565,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "sleep_mode",
-        "Put JARVIS to sleep (the monitor turns off and the PC stays on; any key or mouse move wakes it; "
+        "Put ORION to sleep (the monitor turns off and the PC stays on; any key or mouse move wakes it; "
         "background services keep running) or wake it up again.",
         {"type": "object", "properties": {
             "action": {"type": "string", "enum": ["sleep", "wake", "status"]}
@@ -588,7 +587,7 @@ def register(registry: ToolRegistry) -> None:
     # ==================================================================
     @registry.add(
         "recent_activity",
-        "Read JARVIS's own activity log -- what it has been doing recently.",
+        "Read ORION's own activity log -- what it has been doing recently.",
         {"type": "object", "properties": {
             "limit": {"type": "integer"},
             "level": {"type": "string", "enum": ["info", "warn", "error"]},

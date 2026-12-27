@@ -1,5 +1,5 @@
 /**
- * Cases for the 3D model viewer's maths: reading JARVIS's own GLB files, and the orbit camera.
+ * Cases for the 3D model viewer's maths: reading ORION's own GLB files, and the orbit camera.
  *
  * node mesh3d.test.cjs <path-to-compiled-mesh3d.js> <folder of GLB files + expected.json>
  */

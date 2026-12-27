@@ -236,7 +236,7 @@ V1: List[str] = [
         priority      TEXT NOT NULL DEFAULT 'normal',
         title         TEXT NOT NULL,
         body          TEXT NOT NULL DEFAULT '',
-        source        TEXT NOT NULL DEFAULT 'jarvis',
+        source        TEXT NOT NULL DEFAULT 'orion',
         read          INTEGER NOT NULL DEFAULT 0,
         dismissed     INTEGER NOT NULL DEFAULT 0,
         snoozed_until TEXT,
@@ -253,7 +253,7 @@ V1: List[str] = [
         key        TEXT NOT NULL DEFAULT '',
         value      TEXT NOT NULL,
         importance INTEGER NOT NULL DEFAULT 3,
-        source     TEXT NOT NULL DEFAULT 'jarvis',
+        source     TEXT NOT NULL DEFAULT 'orion',
         pinned     INTEGER NOT NULL DEFAULT 0,
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL
@@ -482,5 +482,5 @@ MIGRATIONS: List[Tuple[int, str, List[str]]] = [
     (27, "widgets and a screen kept over a restart", V27),
     (28, "earlier days", V28),
     (29, "what was worked on each day", V29),
-    (30, "what JARVIS did each day, counted", V30),
+    (30, "what ORION did each day, counted", V30),
 ]

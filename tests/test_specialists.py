@@ -1,4 +1,4 @@
-"""JARVIS 2.0, stage 3: handing a question to the local model made for its subject.
+"""ORION 2.0, stage 3: handing a question to the local model made for its subject.
 
 Maths, science, coding and health questions go to a specialist -- only typed
 ones, only to a model that's installed, always said, through the registry

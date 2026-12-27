@@ -64,7 +64,7 @@ async def model(model_id: str, user: Dict[str, Any] = Depends(current_user)):
 
 @router.post("/models3d", tags=["models3d"])
 async def make(body: NewModel, user: Dict[str, Any] = Depends(current_user)):
-    """Designed by JARVIS's own AI from shapes, then checked and built here. "The word LUCKY in gold" or "a keychain
+    """Designed by ORION's own AI from shapes, then checked and built here. "The word LUCKY in gold" or "a keychain
     that says MOM" is cut from real letters instead: no AI."""
     from ..ai.tools.models3d_tools import owner_name
 
@@ -192,7 +192,7 @@ async def palette(model_id: str, body: Palette, user: Dict[str, Any] = Depends(c
     wanted = [c.lower() for c in body.colours]
     names = [] if "all" in wanted else prints3d.palette_for(wanted, shelf.filaments())
     if "all" not in wanted and not names:
-        raise HTTPException(status_code=400, detail="Which colours? Tell JARVIS what you have, e.g. “I have black, white and red PLA”.")
+        raise HTTPException(status_code=400, detail="Which colours? Tell ORION what you have, e.g. “I have black, white and red PLA”.")
     try:
         return await shelf.set_palette(model_id, names)
     except models3d.ModelError as exc:
@@ -251,7 +251,7 @@ async def picture(model_id: str, user: Dict[str, Any] = Depends(current_user)):
 
 @router.post("/models3d/{model_id}/save", tags=["models3d"])
 async def save(model_id: str, body: Save, user: Dict[str, Any] = Depends(current_user)):
-    """The files in Documents\\JARVIS 3D Models, on the PC."""
+    """The files in Documents\\ORION 3D Models, on the PC."""
     try:
         return await _shelf().save(model_id, body.formats)
     except models3d.ModelError as exc:

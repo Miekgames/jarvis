@@ -9,9 +9,9 @@ from typing import Any, Dict, Optional, Tuple
 
 from .registry import ToolRegistry, fail, ok
 
-_LEAD = re.compile(r"^(?:(?:hey|ok(?:ay)?)[,\s]+)?(?:jarvis[,:]?\s+)?(?:please\s+|(?:can|could|would)\s+you\s+"
+_LEAD = re.compile(r"^(?:(?:hey|ok(?:ay)?)[,\s]+)?(?:orion[,:]?\s+)?(?:please\s+|(?:can|could|would)\s+you\s+"
                    r"(?:please\s+)?)?", re.I)
-_TAIL = re.compile(r"(?:\s+(?:please|for\s+me|jarvis))+$", re.I)
+_TAIL = re.compile(r"(?:\s+(?:please|for\s+me|orion))+$", re.I)
 _PLACE = r"(?:\s+(?:in|near|around|at)\s+(?P<where>[^?!.]{2,80}?))?"
 _NIGHT = re.compile(r"plan\s+(?:me\s+|us\s+)?(?:a\s+|my\s+|our\s+|an\s+)?(?:night\s+out|nite\s+out|evening\s+out|date\s+night)"
                     + _PLACE + r"(?:\s+tonight)?", re.I)

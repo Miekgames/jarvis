@@ -16,7 +16,7 @@ def register(registry: ToolRegistry) -> None:
     # ==================================================================
     @registry.add(
         "workspaces",
-        "List, add or index code workspaces JARVIS is authorised to read. Index a project before "
+        "List, add or index code workspaces ORION is authorised to read. Index a project before "
         "asking questions about it.",
         {"type": "object", "properties": {
             "action": {"type": "string", "enum": ["list", "add", "index", "overview", "remove"]},

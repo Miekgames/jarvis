@@ -5,11 +5,11 @@ owner picks, in the Notifications panel's "On your phone" part:
 
   * the kinds that come through: reminders (and the calendar, countdowns, follow-ups), messages (email), answers
     (research, agents, tasks and routines finishing), security (the Guardian, cards waiting for a yes, spending)
-    and everything else (JARVIS itself: updates, the PC's health);
+    and everything else (ORION itself: updates, the PC's health);
   * quiet hours on the phone (say 22:00 to 07:00): only the critical ones come through then;
   * "only while I'm away from the PC": nothing doubles up on the phone while they're at the desk.
 
-Critical notifications always come through. Whatever doesn't go to the phone is still in JARVIS's list, as before.
+Critical notifications always come through. Whatever doesn't go to the phone is still in ORION's list, as before.
 A tap opens the part it's about: a reminder opens Reminders, an email Email, a security one Security.
 """
 from __future__ import annotations

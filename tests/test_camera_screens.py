@@ -1,7 +1,7 @@
 """3.0: camera mode opens only on the screen that asked.
 
 From the owner, 2026-12-23: "only on the screen that asked, each version that everyone has should always be
-seperate". Before this, "activate camera mode" turned camera mode on in every open JARVIS screen at once, and any
+seperate". Before this, "activate camera mode" turned camera mode on in every open ORION screen at once, and any
 screen that couldn't open a camera switched it off for all of them. Now each screen (one browser tab) makes up its
 own id, sends it with what it asks, and camera mode names the one screen it's on. Nothing real is opened here: the
 camera, the vision model and the screens are stand-ins.
@@ -174,16 +174,16 @@ def test_stopping_names_the_screen_and_forgets_it(events):
 # -- the wiring: where the screen's id comes in -------------------------------------------------------------------
 def test_every_request_and_the_live_connection_carry_the_screen():
     app = (ROOT / "backend" / "app.py").read_text(encoding="utf-8")
-    assert 'screen=request.headers.get("x-jarvis-screen", "")' in app
+    assert 'screen=(request.headers.get("x-orion-screen") or request.headers.get("x-jarvis-screen", ""))' in app
     chat = (ROOT / "backend" / "api" / "ai_routes.py").read_text(encoding="utf-8")
-    assert 'asking_screen = request.headers.get("x-jarvis-screen", "")' in chat
+    assert 'asking_screen = (request.headers.get("x-orion-screen") or request.headers.get("x-jarvis-screen", ""))' in chat
     assert "screen=asking_screen)" in chat, "the turn runs on its own: it must set the screen again"
     routes = (ROOT / "backend" / "api" / "core_routes.py").read_text(encoding="utf-8")
     assert 'screen=clean_screen(websocket.query_params.get("screen"))' in routes
 
     api = _src("lib/api.ts")
-    assert api.count("'X-Jarvis-Screen': SCREEN_ID") == 2, "requests and the chat stream"
-    assert "headers.set('X-Jarvis-Screen', SCREEN_ID);" in api, "raw requests too"
+    assert api.count("'X-Orion-Screen': SCREEN_ID") == 2, "requests and the chat stream"
+    assert "headers.set('X-Orion-Screen', SCREEN_ID);" in api, "raw requests too"
     assert "/ws?screen=${encodeURIComponent(SCREEN_ID)}" in api
     # The screen header comes after ...init, so a request's own options can't drop it.
     request = api[api.index("async function request"):api.index("export const api")]

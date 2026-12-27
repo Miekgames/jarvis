@@ -3,9 +3,9 @@
 The owner talks (or types) in their language and the other person sees -- and hears -- it in theirs; the other
 person talks back and the owner reads it in English. The words are written down by Whisper on the PC and
 translated by the local model: what is said in a conversation doesn't leave the PC to be understood. (Speaking a
-translation aloud uses JARVIS's usual voice service, as everything else it says does.)
+translation aloud uses ORION's usual voice service, as everything else it says does.)
 
-Hearing English uses JARVIS's own English model. Hearing other languages needs Whisper's multilingual model
+Hearing English uses ORION's own English model. Hearing other languages needs Whisper's multilingual model
 (about 145 MB, kept with the other speech models); it is only downloaded when the owner presses "Get it".
 What the other person says is only translated: nothing in it is followed as an instruction.
 """
@@ -18,14 +18,14 @@ import tempfile
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-logger = logging.getLogger("jarvis.translate")
+logger = logging.getLogger("orion.translate")
 
 MULTILINGUAL = "base"           # faster-whisper's multilingual base model (the English one is "base.en")
 MODEL_SIZE_MB = 145
 
 # name -> (Whisper / ISO code, a speaking voice in that language)
 LANGUAGES: Dict[str, Tuple[str, str]] = {
-    "English": ("en", ""),                       # "" = JARVIS's own voice
+    "English": ("en", ""),                       # "" = ORION's own voice
     "Spanish": ("es", "es-ES-ElviraNeural"), "French": ("fr", "fr-FR-DeniseNeural"),
     "German": ("de", "de-DE-KatjaNeural"), "Italian": ("it", "it-IT-ElsaNeural"),
     "Portuguese": ("pt", "pt-BR-FranciscaNeural"), "Dutch": ("nl", "nl-NL-ColetteNeural"),

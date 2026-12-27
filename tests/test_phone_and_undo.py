@@ -48,7 +48,7 @@ async def test_undo_puts_a_setting_back_and_only_once(registry, settings_store):
 
     await Orchestrator._plain_setting(fake, "speak a bit slower")
     await Orchestrator._plain_setting(fake, "turn on the wake word")
-    assert await Orchestrator._plain_setting(fake, "Jarvis, change it back please") == "Wake word is back to off."
+    assert await Orchestrator._plain_setting(fake, "Orion, change it back please") == "Wake word is back to off."
     assert (await settings_store.get("voice"))["wake_word_enabled"] is False
     assert (await settings_store.get("voice"))["rate"] == 0.8, "only the last change"
 
@@ -110,9 +110,9 @@ def _interface(tmp_path):
 
     dist = tmp_path / "frontend" / "dist"
     (dist / "assets").mkdir(parents=True)
-    (dist / "index.html").write_text("<html>JARVIS</html>", encoding="utf-8")
+    (dist / "index.html").write_text("<html>ORION</html>", encoding="utf-8")
     (dist / "assets" / "index-abc123.js").write_text("console.log(1)", encoding="utf-8")
-    (dist / "manifest.webmanifest").write_text('{"name": "JARVIS"}', encoding="utf-8")
+    (dist / "manifest.webmanifest").write_text('{"name": "ORION"}', encoding="utf-8")
     (tmp_path / "frontend" / "secret.txt").write_text("SECRET", encoding="utf-8")
     app = FastAPI()
     mount_interface(app, dist)
@@ -123,7 +123,7 @@ def test_the_page_is_never_cached_so_a_phone_sees_updates(tmp_path):
     client = _interface(tmp_path)
     for path in ("/", "/some/screen"):
         page = client.get(path)
-        assert page.status_code == 200 and "JARVIS" in page.text
+        assert page.status_code == 200 and "ORION" in page.text
         assert page.headers["cache-control"] == "no-cache"
 
 

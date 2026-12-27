@@ -23,7 +23,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
-logger = logging.getLogger("jarvis.file_finder")
+logger = logging.getLogger("orion.file_finder")
 
 WALK_SECONDS = 15.0
 MAX_DEPTH = 9
@@ -64,7 +64,7 @@ _FILLER = {
     "file", "files", "of", "from", "about", "with", "in", "on", "at", "to", "and", "called", "named", "titled",
     "downloaded", "saved", "made", "created", "wrote", "written", "edited", "changed", "worked", "working", "did",
     "had", "have", "put", "some", "any", "all", "one", "copy", "version", "latest", "newest", "recent", "recently",
-    "old", "older", "please", "jarvis", "can", "you", "could", "would", "folder", "do", "which", "what",
+    "old", "older", "please", "orion", "can", "you", "could", "would", "folder", "do", "which", "what",
 }
 _ALIASES: Dict[str, Tuple[str, ...]] = {
     "maths": ("math",), "math": ("maths",), "homework": ("hw",), "hw": ("homework",),
@@ -405,7 +405,7 @@ class FileFinder:
             return {"asked": said, "items": [], "why": "no words to look for"}
         roots = self._roots(asked)
         if not roots:
-            return {"asked": said, "items": [], "why": f"the {asked.folder or 'allowed'} folder isn't one JARVIS "
+            return {"asked": said, "items": [], "why": f"the {asked.folder or 'allowed'} folder isn't one ORION "
                                                        "can look in"}
         loop = asyncio.get_event_loop()
         found = await loop.run_in_executor(None, self._index, asked, roots)
@@ -441,7 +441,7 @@ def _within(path: Path, root: Path) -> bool:
         return False
 
 
-_ASKING = re.compile(r"^(?:jarvis,?\s+)?(?:(?:can|could)\s+you\s+)?(?:please\s+)?(?:find|locate|search\s+for|"
+_ASKING = re.compile(r"^(?:orion,?\s+)?(?:(?:can|could)\s+you\s+)?(?:please\s+)?(?:find|locate|search\s+for|"
                      r"look\s+for|where(?:'s|\s+is|\s+are|\s+did\s+i\s+(?:put|save))|help\s+me\s+find)\s+(.+)$")
 _NOT_FILES = {"song", "music", "audio", "recording"}       # "find the song that goes ..." is something else
 

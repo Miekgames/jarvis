@@ -48,7 +48,7 @@ class RestoreRequest(BaseModel):
 @router.post("/reliability/restore", tags=["reliability"], dependencies=[device_may("restore")])
 async def restore(body: RestoreRequest, user: Dict[str, Any] = Depends(current_user)):
     """The owner pressed Restore and then confirmed it on the page. A checked copy of how
-    things are now is made first; JARVIS then restarts to put the backup in place."""
+    things are now is made first; ORION then restarts to put the backup in place."""
     from ..systemmon.reliability import BackupError
 
     reliability = _reliability()

@@ -68,7 +68,7 @@ class Asks:
 # ===================================================================================================================
 @pytest.mark.parametrize("said,site,words", [
     ("search YouTube for lo-fi beats", "youtube", "lo-fi beats"),
-    ("Jarvis, look up air fryers on Amazon", "amazon", "air fryers"),
+    ("Orion, look up air fryers on Amazon", "amazon", "air fryers"),
     ("search wikipedia for the roman empire", "wikipedia", "the roman empire"),
     ("google the weather in Rome", "google", "the weather in Rome"),
     ("youtube how to tie a tie", "youtube", "how to tie a tie"),
@@ -103,7 +103,7 @@ def test_quick_search_opens_the_results_in_the_owners_browser():
     failed = _run(_call(_tools(q, open_site=lambda url: {"ok": False, "message": "No browser."}), "quick_search",
                         site="youtube", words="x"))
     assert not failed.ok and failed.message == "No browser."
-    # before the old "search Amazon for ..." (JARVIS's own browser), which "... in your browser" still reaches
+    # before the old "search Amazon for ..." (ORION's own browser), which "... in your browser" still reaches
     source = _read("backend/ai/tools/assist_phrases.py")
     assert source.index("quick_search_said, ") < source.index("browser_said,")
 
@@ -157,7 +157,7 @@ def sound(monkeypatch):
 
 
 @pytest.mark.parametrize("said,device", [
-    ("switch to my beats", "beats"), ("Jarvis, switch to my Beats please", "Beats"),
+    ("switch to my beats", "beats"), ("Orion, switch to my Beats please", "Beats"),
     ("switch the sound to my headphones", "headphones"), ("play it through the speakers", "speakers"),
     ("use my beats for sound", "beats"), ("move the audio to my speakers", "speakers"),
 ])
@@ -254,7 +254,7 @@ def test_phone_alerts_pop_up_on_the_pc_only():
     store = _read("frontend/src/state/store.ts")
     case = store[store.index("case 'phone.alert':"):]
     case = case[:case.index("break;\n    }")]
-    assert "JarvisNative" in case and "notify(" in case                # a toast, and not inside the iPhone app
+    assert "OrionNative" in case and "notify(" in case                # a toast, and not inside the iPhone app
     assert "phone_alerts" in _read("backend/container.py")
 
 
@@ -366,7 +366,7 @@ class Extension:
 
 
 @pytest.mark.parametrize("said,args", [("read it to me", {}), ("read this article out loud", {}),
-                                       ("Jarvis, read me the page I'm on", {}),
+                                       ("Orion, read me the page I'm on", {}),
                                        ("read example.com/story to me", {"address": "example.com/story"})])
 def test_read_words(said, args):
     from backend.ai.tools.read_aloud_tools import read_said
@@ -397,7 +397,7 @@ def test_read_it_to_me(monkeypatch):
 
 def test_reading_happens_on_the_screen_that_asked():
     bar = _read("frontend/src/components/CommandBar.tsx")
-    assert "'jarvis:read-aloud'" in bar and "isReadingNote(last.text)" in bar and "voice.lastSpeakInterrupted" in bar
+    assert "'orion:read-aloud'" in bar and "isReadingNote(last.text)" in bar and "voice.lastSpeakInterrupted" in bar
     store = _read("frontend/src/state/store.ts")
     case = store[store.index("case 'read.aloud':"):]
     assert "forThisScreen(event.data?.screen)" in case[:300]
@@ -449,7 +449,7 @@ def test_reopen():
 # ===================================================================================================================
 @pytest.mark.parametrize("said,action", [("record my screen", "start"), ("start recording my screen", "start"),
                                          ("screen record", "start"), ("stop recording", "stop"),
-                                         ("stop the screen recording", "stop"), ("Jarvis, end the recording", "stop")])
+                                         ("stop the screen recording", "stop"), ("Orion, end the recording", "stop")])
 def test_recording_words(said, action):
     from backend.ai.tools.screen_record_tools import record_said
 
@@ -515,5 +515,5 @@ def test_scores_widget():
     kinds = _read("frontend/src/components/Widgets/kinds/index.ts")
     assert "scores: ScoresWidget" in kinds
     widget = _read("frontend/src/components/Widgets/kinds/Scores.tsx")
-    assert "api.get<{ teams: Team[] }>('/sports')" in widget and "'jarvis:sports'" in widget
-    assert "window.dispatchEvent(new Event('jarvis:sports'))" in _read("frontend/src/state/store.ts")
+    assert "api.get<{ teams: Team[] }>('/sports')" in widget and "'orion:sports'" in widget
+    assert "window.dispatchEvent(new Event('orion:sports'))" in _read("frontend/src/state/store.ts")

@@ -6,7 +6,7 @@ import { api, ApiError } from '../../lib/api';
  * The nightly restart (services/night_restart.py): on or off, and when.
  *
  * Everything shown is read back from /api/night-restart after each change, including
- * whether Windows will sign the owner back in afterwards (so JARVIS starts by itself).
+ * whether Windows will sign the owner back in afterwards (so ORION starts by itself).
  */
 interface Status {
   on: boolean; at: string; say: string; next: string; waiting: string;
@@ -64,8 +64,8 @@ export function NightRestart() {
             <div>
               <div className="control__label">Restart the PC every night</div>
               <div className="control__help">
-                Once nobody&apos;s used it for 10 minutes and JARVIS has no job running, with 2 minutes&apos;
-                warning. If JARVIS was in sleep mode, it goes back to sleep afterwards.
+                Once nobody&apos;s used it for 10 minutes and ORION has no job running, with 2 minutes&apos;
+                warning. If ORION was in sleep mode, it goes back to sleep afterwards.
               </div>
             </div>
             <button className={`switch ${status.on ? 'switch--on' : ''}`} aria-label="Restart the PC every night"

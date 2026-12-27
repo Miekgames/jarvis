@@ -1,31 +1,31 @@
-# JARVIS
+# ORION
 
 A personal AI command centre that runs on your own computer, powered by the AI
 of your choice: bring your own API key from **OpenAI, Anthropic (Claude),
 Google Gemini, Groq, Mistral, xAI, DeepSeek, OpenRouter, Together**, any
 OpenAI-compatible service, or run fully local with **Ollama**.
 
-It isn't a chat window. JARVIS can work with your files, open apps, search the
+It isn't a chat window. ORION can work with your files, open apps, search the
 web, read and write your email, run background tasks and automations, index
 your documents, build small apps while you're away, and remember what matters
 to you. All of it runs on your machine, and every capability has its own switch.
 
-The interface is a field of GPU particles round a glowing core that reacts to what JARVIS is
+The interface is a field of GPU particles round a glowing core that reacts to what ORION is
 doing: converging when it listens, accelerating when it thinks, pulsing when it
 speaks, and a brief glow and check mark when a job is done.
 
-![How JARVIS works: you ask, it listens, understands, checks that it's allowed, does it and answers](docs/how-jarvis-works.svg)
+![How ORION works: you ask, it listens, understands, checks that it's allowed, does it and answers](docs/how-orion-works.svg)
 
 Say **"show me how you work"** to open this on the screen, with a request to
 follow all the way through and what your own setup sends over the internet.
 
-**New in 2.5:** a diagram that shows anybody how JARVIS works; **show mode**,
+**New in 2.5:** a diagram that shows anybody how ORION works; **show mode**,
 which takes what's private off the screen before you hand it over; **study
 mode**; school work that's due soon, from your email; a check of what's set up;
 "what's new?", one thing at a time; and a smoother opening.
 
 **New in 2.4:** a quicker start, quicker answers and a lighter screen; say
-**"wake up, Jarvis"** and it opens in your browser; optional **widgets** round
+**"wake up, Orion"** and it opens in your browser; optional **widgets** round
 the core (clock, weather, timers, notes, counters and more, dragged and resized
 as you like, or made by asking); new animations as it opens; running timers on
 the main screen, one **"undo that"**, and "why didn't you do that?" — see below.
@@ -50,30 +50,30 @@ the main screen, one **"undo that"**, and "why didn't you do that?" — see belo
 - **Work that survives a shutdown.** A build running at shutdown carries on when
   the PC is back, or overnight in the cloud on your own GitHub and Claude
   subscription.
-- **Every device**, **automations that ask first**, **a page of what JARVIS has
+- **Every device**, **automations that ask first**, **a page of what ORION has
   learned about you**, **daily checked backups**, a **Command Center**
   (Ctrl+Shift+J), **search everything** (Ctrl+K), **claim checking**, exact
   **spreadsheet** answers, and **notifications that learn** what matters to you.
 
 Everything you can say is listed in
-**[docs/WHAT-JARVIS-CAN-DO.md](docs/WHAT-JARVIS-CAN-DO.md)**. The full notes are
+**[docs/WHAT-ORION-CAN-DO.md](docs/WHAT-ORION-CAN-DO.md)**. The full notes are
 in [docs/releases/v2.0.0.md](docs/releases/v2.0.0.md).
 
 ---
 
 ## Download
 
-The easiest way: get **JARVIS-…-windows.zip** from the
+The easiest way: get **ORION-…-windows.zip** from the
 [latest release](https://github.com/Miekgames/jarvis/releases/latest), unzip
-it, and double-click **start.bat** (JARVIS.bat does the same).
+it, and double-click **start.bat** (ORION.bat does the same).
 
 You need **Windows 10 or 11**. `start.bat` installs everything else:
 
 - **Python.** If Python 3.9 or newer isn't installed, it offers to install
   Python 3.12 with winget.
-- **Packages.** It installs JARVIS's packages into a private `.venv` folder
+- **Packages.** It installs ORION's packages into a private `.venv` folder
   beside it, including the Discord voice-call extras.
-- **Browser.** It downloads the Chromium that JARVIS's own browser drives,
+- **Browser.** It downloads the Chromium that ORION's own browser drives,
   about 170 MB.
 - **Local AI (optional).** It offers Ollama and a local model. Nothing is
   downloaded without your yes, and the cloud AI with your own key works
@@ -87,7 +87,7 @@ After an update it installs only what's new.
 install step again.
 
 **Updating.** A copy installed from the zip checks GitHub twice a day and tells
-you when a new version is out. Say **“update JARVIS”**: it asks first, downloads
+you when a new version is out. Say **“update ORION”**: it asks first, downloads
 the release, checks it against GitHub's checksum (a release without one isn't
 installed) and restarts to put it in place. Your `data/` folder (conversations,
 memories, notes, settings), `.env`, keys and backups aren't touched. The files it
@@ -95,7 +95,7 @@ replaces, and any the new version no longer has, are kept in
 `.update/previous-<old version>/`, so a failed update is put back, and
 **“undo the last update”** (it asks first) puts that version back and restarts.
 “Stop telling me about new versions” turns the check off. The same is on screen
-in JARVIS itself → Updating JARVIS.
+in ORION itself → Updating ORION.
 
 ## Quick start (from source)
 
@@ -103,13 +103,13 @@ You need **Windows 10 or 11**, **Python 3.9+** and **Node.js 18+**.
 
 ```bash
 git clone https://github.com/Miekgames/jarvis.git
-cd jarvis
+cd orion
 start.bat --build
 ```
 
 The first run installs the packages and the browser, as above, then builds
-the interface. JARVIS starts on http://127.0.0.1:8000 and opens your browser.
-If Python already has JARVIS's packages (you ran
+the interface. ORION starts on http://127.0.0.1:8000 and opens your browser.
+If Python already has ORION's packages (you ran
 `pip install -r requirements.txt` yourself), that Python is used as it is.
 Otherwise a `.venv` is made, so nothing is installed into your own Python.
 
@@ -126,7 +126,7 @@ whichever Python runs it.
 
 ### The setup screen
 
-The first time it opens, JARVIS asks:
+The first time it opens, ORION asks:
 
 1. **Your name**, what it should be called, and how it should talk.
 2. **Which AI to run on.** Pick a provider, paste your API key, press
@@ -156,7 +156,7 @@ key or name**.
 | Anything OpenAI-compatible | Choose *Other* and give its address, e.g. LM Studio or vLLM |
 | Ollama (local, free) | No key: install https://ollama.com and `ollama pull qwen2.5` |
 
-You pay your provider directly for what you use. JARVIS shows tokens, speed and
+You pay your provider directly for what you use. ORION shows tokens, speed and
 an estimated cost under each reply.
 
 ---
@@ -167,7 +167,7 @@ an estimated cost under each reply.
   before it's written to disk. The file is useless to anyone not signed in as
   you on that PC. The key is **never sent back to the browser**: the interface
   only ever sees whether one is saved and its last four characters.
-- On systems without built-in sealing, JARVIS refuses to write the key to a
+- On systems without built-in sealing, ORION refuses to write the key to a
   file. Put it in `.env` instead (`OPENAI_API_KEY=…`; see `.env.example`).
 - Everything else (conversations, memories, tasks, the document index) lives in
   a local SQLite database in `data/`. Nothing is uploaded anywhere except what
@@ -177,23 +177,23 @@ an estimated cost under each reply.
   Windows' per-user encryption, so resetting Windows would make them unreadable.
   Say **“make a recovery code”** (or Security → Recovery code) and keep the code
   somewhere safe: after a reset, enter it at the PC to get everything back.
-  JARVIS never shows it again or stores it. Setup offers one at the end.
+  ORION never shows it again or stores it. Setup offers one at the end.
 - **What the AI costs.** System → AI spending shows this month's estimated cost
   for every provider (from list prices; local models are free) and takes an
-  optional monthly limit. At the limit JARVIS uses only the local model until
+  optional monthly limit. At the limit ORION uses only the local model until
   the 1st, and says so under the reply. Each reply's cost is under it too.
   “How much have I spent on AI this month?” works too. The prices were read
-  from each provider's own price list; JARVIS says when they're over 90 days old.
+  from each provider's own price list; ORION says when they're over 90 days old.
 - **Problem reports.** “Make a problem report” saves a text file to your desktop
-  with JARVIS's version, set-up and recent errors to send to whoever helps you.
-  It has no conversations, keys or personal details, and JARVIS sends it nowhere.
-  JARVIS itself → Problem report shows exactly what's in it first.
+  with ORION's version, set-up and recent errors to send to whoever helps you.
+  It has no conversations, keys or personal details, and ORION sends it nowhere.
+  ORION itself → Problem report shows exactly what's in it first.
 
 ---
 
 ## Safety
 
-JARVIS can act on your computer, so it is built to be stopped, checked and
+ORION can act on your computer, so it is built to be stopped, checked and
 trusted:
 
 - **Permission switches.** About thirty capabilities, from reading files to
@@ -210,7 +210,7 @@ trusted:
 - **Audit log** of every risky action, and **Stop everything** (`Ctrl+Shift+X`).
 - **Security Guardian (2.0).** Every action is checked against fixed rules and
   then by an AI reviewer that can only make things stricter. A burst of risky
-  actions locks JARVIS down; "lock down" does it at once, and unlocking only
+  actions locks ORION down; "lock down" does it at once, and unlocking only
   works at the PC.
 - **Encrypted at rest (2.0).** Conversations, notes, memories and notifications
   are encrypted in the database with a key sealed to your Windows account.
@@ -230,11 +230,11 @@ for one area. It's built from what your copy actually has: anything switched
 off in Permissions says which switch turns it on.
 
 - **Conversation** with streaming replies, tool use, voice in and out, and a
-  wake word ("Jarvis, …"). Since 2.5.1 a normal voice from across the room is
+  wake word ("Orion, …"). Since 2.5.1 a normal voice from across the room is
   enough: it goes by how loud you said the name, and checks the words when it
   isn't sure it heard it ("turn off hearing me quietly" switches that off).
-- **"Wake up, Jarvis" (2.4)**, or "Jarvis, wake up": JARVIS wakes, the screen
-  comes on, and JARVIS opens up in your browser. It works while JARVIS is running
+- **"Wake up, Orion" (2.4)**, or "Orion, wake up": ORION wakes, the screen
+  comes on, and ORION opens up in your browser. It works while ORION is running
   with the wake word on, and also while it's closed, when you switch that on in
   Settings > Voice ([docs/WAKE-WORD.md](docs/WAKE-WORD.md)).
 - **Widgets (2.4):** optional, on the main screen round the core. There are none until you
@@ -252,7 +252,7 @@ off in Permissions says which switch turns it on.
   afterwards, once; "what are you going to ask me about?", "don't ask about the
   quiz" and "stop following up" are yours.
 - **Camera mode (2.3):** "activate camera mode" fills the screen with your
-  camera and moves the particles to a corner. Every few seconds JARVIS looks at
+  camera and moves the particles to a corner. Every few seconds ORION looks at
   one small still, so it can answer when you ask; it doesn't ask about what it
   sees. Tap something, tell it what something is, or say "look it up", and it
   finds what it is, with videos, beside the feed. A red **Camera on**
@@ -264,13 +264,7 @@ off in Permissions says which switch turns it on.
   camera on the PC itself (localhost) or over https. Say "highlight it" or
   "highlight the keyboard" and it outlines the thing on the feed; tap the feed
   to point at something yourself and it says what it is.
-- **Ultron mode (2.3):** "activate Ultron mode" asks if you're sure; on yes the
-  whole screen fades from blue to red and replies get raw, blunt and over the
-  top (more detail, three options instead of one). Only the tone and effort
-  change: permissions, confirmation cards, the Security Guardian and refusals
-  stay exactly the same, and mail to other people stays in your voice. "Back
-  to JARVIS" or the button turns it off.
-- **Christmas mode (2.5.1):** "Christmas mode" puts a Santa hat on JARVIS, hangs
+- **Christmas mode (2.5.1):** "Christmas mode" puts a Santa hat on ORION, hangs
   lights along the top, sets snow falling and asks whether you'd like Christmas music (your Spotify, else
   iHeart's Christmas station in the browser; "with no music" to skip the question). "Turn off Christmas
   mode" ends it. Since 2.5.2 it also puts up Google's Santa Tracker as a widget (or say "show me the Santa
@@ -290,7 +284,7 @@ off in Permissions says which switch turns it on.
 - **Goals, medium and long term:**
   - Set one by saying it. "my goal is to save $5,000 by December" is tracked
     by its number. "long-term goal: learn Spanish by next summer" is tracked
-    by milestones, which JARVIS suggests and you can change.
+    by milestones, which ORION suggests and you can change.
   - Log progress in plain words: "I saved $300 toward my savings goal".
   - "how are my goals going?" compares each goal with the time gone: ahead,
     on track, behind or overdue, with the pace you need.
@@ -307,15 +301,15 @@ off in Permissions says which switch turns it on.
   - "send me a screenshot", "show me your browser" and "send me the photo of
     my dog on the beach" show the picture under the reply, or in your DMs
     ("…on Discord").
-- **JARVIS's own browser:**
+- **ORION's own browser:**
   - It's a separate window with its own profile, not your Chrome. "open
     bbc.co.uk in your browser" and "search Amazon for a wall clock in your
     browser" work, and it can click and type on the page.
   - Submitting anything asks first, and passwords and card numbers are never
     typed.
-- **The Chrome extension** (`extensions/chrome`, load it unpacked): JARVIS
+- **The Chrome extension** (`extensions/chrome`, load it unpacked): ORION
   can read your current tab, your selection and your open tabs. Press Ask to
-  pair in the extension and approve the request in JARVIS.
+  pair in the extension and approve the request in ORION.
 - **Your other apps:**
   - "what's in my Notepad window?", "click Save in Notepad", "type hello into
     Notepad", "copy the selection from Chrome into Word". This uses Windows UI
@@ -328,7 +322,7 @@ off in Permissions says which switch turns it on.
   blue error box".
 - **A knowledge graph:** "what do you know about Sam?" shows the people,
   projects, files and memories tied together.
-- **JARVIS's own mailbox (optional):**
+- **ORION's own mailbox (optional):**
   - Forward mail to an account of its own and it drafts the replies.
   - Each reply is sent only after you approve its exact text, even if you
     lower the confirmation settings.
@@ -346,7 +340,7 @@ off in Permissions says which switch turns it on.
     abstract images on this PC; "send those images to my phone" (over
     Tailscale, asks first).
 
-  Using your other apps, screen watching, JARVIS's own browser, the Chrome
+  Using your other apps, screen watching, ORION's own browser, the Chrome
   extension and the API hub are each off until you turn them on under
   Permissions.
 - **Just say it:** everything in the sidebar can be done by asking, with no
@@ -356,7 +350,7 @@ off in Permissions says which switch turns it on.
   tracker", "stop the research". Plain requests like these happen at once, without waiting on the
   model. Put another way ("skip this song", "stop bugging me about water",
   "hows my pc doing"), a local AI first works out which command you mean,
-  keeping your details, and JARVIS runs that. The sidebar lists what JARVIS
+  keeping your details, and ORION runs that. The sidebar lists what ORION
   can do and something to say for each, in six groups (Today, Work, Make, You,
   Around you, System) that fold away.
   Changed your mind? "Undo that" or "change it back" puts the last setting
@@ -365,7 +359,7 @@ off in Permissions says which switch turns it on.
   "every weekday at 7:30 tell me to stretch", "in 20 minutes check the oven".
   The time is worked out from your words, not guessed by the model, and you
   see when it will go off before it's saved. Reminders also appear as Windows
-  notifications, so they reach you with no JARVIS tab open.
+  notifications, so they reach you with no ORION tab open.
 - **Long research:** "research Switch 2 emulators for Android" spends 15 to 20
   minutes searching, reading pages and following up on what turns up, then
   reports in four paragraphs: the answer, the details, the caveats, and what's
@@ -379,10 +373,10 @@ off in Permissions says which switch turns it on.
   hours, minutes and seconds. Click one for the latest news about it. Set them
   by hand (date and time), or just ask: "countdown to the World Cup". Dates
   come from you, the calendar, or several websites that agree, never from the
-  model's memory; when sources disagree, JARVIS asks you.
+  model's memory; when sources disagree, ORION asks you.
 - **Today's facts, looked up and read:** "who's projected to win the Bears v
   Lions game?", "who won the Lakers game last night?", "latest news on the AI
-  Act". JARVIS searches the day's news, reads several articles, and answers
+  Act". ORION searches the day's news, reads several articles, and answers
   from what they say, naming each source (and saying so when sources
   disagree), instead of guessing or telling you to check a website. A short
   follow-up ("and the over/under?") is looked up too. The articles it read
@@ -394,11 +388,11 @@ off in Permissions says which switch turns it on.
   Discord calls too. Names don't have to match exactly: "work out" finds
   "Workout", and "check off chest press from my workout" works even if you
   name the list a little differently.
-- **A clean screen that remembers:** reloading or reopening JARVIS starts
+- **A clean screen that remembers:** reloading or reopening ORION starts
   with an empty screen, but the conversation carries on, so it still knows
   what you just said. "Earlier messages" brings the history back, and
   scrolling up keeps loading older ones, back through earlier days.
-- **Discord:** chat with JARVIS from Discord through your own bot. Make a bot
+- **Discord:** chat with ORION from Discord through your own bot. Make a bot
   in the [Developer Portal](https://discord.com/developers/applications)
   (New Application → Bot → Reset Token), paste the token into the Discord
   panel (it's sealed on your PC), say "pair Discord" and DM the bot the code.
@@ -412,39 +406,39 @@ off in Permissions says which switch turns it on.
   - **Voice messages:** hold the mic in the bot's DM and ask out loud; it's
     transcribed on your PC and answered like anything typed.
   - **Calls (optional extra):** "call me on Discord" DMs you a link to a voice
-    channel; when you join, JARVIS joins and talks to you. Just talk back and
+    channel; when you join, ORION joins and talks to you. Just talk back and
     pause when you're done: your speech is transcribed on your PC and
     answered out loud, with what it heard also sent to your DMs. Only your
     own voice is listened to. What you type is answered out loud too. "Hang
     up" ends it, and "call me for reminders" makes reminders ring this way.
-    If speech-to-text isn't installed, JARVIS joins deafened and you type
+    If speech-to-text isn't installed, ORION joins deafened and you type
     instead. Calls need two extra packages, which `start.bat` installs (by
-    hand: `pip install -r requirements-voice.txt`, then restart JARVIS).
+    hand: `pip install -r requirements-voice.txt`, then restart ORION).
     The bot needs Connect and Speak in a voice channel.
-- **Emojis:** JARVIS uses an emoji now and then where it adds meaning;
+- **Emojis:** ORION uses an emoji now and then where it adds meaning;
   they're left out when it speaks. "Stop using emojis" turns them off.
-- **On your phone:** open JARVIS in your phone's browser (over your own
+- **On your phone:** open ORION in your phone's browser (over your own
   network or Tailscale) and add it to your home screen: it opens full screen
   with its own icon, like an app. The layout fits a phone, with the clock
   beside the menu and replies easy to read over the core.
   - **Notifications on the phone:** over https, Settings → Notifications →
     "On this device" turns on push notifications, so reminders and finished
-    work reach the phone even with JARVIS closed. A reply that finishes while
+    work reach the phone even with ORION closed. A reply that finishes while
     the phone was asleep is waiting when you come back.
 - **Several things at once:** "look up the best gaming PCs under $2,000, then
   email the results to Sam" is done one step at a time. A step that names a
   command (send an email, set a reminder) only counts as done if it really
   ran; if it didn't, the reply says "Not done: …" and why, and never claims it.
 - **Wishes, not just orders:** "it's annoying having to open Discord every
-  time" gets one offer of something JARVIS can really set up for you, and a
+  time" gets one offer of something ORION can really set up for you, and a
   yes does it.
 - **Doing a job in another app:** "in Notepad, write a shopping list and save
-  it". JARVIS reads the window, does one step, reads it again to check, and
+  it". ORION reads the window, does one step, reads it again to check, and
   carries on until the window shows it's done. Every click and keypress goes
   through the "Use other apps for you" permission, anything that deletes,
   sends or buys asks first, and password fields are never typed into.
 - **"What went wrong lately?":** failed requests, tool errors, times you
-  corrected JARVIS, and what would fix each, from your own conversations.
+  corrected ORION, and what would fix each, from your own conversations.
 - **Workout mode:** "it's time to work out" starts your workout list, says the
   first exercise and what you did last time, and "10 at 50" or "chest press 3
   sets of 10" logs a set by voice (with personal bests). "What's next?",
@@ -463,7 +457,7 @@ off in Permissions says which switch turns it on.
   Spotify" once more for that permission. Starting music from an app needs
   Spotify Premium.
 - **A web filter:** adult sites never come back from a search, a page read or
-  JARVIS's own browser. You pick how strict at setup: Light (adult sites),
+  ORION's own browser. You pick how strict at setup: Light (adult sites),
   Standard (also gore and weapons shops) or Strict (also gambling); "make the
   filter strict" changes it, and making it less strict asks first. Your email
   address and phone number are taken out of anything sent to a search engine.
@@ -489,11 +483,11 @@ off in Permissions says which switch turns it on.
   `/countdown`, `/remind`, `/deep-research`, …). Seventeen are included, and
   you can write or import your own.
 - **Plug-ins** via the Model Context Protocol (MCP): paste a server's config
-  and its tools become JARVIS's tools.
+  and its tools become ORION's tools.
 - **Projects with Claude Code (optional):** "build me a habit tracker app",
   "make a Discord bot that rolls dice", "work on my snake game for an hour".
   If you have [Claude Code](https://claude.com/claude-code) installed and
-  signed in to your own account, JARVIS hands the job to it, in a folder of
+  signed in to your own account, ORION hands the job to it, in a folder of
   its own under `data/projects`. Claude Code builds, runs the tests, and
   looks at web pages it made in a throwaway headless Edge or Chrome, at
   desktop and phone size. Its report comes back in the chat and as a
@@ -501,12 +495,12 @@ off in Permissions says which switch turns it on.
   to be made starts a project. It may edit files and run development commands
   in the project folder, but pushing code, deleting folders and shutting down
   are refused. If Claude Code isn't installed, isn't signed in, or you've hit
-  its usage limit, JARVIS says so (with when the limit resets) and the
+  its usage limit, ORION says so (with when the limit resets) and the
   "While away" builder below takes the job instead. "Send me the habit
   tracker on Discord" sends a zip and screenshots to your DMs, or add "and
   send it to my Discord" when you ask. Needs the "Hand coding projects to
   Claude Code" permission, which is off until you turn it on.
-- **While away:** give JARVIS a goal and a time span (30 minutes to a day).
+- **While away:** give ORION a goal and a time span (30 minutes to a day).
   It can build a small web app, test it the way a person would, fix what it
   finds, and report honestly what works and what doesn't.
 - **Tasks, schedules and automations:** background work you can pause, resume
@@ -527,12 +521,12 @@ to `.env`; every setting is explained there. Useful ones:
 
 | Setting | What it does |
 | --- | --- |
-| `JARVIS_AI_PROVIDER=ollama` | Local models only; cloud providers are never constructed |
-| `JARVIS_PORT` | Port to serve on (default 8000) |
-| `JARVIS_AUTH_MODE=password` + `JARVIS_PASSWORD` | Require a password, for reaching JARVIS from your phone |
-| `JARVIS_FILE_ROOTS` | Folders the file tools may touch (default: your home folder) |
+| `ORION_AI_PROVIDER=ollama` | Local models only; cloud providers are never constructed |
+| `ORION_PORT` | Port to serve on (default 8000) |
+| `ORION_AUTH_MODE=password` + `ORION_PASSWORD` | Require a password, for reaching ORION from your phone |
+| `ORION_FILE_ROOTS` | Folders the file tools may touch (default: your home folder) |
 
-To reach JARVIS from your phone, see `docs/REMOTE-ACCESS.md`. The simplest
+To reach ORION from your phone, see `docs/REMOTE-ACCESS.md`. The simplest
 safe route is [Tailscale](https://tailscale.com); don't expose it to the open
 internet.
 
@@ -540,7 +534,7 @@ internet.
 
 ## Platform notes
 
-JARVIS is built and tested on **Windows**. Desktop features (opening and
+ORION is built and tested on **Windows**. Desktop features (opening and
 closing apps, notifications, key sealing, start with Windows) use Windows
 APIs. The core (conversation, email, documents, memory, tasks) is
 cross-platform Python, but macOS and Linux aren't tested; reports and fixes
@@ -563,10 +557,10 @@ Architecture notes are in `docs/`.
 
 Several features (skills, MCP plug-ins, document search, learning memory,
 reply telemetry, prompt-injection screening) are adapted from
-[OpenJarvis](https://github.com/open-jarvis/OpenJarvis) (Apache-2.0); see
+[OpenJarvis](https://github.com/open-orion/OpenJarvis) (Apache-2.0); see
 `THIRD_PARTY_NOTICES.md`.
 
-Not affiliated with any film studio. JARVIS is just a good name for an
+Not affiliated with any film studio. ORION is just a good name for an
 assistant.
 
 Copyright (C) 2026 Miekgames. Released under the **GNU General Public

@@ -3,7 +3,7 @@
  *
  * One store, wired to the backend event stream. Everything the particle field
  * and the interface react to lives here, so the UI has a single source of
- * truth for "what is JARVIS doing right now".
+ * truth for "what is ORION doing right now".
  */
 import { create } from 'zustand';
 
@@ -79,7 +79,7 @@ export interface HotwordStatus {
 
 export interface Utterance {
   id: string;
-  role: 'user' | 'jarvis';
+  role: 'user' | 'orion';
   text: string;
   ts: number;
   streaming?: boolean;
@@ -88,11 +88,11 @@ export interface Utterance {
             input?: Record<string, unknown>; durationMs?: number;
             sources?: { title: string; url: string; source: string }[] }[];
   error?: boolean;
-  /** What would put the error right, when JARVIS can do it itself: a button under the message. */
+  /** What would put the error right, when ORION can do it itself: a button under the message. */
   fix?: string;
-  /** Measured cost of producing this reply (JARVIS turns only). */
+  /** Measured cost of producing this reply (ORION turns only). */
   telemetry?: import('../lib/api').Telemetry;
-  /** Pictures with this message: sent by the owner, or shown by JARVIS. */
+  /** Pictures with this message: sent by the owner, or shown by ORION. */
   photos?: { id: string; caption?: string; src?: string }[];
   /** Buttons a tool offered with this answer ("Sign in to Spotify"). */
   links?: { label: string; url: string }[];
@@ -140,7 +140,7 @@ async function savedReply(conversationId: string, asked: string, waitMs = 240_00
 }
 
 function fromPast(m: PastMessage): Utterance {
-  return { id: m.id, role: m.role === 'assistant' ? 'jarvis' : 'user', text: m.text,
+  return { id: m.id, role: m.role === 'assistant' ? 'orion' : 'user', text: m.text,
            ts: Date.parse(m.created_at) || 0, createdAt: m.created_at,
            ...(m.photos?.length ? { photos: m.photos } : {}),
            ...(m.links?.length ? { links: m.links } : {}),
@@ -171,7 +171,7 @@ export interface NotificationRecord {
   source: string;
   /** What sort it is (source + title shape), for what was learned about "these". */
   kind?: string;
-  /** Set when what JARVIS learned changed the priority: the one the sender asked for. */
+  /** Set when what ORION learned changed the priority: the one the sender asked for. */
   asked_priority?: string;
 }
 
@@ -231,7 +231,7 @@ export type Panel =
   // Not a side panel: the full-screen Directions view (components/Navigation.tsx),
   // named here only so the menu can list it. It opens by event, never by setPanel.
   | 'directions'
-  // The diagram of how JARVIS works (components/HowItWorks.tsx): over the whole screen, so setPanel opens that instead.
+  // The diagram of how ORION works (components/HowItWorks.tsx): over the whole screen, so setPanel opens that instead.
   | 'howitworks'
   // What's new, one thing at a time (components/WhatsNew.tsx): a card over the screen, not a panel.
   | 'whatsnew'
@@ -258,7 +258,7 @@ interface Store {
   deskEverywhere: boolean;
   /** Its circle menu (null until it's been asked for). */
   deskMenu: DeskItem[] | null;
-  /** 3.0 JARVIS online: a public link to the connector door is on (the top bar shows a sign). */
+  /** 3.0 ORION online: a public link to the connector door is on (the top bar shows a sign). */
   onlineLink: boolean;
   /** 3.0 ordering: orders waiting out their undo window (the top bar counts down, with Cancel). */
   heldOrders: HeldOrder[];
@@ -269,7 +269,7 @@ interface Store {
   /** Whether there are earlier messages still to load when scrolling back. */
   historyMore: boolean;
   /** Earlier messages fetched at start-up but not shown: the screen opens
-   *  clean, JARVIS still remembers, and "earlier messages" brings them back. */
+   *  clean, ORION still remembers, and "earlier messages" brings them back. */
   pastHidden: Utterance[];
   /** Whether the server has more beyond those. */
   serverMore: boolean;
@@ -294,11 +294,11 @@ interface Store {
   activity: { ts: string; level: string; source: string; message: string }[];
   health: Record<string, { status: string; detail: string }>;
   overall: string;
-  /** What JARVIS can currently see the user doing. */
+  /** What ORION can currently see the user doing. */
   focus: { active_app?: string; window_title?: string; category?: string } | null;
   /** Contextual mode driving the shape of the particle field. */
   fieldContext: FieldContext;
-  /** How certain JARVIS is right now — tightens or disperses the field. */
+  /** How certain ORION is right now — tightens or disperses the field. */
   confidence: number;
   /** Running agents, each a particle sub-cluster. */
   agents: { id: string; label: string; colour: string; activity: number }[];
@@ -306,28 +306,28 @@ interface Store {
   activeSkills: ActiveSkill[];
   /** Bumped whenever a checklist changes anywhere, so the panel reloads. */
   checklistsVersion: number;
-  /** The checklist JARVIS was asked to show ("what's on my grocery list?"). */
+  /** The checklist ORION was asked to show ("what's on my grocery list?"). */
   checklistFocus: { id: string | null; at: number } | null;
   /** Bumped whenever one of Your pages changes anywhere, so the panel reloads. */
   customPagesVersion: number;
-  /** Bumped when JARVIS changes what Spotify is doing, so a Now playing widget asks again. */
+  /** Bumped when ORION changes what Spotify is doing, so a Now playing widget asks again. */
   musicVersion: number;
-  /** Bumped whenever an update of JARVIS itself moves on; the JARVIS itself panel reloads. */
+  /** Bumped whenever an update of ORION itself moves on; the ORION itself panel reloads. */
   selfReleaseVersion: number;
-  /** What JARVIS said about publishing (e.g. that it wasn't, and why). */
+  /** What ORION said about publishing (e.g. that it wasn't, and why). */
   selfReleaseSaid: string;
-  /** Bumped when what JARVIS does on "I'm leaving" changes (the While away panel reloads it). */
+  /** Bumped when what ORION does on "I'm leaving" changes (the While away panel reloads it). */
   leavingVersion: number;
   /** Bumped whenever a 3D model is made, changed or deleted, so the 3D models panel reloads. */
   models3dVersion: number;
-  /** Goes up when what you've told JARVIS, or your teams, change (also by talking to it). */
+  /** Goes up when what you've told ORION, or your teams, change (also by talking to it). */
   aboutVersion: number;
   sportsVersion: number;
-  /** Bumped when JARVIS writes or changes a document, so the Documents screen reloads. */
+  /** Bumped when ORION writes or changes a document, so the Documents screen reloads. */
   documentsVersion: number;
-  /** The 3D model JARVIS was asked to show ("make me a 3D model of a rocket"). */
+  /** The 3D model ORION was asked to show ("make me a 3D model of a rocket"). */
   models3dFocus: { id: string | null; at: number } | null;
-  /** The page JARVIS was asked to show ("what's on my water page?"). */
+  /** The page ORION was asked to show ("what's on my water page?"). */
   customPageFocus: { id: string | null; at: number } | null;
   /** Screen watching is on: shown in the status rail. */
   screenWatch: boolean;
@@ -355,7 +355,7 @@ interface Store {
 
   // -- ui ------------------------------------------------------------------
   panel: Panel;
-  /** The diagram of how JARVIS works is on the screen (2.5). */
+  /** The diagram of how ORION works is on the screen (2.5). */
   howItWorks: boolean;
   /** The what's-new tour is on the screen (2.5). */
   tour: boolean;
@@ -373,7 +373,7 @@ interface Store {
   /**
    * The backend refused this browser, so a password is needed.
    *
-   * Only ever true when JARVIS is reached from a different machine: on the
+   * Only ever true when ORION is reached from a different machine: on the
    * machine it runs on, local mode issues a session transparently. Without
    * this flag a 401 was indistinguishable from the backend being down, and
    * reported as "is it running on port 8000?" -- which sent you looking in
@@ -414,7 +414,7 @@ interface Store {
   refreshTasks: () => Promise<void>;
   refreshNotifications: () => Promise<void>;
   stopAll: () => Promise<void>;
-  /** 3.0: stop whatever JARVIS is thinking about or doing, now (the Stop button, Esc). */
+  /** 3.0: stop whatever ORION is thinking about or doing, now (the Stop button, Esc). */
   stopNow: () => Promise<void>;
   loadSettings: () => Promise<void>;
   updateSetting: (key: string, value: any) => Promise<void>;
@@ -472,7 +472,7 @@ function justSaid(utterances: Utterance[], role: string, text: string): boolean 
 let backendInstance: string | null = null;
 let staleNoticeShown = false;
 
-/** How the first load went: 'failed' is tried again as soon as JARVIS answers. */
+/** How the first load went: 'failed' is tried again as soon as ORION answers. */
 let loading: 'busy' | 'done' | 'failed' = 'busy';
 
 async function checkBackendInstance(set: (patch: Partial<Store>) => void) {
@@ -635,7 +635,7 @@ export const useStore = create<Store>((set, get) => ({
         set({ connected });
         if (!connected && !useStore.getState().sleeping) set({ state: 'offline' });
         if (!connected) return;
-        // The page was there before JARVIS (left open, or JARVIS still starting): everything it couldn't load, now.
+        // The page was there before ORION (left open, or ORION still starting): everything it couldn't load, now.
         if (loading === 'failed') void useStore.getState().init();
         // Reconnecting is the moment a restart becomes visible.
         else void checkBackendInstance(set);
@@ -711,7 +711,7 @@ export const useStore = create<Store>((set, get) => ({
         set({ authRequired: true, toast: null });
         return;
       }
-      set({ toast: 'Could not reach the JARVIS backend. Is it running on port 8000?' });
+      set({ toast: 'Could not reach the ORION backend. Is it running on port 8000?' });
     }
   },
 
@@ -733,7 +733,7 @@ export const useStore = create<Store>((set, get) => ({
     const more = source === 'more';
     const pending: Utterance[] = [
       { id: userId, role: 'user', text: trimmed, ts: Date.now(), ...(more ? { more: true } : {}) },
-      { id: replyId, role: 'jarvis', text: '', ts: Date.now(), streaming: true, tools: [],
+      { id: replyId, role: 'orion', text: '', ts: Date.now(), streaming: true, tools: [],
         ...(more ? { more: true, quiet: true } : {}) },
     ];
     set((s) => ({
@@ -747,14 +747,14 @@ export const useStore = create<Store>((set, get) => ({
         utterances: s.utterances.map((u) => (u.id === replyId ? updater(u) : u)),
       }));
 
-    // The connection dropped after JARVIS had started (a phone locking its
+    // The connection dropped after ORION had started (a phone locking its
     // screen, switching apps): the server finishes the answer and keeps it,
     // so wait for that one -- in the background, so typing isn't blocked.
     let startedIn: string | null = null;
     let finished = false;
     const recover = async (conversationId: string) => {
       patch((u) => ({ ...u, streaming: true, error: false,
-                      text: (u.text ? `${u.text}\n\n` : '') + '(The connection dropped. JARVIS is still finishing this answer.)' }));
+                      text: (u.text ? `${u.text}\n\n` : '') + '(The connection dropped. ORION is still finishing this answer.)' }));
       const answer = await savedReply(conversationId, trimmed);
       if (answer) {
         patch((u) => ({ ...u, text: answer.text, streaming: false, error: false,
@@ -762,7 +762,7 @@ export const useStore = create<Store>((set, get) => ({
                         ...(answer.links?.length ? { links: answer.links } : {}) }));
       } else {
         patch((u) => ({ ...u, streaming: false, error: true,
-                        text: "The connection dropped and the answer hasn't come back here yet. When JARVIS finishes, " +
+                        text: "The connection dropped and the answer hasn't come back here yet. When ORION finishes, " +
                               "it's kept in this conversation and shown in your notifications." }));
       }
     };
@@ -811,7 +811,7 @@ export const useStore = create<Store>((set, get) => ({
                             ...(event.links?.length ? { links: event.links } : {}) }));
             set({ conversationId: event.conversation_id ?? get().conversationId });
             // 2.2: something got done -- the small "done" animation (DoneBurst, ParticleStage).
-            if (event.done) window.dispatchEvent(new CustomEvent('jarvis:done'));
+            if (event.done) window.dispatchEvent(new CustomEvent('orion:done'));
             break;
           case 'error':
             finished = true;
@@ -914,7 +914,7 @@ export const useStore = create<Store>((set, get) => ({
       utterances: [...s.utterances,
         { id: `u_photo_${stamp}`, role: 'user' as const, text: `📷 ${asked}`, ts: stamp,
           photos: [{ id: '', caption: file.name, src: local }] },
-        { id: `j_photo_${stamp}`, role: 'jarvis' as const, text: '', ts: stamp, streaming: true },
+        { id: `j_photo_${stamp}`, role: 'orion' as const, text: '', ts: stamp, streaming: true },
       ].slice(-MAX_UTTERANCES),
     }));
     const settle = (text: string, error = false) => set((s) => ({
@@ -941,7 +941,7 @@ export const useStore = create<Store>((set, get) => ({
       }
       settle(body.answer || 'I couldn’t look at that one.', !body.ok);
       // Spoken back if the question was spoken.
-      window.dispatchEvent(new CustomEvent('jarvis:spoke', { detail: body.answer || '' }));
+      window.dispatchEvent(new CustomEvent('orion:spoke', { detail: body.answer || '' }));
     } catch (error) {
       settle(`That photo didn’t go through: ${(error as Error).message}`, true);
     }
@@ -1119,87 +1119,87 @@ function handleEvent(event: BusEvent, set: any, get: () => Store) {
       get().tidyBoard();
       break;
 
-    case 'jarvis.state':
+    case 'orion.state':
       if (!get().sleeping) set({ state: event.data.state as FieldState });
       break;
 
     case 'translate.open':
       // 3.0: the two-way translator (components/TranslateCard.tsx).
-      window.dispatchEvent(new CustomEvent('jarvis:translate', { detail: event.data ?? {} }));
+      window.dispatchEvent(new CustomEvent('orion:translate', { detail: event.data ?? {} }));
       break;
 
     case 'translate.line':
-      window.dispatchEvent(new CustomEvent('jarvis:translate-line', { detail: event.data ?? {} }));
+      window.dispatchEvent(new CustomEvent('orion:translate-line', { detail: event.data ?? {} }));
       break;
 
     case 'wake_tune.open':
       // 3.0: tune the wake word, test the mic (components/WakeTuneCard.tsx).
-      window.dispatchEvent(new CustomEvent('jarvis:wake-tune'));
+      window.dispatchEvent(new CustomEvent('orion:wake-tune'));
       break;
 
     case 'history.open':
       // 3.0: command history (components/HistoryCard.tsx).
-      window.dispatchEvent(new CustomEvent('jarvis:history', { detail: event.data ?? {} }));
+      window.dispatchEvent(new CustomEvent('orion:history', { detail: event.data ?? {} }));
       break;
 
     case 'offline.changed':
       // 3.0: offline mode (components/OfflinePill.tsx).
-      window.dispatchEvent(new CustomEvent('jarvis:offline', { detail: event.data ?? {} }));
+      window.dispatchEvent(new CustomEvent('orion:offline', { detail: event.data ?? {} }));
       break;
 
     case 'drop.open':
       // 3.0: the phone drop (components/DropCard.tsx).
-      window.dispatchEvent(new CustomEvent('jarvis:drop'));
+      window.dispatchEvent(new CustomEvent('orion:drop'));
       break;
 
     case 'drop.changed':
-      window.dispatchEvent(new CustomEvent('jarvis:drop-changed', { detail: event.data ?? {} }));
+      window.dispatchEvent(new CustomEvent('orion:drop-changed', { detail: event.data ?? {} }));
       break;
 
     case 'voicenotes.open':
       // 3.0: voice notes (components/VoiceNotesCard.tsx).
-      window.dispatchEvent(new CustomEvent('jarvis:voicenotes', { detail: event.data ?? {} }));
+      window.dispatchEvent(new CustomEvent('orion:voicenotes', { detail: event.data ?? {} }));
       break;
 
     case 'tv.open':
       // 3.0: live TV (components/TvCard.tsx).
-      window.dispatchEvent(new CustomEvent('jarvis:tv', { detail: event.data ?? {} }));
+      window.dispatchEvent(new CustomEvent('orion:tv', { detail: event.data ?? {} }));
       break;
 
     case 'taskboard.open':
-      window.dispatchEvent(new CustomEvent('jarvis:taskboard'));     // 3.0 (63)
+      window.dispatchEvent(new CustomEvent('orion:taskboard'));     // 3.0 (63)
       break;
 
     case 'outing.open':                                               // 3.0 (68): the outing planner
-      window.dispatchEvent(new CustomEvent('jarvis:outing', { detail: event.data ?? {} }));
+      window.dispatchEvent(new CustomEvent('orion:outing', { detail: event.data ?? {} }));
       break;
 
     case 'video.open':                                                // 3.0 (70): video breakdown
-      window.dispatchEvent(new CustomEvent('jarvis:video', { detail: event.data ?? {} }));
+      window.dispatchEvent(new CustomEvent('orion:video', { detail: event.data ?? {} }));
       break;
 
     case 'video.breakdown':
-      window.dispatchEvent(new CustomEvent('jarvis:video-breakdown', { detail: event.data ?? {} }));
+      window.dispatchEvent(new CustomEvent('orion:video-breakdown', { detail: event.data ?? {} }));
       break;
 
     case 'video.progress':
-      window.dispatchEvent(new CustomEvent('jarvis:video-progress', { detail: event.data ?? {} }));
+      window.dispatchEvent(new CustomEvent('orion:video-progress', { detail: event.data ?? {} }));
       break;
 
     case 'dictation.state':                                           // 3.0 (71): typing what's said
-      window.dispatchEvent(new CustomEvent('jarvis:dictation', { detail: event.data ?? {} }));
+      window.dispatchEvent(new CustomEvent('orion:dictation', { detail: event.data ?? {} }));
       break;
 
     case 'wake.ring':                                                 // 3.0 (74): the wake-up alarm
-      window.dispatchEvent(new CustomEvent('jarvis:wake', { detail: event.data ?? {} }));
+      window.dispatchEvent(new CustomEvent('orion:wake', { detail: event.data ?? {} }));
       break;
 
     case 'wake.stop':
-      window.dispatchEvent(new CustomEvent('jarvis:wake-stop', { detail: event.data ?? {} }));
+      window.dispatchEvent(new CustomEvent('orion:wake-stop', { detail: event.data ?? {} }));
       break;
 
     case 'weekly.report':                                             // 3.0 (80): the weekly report card
-      window.dispatchEvent(new CustomEvent('jarvis:weekly', { detail: event.data ?? {} }));
+      window.dispatchEvent(new CustomEvent('orion:weekly', { detail: event.data ?? {} }));
       break;
 
     case 'holiday.theme':                                             // 3.0 (78): a preview or a change
@@ -1207,42 +1207,42 @@ function handleEvent(event: BusEvent, set: any, get: () => Store) {
       break;
 
     case 'explain.selection':                                         // 3.0 (72): "explain this", highlighted
-      window.dispatchEvent(new CustomEvent('jarvis:explain', { detail: event.data ?? {} }));
+      window.dispatchEvent(new CustomEvent('orion:explain', { detail: event.data ?? {} }));
       break;
 
     case 'room.found':                                                // 3.0 (81): "where are my keys?"
-      window.dispatchEvent(new CustomEvent('jarvis:room', { detail: event.data ?? {} }));
+      window.dispatchEvent(new CustomEvent('orion:room', { detail: event.data ?? {} }));
       break;
 
     case 'song.found':                                                // 3.0 (69): the song finder
-      window.dispatchEvent(new CustomEvent('jarvis:song', { detail: event.data ?? {} }));
+      window.dispatchEvent(new CustomEvent('orion:song', { detail: event.data ?? {} }));
       break;
 
     case 'outing.more':
-      window.dispatchEvent(new CustomEvent('jarvis:outing-more'));
+      window.dispatchEvent(new CustomEvent('orion:outing-more'));
       break;
 
     case 'addon.progress':                                            // 3.0 (67): the add-on builder's window
-      window.dispatchEvent(new CustomEvent('jarvis:addon', { detail: event.data ?? {} }));
+      window.dispatchEvent(new CustomEvent('orion:addon', { detail: event.data ?? {} }));
       break;
 
     case 'team.open':
-      window.dispatchEvent(new CustomEvent('jarvis:team'));          // 3.0 (64)
+      window.dispatchEvent(new CustomEvent('orion:team'));          // 3.0 (64)
       break;
 
     case 'brainview.open':
       // 3.0: the brain view (components/BrainView.tsx), and what lights its "Remembering".
-      window.dispatchEvent(new CustomEvent('jarvis:brainview', { detail: event.data ?? {} }));
+      window.dispatchEvent(new CustomEvent('orion:brainview', { detail: event.data ?? {} }));
       break;
 
     case 'brain.recalled':
-      window.dispatchEvent(new CustomEvent('jarvis:brain-recalled', { detail: event.data ?? {} }));
+      window.dispatchEvent(new CustomEvent('orion:brain-recalled', { detail: event.data ?? {} }));
       break;
 
     case 'globe.open':
       // 3.0: God's eye view (components/GodsEye.tsx), on the screen that asked.
       if (forThisScreen(event.data?.screen)) {
-        window.dispatchEvent(new CustomEvent('jarvis:globe', { detail: event.data ?? {} }));
+        window.dispatchEvent(new CustomEvent('orion:globe', { detail: event.data ?? {} }));
       }
       break;
     case 'recording.state':                                           // 3.0 (84): the screen recorder
@@ -1251,45 +1251,45 @@ function handleEvent(event: BusEvent, set: any, get: () => Store) {
       break;
     case 'read.aloud':                                                // 3.0 (85): "read it to me", here only
       if (forThisScreen(event.data?.screen)) {
-        window.dispatchEvent(new CustomEvent('jarvis:read-aloud', { detail: event.data ?? {} }));
+        window.dispatchEvent(new CustomEvent('orion:read-aloud', { detail: event.data ?? {} }));
       }
       break;
     case 'globe.close':                                               // "close the globe"
-      window.dispatchEvent(new CustomEvent('jarvis:globe-close'));
+      window.dispatchEvent(new CustomEvent('orion:globe-close'));
       break;
 
     case 'tv.changed':
-      window.dispatchEvent(new CustomEvent('jarvis:tv-changed', { detail: event.data ?? {} }));
+      window.dispatchEvent(new CustomEvent('orion:tv-changed', { detail: event.data ?? {} }));
       break;
 
     case 'voicenotes.changed':
-      window.dispatchEvent(new CustomEvent('jarvis:voicenotes-changed', { detail: event.data ?? {} }));
+      window.dispatchEvent(new CustomEvent('orion:voicenotes-changed', { detail: event.data ?? {} }));
       break;
 
     case 'clipboard.show':
       // 3.0: clipboard history (components/ClipboardCard.tsx).
-      window.dispatchEvent(new CustomEvent('jarvis:clipboard', { detail: event.data ?? {} }));
+      window.dispatchEvent(new CustomEvent('orion:clipboard', { detail: event.data ?? {} }));
       break;
 
     case 'clipboard.changed':
-      window.dispatchEvent(new CustomEvent('jarvis:clipboard-changed', { detail: event.data ?? {} }));
+      window.dispatchEvent(new CustomEvent('orion:clipboard-changed', { detail: event.data ?? {} }));
       break;
 
     case 'focus.changed':
     case 'focus.nudge':
     case 'focus.done':
       // 3.0: focus mode (components/FocusPill.tsx) -- the time left, a nudge back, the wrap-up.
-      window.dispatchEvent(new CustomEvent('jarvis:focus', { detail: { type: event.type, ...(event.data ?? {}) } }));
+      window.dispatchEvent(new CustomEvent('orion:focus', { detail: { type: event.type, ...(event.data ?? {}) } }));
       break;
 
     case 'drafts.changed':
       // 3.0: drafts you approve (components/DraftsCard.tsx) -- refreshed, and shown when one is new or asked for.
-      window.dispatchEvent(new CustomEvent('jarvis:drafts', { detail: event.data ?? {} }));
+      window.dispatchEvent(new CustomEvent('orion:drafts', { detail: event.data ?? {} }));
       break;
 
     case 'files.found':
       // 3.0: the file finder's results, on a card with Open and Show in folder (components/FilesCard.tsx).
-      window.dispatchEvent(new CustomEvent('jarvis:files', { detail: event.data ?? {} }));
+      window.dispatchEvent(new CustomEvent('orion:files', { detail: event.data ?? {} }));
       break;
 
     case 'system.metrics':
@@ -1325,19 +1325,19 @@ function handleEvent(event: BusEvent, set: any, get: () => Store) {
 
     // "My city is Chicago": a weather widget for home looks again.
     case 'weather.place':
-      window.dispatchEvent(new Event('jarvis:weather-place'));
+      window.dispatchEvent(new Event('orion:weather-place'));
       break;
 
     // Widgets and the running timers have a store of their own (state/widgets.ts).
     case 'widgets.changed':
     case 'widgets.edit':
     case 'timers.changed':
-      window.dispatchEvent(new CustomEvent('jarvis:widgets', { detail: { type: event.type, data: event.data } }));
+      window.dispatchEvent(new CustomEvent('orion:widgets', { detail: { type: event.type, data: event.data } }));
       break;
 
-    // A download JARVIS is doing (the coding model): how far it is.
+    // A download ORION is doing (the coding model): how far it is.
     case 'models.pull':
-      window.dispatchEvent(new CustomEvent('jarvis:models-pull', { detail: event.data }));
+      window.dispatchEvent(new CustomEvent('orion:models-pull', { detail: event.data }));
       break;
 
     case 'self_release.changed':
@@ -1358,11 +1358,11 @@ function handleEvent(event: BusEvent, set: any, get: () => Store) {
       break;
 
     case 'smartplugs.changed':                                        // Integrations → Smart plugs looks again
-      window.dispatchEvent(new Event('jarvis:smart-plugs'));
+      window.dispatchEvent(new Event('orion:smart-plugs'));
       break;
     case 'sports.changed':
       set({ sportsVersion: get().sportsVersion + 1 });
-      window.dispatchEvent(new Event('jarvis:sports'));              // 3.0 (90): the scores widget looks again
+      window.dispatchEvent(new Event('orion:sports'));              // 3.0 (90): the scores widget looks again
       break;
 
     case 'models3d.changed':
@@ -1398,7 +1398,7 @@ function handleEvent(event: BusEvent, set: any, get: () => Store) {
       }
       if (event.type === 'task.completed') {
         set({ toast: `Task finished: ${event.data.name}` });
-        window.dispatchEvent(new CustomEvent('jarvis:done'));
+        window.dispatchEvent(new CustomEvent('orion:done'));
       } else if (event.type === 'task.failed') {
         set({ toast: `Task failed: ${event.data.name}` });
         moment('failed');
@@ -1422,13 +1422,13 @@ function handleEvent(event: BusEvent, set: any, get: () => Store) {
     // memory for as long as it is current, and the panel fetches it. This
     // only tells the panel to look again.
     case 'notification.desktop':
-      window.dispatchEvent(new CustomEvent('jarvis:desktop-notification'));
+      window.dispatchEvent(new CustomEvent('orion:desktop-notification'));
       break;
 
     // 3.0 (87): a notification from the owner's phone (through Phone Link), shown for a few seconds on the PC's
-    // JARVIS screens and gone -- not in the store, not saved. Not inside the iPhone app: it's already on the phone.
+    // ORION screens and gone -- not in the store, not saved. Not inside the iPhone app: it's already on the phone.
     case 'phone.alert': {
-      if ((window as any).JarvisNative) break;
+      if ((window as any).OrionNative) break;
       const title = String(event.data.title ?? '').trim();
       const body = String(event.data.body ?? '').trim();
       if (title || body) get().notify(`📱 ${title}${title && body ? ': ' : ''}${body}`.slice(0, 240));
@@ -1442,7 +1442,7 @@ function handleEvent(event: BusEvent, set: any, get: () => Store) {
     // An unattended run, reported live rather than polled. The point of
     // leaving it working is watching from somewhere else.
     case 'autonomy.progress':
-      window.dispatchEvent(new CustomEvent('jarvis:autonomy',
+      window.dispatchEvent(new CustomEvent('orion:autonomy',
                                            { detail: event.data }));
       break;
 
@@ -1456,7 +1456,7 @@ function handleEvent(event: BusEvent, set: any, get: () => Store) {
     case 'ui.open_panel':
       if (event.data.panel === 'directions') {
         // "Go to directions": a full-screen view of its own, not a panel.
-        window.dispatchEvent(new CustomEvent('jarvis:directions', { detail: {} }));
+        window.dispatchEvent(new CustomEvent('orion:directions', { detail: {} }));
         break;
       }
       if (event.data.panel === 'howitworks') {
@@ -1469,7 +1469,7 @@ function handleEvent(event: BusEvent, set: any, get: () => Store) {
       }
       if (event.data.panel === 'pcstats') {
         // 3.0: the PC stats sit on the side of the screen, beside whatever else is open.
-        window.dispatchEvent(new CustomEvent('jarvis:pcstats', { detail: { on: event.data.on !== false } }));
+        window.dispatchEvent(new CustomEvent('orion:pcstats', { detail: { on: event.data.on !== false } }));
         break;
       }
       // "Close that" closes the diagram too, and another screen takes its place. The tour stays beside a screen.
@@ -1479,44 +1479,44 @@ function handleEvent(event: BusEvent, set: any, get: () => Store) {
     // "Directions to X": the route, or "from here" for this device's GPS. The
     // Directions view decides whether this screen is the one that asked.
     case 'directions.open':
-      window.dispatchEvent(new CustomEvent('jarvis:directions', { detail: event.data ?? {} }));
+      window.dispatchEvent(new CustomEvent('orion:directions', { detail: event.data ?? {} }));
       break;
 
     case 'directions.stop':
-      window.dispatchEvent(new CustomEvent('jarvis:directions', { detail: { stop: true } }));
+      window.dispatchEvent(new CustomEvent('orion:directions', { detail: { stop: true } }));
       break;
 
     case 'schedule.changed':
-      window.dispatchEvent(new CustomEvent('jarvis:reminders'));
+      window.dispatchEvent(new CustomEvent('orion:reminders'));
       break;
 
     case 'countdowns.changed':
-      window.dispatchEvent(new CustomEvent('jarvis:countdowns'));
+      window.dispatchEvent(new CustomEvent('orion:countdowns'));
       break;
 
     case 'calendar.changed':
-      window.dispatchEvent(new CustomEvent('jarvis:calendar'));
+      window.dispatchEvent(new CustomEvent('orion:calendar'));
       break;
 
     case 'models.changed':
-      window.dispatchEvent(new CustomEvent('jarvis:models'));
+      window.dispatchEvent(new CustomEvent('orion:models'));
       break;
 
     case 'images.made':
-      window.dispatchEvent(new CustomEvent('jarvis:images', { detail: event.data }));
+      window.dispatchEvent(new CustomEvent('orion:images', { detail: event.data }));
       break;
 
     case 'goal.completed':
-      window.dispatchEvent(new CustomEvent('jarvis:done'));
+      window.dispatchEvent(new CustomEvent('orion:done'));
       break;
 
     case 'goal.failed':
       moment('failed');
       break;
 
-    // "Wake up, Jarvis" while it's open already: the screen opens up again, on the PC itself.
+    // "Wake up, Orion" while it's open already: the screen opens up again, on the PC itself.
     case 'screen.open':
-      if (['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)) window.dispatchEvent(new CustomEvent('jarvis:show'));
+      if (['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)) window.dispatchEvent(new CustomEvent('orion:show'));
       break;
 
     // A message went out, or something was remembered: the PC says so only once it has (ai/tools/registry.py).
@@ -1525,9 +1525,9 @@ function handleEvent(event: BusEvent, set: any, get: () => Store) {
       break;
 
     case 'notification.new':
-      // Inside the JARVIS iPhone app, the important ones also show as an iOS banner.
+      // Inside the ORION iPhone app, the important ones also show as an iOS banner.
       if (event.data.priority === 'critical' || event.data.priority === 'high') {
-        void (window as any).JarvisNative?.notify?.(String(event.data.title ?? 'JARVIS'),
+        void (window as any).OrionNative?.notify?.(String(event.data.title ?? 'ORION'),
                                                     String(event.data.message ?? event.data.body ?? ''))
           ?.catch?.(() => undefined);
       }
@@ -1548,7 +1548,7 @@ function handleEvent(event: BusEvent, set: any, get: () => Store) {
         .then((page) => set({ utterances: (page.messages ?? []).filter((m) => m.text?.trim())
                                 .slice(-6).map(fromPast) }))
         .catch(() => undefined)
-        .finally(() => window.dispatchEvent(new CustomEvent('jarvis:handoff',
+        .finally(() => window.dispatchEvent(new CustomEvent('orion:handoff',
                                                             { detail: event.data?.say ?? '' })));
       break;
     }
@@ -1624,7 +1624,7 @@ function handleEvent(event: BusEvent, set: any, get: () => Store) {
         current.push({
           id: event.data.id,
           label: event.data.label ?? event.data.agent,
-          colour: event.data.colour ?? '#5ad2ff',
+          colour: event.data.colour ?? '#ff605a',
           activity: event.type === 'agent.progress'
             ? Math.max(0.35, event.data.progress ?? 0.5) : 0.8,
         });
@@ -1666,7 +1666,7 @@ function handleEvent(event: BusEvent, set: any, get: () => Store) {
       break;
 
     // Asleep by voice, chat, an automation or the button: the screen does exactly what the button does.
-    case 'jarvis.sleep':
+    case 'orion.sleep':
       set({ sleeping: true, state: 'sleep', cameraOn: false, panel: null });
       break;
 
@@ -1698,7 +1698,7 @@ function handleEvent(event: BusEvent, set: any, get: () => Store) {
       set({ deskMenu: (event.data.menu ?? []) as DeskItem[] });
       break;
 
-    // 3.0 JARVIS online: the public link went on or off (from any screen, by voice, or a lockdown).
+    // 3.0 ORION online: the public link went on or off (from any screen, by voice, or a lockdown).
     case 'online.changed':
       set({ onlineLink: !!event.data?.link });
       break;
@@ -1713,10 +1713,23 @@ function handleEvent(event: BusEvent, set: any, get: () => Store) {
 
     // 2.2: an outline round something on the camera feed (CameraMode draws it).
     case 'camera.highlight':
-      window.dispatchEvent(new CustomEvent('jarvis:camera-highlight', { detail: event.data }));
+      window.dispatchEvent(new CustomEvent('orion:camera-highlight', { detail: event.data }));
       break;
 
-    case 'jarvis.wake':
+    // 3.0: a question about what's in view wants a fresh, sharper still; "tell me when it stops" watches the video.
+    case 'camera.snap':
+      if (forThisScreen(event.data.screen)) window.dispatchEvent(new CustomEvent('orion:camera-snap'));
+      break;
+
+    case 'camera.watch':
+      if (forThisScreen(event.data.screen)) window.dispatchEvent(new CustomEvent('orion:camera-watch', { detail: event.data }));
+      break;
+
+    case 'camera.watch_end':
+      window.dispatchEvent(new CustomEvent('orion:camera-watch-end', { detail: event.data }));
+      break;
+
+    case 'orion.wake':
       set({ sleeping: false, state: 'idle', wakeMessage: event.data.message ?? '' });
       window.setTimeout(() => set({ wakeMessage: '' }), 12000);
       break;
@@ -1724,7 +1737,7 @@ function handleEvent(event: BusEvent, set: any, get: () => Store) {
     // The local spotter heard the wake word. The page opens a command
     // session in response -- the backend never listens *for a command*, only
     // for the word, so nothing is recorded until the user is addressing it.
-    case 'jarvis.wakeword.detected':
+    case 'orion.wakeword.detected':
       set((s: Store) => ({
         wakeStatus: {
           ...s.wakeStatus,
@@ -1736,15 +1749,15 @@ function handleEvent(event: BusEvent, set: any, get: () => Store) {
           detail: '',
         },
       }));
-      window.dispatchEvent(new CustomEvent('jarvis:wakeword', { detail: event.data }));
+      window.dispatchEvent(new CustomEvent('orion:wakeword', { detail: event.data }));
       break;
 
     // The backend captured and transcribed the command itself. It heard the
     // wake word on a device it knows carries audio, so it keeps the sentence
     // after it on the same device rather than handing it to the browser's
     // default input -- which may be a different, silent one.
-    case 'jarvis.wakeword.command':
-      window.dispatchEvent(new CustomEvent('jarvis:wakecommand', { detail: event.data }));
+    case 'orion.wakeword.command':
+      window.dispatchEvent(new CustomEvent('orion:wakecommand', { detail: event.data }));
       break;
 
     // A conversation the backend is driving, rather than this tab. Spoken
@@ -1796,7 +1809,7 @@ function handleEvent(event: BusEvent, set: any, get: () => Store) {
           state: 'idle' as FieldState,
           utterances: [...s.utterances, {
             id: `j_remote_${conversationId}_${s.utterances.length}`,
-            role: 'jarvis' as const, text, ts: Date.now(), ...(via ? { via } : {}),
+            role: 'orion' as const, text, ts: Date.now(), ...(via ? { via } : {}),
             ...(more ? { more: true, quiet: true } : {}),
           }].slice(-MAX_UTTERANCES),
         }));
@@ -1806,15 +1819,15 @@ function handleEvent(event: BusEvent, set: any, get: () => Store) {
         // Camera mode's questions are always said out loud: asking is the point (2.2).
         // 3.0: "Is that a mug in the middle? If so, I can look it up." wants an answer: the screen listens after it.
         if (event.data.speak && event.data.answer && !via && !more) {
-          window.dispatchEvent(new CustomEvent('jarvis:answer-wanted', { detail: text }));
+          window.dispatchEvent(new CustomEvent('orion:answer-wanted', { detail: text }));
         }
-        if (event.data.speak && !via && !more) window.dispatchEvent(new CustomEvent('jarvis:speak', { detail: text }));
-        else if (!via && !more) window.dispatchEvent(new CustomEvent('jarvis:spoke', { detail: text }));
+        if (event.data.speak && !via && !more) window.dispatchEvent(new CustomEvent('orion:speak', { detail: text }));
+        else if (!via && !more) window.dispatchEvent(new CustomEvent('orion:spoke', { detail: text }));
       }
       break;
     }
 
-    case 'jarvis.wakeword.state':
+    case 'orion.wakeword.state':
       set((s: Store) => ({
         wakeStatus: {
           ...s.wakeStatus,
@@ -1833,33 +1846,33 @@ function handleEvent(event: BusEvent, set: any, get: () => Store) {
       break;
 
     // The wake word was heard over the top of a reply. Stop talking.
-    case 'jarvis.speaking.stop':
-      window.dispatchEvent(new CustomEvent('jarvis:silence'));
+    case 'orion.speaking.stop':
+      window.dispatchEvent(new CustomEvent('orion:silence'));
       break;
 
     // 3.0 one voice: another screen, or the PC's speakers, started a new line -- this page stops, if it's the one.
-    case 'jarvis.voice.hush':
+    case 'orion.voice.hush':
       voice.hush(String(event.data?.speaker ?? ''));
       break;
 
-    // JARVIS speaking up by itself (an important email, a meeting about to start): the PC's speakers
+    // ORION speaking up by itself (an important email, a meeting about to start): the PC's speakers
     // said it if the owner is there; otherwise the page that holds this device's speaker does.
-    case 'jarvis.announce':
+    case 'orion.announce':
       if (event.data?.text) {
-        window.dispatchEvent(new CustomEvent('jarvis:announce', {
+        window.dispatchEvent(new CustomEvent('orion:announce', {
           detail: { text: String(event.data.text), pcToo: !!event.data.pc_too } }));
       }
       break;
 
-    case 'jarvis.speaking.start':
-      // Automations and schedules can ask JARVIS to speak; the browser does it.
+    case 'orion.speaking.start':
+      // Automations and schedules can ask ORION to speak; the browser does it.
       //
       // Only act on an actual *request*. The browser also reports its own
       // speaking state through this same event, and treating that report as a
       // request makes every spoken reply trigger itself: speak -> report ->
       // broadcast -> speak. That is an infinite loop, and it is audible.
       if (event.data.text && event.data.source !== 'browser') {
-        window.dispatchEvent(new CustomEvent('jarvis:speak', { detail: event.data.text }));
+        window.dispatchEvent(new CustomEvent('orion:speak', { detail: event.data.text }));
       }
       break;
   }

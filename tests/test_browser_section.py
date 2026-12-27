@@ -102,7 +102,7 @@ def test_which_browser_a_label_is():
     assert kind_of("Chrome/131.0.6778.86") == "chrome" and kind_of("") == "chrome"
 
 
-async def test_jarvis_asks_the_browser_you_used_last_and_searches_both(tmp_path):
+async def test_orion_asks_the_browser_you_used_last_and_searches_both(tmp_path):
     extension = BrowserExtension(tmp_path)
     chrome = _Socket({"tabs": {"tabs": [{"id": 1, "title": "Chrome tab"}]}})
     edge = _Socket({"tabs": {"tabs": [{"id": 7, "title": "Edge tab"}]}})
@@ -166,7 +166,7 @@ class _Notes:
     def __init__(self):
         self.made = []
 
-    async def create(self, title, body="", priority="normal", source="jarvis", action=None, say=""):
+    async def create(self, title, body="", priority="normal", source="orion", action=None, say=""):
         self.made.append({"title": title, "body": body, "priority": priority, "source": source})
         return {}
 
@@ -381,7 +381,7 @@ async def test_opening_a_look_alike_asks_first():
     assert result.ok and browsers.asked[-1][:2] == ("Edge", "open") and "Edge tab" in result.message
 
 
-# -- forms in JARVIS's own browser ---------------------------------------------------------------------------
+# -- forms in ORION's own browser ---------------------------------------------------------------------------
 
 FIELDS = [
     {"n": 0, "type": "text", "name": "fname", "label": "First name"},
@@ -471,7 +471,7 @@ async def test_no_saved_details_says_where_to_add_them():
     assert not result.ok and "Your details for forms" in result.message
 
 
-async def test_an_email_told_to_jarvis_is_used():
+async def test_an_email_told_to_orion_is_used():
     class Memory:
         async def search(self, query, limit=8, category=None):
             return [{"value": "The owner's email address is alex@example.org"}] if "email" in query else []

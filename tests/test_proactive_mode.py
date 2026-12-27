@@ -1,4 +1,4 @@
-"""Proactive mode (3.0): JARVIS speaks up by itself when something needs the owner (services/needs_you.py and
+"""Proactive mode (3.0): ORION speaks up by itself when something needs the owner (services/needs_you.py and
 the new kinds in services/announcer.py)."""
 from __future__ import annotations
 
@@ -68,7 +68,7 @@ def test_every_kind_has_a_switch_and_starts_on():
 
 @pytest.mark.parametrize("source, kind", [("tasks", "work"), ("research", "work"), ("project", "work"), ("agents", "work"),
                                           ("remote", "work"), ("security", "security"), ("guardian", "security"),
-                                          ("mail", "mail"), ("jarvis", ""), ("automation", "")])
+                                          ("mail", "mail"), ("orion", ""), ("automation", "")])
 def test_which_kind_a_notification_is(source, kind):
     assert kind_of({"source": source}) == kind
 
@@ -78,7 +78,7 @@ def test_only_a_line_to_say_is_said_and_its_switch_counts():
     done = {"source": "research", "say": "Your research on solar panels is done."}
     assert line_for(done, on) == "Your research on solar panels is done."
     assert line_for(done, {**on, "work": False}) == ""
-    assert line_for({**done, "say": ""}, on) == "", "a task JARVIS started for itself has no line"
+    assert line_for({**done, "say": ""}, on) == "", "a task ORION started for itself has no line"
     assert line_for(done, {**on, "details": False}) == done["say"], "details is about who emails are from"
 
 
@@ -292,7 +292,7 @@ def test_when_is_it_due_is_a_question():
     assert personal_said("tell me when my homework is due") == ("due_soon", {"days": 7})
 
 
-@pytest.mark.parametrize("said", ["stop telling me about new jarvis stuff", "tell me when the pizza is done",
+@pytest.mark.parametrize("said", ["stop telling me about new orion stuff", "tell me when the pizza is done",
                                   "stop telling me jokes", "tell me about my homework", "what homework is due"])
 def test_not_these(said):
     from backend.ai.tools.personal_assistant_tools import personal_said

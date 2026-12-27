@@ -107,7 +107,7 @@ export function Panels() {
     checklists: 'Checklists',
     mypages: 'Your pages',
     models3d: '3D models',
-    self: 'JARVIS itself',
+    self: 'ORION itself',
     setupcheck: 'Is everything set up?',
     assist: 'Assistant',
     brain: 'Second brain',
@@ -261,7 +261,7 @@ function TasksPanel() {
       <div className="panel__section">
         <div className="panel__section-title">Recent</div>
         {finished.length === 0 && active.length === 0 && (
-          <p className="empty">No tasks yet. Ask JARVIS to research something and it will run here.</p>
+          <p className="empty">No tasks yet. Ask ORION to research something and it will run here.</p>
         )}
         {finished.slice(0, 25).map((task) => (
           <div className="row" key={task.id}>
@@ -298,7 +298,7 @@ function TasksPanel() {
  *
  * This computer's own -- read from the Windows Action Center -- come first,
  * because they are the ones a person means when they ask what they missed.
- * JARVIS's own alerts follow underneath. They used to be a separate "Alerts"
+ * ORION's own alerts follow underneath. They used to be a separate "Alerts"
  * entry in the sidebar, which is one entry too many for two lists of the
  * same kind of thing.
  */
@@ -316,8 +316,8 @@ function NotificationsPanel() {
       </div>
 
       <div className="panel__section">
-        <div className="panel__section-title">From JARVIS</div>
-        <JarvisNotifications />
+        <div className="panel__section-title">From ORION</div>
+        <OrionNotifications />
       </div>
     </>
   );
@@ -325,11 +325,11 @@ function NotificationsPanel() {
 
 interface LearnedKind { kind: string; what: string; change: 'lower' | 'raise'; why: string; seen: number }
 
-function JarvisNotifications() {
+function OrionNotifications() {
   const notifications = useStore((s) => s.notifications);
   const refresh = useStore((s) => s.refreshNotifications);
   const notify = useStore((s) => s.notify);
-  // Kinds of notification whose priority JARVIS now changes, from how you dealt with the last few.
+  // Kinds of notification whose priority ORION now changes, from how you dealt with the last few.
   const [learned, setLearned] = useState<LearnedKind[]>([]);
 
   const loadLearned = useCallback(async () => {
@@ -356,7 +356,7 @@ function JarvisNotifications() {
 
   const learnedList = learned.length > 0 && (
     <div className="panel__section">
-      <div className="panel__section-title">What JARVIS learned</div>
+      <div className="panel__section-title">What ORION learned</div>
       {learned.map((item) => (
         <div className="row" key={item.kind}>
           <div className="row__sub">
@@ -447,7 +447,7 @@ function ActivityPanel() {
 // ===========================================================================
 // ===========================================================================
 // ===========================================================================
-// What JARVIS remembers, in four views:
+// What ORION remembers, in four views:
 //   Memories   -- what it uses now; assumptions are marked, temporary ones show their end.
 //   To confirm -- what it picked up on its own and hasn't had confirmed.
 //   History    -- replaced, ran out, or said to be wrong; any of it can be put back.
@@ -461,7 +461,7 @@ const TIMELINE_ICON: Record<string, string> = {
   life: '🌟', journal: '📓', goal: '🎯', project: '🏁', task: '✅', calendar: '📅',
 };
 
-/** 4800 seconds -> "1 h 20 min", like JARVIS says it (services/work_log.py spoken_time). */
+/** 4800 seconds -> "1 h 20 min", like ORION says it (services/work_log.py spoken_time). */
 function workTime(seconds: number): string {
   const total = Math.max(1, Math.round((seconds || 0) / 60));
   const hours = Math.floor(total / 60);
@@ -538,7 +538,7 @@ function MemoryPanel() {
           {stats.total ?? 0} in use · memory {stats.enabled ? 'on' : 'off'}
         </div>
         <p style={{ fontSize: '0.78rem', color: 'var(--ink-ghost)', marginBottom: '0.8rem' }}>
-          Everything JARVIS remembers about you is listed here. Nothing is hidden: what it picked up on
+          Everything ORION remembers about you is listed here. Nothing is hidden: what it picked up on
           its own is marked as assumed until you confirm it, and anything replaced or out of date is kept
           in History, where you can put it back.
         </p>
@@ -551,7 +551,7 @@ function MemoryPanel() {
         </div>
         {view === 'days' && (
           <p style={{ fontSize: '0.76rem', color: 'var(--ink-ghost)', marginBottom: '0.8rem' }}>
-            Once a day is over, JARVIS writes a few lines on what you talked about, lists what it did, and what you
+            Once a day is over, ORION writes a few lines on what you talked about, lists what it did, and what you
             worked on (from the windows you had open), so “what did we talk about yesterday?” and “pick up where I left
             off” have an answer. It’s made only from that day’s chats, history and window names. Show mode chats are
             left out. Forgetting a day here leaves the chats in History.
@@ -608,7 +608,7 @@ function MemoryPanel() {
         )}
         {view === 'assumed' && (
           <p style={{ fontSize: '0.76rem', color: 'var(--ink-ghost)', marginBottom: '0.8rem' }}>
-            Picked up from things you said, without being asked to remember them. JARVIS treats these as
+            Picked up from things you said, without being asked to remember them. ORION treats these as
             assumptions and asks about a few at a time in the evening wrap-up.
           </p>
         )}
@@ -620,7 +620,7 @@ function MemoryPanel() {
       )}
       {view === 'days' && days.on && days.days.length === 0 && !(days.today && (days.today.summary || days.today.done.length
                                                                                   || (days.today.work || []).length)) && (
-        <p className="empty">Nothing yet. Each day is written up after it’s over, the next time JARVIS isn’t busy.</p>
+        <p className="empty">Nothing yet. Each day is written up after it’s over, the next time ORION isn’t busy.</p>
       )}
       {view === 'days' && days.on && [...(days.today && (days.today.summary || days.today.done.length || (days.today.work || []).length)
                                           ? [{ ...days.today, isToday: true }] : []),
@@ -653,7 +653,7 @@ function MemoryPanel() {
             <div className="row__actions">
               <span className="row__meta">{day.said} message{day.said === 1 ? '' : 's'}</span>
               <button className="mini-action mini-action--danger" onClick={() => {
-                if (!window.confirm('Forget what JARVIS wrote about this day? The chats stay in History.')) return;
+                if (!window.confirm('Forget what ORION wrote about this day? The chats stay in History.')) return;
                 void act(() => api.del(`/days/${day.day}`));
               }}>Forget this day</button>
             </div>
@@ -953,7 +953,7 @@ function Efficiency() {
 
 /**
  * AI spending this month (2.1, backend/ai/spending.py): every cloud AI priced from list prices, local
- * models free, and an optional monthly limit. At the limit JARVIS uses only the local model until the 1st.
+ * models free, and an optional monthly limit. At the limit ORION uses only the local model until the 1st.
  * A model with no known price (a custom server) can be given one here, so it isn't counted as $0.
  */
 function Spending() {
@@ -1052,7 +1052,7 @@ function Spending() {
             <div style={{ flex: 1 }}>
               <div className="control__label">Monthly limit</div>
               <div className="control__help">
-                Optional. At the limit JARVIS uses only the local model until the 1st. Raising or removing it
+                Optional. At the limit ORION uses only the local model until the 1st. Raising or removing it
                 by voice asks first.
               </div>
             </div>
@@ -1079,7 +1079,7 @@ function Spending() {
 /**
  * Which model does the thinking, and where it runs.
  *
- * JARVIS talks to Ollama directly. Any other local server that speaks the
+ * ORION talks to Ollama directly. Any other local server that speaks the
  * OpenAI API -- LM Studio, llama.cpp, vLLM, Jan -- can be put in front of
  * it; Ollama then stays as the fallback. Below that, every model Ollama has,
  * measured against the GPU's memory: one that does not fit runs several
@@ -1322,7 +1322,7 @@ function HistoryPanel() {
         </button>
         {messages.map((message) => (
           <div className="row" key={message.id}>
-            <div className="utterance__who">{message.role === 'assistant' ? 'JARVIS' : 'YOU'}</div>
+            <div className="utterance__who">{message.role === 'assistant' ? 'ORION' : 'YOU'}</div>
             <div style={{ fontSize: '0.86rem', whiteSpace: 'pre-wrap' }}>{message.text}</div>
             <div className="row__meta" style={{ marginTop: '0.35rem' }}>
               {relative(message.created_at)}{message.model && ` · ${message.model}`}
@@ -1366,7 +1366,7 @@ function SettingsPanel() {
   const [modes, setModes] = useState<any[]>([]);
   const [themes, setThemes] = useState<any[]>([]);
   const [micReport, setMicReport] = useState<any>(null);
-  const [activeTheme, setActiveTheme] = useState('arc_reactor');
+  const [activeTheme, setActiveTheme] = useState('orion');
 
   useEffect(() => {
     void (async () => {
@@ -1399,10 +1399,10 @@ function SettingsPanel() {
   return (
     <>
       <div className="panel__section">
-        <div className="panel__section-title">New to JARVIS?</div>
+        <div className="panel__section-title">New to ORION?</div>
         <div className="control__help">A simple drawing of what happens when you ask it something. Good for showing other people too.</div>
         <div className="checklist__actions">
-          <button className="btn btn--small" onClick={() => useStore.getState().setPanel('howitworks')}>How JARVIS works</button>
+          <button className="btn btn--small" onClick={() => useStore.getState().setPanel('howitworks')}>How ORION works</button>
           <button className="btn btn--small" onClick={() => useStore.getState().setPanel('setupcheck')}>Is everything set up?</button>
           <button className="btn btn--small" onClick={() => useStore.getState().setPanel('whatsnew')}>What’s new</button>
         </div>
@@ -1430,13 +1430,13 @@ function SettingsPanel() {
       <div className="panel__section">
         <div className="panel__section-title">Voice</div>
         <p style={{ fontSize: '0.76rem', color: 'var(--ink-ghost)', marginBottom: '0.9rem' }}>
-          One voice: JARVIS speaks from one place at a time, the PC&rsquo;s speakers or one screen. When it starts
+          One voice: ORION speaks from one place at a time, the PC&rsquo;s speakers or one screen. When it starts
           something new in one place, whatever it was saying in another stops, and the same line isn&rsquo;t said twice.
         </p>
         <Toggle label="Voice enabled" help="Speech output and recognition"
                 value={voiceSettings.enabled !== false}
                 onChange={(v) => patch('voice', { enabled: v })} />
-        <Toggle label="Wake word" help={`Say "${settings.wake_word ?? 'jarvis'}" to talk without clicking`}
+        <Toggle label="Wake word" help={`Say "${settings.wake_word ?? 'orion'}" to talk without clicking`}
                 value={!!voiceSettings.wake_word_enabled}
                 onChange={(v) => patch('voice', { wake_word_enabled: v })} />
         <WakeWordStatus />
@@ -1619,7 +1619,7 @@ function SettingsPanel() {
             <div className="control__help">Overrides the theme&rsquo;s core colour</div>
           </div>
           <input type="color" className="text-input" style={{ padding: '2px', width: '52px' }}
-                 value={theme.accent ?? '#5ad2ff'}
+                 value={theme.accent ?? '#ff605a'}
                  aria-label="Custom accent colour"
                  onChange={(e) => patch('theme', { accent: e.target.value })} />
         </div>
@@ -1665,7 +1665,7 @@ function SettingsPanel() {
         <div className="control">
           <div>
             <div className="control__label">Times</div>
-            <div className="control__help">How JARVIS says the time in replies, reminders and the brief</div>
+            <div className="control__help">How ORION says the time in replies, reminders and the brief</div>
           </div>
           <select className="select" value={(settings.clock ?? {}).format ?? ''}
                   onChange={(e) => patch('clock', { format: e.target.value })}>
@@ -1691,7 +1691,7 @@ function SettingsPanel() {
                     placeholder="e.g. Always give me the short answer first." />
         </div>
         <Toggle label="Hand hard questions to specialist models"
-                help="Typed maths, science, coding and health questions go to the local model made for that subject (when it's installed), and JARVIS says so. Spoken questions keep the quicker main model."
+                help="Typed maths, science, coding and health questions go to the local model made for that subject (when it's installed), and ORION says so. Spoken questions keep the quicker main model."
                 value={aiSettings.specialists !== false}
                 onChange={(v) => patch('ai', { specialists: v })} />
       </div>
@@ -1699,10 +1699,10 @@ function SettingsPanel() {
       <div className="panel__section">
         <div className="panel__section-title">Awareness</div>
         <p style={{ fontSize: '0.76rem', color: 'var(--ink-ghost)', marginBottom: '0.9rem' }}>
-          What JARVIS notices about how you use this computer. All of it stays on this machine.
+          What ORION notices about how you use this computer. All of it stays on this machine.
         </p>
         <Toggle label="Ambient awareness"
-                help="Track the focused app and idle time, so JARVIS understands 'this' and 'here'"
+                help="Track the focused app and idle time, so ORION understands 'this' and 'here'"
                 value={awareness.enabled !== false}
                 onChange={(v) => patch('awareness', { enabled: v })} />
         <Toggle label="Learn my habits"
@@ -1719,20 +1719,20 @@ function SettingsPanel() {
                  onChange={(v) => patch('awareness', { max_suggestions_per_hour: v })} />
         )}
         <Toggle label="Screen vision"
-                help="Let JARVIS look at your screen when asked. Still needs the screenshot permission and confirms each time"
+                help="Let ORION look at your screen when asked. Still needs the screenshot permission and confirms each time"
                 value={awareness.vision !== false}
                 onChange={(v) => patch('awareness', { vision: v })} />
         <Toggle label="Read the screen when I say “this”"
-                help="“What does this error mean?”, “summarize this”: JARVIS reads the text of the window you’re looking at, for the model on this PC only, and says under the answer what it read. Never password managers, private windows or banking pages. Needs Screen vision on"
+                help="“What does this error mean?”, “summarize this”: ORION reads the text of the window you’re looking at, for the model on this PC only, and says under the answer what it read. Never password managers, private windows or banking pages. Needs Screen vision on"
                 value={awareness.screen_this !== false}
                 onChange={(v) => patch('awareness', { screen_this: v })} />
         <div className="control">
           <div>
             <div className="control__label">Learned habits</div>
-            <div className="control__help">Everything JARVIS has inferred about your routine</div>
+            <div className="control__help">Everything ORION has inferred about your routine</div>
           </div>
           <button className="mini-action mini-action--danger" onClick={async () => {
-            if (!window.confirm('Delete everything JARVIS has learned about your habits?')) return;
+            if (!window.confirm('Delete everything ORION has learned about your habits?')) return;
             await api.del('/patterns');
             useStore.getState().notify('Learned habits deleted.');
           }}>Clear</button>
@@ -1775,7 +1775,7 @@ function SettingsPanel() {
         <Toggle label="Privacy mode" help="Local model only, memory paused, no external integrations"
                 value={!!privacy.privacy_mode}
                 onChange={(v) => patch('privacy', { privacy_mode: v })} />
-        <Toggle label="Memory" help="Let JARVIS remember things about you"
+        <Toggle label="Memory" help="Let ORION remember things about you"
                 value={privacy.memory !== false}
                 onChange={(v) => patch('privacy', { memory: v })} />
         <Toggle label="Learn about me automatically"
@@ -1854,7 +1854,7 @@ function SettingsPanel() {
 /**
  * Which voice is actually speaking, and whether this tab is the one doing it.
  *
- * Worth stating plainly: with several tabs open JARVIS used to answer in all
+ * Worth stating plainly: with several tabs open ORION used to answer in all
  * of them at once, each having resolved a different browser voice, which
  * sounded like a room full of assistants. One tab holds the speakers now, and
  * the voice is resolved once rather than per utterance -- but "it should be
@@ -1885,7 +1885,7 @@ function VoiceInUse({ engine, configured }: { engine: string; configured: string
       <div className="control__help">
         {owns
           ? 'This tab is the one that speaks.'
-          : 'Another JARVIS tab currently holds the speakers, so this one stays quiet.'}
+          : 'Another ORION tab currently holds the speakers, so this one stays quiet.'}
       </div>
       {engine !== 'browser' && fallback && (
         <div className="control__help control__help--bad">
@@ -2086,7 +2086,7 @@ function VoiceTrace() {
 function WakeWordTest() {
   const [running, setRunning] = useState(false);
   const [report, setReport] = useState<string>('');
-  const wakeWord = useStore((s) => s.settings?.wake_word ?? 'jarvis');
+  const wakeWord = useStore((s) => s.settings?.wake_word ?? 'orion');
   const hotword = useStore((s) => s.hotword);
 
   /**
@@ -2212,7 +2212,7 @@ function WakeWordTest() {
       </button>
       {/* 3.0: tune it to the owner's voice, with the mic room test (components/WakeTuneCard.tsx). */}
       <button className="mini-action" disabled={running}
-        onClick={() => window.dispatchEvent(new CustomEvent('jarvis:wake-tune'))}>Tune to my voice</button>
+        onClick={() => window.dispatchEvent(new CustomEvent('orion:wake-tune'))}>Tune to my voice</button>
     </div>
   );
 }

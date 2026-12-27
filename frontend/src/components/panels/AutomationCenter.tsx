@@ -1,4 +1,4 @@
-// Automations (2.0 stage 9): what's running (and stopping it), routines JARVIS offers to
+// Automations (2.0 stage 9): what's running (and stopping it), routines ORION offers to
 // automate, the automations themselves (on/off, test, run, history, export), a step-list
 // builder (When / Only if / Do, with If-otherwise branches, "ask me first" and waits),
 // templates, and importing a shared file (checked, shown in full, saved switched off).
@@ -76,7 +76,7 @@ const CONDITION_KINDS: { kind: string; label: string; make: () => Condition }[] 
   { kind: 'time_between', label: 'Between times', make: () => ({ kind: 'time_between', start: '09:00', end: '17:00' }) },
   { kind: 'day_of_week', label: 'On days', make: () => ({ kind: 'day_of_week', days: [0, 1, 2, 3, 4] }) },
   { kind: 'mode_is', label: 'In a mode', make: () => ({ kind: 'mode_is', modes: ['work'] }) },
-  { kind: 'not_sleeping', label: 'JARVIS is awake', make: () => ({ kind: 'not_sleeping' }) },
+  { kind: 'not_sleeping', label: 'ORION is awake', make: () => ({ kind: 'not_sleeping' }) },
   { kind: 'metric_above', label: 'CPU/memory above', make: () => ({ kind: 'metric_above', metric: 'cpu', value: 80 }) },
 ];
 
@@ -190,7 +190,7 @@ function ConditionEditor({ value, onChange }: { value: Condition; onChange: (c: 
         </span>
       );
     case 'not_sleeping':
-      return <span className="auto-inline">JARVIS is awake</span>;
+      return <span className="auto-inline">ORION is awake</span>;
     case 'field':
       return (
         <span className="auto-inline">
@@ -255,7 +255,7 @@ function StepFields({ step, onChange }: { step: Step; onChange: (s: Step) => voi
     case 'speak':
       return <input className="text-input" placeholder="What to say" value={step.text ?? ''} onChange={(e) => set({ text: e.target.value })} />;
     case 'command':
-      return <input className="text-input" placeholder="Anything you’d say to JARVIS, e.g. “what’s the weather?”"
+      return <input className="text-input" placeholder="Anything you’d say to ORION, e.g. “what’s the weather?”"
                     value={step.text ?? ''} onChange={(e) => set({ text: e.target.value })} />;
     case 'launch_app':
       return <input className="text-input" placeholder="App name, e.g. Spotify" value={step.name ?? ''} onChange={(e) => set({ name: e.target.value })} />;
@@ -708,7 +708,7 @@ export function AutomationCenter() {
       const blob = new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' });
       const link = document.createElement('a');
       link.href = URL.createObjectURL(blob);
-      link.download = `${automation.name.replace(/[^\w -]+/g, '').trim().slice(0, 60) || 'automation'}.jarvis-automation.json`;
+      link.download = `${automation.name.replace(/[^\w -]+/g, '').trim().slice(0, 60) || 'automation'}.orion-automation.json`;
       link.click();
       window.setTimeout(() => URL.revokeObjectURL(link.href), 5000);
       setNote(removed.length ? `Exported. Taken out of the file: ${removed.join('; ')}.` : 'Exported.');
@@ -796,7 +796,7 @@ export function AutomationCenter() {
         <div className="panel__section-title">{automations.length} automation{automations.length === 1 ? '' : 's'}</div>
         {automations.length === 0 && (
           <p className="empty">
-            None yet. Press New automation, start from a template, or tell JARVIS something like
+            None yet. Press New automation, start from a template, or tell ORION something like
             “every Sunday at 6pm, ask me first, then check for software updates”.
           </p>
         )}

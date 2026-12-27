@@ -21,7 +21,7 @@ from typing import Any, Dict, List, Optional
 
 from .peripherals import best_match, powershell_json
 
-logger = logging.getLogger("jarvis.troubleshoot")
+logger = logging.getLogger("orion.troubleshoot")
 
 
 # =====================================================================================

@@ -36,7 +36,7 @@ def test_a_crash_mid_reply_is_said_and_picked_up(tmp_path):
     found = again.begin_run()
     assert found is not None and found["pc_restarted"] is False
     notice = again.notice()
-    assert notice["title"] == "JARVIS restarted after stopping unexpectedly"
+    assert notice["title"] == "ORION restarted after stopping unexpectedly"
     assert "“what's a good name for a goldfish”" in notice["body"] and "pick up where you left off" in notice["body"]
     assert again.answer().startswith("Yes: I stopped unexpectedly around")
     assert again.again("what's the weather") is None
@@ -68,7 +68,7 @@ def test_a_question_too_old_isnt_picked_up(tmp_path):
 
 
 def test_asked_instantly():
-    for said in ("did you crash?", "Jarvis, why did you restart?", "were you down earlier", "did you just crash"):
+    for said in ("did you crash?", "Orion, why did you restart?", "were you down earlier", "did you just crash"):
         assert crash_said(said) == ("restart_info", {}), said
     assert crash_said("my game crashed") is None and crash_said("restart the PC") is None
 

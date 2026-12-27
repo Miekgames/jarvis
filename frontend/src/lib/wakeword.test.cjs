@@ -29,38 +29,38 @@ function miss(name, transcript, wake) {
 }
 
 // -- the case that was broken: a bare wake word, said and then paused on ------
-hit('bare wake word', 'Jarvis', 'jarvis', '');
-hit('bare with full stop', 'Jarvis.', 'jarvis', '');
-hit('bare with comma', 'jarvis,', 'jarvis', '');
+hit('bare wake word', 'Orion', 'orion', '');
+hit('bare with full stop', 'Orion.', 'orion', '');
+hit('bare with comma', 'orion,', 'orion', '');
 
 // -- wake word and command in one utterance ----------------------------------
-hit('wake + command', "jarvis what's my CPU doing", 'jarvis', 'what s my cpu doing');
-hit('wake + short command', 'jarvis sleep', 'jarvis', 'sleep');
-hit('comma separated', 'Jarvis, open Spotify', 'jarvis', 'open spotify');
+hit('wake + command', "orion what's my CPU doing", 'orion', 'what s my cpu doing');
+hit('wake + short command', 'orion sleep', 'orion', 'sleep');
+hit('comma separated', 'Orion, open Spotify', 'orion', 'open spotify');
 
-// -- mishearings Chrome actually returns for "Jarvis" -------------------------
-hit('travis', 'Travis what is the weather', 'jarvis', 'what is the weather');
-hit('javis', 'javis sleep', 'jarvis', 'sleep');
-hit('jervis', 'Jervis, run the tests', 'jarvis', 'run the tests');
-hit('garvis', 'garvis', 'jarvis', '');
-hit('jarviz', 'jarviz status', 'jarvis', 'status');
+// -- mishearings Chrome actually returns for "Orion" -------------------------
+hit("o'ryan", "O'Ryan what is the weather", 'orion', 'what is the weather');
+hit('orian', 'orian sleep', 'orion', 'sleep');
+hit('oreon', 'Oreon, run the tests', 'orion', 'run the tests');
+hit('oryan', 'oryan', 'orion', '');
+hit('orien', 'orien status', 'orion', 'status');
 
 // -- the wake word need not start the sentence -------------------------------
-hit('leading filler', 'um jarvis what time is it', 'jarvis', 'what time is it');
-hit('mid sentence', 'so jarvis open the developer panel', 'jarvis', 'open the developer panel');
+hit('leading filler', 'um orion what time is it', 'orion', 'what time is it');
+hit('mid sentence', 'so orion open the developer panel', 'orion', 'open the developer panel');
 
 // -- multi-word wake words ----------------------------------------------------
-hit('hey jarvis', 'hey jarvis turn on the lights', 'hey jarvis', 'turn on the lights');
-hit('hey jarvis bare', 'Hey Jarvis', 'hey jarvis', '');
-hit('hey + misheard', 'hey travis play music', 'hey jarvis', 'play music');
-miss('leading word is required', 'jarvis play music', 'hey jarvis');
+hit('hey orion', 'hey orion turn on the lights', 'hey orion', 'turn on the lights');
+hit('hey orion bare', 'Hey Orion', 'hey orion', '');
+hit('hey + misheard', 'hey orian play music', 'hey orion', 'play music');
+miss('leading word is required', 'orion play music', 'hey orion');
 
 // -- must not fire ------------------------------------------------------------
-miss('empty', '', 'jarvis');
-miss('unrelated speech', 'what is the weather today', 'jarvis');
-miss('similar english word', 'the harvest was good', 'jarvis');
-miss('service', 'restart the service please', 'jarvis');
-miss('too far away', 'marvellous', 'jarvis');
+miss('empty', '', 'orion');
+miss('unrelated speech', 'what is the weather today', 'orion');
+miss('similar english word', 'the harvest was good', 'orion');
+miss('service', 'restart the service please', 'orion');
+miss('too far away', 'marvellous', 'orion');
 
 // -- custom wake words --------------------------------------------------------
 hit('custom friday', 'friday what is my schedule', 'friday', 'what is my schedule');
@@ -69,9 +69,9 @@ hit('short word exact', 'max sleep', 'max', 'sleep');
 miss('short words match strictly', 'man', 'max');
 
 // -- edit distance ------------------------------------------------------------
-check('distance identical', editDistance('jarvis', 'jarvis'), 0);
-check('distance one substitution', editDistance('jervis', 'jarvis'), 1);
-check('distance one deletion', editDistance('javis', 'jarvis'), 1);
+check('distance identical', editDistance('orion', 'orion'), 0);
+check('distance one substitution', editDistance('orian', 'orion'), 1);
+check('distance one deletion', editDistance('orin', 'orion'), 1);
 check('distance is capped', editDistance('completely', 'different', 3), 4);
 
 if (failures.length) {

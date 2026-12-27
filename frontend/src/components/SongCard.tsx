@@ -24,8 +24,8 @@ export function SongCard() {
         setPlayed('');
       }
     };
-    window.addEventListener('jarvis:song', shown);
-    return () => window.removeEventListener('jarvis:song', shown);
+    window.addEventListener('orion:song', shown);
+    return () => window.removeEventListener('orion:song', shown);
   }, []);
 
   if (!found) return null;

@@ -46,7 +46,7 @@ class FakeOrchestrator:
 
 @pytest.fixture
 def project(tmp_path):
-    """A miniature JARVIS tree so tests never touch the real source."""
+    """A miniature ORION tree so tests never touch the real source."""
     (tmp_path / "backend" / "core").mkdir(parents=True)
     (tmp_path / "frontend" / "src").mkdir(parents=True)
     (tmp_path / "backups").mkdir()
@@ -57,7 +57,7 @@ def project(tmp_path):
     (tmp_path / "backend" / "core" / "permissions.py").write_text(
         "REGISTRY = []\n", encoding="utf-8")
     (tmp_path / ".env").write_text("SECRET=hunter2\n", encoding="utf-8")
-    (tmp_path / "data" / "jarvis.db").write_text("binary", encoding="utf-8")
+    (tmp_path / "data" / "orion.db").write_text("binary", encoding="utf-8")
     return tmp_path
 
 
@@ -80,7 +80,7 @@ def service(project, settings, db, activity, audit):
 # sandbox
 # ===========================================================================
 @pytest.mark.parametrize("path", [
-    "../outside.py", ".env", "data/jarvis.db", "backups/x.bak",
+    "../outside.py", ".env", "data/orion.db", "backups/x.bak",
     "/etc/passwd", "C:/Windows/System32/config/SAM", "node_modules/x.js",
 ])
 def test_paths_outside_the_editable_source_are_refused(service, path):

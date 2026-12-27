@@ -4,7 +4,7 @@ import { canRecord, listenOnce, releaseMicrophone, secureOrWhy } from '../lib/ta
 import { useStore } from '../state/store';
 
 /** 3.0 (the owner's list 28): voice notes. Record (the microphone opens only when it is pressed), Stop, and the
- *  recording goes to the PC, where JARVIS's own Whisper writes it down; it is kept as a note with the recording
+ *  recording goes to the PC, where ORION's own Whisper writes it down; it is kept as a note with the recording
  *  beside it. Each one can be played, read here, or deleted (it asks first). Opened by "take a voice note" or
  *  "show my voice notes". */
 
@@ -52,11 +52,11 @@ export function VoiceNotesCard() {
       void load();
     };
     const changed = () => { void load(); };
-    window.addEventListener('jarvis:voicenotes', opened);
-    window.addEventListener('jarvis:voicenotes-changed', changed);
+    window.addEventListener('orion:voicenotes', opened);
+    window.addEventListener('orion:voicenotes-changed', changed);
     return () => {
-      window.removeEventListener('jarvis:voicenotes', opened);
-      window.removeEventListener('jarvis:voicenotes-changed', changed);
+      window.removeEventListener('orion:voicenotes', opened);
+      window.removeEventListener('orion:voicenotes-changed', changed);
     };
   }, [load]);
 

@@ -1,8 +1,8 @@
-"""3.0 (87, the owner's list): phone alerts on the PC -- the phone's notifications pop up on the JARVIS screen.
+"""3.0 (87, the owner's list): phone alerts on the PC -- the phone's notifications pop up on the ORION screen.
 
 The phone's notifications reach Windows through Phone Link (the phone paired with the PC in Windows' own Phone
-Link app), and JARVIS's desktop notification reader (integrations/desktop_notifications.py) already reads what
-Windows has received. This only picks out Phone Link's and shows each one for a few seconds on the JARVIS screens
+Link app), and ORION's desktop notification reader (integrations/desktop_notifications.py) already reads what
+Windows has received. This only picks out Phone Link's and shows each one for a few seconds on the ORION screens
 on the PC. Nothing is stored or logged: the notice is passed along and gone, like the reader's own.
 
 Off until the owner turns it on ("show my phone notifications on the screen"). Turning it on starts the reader,
@@ -16,7 +16,7 @@ from typing import Any, Callable, Dict, Optional
 
 from ..core.events import Events, bus
 
-logger = logging.getLogger("jarvis.phone_alerts")
+logger = logging.getLogger("orion.phone_alerts")
 
 SETTING = "phone_alerts"
 # The names Windows' phone apps show as (Phone Link was "Your Phone"; Intel Unison is another one).
@@ -72,7 +72,7 @@ class PhoneAlerts:
         state = await self.desktop.start()
         if state.get("running"):
             return {"on": True, "reading": True,
-                    "said": "Done: notifications from your phone will pop up on the JARVIS screen, through Phone Link. "
+                    "said": "Done: notifications from your phone will pop up on the ORION screen, through Phone Link. "
                             "They're shown for a few seconds and never saved."}
         return {"on": True, "reading": False,
                 "said": "Phone alerts are on, but I can't read this PC's notifications yet: "

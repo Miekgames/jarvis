@@ -13,7 +13,7 @@ from backend.voice.service import VOCABULARY, VoiceService
 # -- what's said ------------------------------------------------------------------------
 def test_pausing_and_resuming_are_understood():
     assert voice_said("stop listening for an hour") == ("wake_word_pause", {"action": "pause", "minutes": 60.0})
-    assert voice_said("Jarvis, pause the wake word for 30 minutes") == (
+    assert voice_said("Orion, pause the wake word for 30 minutes") == (
         "wake_word_pause", {"action": "pause", "minutes": 30.0})
     assert voice_said("don't listen for two hours") == ("wake_word_pause", {"action": "pause", "minutes": 120.0})
     assert voice_said("stop listening until I say") == ("wake_word_pause", {"action": "pause"})
@@ -65,7 +65,7 @@ async def test_a_pause_until_told_survives_a_restart():
     assert state["held"] and state["held_until"] == "until you say" and state["phase"] == "held"
     assert store.values["voice"]["wake_hold_until"] == UNTIL_TOLD
 
-    again = _hotword(store)                       # JARVIS restarted
+    again = _hotword(store)                       # ORION restarted
     state = await again.start()
     assert state["held"] and not state["running"] and again._thread is None   # the mic stays off
 

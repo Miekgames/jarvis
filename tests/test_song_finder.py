@@ -116,7 +116,7 @@ def test_said_and_shown(monkeypatch):
 
     assert song_said("what's the song that goes 'is this the real life'") == \
         ("find_song", {"words": "is this the real life", "about": False})
-    assert song_said("Jarvis, what song has the lyrics “hello from the other side”?") == \
+    assert song_said("Orion, what song has the lyrics “hello from the other side”?") == \
         ("find_song", {"words": "hello from the other side", "about": False})
     assert song_said("find the song about a girl from Ipanema") == \
         ("find_song", {"words": "a girl from Ipanema", "about": True})

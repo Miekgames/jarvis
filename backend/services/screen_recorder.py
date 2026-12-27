@@ -1,11 +1,11 @@
 """3.0 (84, the owner's list): the screen recorder -- "record my screen" until "stop recording".
 
-The main screen is taken about ten times a second (Pillow's ImageGrab, already one of JARVIS's libraries) and
-written as an MP4 with PyAV, which is optional: without it, JARVIS says so instead of pretending. No sound is
-recorded. The clip goes in Videos\\JARVIS recordings, named by the date and time; it's written to a ".part" file
+The main screen is taken about ten times a second (Pillow's ImageGrab, already one of ORION's libraries) and
+written as an MP4 with PyAV, which is optional: without it, ORION says so instead of pretending. No sound is
+recorded. The clip goes in Videos\\ORION recordings, named by the date and time; it's written to a ".part" file
 first, so a half-written clip is never mistaken for a finished one. A recording stops by itself after an hour.
 
-While it records, every JARVIS screen shows that it is (the "recording" event), and the audit log notes the start
+While it records, every ORION screen shows that it is (the "recording" event), and the audit log notes the start
 and the stop (never what was on screen).
 """
 from __future__ import annotations
@@ -21,7 +21,7 @@ from typing import Any, Callable, Dict, Optional
 
 from ..core.events import bus
 
-logger = logging.getLogger("jarvis.screen_recorder")
+logger = logging.getLogger("orion.screen_recorder")
 
 FPS = 10
 MOST_S = 60 * 60
@@ -83,7 +83,7 @@ class ScreenRecorder:
         self._loop: Any = None                             # events from the recording thread go through the loop
 
     def folder(self) -> Path:
-        return self._folder if self._folder is not None else videos_folder() / "JARVIS recordings"
+        return self._folder if self._folder is not None else videos_folder() / "ORION recordings"
 
     def recording(self) -> bool:
         return self._thread is not None and self._thread.is_alive()

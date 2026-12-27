@@ -5,14 +5,14 @@ LM Studio, llama.cpp's server, vLLM, Jan, LocalAI, KoboldCpp, text-generation
 shape, so one provider reaches all of them. Ollama keeps its own provider
 (it reports token timings this API does not); this is for everything else.
 
-The conversation arrives in JARVIS's own format -- text, tool_use and
+The conversation arrives in ORION's own format -- text, tool_use and
 tool_result blocks -- and is translated: tool calls become `tool_calls`
 with JSON-string arguments and an id, results become `role: tool` messages
 carrying that id, images become data URLs.
 
 Ported idea: OpenJarvis ``engine/_openai_compat.py`` and its engine
 discovery (Stanford Hazy Research, Apache-2.0) -- one OpenAI-compatible
-client for the whole family of local servers. Written against JARVIS's
+client for the whole family of local servers. Written against ORION's
 provider interface, with its inline-tool-call rescue for small models.
 """
 from __future__ import annotations
@@ -25,7 +25,7 @@ from typing import Any, AsyncIterator, Dict, List, Optional
 from .base import Completion, Provider, ProviderError, RateLimited, normalise_content
 from .ollama_provider import _tool_names, parse_inline_tool_call
 
-logger = logging.getLogger("jarvis.ai.openai_compat")
+logger = logging.getLogger("orion.ai.openai_compat")
 
 
 def api_base(url: str) -> str:

@@ -302,7 +302,7 @@ async def test_the_tools(registry, settings_store, tmp_path, everything_granted)
 
 @pytest.mark.parametrize("said, tool, args", [
     ("follow the Yankees", "follow_team", {"team": "the Yankees"}),
-    ("hey jarvis, did the Bears win?", "team_scores", {"team": "Bears"}),
+    ("hey orion, did the Bears win?", "team_scores", {"team": "Bears"}),
     ("what’s the score of the Yankees game", "team_scores", {"team": "Yankees"}),
     ("when do the Bears play next?", "team_scores", {"team": "Bears"}),
     ("how are my teams doing?", "team_scores", {}),

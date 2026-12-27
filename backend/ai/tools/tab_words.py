@@ -1,6 +1,6 @@
 """3.0 (86, the owner's list): tab control's words -- "close my YouTube tabs", "reopen what I closed".
 
-The closing and reopening are chrome_close_tabs / chrome_reopen_tab (computer_tools.py), through the JARVIS
+The closing and reopening are chrome_close_tabs / chrome_reopen_tab (computer_tools.py), through the ORION
 extension in Chrome and Edge. Closing more than three asks first, as it always has.
 """
 from __future__ import annotations
@@ -21,7 +21,7 @@ _NOT_A_NAME = re.compile(r"(?:all|every|these|those|this|that|the|my|other|open|
 
 def tab_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
-    said = re.sub(r"^(?:(?:hey|ok|okay)[,\s]+)?(?:jarvis[,:]?\s+)?(?:(?:please|can\s+you|could\s+you)\s+)?", "", said,
+    said = re.sub(r"^(?:(?:hey|ok|okay)[,\s]+)?(?:orion[,:]?\s+)?(?:(?:please|can\s+you|could\s+you)\s+)?", "", said,
                   flags=re.I)
     said = re.sub(r"\s+(?:please|for\s+me)$", "", said, flags=re.I)
     found = _REOPEN.fullmatch(said)

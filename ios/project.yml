@@ -1,9 +1,9 @@
-# XcodeGen spec: the GitHub macOS runner turns this into JARVIS.xcodeproj
+# XcodeGen spec: the GitHub macOS runner turns this into ORION.xcodeproj
 # (.github/workflows/build-ipa.yml). Nothing here names a server: the app asks
-# for your JARVIS address on first launch.
-name: JARVIS
+# for your ORION address on first launch.
+name: ORION
 options:
-  bundleIdPrefix: app.jarvis.shell
+  bundleIdPrefix: app.orion.shell
   deploymentTarget:
     iOS: "15.0"
 settings:
@@ -16,24 +16,24 @@ settings:
     CODE_SIGNING_REQUIRED: "NO"
     CODE_SIGN_IDENTITY: ""
 targets:
-  JARVIS:
+  ORION:
     type: application
     platform: iOS
     sources:
-      - path: JARVIS
+      - path: ORION
         excludes: ["bridge.js", "Info.plist"]
-      - path: JARVIS/bridge.js
+      - path: ORION/bridge.js
         buildPhase: resources
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: app.jarvis.shell
+        PRODUCT_BUNDLE_IDENTIFIER: app.orion.shell
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: "NO"
-        INFOPLIST_FILE: JARVIS/Info.plist
+        INFOPLIST_FILE: ORION/Info.plist
     info:
-      path: JARVIS/Info.plist
+      path: ORION/Info.plist
       properties:
-        CFBundleDisplayName: JARVIS
+        CFBundleDisplayName: ORION
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
@@ -43,15 +43,15 @@ targets:
         UIStatusBarStyle: UIStatusBarStyleLightContent
         UIViewControllerBasedStatusBarAppearance: true
         ITSAppUsesNonExemptEncryption: false
-        # JARVIS is reached over Tailscale at a plain http:// address, inside your own tailnet.
+        # ORION is reached over Tailscale at a plain http:// address, inside your own tailnet.
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
           NSAllowsArbitraryLoadsInWebContent: true
           NSAllowsLocalNetworking: true
-        NSMicrophoneUsageDescription: "JARVIS listens when you tap the microphone, so you can talk to it."
+        NSMicrophoneUsageDescription: "ORION listens when you tap the microphone, so you can talk to it."
         NSLocationWhenInUseUsageDescription: "Directions use your location to start from where you are and to follow you along the route."
-        NSCameraUsageDescription: "Take a photo for JARVIS to look at."
-        NSPhotoLibraryUsageDescription: "Pick a photo for JARVIS to look at."
-        NSPhotoLibraryAddUsageDescription: "Save pictures JARVIS made for you."
-        NSLocalNetworkUsageDescription: "JARVIS runs on your own computer, reached over your network."
+        NSCameraUsageDescription: "Take a photo for ORION to look at."
+        NSPhotoLibraryUsageDescription: "Pick a photo for ORION to look at."
+        NSPhotoLibraryAddUsageDescription: "Save pictures ORION made for you."
+        NSLocalNetworkUsageDescription: "ORION runs on your own computer, reached over your network."
         UIBackgroundModes: [audio]

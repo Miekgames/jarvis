@@ -1,6 +1,6 @@
 """Where the owner's time went: per app and per project (2.0, personal assistant).
 
-From what JARVIS already notes on this PC (the focused window: app, title,
+From what ORION already notes on this PC (the focused window: app, title,
 how long), nothing new is collected. A window counts toward a project when
 its title names the project's folder or name ("main.py - snake-game - Visual
 Studio Code"). Switched off with the rest of activity awareness
@@ -16,7 +16,7 @@ from ..core.util import since
 
 # Names too plain to recognise a project by in a window title.
 _PLAIN = {"app", "apps", "test", "tests", "demo", "main", "code", "project", "projects", "game", "site",
-          "website", "home", "new", "untitled", "src", "docs", "temp", "tmp", "web", "my app", "jarvis"}
+          "website", "home", "new", "untitled", "src", "docs", "temp", "tmp", "web", "my app", "orion"}
 
 
 def project_keys(name: str) -> List[str]:
@@ -61,7 +61,7 @@ def minutes_said(seconds: float) -> str:
 
 
 async def project_names(services: Dict[str, Any]) -> List[str]:
-    """Every project JARVIS can name: folders it built or knows, and the owner's projects list."""
+    """Every project ORION can name: folders it built or knows, and the owner's projects list."""
     names: List[str] = []
     try:
         from ..ai.tools.dev_tools import known_projects

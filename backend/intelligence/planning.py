@@ -18,7 +18,7 @@ from typing import Any, Dict, List, Tuple
 
 from ..core.util import ahead, clock, humanize_duration, iso, now_iso, parse_iso, since, truncate, utcnow
 
-logger = logging.getLogger("jarvis.planning")
+logger = logging.getLogger("orion.planning")
 
 WORK_START_HOUR = 9
 WORK_END_HOUR = 18

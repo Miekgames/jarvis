@@ -161,7 +161,7 @@ async def test_the_tool_says_what_it_did(made):
     registry = ToolRegistry(ToolContext(dj=dj))
     dj_tools.register(registry)
     result = await registry.get("dj").handler(registry.context, action="start", mood="workout")
-    assert result.ok and result.message.startswith("DJ JARVIS here. A workout set,")
+    assert result.ok and result.message.startswith("DJ ORION here. A workout set,")
     assert "on Phone" in result.message and "stop the DJ" in result.message
     stopped = await registry.get("dj").handler(registry.context, action="stop")
     assert "music keeps playing" in stopped.message

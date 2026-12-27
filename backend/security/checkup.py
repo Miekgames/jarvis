@@ -1,9 +1,9 @@
 """The security check-up (2.0 security: diagnostics and credential exposure).
 
-One pass over everything that keeps JARVIS safe, each answered from what is really there:
+One pass over everything that keeps ORION safe, each answered from what is really there:
 
 - personal text really is encrypted on disk (rows still plain are counted, never shown);
-- keys and passwords are sealed: .env and JARVIS's own files are read for secrets kept in plain
+- keys and passwords are sealed: .env and ORION's own files are read for secrets kept in plain
   text (names only, never a value);
 - no keys or passwords are sitting in past chats (counted with the same patterns that keep them
   away from the model);
@@ -29,7 +29,7 @@ from typing import Any, Awaitable, Callable, Dict, List, Optional
 
 from ..core.util import now_iso, parse_iso
 
-logger = logging.getLogger("jarvis.checkup")
+logger = logging.getLogger("orion.checkup")
 
 SETTING = "security_checkup"
 RUN_EVERY_DAYS = 7
@@ -158,7 +158,7 @@ class CheckUp:
         if not vault.active():
             return check("encryption", title, "bad",
                          "The vault isn't open, so new personal text is being saved without encryption.",
-                         "Restart JARVIS. If this stays, the log says why the vault couldn't open.")
+                         "Restart ORION. If this stays, the log says why the vault couldn't open.")
         db = self._get("db")
         plain = 0
         where: List[str] = []
@@ -188,7 +188,7 @@ class CheckUp:
             return check("encryption", title, "warn",
                          f"{_plural(plain, 'entry', 'entries')} in {', '.join(sorted(set(where)))} "
                          "aren't encrypted yet.",
-                         "They're encrypted the next time JARVIS starts. Restart it to do it now.")
+                         "They're encrypted the next time ORION starts. Restart it to do it now.")
         store = self._get("settings_store")
         recovery = (await vault.recovery_status(store)) if store is not None else {"has_code": True}
         if not recovery["has_code"]:
@@ -217,7 +217,7 @@ class CheckUp:
         if names:
             problems.append(f"in .env: {', '.join(names)}")
         if copies:
-            problems.append("in old copies of .env, which JARVIS never reads: "
+            problems.append("in old copies of .env, which ORION never reads: "
                             + "; ".join(f"{name} ({', '.join(keys)})" for name, keys in copies.items()))
         if files:
             problems.append("in " + "; ".join(f"{name} ({', '.join(fields)})" for name, fields in files.items()))
@@ -230,7 +230,7 @@ class CheckUp:
             return check("secrets_on_disk", title, "warn",
                          "Kept in plain text " + "; ".join(problems) + ".",
                          ("Seal moves the .env ones into .env.sealed, encrypted for this Windows account; "
-                          "JARVIS reads them from there. " if names else "")
+                          "ORION reads them from there. " if names else "")
                          + ("Seal also cleans the old copies without losing anything: a key that's the same as "
                             "the one in use is taken out, and a different one is sealed in a file beside the "
                             "copy. " if copies else "")
@@ -239,7 +239,7 @@ class CheckUp:
         extra = f" {_plural(len(sealed), 'key')} from .env {'is' if len(sealed) == 1 else 'are'} sealed." if sealed else ""
         return check("secrets_on_disk", title, "ok",
                      "Saved passwords and tokens are sealed with Windows' own encryption; nothing secret is "
-                     "in plain text in .env or JARVIS's files." + extra)
+                     "in plain text in .env or ORION's files." + extra)
 
     async def secrets_in_chats(self) -> Dict[str, Any]:
         title = _TITLES["secrets_in_chats"]
@@ -269,7 +269,7 @@ class CheckUp:
                 return check("sign_in", title, "info",
                              f"Only {who} are let in. Devices on your home network can reach the page "
                              f"({', '.join(lan[:3])}) but are turned away." + seen,
-                             "To stop it answering on the home network at all, set JARVIS_HOST in .env to "
+                             "To stop it answering on the home network at all, set ORION_HOST in .env to "
                              "this PC's Tailscale address and restart.")
             return check("sign_in", title, "ok", f"Only {who} are let in." + seen)
         auth_db = self._get("db")
@@ -281,12 +281,12 @@ class CheckUp:
             pass
         if not has_password:
             return check("sign_in", title, "bad", "Password sign-in is on but no password is set, so nobody "
-                         "can sign in from another device.", "Set JARVIS_PASSWORD in .env and restart.")
+                         "can sign in from another device.", "Set ORION_PASSWORD in .env and restart.")
         if everywhere and lan:
             return check("sign_in", title, "warn",
                          f"Anyone on your home network ({', '.join(lan[:3])}) can reach the sign-in page and "
                          "try the password." + seen,
-                         "Use a long password, or set JARVIS_HOST to a Tailscale address to keep it off "
+                         "Use a long password, or set ORION_HOST to a Tailscale address to keep it off "
                          "the home network.")
         return check("sign_in", title, "ok", "A password is needed from other devices." + seen)
 
@@ -319,7 +319,7 @@ class CheckUp:
                 loosened.append((name, extra, key in (dp.DISCORD, dp.UNPAIRED)))
         unseen = [d for d in paired if _older_than(d.get("last_seen") or d.get("created_at"), UNSEEN_DAYS)]
         if not paired and not loosened:
-            return check("devices", title, "ok", "No devices are paired: only this PC can use JARVIS fully.")
+            return check("devices", title, "ok", "No devices are paired: only this PC can use ORION fully.")
         lines = [f"{_plural(len(paired), 'paired device')}."]
         for name, extra, risky in loosened:
             lines.append(f"{name} may also: {', '.join(extra)}.")
@@ -344,7 +344,7 @@ class CheckUp:
         title = _TITLES["remote_control"]
         remote = self._get("remote")
         if remote is None:
-            return check("remote_control", title, "ok", "Remote control isn't part of this JARVIS.")
+            return check("remote_control", title, "ok", "Remote control isn't part of this ORION.")
         if not getattr(remote, "enabled", False):
             return check("remote_control", title, "ok", "Off. It can only be turned on at the PC.")
         controllers = []
@@ -395,7 +395,7 @@ class CheckUp:
         guardian = self._get("guardian")
         if guardian is None:
             return check("guardian", title, "bad", "The Security Guardian isn't running.",
-                         "Restart JARVIS. If it stays off, the log says why.")
+                         "Restart ORION. If it stays off, the log says why.")
         status = await guardian.status()
         week = status.get("week") or {}
         happened = ", ".join(f"{n} {k}" for k, n in sorted(week.items()) if n) or "nothing blocked or asked about"
@@ -443,10 +443,10 @@ class CheckUp:
                          "Say “turn the web filter on”.")
         level = web_safety.level()
         sites = web_safety.own_sites()
-        own = (f" You've also blocked {len(sites)} site{'s' if len(sites) != 1 else ''} JARVIS may not contact."
+        own = (f" You've also blocked {len(sites)} site{'s' if len(sites) != 1 else ''} ORION may not contact."
                if sites else "")
         return check("web_filter", title, "ok",
-                     f"On, at {level}: adult sites and “nudify” tools are blocked everywhere JARVIS browses." + own)
+                     f"On, at {level}: adult sites and “nudify” tools are blocked everywhere ORION browses." + own)
 
     async def backups(self) -> Dict[str, Any]:
         title = _TITLES["backups"]
@@ -455,10 +455,10 @@ class CheckUp:
             return check("backups", title, "unknown", "Couldn't check: backups aren't running.")
         last = await reliability.last_backup()
         if not last:
-            return check("backups", title, "warn", "There's no checked backup yet.", "Say “back up JARVIS”.")
+            return check("backups", title, "warn", "There's no checked backup yet.", "Say “back up ORION”.")
         if _older_than(last.get("ts"), 2):
             return check("backups", title, "warn", f"The last checked backup is from {_ago(last['ts'])}.",
-                         "Say “back up JARVIS”. If the daily one keeps failing, the System screen says why.")
+                         "Say “back up ORION”. If the daily one keeps failing, the System screen says why.")
         settings_kept = bool(last.get("path")) and Path(str(last["path"])).with_suffix(".config").exists()
         return check("backups", title, "ok", f"The last checked backup was made {_ago(last['ts'])}, "
                      "on another drive" + (", with the settings files (.env, mail accounts) sealed beside it."
@@ -487,12 +487,12 @@ class CheckUp:
             return check("tidying", title, "ok",
                          f"On: old records are tidied daily, after the backup (last {_ago(last)}).")
         waiting = view.get("would_remove") or 0
-        detail = "Off: JARVIS's own records (activity log, finished tasks, read notifications…) are kept for ever."
+        detail = "Off: ORION's own records (activity log, finished tasks, read notifications…) are kept for ever."
         if waiting:
             detail += f" {_plural(waiting, 'record')} {'is' if waiting == 1 else 'are'} past the suggested limits."
         return check("tidying", title, "info", detail,
-                     "Turn it on in “What JARVIS keeps” below: it shows what would go and asks first.",
-                     {"kind": "open", "label": "What JARVIS keeps", "section": "retention"})
+                     "Turn it on in “What ORION keeps” below: it shows what would go and asks first.",
+                     {"kind": "open", "label": "What ORION keeps", "section": "retention"})
 
     async def antivirus(self) -> Dict[str, Any]:
         title = _TITLES["antivirus"]
@@ -518,8 +518,8 @@ class CheckUp:
         extra = ""
         if watch is not None:
             try:
-                extra = (" JARVIS also checks new downloads that could run something." if await watch.is_on()
-                         else " JARVIS's own download checks are off (“check my downloads again”).")
+                extra = (" ORION also checks new downloads that could run something." if await watch.is_on()
+                         else " ORION's own download checks are off (“check my downloads again”).")
             except Exception:
                 extra = ""
         return check("antivirus", title, "ok", "Windows Defender's real-time protection is on and up to date." + extra)
@@ -584,7 +584,7 @@ def _lan_addresses() -> List[str]:
 
 
 def _plain_in_files(data_dir: Path) -> Dict[str, List[str]]:
-    """JARVIS's own JSON files with a secret-named field holding a plain value: file -> field names."""
+    """ORION's own JSON files with a secret-named field holding a plain value: file -> field names."""
     found: Dict[str, List[str]] = {}
     if not data_dir.exists():
         return found

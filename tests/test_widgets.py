@@ -24,7 +24,7 @@ class _Model:
 
 
 @pytest.fixture
-async def jarvis(db, settings_store, scheduler):
+async def orion(db, settings_store, scheduler):
     last_action.reset()
     services = {"db": db, "settings_store": settings_store, "widgets": w.Widgets(db), "custom_pages": CustomPages(db),
                 "checklists": Checklists(db), "countdowns": Countdowns(db), "scheduler": scheduler, "orchestrator": _Model()}
@@ -32,16 +32,16 @@ async def jarvis(db, settings_store, scheduler):
     last_action.reset()
 
 
-async def _say(jarvis, words):
+async def _say(orion, words):
     """What saying it does: matched without the model, then run."""
-    registry, _services = jarvis
+    registry, _services = orion
     found = await widget_match(words, registry.context)
     assert found is not None, f"“{words}” wasn't taken as a widget command"
     return await registry.dispatch(*found)
 
 
 # -- the grid --------------------------------------------------------------------------------------------------
-def test_a_fresh_jarvis_has_no_widgets_and_every_kind_fits():
+def test_a_fresh_orion_has_no_widgets_and_every_kind_fits():
     for name, kind in w.KINDS.items():
         assert w.fits(name, kind.w, kind.h) == (kind.w, kind.h)
         assert w.fits(name, 0, 0) == (kind.min_w, kind.min_h)
@@ -160,7 +160,7 @@ async def test_a_full_screen_says_so(db):
 # -- by asking ----------------------------------------------------------------------------------------------------
 @pytest.mark.parametrize("words, tool, arguments", [
     ("add a weather widget", "add_widget", {"what": "weather"}),
-    ("Jarvis, can you add a clock widget please?", "add_widget", {"what": "clock"}),
+    ("Orion, can you add a clock widget please?", "add_widget", {"what": "clock"}),
     ("put my timers on the screen", "add_widget", {"what": "timers"}),
     ("put a clock on my main screen in the top left", "add_widget", {"what": "clock", "where": "top left"}),
     ("add a weather widget to my screen on the left side", "add_widget", {"what": "weather", "where": "left"}),
@@ -185,16 +185,16 @@ async def test_a_full_screen_says_so(db):
     ("save my widgets as school day", "widget_preset", {"action": "save", "name": "school day"}),
     ("what widget presets do I have", "widget_preset", {"action": "list"}),
 ])
-async def test_the_words(jarvis, words, tool, arguments):
-    registry, _services = jarvis
+async def test_the_words(orion, words, tool, arguments):
+    registry, _services = orion
     assert await widget_match(words, registry.context) == (tool, arguments)
 
 
 @pytest.mark.parametrize("words", [
     "move the clock to the left", "make the clock bigger", "take the clock off my screen",
 ])
-async def test_without_the_word_widget_only_when_there_is_one(jarvis, words):
-    registry, services = jarvis
+async def test_without_the_word_widget_only_when_there_is_one(orion, words):
+    registry, services = orion
     assert await widget_match(words, registry.context) is None
     await services["widgets"].add("clock")
     assert (await widget_match(words, registry.context))[0] in ("change_widget", "remove_widget")
@@ -205,8 +205,8 @@ async def test_without_the_word_widget_only_when_there_is_one(jarvis, words):
     "show my weather", "what's the weather", "set a timer for 5 minutes", "use my gaming widgets", "delete my school day layout",
     "add milk to my list", "what is a widget factory", "turn the volume down", "remove the background",
 ])
-async def test_words_that_mean_something_else(jarvis, words):
-    registry, _services = jarvis
+async def test_words_that_mean_something_else(orion, words):
+    registry, _services = orion
     assert await widget_match(words, registry.context) is None
 
 
@@ -219,16 +219,16 @@ def test_the_model_only_runs_them_when_asked(tool, words, through):
     assert asked_for(tool, words) is through
 
 
-async def test_adding_says_where_it_went(jarvis):
-    done = await _say(jarvis, "add a clock widget")
+async def test_adding_says_where_it_went(orion):
+    done = await _say(orion, "add a clock widget")
     assert done.ok and "on the right" in done.message and "edit my widgets" in done.message
-    left = await _say(jarvis, "add a weather widget on the left")
+    left = await _say(orion, "add a weather widget on the left")
     assert left.ok and "on the left" in left.message
 
 
-async def test_counting_pushups_needs_no_model(jarvis):
-    _registry, services = jarvis
-    done = await _say(jarvis, "make me a widget that counts my pushups today")
+async def test_counting_pushups_needs_no_model(orion):
+    _registry, services = orion
+    done = await _say(orion, "make me a widget that counts my pushups today")
     assert done.ok and "Pushups" in done.message and services["orchestrator"].asked == []
     widget = (await services["widgets"].all())[0]
     assert widget["kind"] == "counter", "a small card to tap, not a whole page"
@@ -236,77 +236,77 @@ async def test_counting_pushups_needs_no_model(jarvis):
     assert page["parts"][0]["kind"] == "counter" and page["parts"][0]["daily"] is True
 
 
-async def test_anything_else_is_designed_from_the_safe_parts(jarvis):
-    _registry, services = jarvis
-    done = await _say(jarvis, "make me a widget for the books I finish")
+async def test_anything_else_is_designed_from_the_safe_parts(orion):
+    _registry, services = orion
+    done = await _say(orion, "make me a widget for the books I finish")
     assert done.ok and len(services["orchestrator"].asked) == 1
     widget = (await services["widgets"].all())[0]
     assert widget["kind"] == "page" and widget["title"] == "Reading"
 
 
-async def test_a_design_that_cant_be_used_adds_nothing(jarvis):
-    _registry, services = jarvis
+async def test_a_design_that_cant_be_used_adds_nothing(orion):
+    _registry, services = orion
     services["orchestrator"].reply = "I can't do that"
-    done = await _say(jarvis, "make me a widget for the books I finish")
+    done = await _say(orion, "make me a widget for the books I finish")
     assert not done.ok and await services["widgets"].all() == [] and await services["custom_pages"].all() == []
 
 
-async def test_no_room_leaves_no_page_behind(jarvis):
-    _registry, services = jarvis
+async def test_no_room_leaves_no_page_behind(orion):
+    _registry, services = orion
     while True:
         try:
             await services["widgets"].add("note")
         except w.WidgetError:
             break
-    done = await _say(jarvis, "make me a widget that counts my laps")
+    done = await _say(orion, "make me a widget that counts my laps")
     assert not done.ok and await services["custom_pages"].all() == []
 
 
-async def test_days_until(jarvis):
-    _registry, services = jarvis
-    assert (await _say(jarvis, "days till Christmas widget")).ok
-    assert (await _say(jarvis, "add a days until the trip on June 12 widget")).ok
+async def test_days_until(orion):
+    _registry, services = orion
+    assert (await _say(orion, "days till Christmas widget")).ok
+    assert (await _say(orion, "add a days until the trip on June 12 widget")).ok
     christmas, trip = await services["widgets"].all()
     assert christmas["title"] == "Christmas" and christmas["settings"]["until"].endswith("-12-25")
     assert trip["title"] == "Trip" and trip["settings"]["until"].endswith("-06-12")
-    unknown = await _say(jarvis, "add a days until the splurgefest widget")
+    unknown = await _say(orion, "add a days until the splurgefest widget")
     assert not unknown.ok and "what day" in unknown.message
 
 
-async def test_their_own_lists_and_pages_by_name(jarvis):
-    _registry, services = jarvis
+async def test_their_own_lists_and_pages_by_name(orion):
+    _registry, services = orion
     groceries = await services["checklists"].create("Groceries", ["milk"])
-    await _say(jarvis, "add a groceries widget")
+    await _say(orion, "add a groceries widget")
     assert (await services["widgets"].all())[0]["settings"] == {"checklist_id": groceries["id"]}
 
 
-async def test_removed_and_asked_for_again_is_the_same_one(jarvis):
-    _registry, services = jarvis
-    await _say(jarvis, "make me a widget that counts my pushups")
+async def test_removed_and_asked_for_again_is_the_same_one(orion):
+    _registry, services = orion
+    await _say(orion, "make me a widget that counts my pushups")
     widget = (await services["widgets"].all())[0]
     await services["custom_pages"].act(widget["settings"]["page_id"], "p1", "set", 40)
-    await _say(jarvis, "remove the pushups widget")
+    await _say(orion, "remove the pushups widget")
     for words in ("bring back my pushup widget", "add a pushups widget"):
         if not await services["widgets"].all():
-            done = await _say(jarvis, words)
+            done = await _say(orion, words)
             assert done.ok and "back" in done.message
         assert [s["id"] for s in await services["widgets"].all()] == [widget["id"]]
         await services["widgets"].remove(widget["id"])
     assert (await services["custom_pages"].get(widget["settings"]["page_id"]))["parts"][0]["value"] == 40
 
 
-async def test_bigger_and_moved(jarvis):
-    _registry, services = jarvis
-    await _say(jarvis, "add a clock widget")
-    assert "bigger" in (await _say(jarvis, "make the clock bigger")).message
+async def test_bigger_and_moved(orion):
+    _registry, services = orion
+    await _say(orion, "add a clock widget")
+    assert "bigger" in (await _say(orion, "make the clock bigger")).message
     clock = (await services["widgets"].all())[0]
     assert (clock["w"], clock["h"]) == (4, 3) and not w.on_core(clock["x"], clock["w"])
-    assert "on the left" in (await _say(jarvis, "move the clock to the left")).message
+    assert "on the left" in (await _say(orion, "move the clock to the left")).message
     for _ in range(9):
-        last = await _say(jarvis, "make the clock bigger")
+        last = await _say(orion, "make the clock bigger")
     clock = (await services["widgets"].all())[0]
     assert "already as big" in last.message and not w.on_core(clock["x"], clock["w"])
-    assert (await _say(jarvis, "make the clock widget tiny")).ok
+    assert (await _say(orion, "make the clock widget tiny")).ok
     clock = (await services["widgets"].all())[0]
     assert (clock["w"], clock["h"]) == (2, 1)
 
@@ -315,7 +315,7 @@ async def test_bigger_and_moved(jarvis):
 @pytest.mark.parametrize("words, tool, arguments", [
     ("remove the clock", "remove_widget", {"widget": "clock"}), ("hide the weather", "remove_widget", {"widget": "weather"}),
     ("get rid of the clock", "remove_widget", {"widget": "clock"}), ("lose the clock", "remove_widget", {"widget": "clock"}),
-    ("Jarvis, hide the clock please", "remove_widget", {"widget": "clock"}),
+    ("Orion, hide the clock please", "remove_widget", {"widget": "clock"}),
     ("take the clock off my screen", "remove_widget", {"widget": "clock"}),
     ("shrink the clock", "change_widget", {"widget": "clock", "size": "smaller"}),
     ("make the weather one bigger", "change_widget", {"widget": "weather one", "size": "bigger"}),
@@ -325,8 +325,8 @@ async def test_bigger_and_moved(jarvis):
     ("bring back the pc stats", "add_widget", {"what": "pc stats", "back": True}),
     ("bring the pc stats back", "add_widget", {"what": "pc stats", "back": True}),
 ])
-async def test_by_name_alone(jarvis, words, tool, arguments):
-    registry, services = jarvis
+async def test_by_name_alone(orion, words, tool, arguments):
+    registry, services = orion
     assert await widget_match(words, registry.context) is None or "off" in words, "nothing by that name is there yet"
     for kind in ("clock", "weather", "timers"):
         await services["widgets"].add(kind)
@@ -336,29 +336,29 @@ async def test_by_name_alone(jarvis, words, tool, arguments):
     assert done.ok, done.message
 
 
-async def test_out_and_back_by_name(jarvis):
-    _registry, services = jarvis
+async def test_out_and_back_by_name(orion):
+    _registry, services = orion
     clock = await services["widgets"].add("clock")
     for out, back in (("remove the clock", "bring back the clock"), ("hide the clock", "bring the clock back"),
                       ("get rid of the clock", "put the clock back on my screen")):
-        assert (await _say(jarvis, out)).ok and await services["widgets"].all() == []
-        assert (await _say(jarvis, back)).ok and [s["id"] for s in await services["widgets"].all()] == [clock["id"]]
+        assert (await _say(orion, out)).ok and await services["widgets"].all() == []
+        assert (await _say(orion, back)).ok and [s["id"] for s in await services["widgets"].all()] == [clock["id"]]
 
 
 @pytest.mark.parametrize("words", [
     "remove the timer", "get rid of my list", "remove the note", "lose the music", "remove the memory", "hide that", "bring that back",
     "bring back the tabs", "remove the dragon", "hide the file", "shrink the picture", "get rid of the date",
 ])
-async def test_the_thing_itself_isnt_the_widget(jarvis, words):
+async def test_the_thing_itself_isnt_the_widget(orion, words):
     """"Remove the timer" stops the timer, and nothing else on the PC is mistaken for a widget."""
-    registry, services = jarvis
+    registry, services = orion
     for kind in ("clock", "weather", "timers", "note", "checklist", "music", "stats"):
         await services["widgets"].add(kind)
     assert await widget_match(words, registry.context) is None
 
 
-async def test_the_gate_knows_whats_on_the_screen(jarvis):
-    registry, services = jarvis
+async def test_the_gate_knows_whats_on_the_screen(orion):
+    registry, services = orion
     assert await names_a_widget("the clock is way too big", registry.context) == []
     await services["widgets"].add("clock")
     assert await names_a_widget("the clock is way too big", registry.context) == ["change_widget"]
@@ -380,18 +380,18 @@ async def test_the_gate_knows_whats_on_the_screen(jarvis):
     ("put a christmas countdown on my screen", "-12-25"), ("add a widget that counts days till june 12", "-06-12"),
     ("add a countdown to the trip on June 12 widget", "-06-12"), ("add a widget that tells me how long until christmas", "-12-25"),
 ])
-async def test_a_countdown_in_any_words(jarvis, words, day):
-    _registry, services = jarvis
-    done = await _say(jarvis, words)
+async def test_a_countdown_in_any_words(orion, words, day):
+    _registry, services = orion
+    done = await _say(orion, words)
     assert done.ok, done.message
     assert [s["kind"] for s in await services["widgets"].all()] == ["countdowns"]
     assert (await services["widgets"].all())[0]["settings"]["until"].endswith(day)
     assert services["orchestrator"].asked == [] and await services["custom_pages"].all() == []
 
 
-async def test_a_day_it_doesnt_know_is_asked_for(jarvis):
-    _registry, services = jarvis
-    done = await _say(jarvis, "add a widget that counts days till my birthday")
+async def test_a_day_it_doesnt_know_is_asked_for(orion):
+    _registry, services = orion
+    done = await _say(orion, "add a widget that counts days till my birthday")
     assert not done.ok and "what day" in done.message and await services["widgets"].all() == []
 
 
@@ -401,53 +401,53 @@ def test_not_a_day_to_count_to(words):
     assert countdown_to(words) == ""
 
 
-async def test_undo_that_for_widgets(jarvis):
-    registry, services = jarvis
-    await _say(jarvis, "add a clock widget")
-    await _say(jarvis, "remove the clock widget")
+async def test_undo_that_for_widgets(orion):
+    registry, services = orion
+    await _say(orion, "add a clock widget")
+    await _say(orion, "remove the clock widget")
     assert last_action.undo_said("bring that back") == {}
     assert (await registry.dispatch("undo_that", {})).ok and len(await services["widgets"].all()) == 1
     assert (await registry.dispatch("undo_that", {})).ok and await services["widgets"].all() == []
 
 
-async def test_reset_and_back(jarvis):
-    _registry, services = jarvis
-    await _say(jarvis, "add a clock widget")
-    await _say(jarvis, "add a weather widget")
-    assert "all 2 widgets" in (await _say(jarvis, "reset my widgets")).message
+async def test_reset_and_back(orion):
+    _registry, services = orion
+    await _say(orion, "add a clock widget")
+    await _say(orion, "add a weather widget")
+    assert "all 2 widgets" in (await _say(orion, "reset my widgets")).message
     assert await services["widgets"].all() == []
-    assert (await _say(jarvis, "bring my widgets back")).ok and len(await services["widgets"].all()) == 2
+    assert (await _say(orion, "bring my widgets back")).ok and len(await services["widgets"].all()) == 2
 
 
-async def test_none_called_that(jarvis):
-    nothing = await _say(jarvis, "remove the weather widget")
+async def test_none_called_that(orion):
+    nothing = await _say(orion, "remove the weather widget")
     assert not nothing.ok and "no widgets on your screen" in nothing.message
-    await _say(jarvis, "add a clock widget")
-    assert "There's Clock" in (await _say(jarvis, "remove the weather widget")).message
+    await _say(orion, "add a clock widget")
+    assert "There's Clock" in (await _say(orion, "remove the weather widget")).message
 
 
 # -- sets of widgets ---------------------------------------------------------------------------------------------
-async def test_sets_of_widgets(jarvis):
-    registry, services = jarvis
-    await _say(jarvis, "add a clock widget")
-    await _say(jarvis, "add a weather widget")
-    assert "School day" in (await _say(jarvis, "save my widgets as school day")).message
-    await _say(jarvis, "remove the weather widget")
-    await _say(jarvis, "save these widgets as my gaming widgets")
-    assert (await _say(jarvis, "use my school day widgets")).ok
+async def test_sets_of_widgets(orion):
+    registry, services = orion
+    await _say(orion, "add a clock widget")
+    await _say(orion, "add a weather widget")
+    assert "School day" in (await _say(orion, "save my widgets as school day")).message
+    await _say(orion, "remove the weather widget")
+    await _say(orion, "save these widgets as my gaming widgets")
+    assert (await _say(orion, "use my school day widgets")).ok
     assert sorted(s["kind"] for s in await services["widgets"].all()) == ["clock", "weather"]
-    assert (await _say(jarvis, "switch to my gaming widgets")).ok
+    assert (await _say(orion, "switch to my gaming widgets")).ok
     assert [s["kind"] for s in await services["widgets"].all()] == ["clock"]
-    assert "at night" in (await _say(jarvis, "use my gaming widgets at night")).message
+    assert "at night" in (await _say(orion, "use my gaming widgets at night")).message
     assert (await services["widgets"].preset("gaming"))["moods"] == ["night"]
-    assert "at night" in (await _say(jarvis, "use my school day widgets at night")).message      # one set for a time of day
+    assert "at night" in (await _say(orion, "use my school day widgets at night")).message      # one set for a time of day
     assert (await services["widgets"].preset("gaming"))["moods"] == []
-    assert (await _say(jarvis, "stop using my school day widgets at night")).ok
-    assert (await _say(jarvis, "delete my gaming preset")).ok and await widget_match("use my gaming widgets", registry.context) is None
+    assert (await _say(orion, "stop using my school day widgets at night")).ok
+    assert (await _say(orion, "delete my gaming preset")).ok and await widget_match("use my gaming widgets", registry.context) is None
 
 
-async def test_nothing_to_save(jarvis):
-    done = await _say(jarvis, "save my widgets as empty")
+async def test_nothing_to_save(orion):
+    done = await _say(orion, "save my widgets as empty")
     assert not done.ok and "no widgets" in done.message
 
 
@@ -474,10 +474,10 @@ async def test_pausing_a_stopwatch(db, scheduler):
     assert not (await timers.carry_on(db, scheduler, made["timer_id"]))["paused"]
 
 
-async def test_pause_the_timer_by_asking(jarvis):
+async def test_pause_the_timer_by_asking(orion):
     from backend.ai.tools.personal_tools import timer_said
 
-    registry, services = jarvis
+    registry, services = orion
     assert timer_said("pause the pasta timer") == ("timer", {"action": "pause", "label": "pasta"})
     assert timer_said("resume the timer") == ("timer", {"action": "resume", "label": ""})
     assert timer_said("pause the music") is None
@@ -489,8 +489,8 @@ async def test_pause_the_timer_by_asking(jarvis):
     assert (await registry.dispatch(*timer_said("resume the timer"))).message == "Nothing is paused."
 
 
-async def test_undoing_a_stopped_timer_sets_its_alarm_again(jarvis):
-    registry, services = jarvis
+async def test_undoing_a_stopped_timer_sets_its_alarm_again(orion):
+    registry, services = orion
     await registry.dispatch("timer", {"action": "start", "minutes": 10, "label": "pasta"})
     await registry.dispatch("timer", {"action": "stop"})
     assert await timers.running(services["db"]) == []

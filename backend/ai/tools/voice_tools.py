@@ -18,11 +18,11 @@ _SAID = [
         # "Mute the mic" is left to the Windows microphone mute (sound_output).
         r"(?:(?:stop|quit|pause|don'?t\s+(?:be\s+)?|do\s+not\s+(?:be\s+)?)\s*listening(?:\s+(?:to\s+me|for\s+(?:the\s+)?wake\s+word))?"
         r"|(?:don'?t|do\s+not)\s+listen(?:\s+to\s+me)?"
-        r"|(?:pause|mute|snooze)\s+(?:the\s+)?(?:wake\s+word|hey\s+jarvis))"
+        r"|(?:pause|mute|snooze)\s+(?:the\s+)?(?:wake\s+word|hey\s+orion))"
         + _FOR + r"?(?:\s+until\s+i\s+(?:say|tell\s+you)(?:\s+so)?)?", re.I)),
     ("resume", re.compile(
         r"(?:start|resume)\s+listening(?:\s+(?:again|to\s+me))?|you\s+can\s+listen\s+(?:again|now)"
-        r"|(?:unpause|unmute|resume)\s+(?:the\s+)?(?:wake\s+word|hey\s+jarvis)|listen\s+(?:again|for\s+me\s+again)", re.I)),
+        r"|(?:unpause|unmute|resume)\s+(?:the\s+)?(?:wake\s+word|hey\s+orion)|listen\s+(?:again|for\s+me\s+again)", re.I)),
     ("compare", re.compile(
         r"(?:would|could)\s+(?:a\s+)?(?:bigger|better|larger)\s+(?:speech\s+)?model\s+(?:hear|understand)\s+me\s+better"
         r"|(?:compare|test|measure)\s+(?:the\s+)?(?:speech|voice|whisper)\s+(?:recognition\s+)?models?"
@@ -46,7 +46,7 @@ def _minutes(amount: str, unit: str) -> Optional[float]:
 
 def voice_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
-    said = re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+", "", said, flags=re.I)
+    said = re.sub(r"^(?:hey\s+)?orion[,:]?\s+", "", said, flags=re.I)
     said = re.sub(r"^(?:please\s+|can\s+you\s+|could\s+you\s+)", "", said, flags=re.I)
     said = re.sub(r"\s+please$", "", said, flags=re.I)
     for action, pattern in _SAID:
@@ -70,11 +70,11 @@ def listening_said(state: Dict[str, Any]) -> str:
         return (f"The wake word is paused {when}, and the microphone is off. "
                 + (state.get("detail") or ""))
     if not state.get("running"):
-        return "The wake word is off. Say “turn on the wake word” to have me listen for “hey JARVIS”."
+        return "The wake word is off. Say “turn on the wake word” to have me listen for “hey ORION”."
     if state.get("auto_paused"):
         return (f"The microphone is on, but I'm not reacting to the wake word while you're "
                 f"{state['auto_paused']}. It comes back by itself when that ends.")
-    return "I'm listening for “hey JARVIS”. Say “stop listening for an hour” to pause me."
+    return "I'm listening for “hey ORION”. Say “stop listening for an hour” to pause me."
 
 
 def register(registry: ToolRegistry) -> None:
@@ -86,7 +86,7 @@ def register(registry: ToolRegistry) -> None:
         {"type": "object", "properties": {
             "action": {"type": "string", "enum": ["pause", "resume", "status"]},
             "minutes": {"type": "number", "description": "How long to pause; leave out for 'until I say'"}}},
-        category="wake word listening microphone mic pause mute stop listening hey jarvis voice",
+        category="wake word listening microphone mic pause mute stop listening hey orion voice",
     )
     async def wake_word_pause(ctx, action: str = "status", minutes: Optional[float] = None):
         hotword = ctx.get("hotword")
@@ -107,7 +107,7 @@ def register(registry: ToolRegistry) -> None:
         if action == "resume":
             state = await hotword.release()
             if state.get("running"):
-                return ok(state, "🎙️ Listening again for “hey JARVIS”.")
+                return ok(state, "🎙️ Listening again for “hey ORION”.")
             return ok(state, "The pause is over, but the wake word itself is switched off. Say “turn on the wake "
                              "word” to have me listen.")
         state = hotword.status()
@@ -136,7 +136,7 @@ def register(registry: ToolRegistry) -> None:
     @registry.add(
         "compare_speech_models",
         "Measure whether a bigger speech-recognition model (small.en by default) would hear the owner better than "
-        "the one in use: ordinary sentences spoken by JARVIS's voice are written down by each, and the words "
+        "the one in use: ordinary sentences spoken by ORION's voice are written down by each, and the words "
         "right and the time taken are reported. Never switches by itself. Asks first if the model has to be "
         "downloaded.",
         {"type": "object", "properties": {"model": {"type": "string", "enum": ["tiny.en", "base.en", "small.en", "medium.en"]}}},

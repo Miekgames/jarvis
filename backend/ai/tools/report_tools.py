@@ -1,7 +1,7 @@
-"""A problem report to send to whoever helps with JARVIS (services/problem_report.py).
+"""A problem report to send to whoever helps with ORION (services/problem_report.py).
 
-"make a problem report" saves one text file to the desktop: versions, how JARVIS started, what's switched
-on, recent errors -- no chats, no keys, and personal details taken out. JARVIS sends it nowhere.
+"make a problem report" saves one text file to the desktop: versions, how ORION started, what's switched
+on, recent errors -- no chats, no keys, and personal details taken out. ORION sends it nowhere.
 """
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ _REPORT = re.compile(
 
 def report_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
-    said = re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+", "", said, flags=re.I)
+    said = re.sub(r"^(?:hey\s+)?orion[,:]?\s+", "", said, flags=re.I)
     said = re.sub(r"^(?:please\s+|can\s+you\s+|could\s+you\s+|will\s+you\s+)", "", said, flags=re.I)
     said = re.sub(r"\s+(?:please|for\s+me|now)$", "", said, flags=re.I)
     if "report" not in said.lower():
@@ -32,10 +32,10 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "problem_report",
-        "Save a problem report to the desktop: one text file for sending to whoever helps with JARVIS -- its "
+        "Save a problem report to the desktop: one text file for sending to whoever helps with ORION -- its "
         "version, Windows and Python, how it started, what's switched on, the AI set-up, recent problems and the "
         "errors in its log. No conversations, memories, notes or emails, no keys, and personal details (names, "
-        "emails, addresses, folder names) taken out. JARVIS sends it nowhere. 'make a problem report'.",
+        "emails, addresses, folder names) taken out. ORION sends it nowhere. 'make a problem report'.",
         {"type": "object", "properties": {}},
         permission="files.write",
         category="self problem report bug diagnostics support log errors desktop",

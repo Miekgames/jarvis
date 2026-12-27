@@ -32,7 +32,7 @@ from typing import Any, Dict, List, Optional, Set
 from ..core.events import bus
 from ..core.util import now_iso
 
-logger = logging.getLogger("jarvis.watchers")
+logger = logging.getLogger("orion.watchers")
 
 try:
     import psutil
@@ -63,7 +63,7 @@ class WatcherService:
 
         self._file_state: Dict[str, Dict[str, float]] = {}
         self._processes: Dict[int, str] = {}
-        self._own: Set[int] = set()                      # JARVIS's own helpers at the last look
+        self._own: Set[int] = set()                      # ORION's own helpers at the last look
         self._crash_pending: Dict[str, Any] = {}         # closed apps waiting for the next crash-log read
         self._crash_batch: Optional["asyncio.Future"] = None
         self._online: Optional[bool] = None
@@ -212,7 +212,7 @@ class WatcherService:
             self._processes, self._own = current, own
             return
 
-        # JARVIS's own helpers (the PowerShell that reads the crash log, nvidia-smi, git…) are never
+        # ORION's own helpers (the PowerShell that reads the crash log, nvidia-smi, git…) are never
         # apps: a crash check's own PowerShell ending used to set off the next check, nonstop.
         started = {pid: name for pid, name in current.items() if pid not in self._processes and pid not in own}
         ended = {pid: name for pid, name in self._processes.items() if pid not in current and pid not in self._own}
@@ -288,7 +288,7 @@ class WatcherService:
             return await recent_crashes(name, days=1, limit=limit)
 
     def mark_clean_exit(self, pid: int) -> None:
-        """Called when JARVIS itself closes an app, so it isn't reported as a
+        """Called when ORION itself closes an app, so it isn't reported as a
         crash."""
         self._clean_exits.add(pid)
 
@@ -357,7 +357,7 @@ def _after(when: Any, since: float) -> bool:
 
 
 def _own_pids() -> Set[int]:
-    """JARVIS's own child processes, all the way down."""
+    """ORION's own child processes, all the way down."""
     try:
         return {child.pid for child in psutil.Process().children(recursive=True)}
     except psutil.Error:

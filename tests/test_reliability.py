@@ -183,7 +183,7 @@ def test_good_morning_inside_a_question_isnt_the_morning_brief():
 def test_an_empty_first_answer_is_asked_for_once_more():
     """The live log, 2026-12-23: "empty completion" in pairs, each right after Ollama loaded the chat model (it takes
     turns with the camera's model). The first answer after a load can come back with nothing in it; it's asked for
-    once more before JARVIS says no answer came -- once, and not after tools ran (that one has its own answer)."""
+    once more before ORION says no answer came -- once, and not after tools ran (that one has its own answer)."""
     from pathlib import Path as _Path
 
     source = (_Path(__file__).resolve().parents[1] / "backend" / "ai" / "orchestrator.py").read_text(encoding="utf-8")

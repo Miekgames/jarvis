@@ -2,7 +2,7 @@
 Weather via Open-Meteo.
 
 Chosen deliberately: no API key, no account, generous free use -- so this is a
-feature that genuinely works the moment JARVIS starts, rather than one more
+feature that genuinely works the moment ORION starts, rather than one more
 "connect an account" placeholder. Geocoding uses the same provider.
 """
 from __future__ import annotations
@@ -10,7 +10,7 @@ from __future__ import annotations
 import logging
 from typing import Any, Dict, List, Optional
 
-logger = logging.getLogger("jarvis.weather")
+logger = logging.getLogger("orion.weather")
 
 GEOCODE_URL = "https://geocoding-api.open-meteo.com/v1/search"
 FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
@@ -87,7 +87,7 @@ class WeatherService:
 
     # -- where the owner is, for "what's the weather" with no place in it (2.5) --------------------------
     async def place(self) -> str:
-        """The city the weather is for, or "" when JARVIS doesn't know one."""
+        """The city the weather is for, or "" when ORION doesn't know one."""
         stored = await self.settings_store.get("weather_location", None) if self.settings_store else None
         if isinstance(stored, dict):
             return place_name(stored)

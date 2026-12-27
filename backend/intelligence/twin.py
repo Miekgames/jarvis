@@ -1,5 +1,5 @@
 """
-The digital twin (2.0 stage 10): what JARVIS has learned about how you work.
+The digital twin (2.0 stage 10): what ORION has learned about how you work.
 
 What the owner chose (2026-12-05):
 
@@ -7,9 +7,9 @@ What the owner chose (2026-12-05):
     the apps you use (names and times, never screenshots); your projects and
     files; and the rhythm of your calendar and email (who and when, never what
     they say). Calendar and email have a switch each.
-  * Predictions are quiet cards on the JARVIS screen: no sound, no notification.
+  * Predictions are quiet cards on the ORION screen: no sound, no notification.
     A card that keeps being ignored or waved away stops being shown.
-  * Adapting: JARVIS says what it noticed and asks once. A yes becomes a rule you
+  * Adapting: ORION says what it noticed and asks once. A yes becomes a rule you
     can see and undo (an automation, or a setting); a no is remembered.
   * The "You" page shows every item with where it came from. Any item can be
     corrected or deleted, and a whole kind of learning can be switched off --
@@ -34,12 +34,12 @@ from ..security.vault import fingerprint as _kept_as
 from .patterns import normalise as _normalise_command
 from ..db.database import dumps, loads
 
-logger = logging.getLogger("jarvis.twin")
+logger = logging.getLogger("orion.twin")
 
 SETTING = "twin"
 SOURCES: Dict[str, Dict[str, str]] = {
     "commands": {"label": "Commands and chats",
-                 "what": "What you ask JARVIS, how often, and at what times of day."},
+                 "what": "What you ask ORION, how often, and at what times of day."},
     "apps": {"label": "Apps you use",
              "what": "Which apps you use and when: names and times only, never screenshots."},
     "projects": {"label": "Projects and files",
@@ -63,7 +63,7 @@ KIND_LABELS = {                         # (in the order the You page lists them)
     "email_contact": "Someone who emails you often",
     "email_rhythm": "When your email comes in",
 }
-# Things JARVIS may ask about once: a yes turns them into a rule.
+# Things ORION may ask about once: a yes turns them into a rule.
 ASKABLE = {"app_routine", "app_pair", "command_routine", "answer_style"}
 
 REFRESH_SECONDS = 6 * 3600
@@ -80,7 +80,7 @@ _CRON_DAYS = {"weekdays": "1-5", "weekends": "0,6", "every day": "*"}
 _SHORTER = re.compile(r"\b(?:shorter|too long|(?:be|keep it|keep them) (?:brief|short)|less detail|tl ?;? ?dr)\b", re.I)
 _LONGER = re.compile(r"\b(?:more detail(?:ed)?|go deeper|elaborate|explain (?:it |that )?more|longer answers?)\b", re.I)
 
-# Not apps anyone "uses": the shell, Windows' own helpers, JARVIS's own processes.
+# Not apps anyone "uses": the shell, Windows' own helpers, ORION's own processes.
 _SKIP_APPS = {
     "explorer.exe", "searchhost.exe", "searchapp.exe", "shellexperiencehost.exe",
     "startmenuexperiencehost.exe", "lockapp.exe", "textinputhost.exe", "applicationframehost.exe",
@@ -341,7 +341,7 @@ class DigitalTwin:
             else:
                 frequent.append({
                     "kind": "frequent_command", "identity": words,
-                    "text": f"You often ask JARVIS: “{truncate(row['example'], 80)}”.",
+                    "text": f"You often ask ORION: “{truncate(row['example'], 80)}”.",
                     "evidence": f"{count} times since {(parse_iso(row['first_used']) or now).astimezone():%d %B %Y}.",
                     "data": {"command": row["example"], "times": count},
                     "confidence": min(0.95, 0.4 + count / 40),
@@ -547,7 +547,7 @@ class DigitalTwin:
                 out.append({
                     "kind": "folder", "identity": folder,
                     "text": f"You've been changing files in {name} ({files} this week).",
-                    "evidence": "Recently changed files, in the folders JARVIS is allowed to look in.",
+                    "evidence": "Recently changed files, in the folders ORION is allowed to look in.",
                     "data": {"folder": folder, "files": files},
                     "confidence": min(0.9, 0.4 + files / 50),
                 })
@@ -699,8 +699,8 @@ class DigitalTwin:
         await self.db.execute(
             "UPDATE twin_items SET owner_text = ?, status = ?, updated_at = ? WHERE id = ?",
             (words, "corrected" if words else "active", now_iso(), item_id))
-        await self._record("Corrected something JARVIS learned about you" if words
-                           else "Put back what JARVIS learned about you", "twin.corrected", {"kind": item["kind"]})
+        await self._record("Corrected something ORION learned about you" if words
+                           else "Put back what ORION learned about you", "twin.corrected", {"kind": item["kind"]})
         return self._view(await self._item(item_id))
 
     async def delete(self, item_id: str) -> Dict[str, Any]:
@@ -711,7 +711,7 @@ class DigitalTwin:
             "UPDATE twin_items SET status = 'deleted', text = '', evidence = '', data = '{}', owner_text = '',"
             " feedback = '{}', offer = CASE WHEN offer = 'yes' THEN 'yes' ELSE '' END, updated_at = ? WHERE id = ?",
             (now_iso(), item_id))
-        await self._record("Deleted something JARVIS learned about you", "twin.deleted", {"kind": item["kind"]})
+        await self._record("Deleted something ORION learned about you", "twin.deleted", {"kind": item["kind"]})
         return {"deleted": item_id}
 
     async def relearn(self) -> int:
@@ -854,7 +854,7 @@ class DigitalTwin:
         else:
             wants = data.get("wants")
             if personality.get("response_length", "concise") == wants:
-                return None                    # already how JARVIS answers
+                return None                    # already how ORION answers
             ask = ("Want me to keep my answers short from now on?" if wants == "concise"
                    else "Want me to give fuller, more detailed answers from now on?")
         return {"id": row["id"], "kind": row["kind"], "noticed": row["text"], "ask": ask,

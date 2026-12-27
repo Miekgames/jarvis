@@ -3,7 +3,7 @@
 - search(): "what did my research say about X?" -- the saved projects (deep research,
   quick research, claim checks) whose question, summary or report mention it, best
   first, with the sentence that matched.
-- export(): a project as a Markdown file in Documents\\JARVIS Research -- the report,
+- export(): a project as a Markdown file in Documents\\ORION Research -- the report,
   the sources with their addresses, and any disagreements -- to keep or share.
 - save_claim(): a claim check kept with the other research, so it's in the history too.
 """
@@ -21,7 +21,7 @@ STOP = {"what", "did", "does", "said", "says", "about", "my", "the", "research",
 
 
 def default_folder() -> Path:
-    return Path.home() / "Documents" / "JARVIS Research"
+    return Path.home() / "Documents" / "ORION Research"
 
 
 def _terms(query: str) -> List[str]:
@@ -58,7 +58,7 @@ async def search(research, query: str, limit: int = 5) -> List[Dict[str, Any]]:
 
 def markdown(project: Dict[str, Any]) -> str:
     when = (project.get("updated_at") or project.get("created_at") or now_iso())[:10]
-    lines = [f"# {project.get('question') or 'Research'}", "", f"*Researched by JARVIS, {when}.*", ""]
+    lines = [f"# {project.get('question') or 'Research'}", "", f"*Researched by ORION, {when}.*", ""]
     if project.get("summary"):
         lines += ["## Summary", "", project["summary"].strip(), ""]
     report = (project.get("report") or "").strip()

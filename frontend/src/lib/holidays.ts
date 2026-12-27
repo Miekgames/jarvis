@@ -69,7 +69,7 @@ export function themeNow(settings: Record<string, unknown>, now: Date = new Date
   return holidayOn(now, setting.birthday ?? '');
 }
 
-/** What each theme draws: falling or rising shapes, their colours (never red: red is Ultron's), how many. */
+/** What each theme draws: falling or rising shapes, their colours (never red: red is ORION's own), how many. */
 export interface ThemeLook { shape: 'bat' | 'ember' | 'confetti' | 'heart' | 'shamrock' | 'egg' | 'spark' | 'leaf' | 'balloon';
   colours: string[]; rise: boolean; per100k: number; also?: ThemeLook }
 

@@ -131,8 +131,8 @@ export function Conversation() {
 
   // Only the last few turns stay on the stage until you scroll back.
   const visible = utterances.slice(-shown);
-  // The newest thing JARVIS said: the reply "Tell me more" means.
-  const latestReplyId = [...utterances].reverse().find((u) => u.role === 'jarvis')?.id;
+  // The newest thing ORION said: the reply "Tell me more" means.
+  const latestReplyId = [...utterances].reverse().find((u) => u.role === 'orion')?.id;
   const hidden = utterances.length - visible.length;
 
   /** The question a reply was answering: the nearest user turn before it. */
@@ -221,13 +221,13 @@ export function Conversation() {
             key={utterance.id}
             className={[
               'utterance',
-              utterance.role === 'jarvis' ? 'utterance--jarvis' : 'utterance--user',
+              utterance.role === 'orion' ? 'utterance--orion' : 'utterance--user',
               utterance.error ? 'utterance--error' : '',
             ].join(' ')}
             style={{ opacity }}
           >
             <div className="utterance__who">
-              {utterance.role === 'jarvis' ? 'JARVIS' : 'YOU'}
+              {utterance.role === 'orion' ? 'ORION' : 'YOU'}
               {utterance.via === 'discord' && (
                 <span className="utterance__via" title="Said on Discord, in the same conversation">on Discord</span>
               )}
@@ -256,11 +256,11 @@ export function Conversation() {
                     title={[
                       tool.flagged
                         ? 'What this brought back contained text that looked like an attempt '
-                          + 'to give JARVIS instructions. It was handed over as information '
+                          + 'to give ORION instructions. It was handed over as information '
                           + 'only, with a warning not to follow it.'
                         : '',
                       tool.redacted
-                        ? `${tool.redacted} password or key removed before JARVIS read it.`
+                        ? `${tool.redacted} password or key removed before ORION read it.`
                         : '',
                       tool.summary ?? '',
                     ].filter(Boolean).join('\n\n')}
@@ -284,10 +284,10 @@ export function Conversation() {
             ))}
 
             <div className="utterance__text">
-              {/* Only JARVIS writes markdown. Rendering the user's own
+              {/* Only ORION writes markdown. Rendering the user's own
                   message would mangle anything they typed with an asterisk
                   in it, which is not a trade worth making. */}
-              {utterance.role === 'jarvis'
+              {utterance.role === 'orion'
                 ? <Markdown text={utterance.text} />
                 : utterance.text}
               {utterance.streaming && <span className="utterance__caret" />}
@@ -296,28 +296,28 @@ export function Conversation() {
 
             {!!utterance.photos?.length && <Photos photos={utterance.photos} />}
 
-            {utterance.role === 'jarvis' && !!utterance.links?.length && <LinkButtons links={utterance.links} />}
+            {utterance.role === 'orion' && !!utterance.links?.length && <LinkButtons links={utterance.links} />}
 
-            {utterance.role === 'jarvis' && !utterance.streaming && (
+            {utterance.role === 'orion' && !utterance.streaming && (
               <Sources utterance={utterance} />
             )}
 
-            {utterance.role === 'jarvis' && !utterance.streaming && utterance.telemetry?.held && (
+            {utterance.role === 'orion' && !utterance.streaming && utterance.telemetry?.held && (
               <div className="xray__held" role="note">{utterance.telemetry.held}</div>
             )}
 
-            {utterance.role === 'jarvis' && !utterance.streaming && utterance.telemetry?.screen && (
+            {utterance.role === 'orion' && !utterance.streaming && utterance.telemetry?.screen && (
               <div className="xray__screen" role="note">{utterance.telemetry.screen}</div>
             )}
 
-            {utterance.role === 'jarvis' && !utterance.streaming && utterance.telemetry && (
+            {utterance.role === 'orion' && !utterance.streaming && utterance.telemetry && (
               <XRay telemetry={utterance.telemetry} />
             )}
 
             {/* "Tell me more": the reply you heard (or glanced at) was the short one; this
-                writes out the long one, to read rather than hear. Only under JARVIS's latest
+                writes out the long one, to read rather than hear. Only under ORION's latest
                 answer, and only one the model wrote: "Timer set" has no more to it. */}
-            {utterance.role === 'jarvis' && !utterance.streaming && !utterance.error && !utterance.more
+            {utterance.role === 'orion' && !utterance.streaming && !utterance.error && !utterance.more
               && !!utterance.telemetry && utterance.id === latestReplyId && (
               <button type="button" className="utterance__more" disabled={busy}
                       onClick={() => void send('Tell me more', 'more')}
@@ -342,13 +342,13 @@ export function Conversation() {
                     ask again
                   </button>
                 )}
-                {utterance.role === 'jarvis' && utterance.error && askedBefore(utterance.id) && (
+                {utterance.role === 'orion' && utterance.error && askedBefore(utterance.id) && (
                   <button onClick={() => void send(askedBefore(utterance.id)!, 'text')}
                           title="Send the question that failed again">
                     try again
                   </button>
                 )}
-                {utterance.role === 'jarvis' && !utterance.error && (
+                {utterance.role === 'orion' && !utterance.error && (
                   <button onClick={() => void readAloud(utterance)}
                           title={reading === utterance.id ? 'Stop reading' : 'Read this reply aloud'}>
                     {reading === utterance.id ? 'stop' : 'read aloud'}
@@ -366,7 +366,7 @@ export function Conversation() {
 
 
 /**
- * "(2) JARVIS" in the browser tab while replies arrive unseen.
+ * "(2) ORION" in the browser tab while replies arrive unseen.
  *
  * A local model can take twenty seconds to answer, which is long enough to
  * go and do something else in another tab -- and then there was no way to
@@ -390,7 +390,7 @@ function useUnreadInTitle(
   useEffect(() => {
     let fresh = 0;
     for (const u of utterances) {
-      if (u.role !== 'jarvis' || u.streaming || seenRef.current.has(u.id)) continue;
+      if (u.role !== 'orion' || u.streaming || seenRef.current.has(u.id)) continue;
       seenRef.current.add(u.id);
       if (document.hidden && u.ts >= openedAtRef.current) fresh += 1;
     }
@@ -487,7 +487,7 @@ function XRay({ telemetry: t }: { telemetry: Telemetry }) {
 }
 
 /**
- * One step of a reply, opened up: what JARVIS asked a tool for, what came
+ * One step of a reply, opened up: what ORION asked a tool for, what came
  * back, how long it took, and anything the safety screen found.
  *
  * Ported idea: OpenJarvis's tool-call cards and trace debugger -- the reply
@@ -499,8 +499,8 @@ function XRay({ telemetry: t }: { telemetry: Telemetry }) {
  * so each link is somewhere the answer can be checked.
  */
 /**
- * Pictures with a message: ones the owner sent, or ones JARVIS produced (a
- * screenshot, a found photo). Only ever by an id JARVIS registered -- never a
+ * Pictures with a message: ones the owner sent, or ones ORION produced (a
+ * screenshot, a found photo). Only ever by an id ORION registered -- never a
  * URL from the model's text, which stays unrendered. Tap one to open it full size.
  */
 function Photos({ photos }: { photos: NonNullable<Utterance['photos']> }) {
@@ -523,7 +523,7 @@ function Photos({ photos }: { photos: NonNullable<Utterance['photos']> }) {
  * Buttons a tool offered with its answer ("Sign in to Spotify"). They come only
  * from a tool's own result, never from the model's words (links in the text stay
  * plain text, on purpose), and only https addresses are made into buttons -- or a
- * document JARVIS wrote, downloaded from JARVIS itself.
+ * document ORION wrote, downloaded from ORION itself.
  */
 const OWN_FILE = /^\/api\/documents\/made\/[\w-]+\/file$/;
 
@@ -625,13 +625,13 @@ function ToolCard({ tool }: { tool: NonNullable<Utterance['tools']>[number] }) {
       )}
       {tool.flagged && (
         <div className="toolcard__warn">
-          This contained text that looked like an attempt to give JARVIS instructions. It was
+          This contained text that looked like an attempt to give ORION instructions. It was
           handed over as information only, with a warning not to follow it.
         </div>
       )}
       {!!tool.redacted && (
         <div className="toolcard__warn">
-          {tool.redacted} password or key was removed before JARVIS read it.
+          {tool.redacted} password or key was removed before ORION read it.
         </div>
       )}
     </div>
@@ -681,7 +681,7 @@ function Waiting({ since }: { since: number }) {
 /**
  * Copy text, including where the modern clipboard API will not work.
  *
- * `navigator.clipboard` requires a secure context. On this machine JARVIS is
+ * `navigator.clipboard` requires a secure context. On this machine ORION is
  * reached at localhost, which counts — but from a phone it is reached over
  * Tailscale at `http://100.64.0.10:8000`, which does not. So on the device
  * where copying is most useful, the modern API is unavailable and the

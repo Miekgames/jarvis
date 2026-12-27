@@ -2,10 +2,10 @@
 
 The owner's rule (2026-12-04): check weekly (the Sunday review lists what has
 an update), and install only when they say -- "update them", "update Chrome".
-JARVIS never restarts the PC itself.
+ORION never restarts the PC itself.
 
-"Update everything" leaves out what JARVIS itself runs on -- Python, Ollama,
-Tailscale, Node.js -- because updating those mid-flight can stop JARVIS or cut
+"Update everything" leaves out what ORION itself runs on -- Python, Ollama,
+Tailscale, Node.js -- because updating those mid-flight can stop ORION or cut
 the phone off. They update when named, and the reply says why they were left.
 
 Each install is checked afterwards: an app counts as updated only when winget
@@ -20,12 +20,12 @@ import subprocess
 import time
 from typing import Any, Dict, List, Optional
 
-logger = logging.getLogger("jarvis.updates")
+logger = logging.getLogger("orion.updates")
 
 _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 CACHE_S = 6 * 3600
 INSTALL_TIMEOUT_S = 20 * 60
-# What JARVIS runs on: only updated when named.
+# What ORION runs on: only updated when named.
 CAREFUL = re.compile(r"^(?:python\.|ollama\.|tailscale\.|openjs\.nodejs)", re.I)
 
 
@@ -142,5 +142,5 @@ class Updates:
             line += ": " + ", ".join(names[:8]) + (f" and {len(names) - 8} more" if len(names) > 8 else "")
         line += ". Say “update them” or name one."
         if careful:
-            line += f" ({', '.join(careful[:4])} only when named: JARVIS runs on them.)"
+            line += f" ({', '.join(careful[:4])} only when named: ORION runs on them.)"
         return line

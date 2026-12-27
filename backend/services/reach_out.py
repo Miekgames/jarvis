@@ -5,11 +5,11 @@ The owner's rules (2026-12-05):
   * a Discord DM -- a text -- for every big event: project work finished,
     failed or stuck, deploys, tests that broke, and big emails (mail_watch);
   * a Discord call only when it can't wait: an email that needs an answer
-    today, or a project that broke while JARVIS was working on it;
+    today, or a project that broke while ORION was working on it;
   * no calls 22:00-08:00: texts go any time, calls wait for the morning;
   * a lockdown is a DM only (a lockdown stops calls).
 
-It goes through JARVIS's own Discord bot, never the owner's account. Each
+It goes through ORION's own Discord bot, never the owner's account. Each
 reach-out is audited and listed in the Assist panel, and it can be switched
 off (texts and calls) or calls alone switched off, from the panel or by
 voice. While it is on, the Discord bridge leaves these notifications to it,
@@ -26,18 +26,18 @@ from typing import Any, Callable, Dict, List, Optional
 from ..core.events import Events, bus
 from ..core.util import truncate
 
-logger = logging.getLogger("jarvis.reach_out")
+logger = logging.getLogger("orion.reach_out")
 
 SETTING = "reach_out"
 DEFAULTS: Dict[str, Any] = {"enabled": True, "calls": True, "quiet_from": 22, "quiet_to": 8}
 WORK_TYPES = {"project", "research", "deep_research", "long_research", "agent"}
-URGENT_TYPES = {"project"}                  # "a project that broke while JARVIS was working on it"
+URGENT_TYPES = {"project"}                  # "a project that broke while ORION was working on it"
 CALL_GAP_SECONDS = 30 * 60                  # one call per half hour at most; the rest are texts
 BATCH_SECONDS = 45                          # finished work arriving together goes out as one text
 WAITING_SECONDS = 10 * 60                   # a job waiting this long for the owner's OK is "stuck"
 REPEAT_SECONDS = 6 * 3600                   # the same thing isn't sent twice in this time
 STALE_CALL_HOURS = 18                       # a call held for the morning is dropped after this
-LOCKDOWN_TITLE = "🛡️ JARVIS is locked down"
+LOCKDOWN_TITLE = "🛡️ ORION is locked down"
 
 
 def quiet_at(now: datetime, start: int, end: int) -> bool:
@@ -136,10 +136,10 @@ class ReachOut:
     async def _discord_state(self) -> Dict[str, Any]:
         bridge = self.services.get("discord")
         if bridge is None:
-            return {"ready": False, "why": "Discord isn't set up in JARVIS."}
+            return {"ready": False, "why": "Discord isn't set up in ORION."}
         client = getattr(bridge, "client", None)
         if client is None or client.is_closed():
-            return {"ready": False, "why": "JARVIS's Discord bot isn't connected."}
+            return {"ready": False, "why": "ORION's Discord bot isn't connected."}
         try:
             owners = (await bridge.config()).get("owners") or []
         except Exception:
@@ -222,11 +222,11 @@ class ReachOut:
             return "not called: calls are switched off"
         guardian = self.services.get("guardian")
         if guardian is not None and getattr(guardian, "locked", False):
-            return "not called: JARVIS is locked down"
+            return "not called: ORION is locked down"
         if quiet_at(self._now(), config["quiet_from"], config["quiet_to"]):
             held = config["pending_calls"][-9:] + [{"say": truncate(say, 300),
                                                     "at": self._now().isoformat(timespec="seconds")}]
-            await self.settings_store.patch(SETTING, {"pending_calls": held}, actor="jarvis")
+            await self.settings_store.patch(SETTING, {"pending_calls": held}, actor="orion")
             return f"held for {_clock(config['quiet_to'])} (quiet hours)"
         if time.time() - self.last_call < CALL_GAP_SECONDS:
             return "not called: there was a call less than 30 minutes ago"
@@ -278,7 +278,7 @@ class ReachOut:
         held = config["pending_calls"]
         if not held or quiet_at(self._now(), config["quiet_from"], config["quiet_to"]):
             return ""
-        await self.settings_store.patch(SETTING, {"pending_calls": []}, actor="jarvis")
+        await self.settings_store.patch(SETTING, {"pending_calls": []}, actor="orion")
         fresh = []
         for item in held:
             try:
@@ -397,7 +397,7 @@ class ReachOut:
         self._waiting.pop(data.get("id"), None)
         name = truncate(record.get("name") or "A job", 80)
         await self.tell(f"⏸️ **Waiting for you: {name}**\nIt needs your OK to "
-                        f"{truncate(data.get('summary') or 'go on', 200)}. Answer on the JARVIS screen.",
+                        f"{truncate(data.get('summary') or 'go on', 200)}. Answer on the ORION screen.",
                         key=f"wait:{data.get('id')}", what=f"Waiting for your OK: {name}")
 
     async def _on_answered(self, event) -> None:
@@ -410,4 +410,4 @@ class ReachOut:
         if data.get("source") == "guardian" and str(data.get("title") or "").startswith(LOCKDOWN_TITLE):
             # A text only: a lockdown stops calls.
             await self.tell(f"{data.get('title')}\n{data.get('body') or ''}".strip(),
-                            key=f"lockdown:{data.get('id') or data.get('body')}", what="JARVIS locked down")
+                            key=f"lockdown:{data.get('id') or data.get('body')}", what="ORION locked down")

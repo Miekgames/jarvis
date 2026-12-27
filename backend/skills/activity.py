@@ -1,4 +1,4 @@
-"""Which skill JARVIS is using right now, so the screen can wear its colour.
+"""Which skill ORION is using right now, so the screen can wear its colour.
 
 Every skill has a colour of its own: the ``color:`` line in its SKILL.md, or
 one made from its name. The screen fades to it while the skill is in use and

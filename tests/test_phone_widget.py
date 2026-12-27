@@ -26,7 +26,7 @@ def test_the_widget_lines_are_short():
                       {"icon": "📋", "text": "On your plate (2):\n- Finish the essay\n- Buy milk"},
                       {"icon": "📅", "text": "x" * 200}] + [{"icon": "•", "text": "more"}] * 5}
     got = sk.widget_summary(card, datetime(2026, 12, 23, 9, 5))
-    assert got["title"] == "JARVIS" and got["updated_label"] == "Updated 9:05 AM"
+    assert got["title"] == "ORION" and got["updated_label"] == "Updated 9:05 AM"
     assert got["lines"][1]["text"] == "On your plate (2): Finish the essay; Buy milk"
     assert len(got["lines"][2]["text"]) == 90 and len(got["lines"]) == sk.WIDGET_LINES
     assert sk.widget_summary({"lines": []}, datetime(2026, 12, 23))["lines"][0]["text"] == "Nothing coming up."
@@ -35,11 +35,11 @@ def test_the_widget_lines_are_short():
 def test_the_script():
     script = sk.widget_script("https://pc.example.ts.net/", "KEY-123")
     assert 'const ADDRESS = "https://pc.example.ts.net";' in script and 'const KEY = "KEY-123";' in script
-    assert '"/api/phone/widget"' in script and '"X-Jarvis-Device": KEY' in script
+    assert '"/api/phone/widget"' in script and '"X-Orion-Device": KEY' in script
     assert "new ListWidget()" in script and "Script.setWidget(widget)" in script and "Script.complete()" in script
-    assert "YOUR-JARVIS-ADDRESS" in sk.widget_script("", "k")
-    assert any("YOUR-JARVIS-ADDRESS" in step for step in sk.widget_steps(""))
-    assert not any("YOUR-JARVIS-ADDRESS" in step for step in sk.widget_steps("https://pc.example.ts.net"))
+    assert "YOUR-ORION-ADDRESS" in sk.widget_script("", "k")
+    assert any("YOUR-ORION-ADDRESS" in step for step in sk.widget_steps(""))
+    assert not any("YOUR-ORION-ADDRESS" in step for step in sk.widget_steps("https://pc.example.ts.net"))
 
 
 class _Devices:
@@ -76,12 +76,12 @@ def test_reading_the_widget(monkeypatch):
     monkeypatch.setitem(container.services, "devices", _Devices())
     monkeypatch.setitem(container.services, "brain", brain)
     monkeypatch.setattr(device_routes, "_widget_kept", {"at": 0.0, "summary": None})
-    got = _run(device_routes.phone_widget(x_jarvis_device="widget"))
+    got = _run(device_routes.phone_widget(x_orion_device="widget"))
     assert [line["text"] for line in got["lines"]] == ["Sunny, 21°", "Today: Dentist at 3 PM"]
-    _run(device_routes.phone_widget(x_jarvis_device="siri"))                  # any key that's on
+    _run(device_routes.phone_widget(x_orion_device="siri"))                  # any key that's on
     assert brain.asked == 1                                                    # kept for 5 minutes
     with pytest.raises(HTTPException) as refused:
-        _run(device_routes.phone_widget(x_jarvis_device="gone"))
+        _run(device_routes.phone_widget(x_orion_device="gone"))
     assert refused.value.status_code == 401
 
 
@@ -94,7 +94,7 @@ def test_a_widget_key_cant_ask(monkeypatch):
     monkeypatch.setitem(container.services, "devices", _Devices())
     monkeypatch.setitem(container.services, "orchestrator", SimpleNamespace(chat=None))
     with pytest.raises(HTTPException) as refused:
-        _run(device_routes.phone_ask(device_routes.PhoneAskBody(text="delete my files"), x_jarvis_device="widget"))
+        _run(device_routes.phone_ask(device_routes.PhoneAskBody(text="delete my files"), x_orion_device="widget"))
     assert refused.value.status_code == 403
 
 

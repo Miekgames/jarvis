@@ -5,13 +5,13 @@ import { useStore } from '../state/store';
 import { RecoverySection } from './panels/SecurityExtras';
 
 /**
- * First-run setup: your name, which AI to use, your API key, what JARVIS may do.
+ * First-run setup: your name, which AI to use, your API key, what ORION may do.
  *
  * Shown automatically until it has been completed once, and again whenever
  * Settings asks for it (to change provider, model or key). Everything here
  * is real: "Load models" asks the provider which models the key can use,
  * "Test" sends one tiny message and reports exactly what came back, and the
- * key goes to this computer's JARVIS server once -- it is sealed there and
+ * key goes to this computer's ORION server once -- it is sealed there and
  * never sent back to the page.
  */
 
@@ -79,14 +79,14 @@ export function SetupScreen() {
   const authRequired = useStore((s) => s.authRequired);
 
   const [state, setState] = useState<SetupState | null>(null);
-  // The page was there before JARVIS: asked again as soon as it answers, and never over what's being typed.
+  // The page was there before ORION: asked again as soon as it answers, and never over what's being typed.
   const unanswered = useStore((s) => s.connected) && state === null;
   const [step, setStep] = useState(0);
   const [loadError, setLoadError] = useState('');
 
   // the answers
   const [ownerName, setOwnerName] = useState('');
-  const [assistantName, setAssistantName] = useState('JARVIS');
+  const [assistantName, setAssistantName] = useState('ORION');
   const [tone, setTone] = useState('composed');
   const [provider, setProvider] = useState('');
   const [apiKey, setApiKey] = useState('');
@@ -110,7 +110,7 @@ export function SetupScreen() {
   // The screen opened behind this one: it opens again when setup goes away, so it's seen (lib/opening.ts).
   const covered = useRef(false);
   useEffect(() => {
-    if (covered.current && !open) window.dispatchEvent(new CustomEvent('jarvis:show'));
+    if (covered.current && !open) window.dispatchEvent(new CustomEvent('orion:show'));
     covered.current = open;
   }, [open]);
 
@@ -123,7 +123,7 @@ export function SetupScreen() {
         if (cancelled) return;
         setState(loaded);
         setOwnerName(loaded.owner_name || '');
-        setAssistantName(loaded.assistant_name || 'JARVIS');
+        setAssistantName(loaded.assistant_name || 'ORION');
         setFilterLevel(loaded.web_filter || 'light');
         setTone(loaded.tone || 'composed');
         setWeather(loaded.weather_location || '');
@@ -227,7 +227,7 @@ export function SetupScreen() {
     return (
       <div className="setup" role="dialog" aria-modal="true" aria-label="Setup">
         <div className="setup__box">
-          <div className="setup__mark">JARVIS</div>
+          <div className="setup__mark">ORION</div>
           <p className="setup__hint">{loadError || 'Loading setup…'}</p>
         </div>
       </div>
@@ -241,7 +241,7 @@ export function SetupScreen() {
       <div className="setup" role="dialog" aria-modal="true" aria-labelledby="setup-title">
         <div className="setup__box">
           <div className="setup__top">
-            <div className="setup__mark">{(assistantName || 'JARVIS').toUpperCase()}</div>
+            <div className="setup__mark">{(assistantName || 'ORION').toUpperCase()}</div>
           </div>
           <section className="setup__page">
             <h2 id="setup-title" className="setup__title">One more thing: a recovery code.</h2>
@@ -268,9 +268,9 @@ export function SetupScreen() {
     <div className="setup" role="dialog" aria-modal="true" aria-labelledby="setup-title">
       <div className="setup__box">
         <div className="setup__top">
-          <div className="setup__mark">{(assistantName || 'JARVIS').toUpperCase()}</div>
+          <div className="setup__mark">{(assistantName || 'ORION').toUpperCase()}</div>
           <button type="button" className="btn btn--small setup__how" onClick={() => useStore.getState().setPanel('howitworks')}>
-            How JARVIS works
+            How ORION works
           </button>
           {canLeave && (
             <button className="btn btn--small" onClick={() => { setOpen(false); setStep(0); }}>
@@ -327,7 +327,7 @@ export function SetupScreen() {
             </p>
             {state.local_only && (
               <p className="setup__warn">
-                This copy is set to local-only (JARVIS_AI_PROVIDER=ollama in .env), so cloud
+                This copy is set to local-only (ORION_AI_PROVIDER=ollama in .env), so cloud
                 providers are switched off.
               </p>
             )}
@@ -388,8 +388,8 @@ export function SetupScreen() {
                   </label>
                 ) : (
                   <p className="setup__warn">
-                    This computer can’t seal a key, so JARVIS won’t store one in a file. Add{' '}
-                    <code>{info.env}=your-key</code> to the <code>.env</code> file next to JARVIS
+                    This computer can’t seal a key, so ORION won’t store one in a file. Add{' '}
+                    <code>{info.env}=your-key</code> to the <code>.env</code> file next to ORION
                     and restart it.{keyInfo?.source === 'environment' && ' (A key is already set there.)'}
                   </p>
                 )}
@@ -476,7 +476,7 @@ export function SetupScreen() {
             <h2 id="setup-title" className="setup__title">Ready when you are.</h2>
             <dl className="setup__summary">
               <dt>You</dt><dd>{ownerName.trim() || '—'}</dd>
-              <dt>Me</dt><dd>{assistantName.trim() || 'JARVIS'}, {TONE_LABEL[tone]?.toLowerCase()}</dd>
+              <dt>Me</dt><dd>{assistantName.trim() || 'ORION'}, {TONE_LABEL[tone]?.toLowerCase()}</dd>
               <dt>AI</dt>
               <dd>{localChosen ? 'Local models (Ollama)' : `${info?.label ?? '—'} · ${model || '—'}`}</dd>
               <dt>Key</dt>

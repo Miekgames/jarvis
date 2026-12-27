@@ -1,6 +1,6 @@
 """The morning card on the phone (3.0, idea 11): the morning brief as a card at the top of the phone's screen.
 
-The brief is the same one JARVIS already writes (services/brain.py, morning()): the weather, the calendar, what's
+The brief is the same one ORION already writes (services/brain.py, morning()): the weather, the calendar, what's
 due, what's on the owner's plate. Here it's cut into lines for the card. The card shows on a phone in the morning
 until it's put away ("Got it", for that day, on that phone), and a tap on the "Good morning" notification opens it.
 Nothing new is looked up for it, and looking at it isn't the brief itself (no journal entry).

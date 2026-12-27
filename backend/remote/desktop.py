@@ -21,7 +21,7 @@ from ctypes import wintypes
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-logger = logging.getLogger("jarvis.remote.desktop")
+logger = logging.getLogger("orion.remote.desktop")
 
 IS_WINDOWS = sys.platform == "win32"
 _DPI_DONE = False
@@ -283,7 +283,7 @@ class _LASTINPUTINFO(ctypes.Structure):
 
 
 def last_input_tick() -> int:
-    """Windows' tick count of the last input from anyone (JARVIS's SendInput included)."""
+    """Windows' tick count of the last input from anyone (ORION's SendInput included)."""
     info = _LASTINPUTINFO()
     info.cbSize = ctypes.sizeof(_LASTINPUTINFO)
     ctypes.windll.user32.GetLastInputInfo(ctypes.byref(info))

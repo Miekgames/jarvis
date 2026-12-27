@@ -168,7 +168,7 @@ class CustomiseService:
         if self.settings_store:
             appearance = await self.settings_store.get("appearance", {})
             if appearance.get("theme") == theme_id:
-                appearance["theme"] = "arc_reactor"
+                appearance["theme"] = "orion"
                 await self.settings_store.set("appearance", appearance)
         return {"deleted": True, "name": record["name"]}
 
@@ -299,7 +299,7 @@ class CustomiseService:
     async def interface(self) -> Dict[str, Any]:
         current = await self.settings_store.get("appearance", {}) if self.settings_store else {}
         return {
-            "theme": current.get("theme", "arc_reactor"),
+            "theme": current.get("theme", "orion"),
             "density": current.get("density", "comfortable"),
             "motion": current.get("motion", "full"),
             "font_scale": current.get("font_scale", 1.0),

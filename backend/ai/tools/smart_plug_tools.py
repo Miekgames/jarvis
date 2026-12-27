@@ -3,8 +3,8 @@
 "turn off the desk lamp", "turn the lamp off in 30 minutes", "turn on the fan for an hour", "turn off the lamp every
 night at 11", "turn off the lamp when I leave", "save this as movie time", "movie time", "how much power is the
 heater using". Plug words are only taken here when they name one of the owner's own plugs (as named in the Smart
-Life app, from the list JARVIS keeps), say "plug", or name a scene they saved; anything else goes on to the rest of
-JARVIS (kitchen timers, "turn on christmas mode", Home Assistant lights ...).
+Life app, from the list ORION keeps), say "plug", or name a scene they saved; anything else goes on to the rest of
+ORION (kitchen timers, "turn on christmas mode", Home Assistant lights ...).
 """
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ _LIST = re.compile(r"(?:list|show)\s+(?:me\s+)?(?:all\s+)?(?:of\s+)?my\s+(?:smar
                    r"have\s+i\s+got)|(?:my\s+)?smart\s+plugs|which\s+plugs\s+are\s+on", re.I)
 _SETUP = re.compile(r"(?:connect|set\s+up|add|link|hook\s+up)\s+(?:to\s+)?(?:my\s+|the\s+)?(?:smart\s+(?:plugs?|home|outlets?)|"
                     r"aoyc\w*|smart\s*life|tuya)(?:\s+(?:smart\s+)?(?:plugs?|outlets?|account|app))?"
-                    r"(?:\s+(?:to|with)\s+(?:you|jarvis))?", re.I)
+                    r"(?:\s+(?:to|with)\s+(?:you|orion))?", re.I)
 _ALL = re.compile(r"(?:all|every|each)\s+(?:of\s+)?(?:my\s+|the\s+)?(?:smart\s+)?plugs|everything\s+plugged\s+in", re.I)
 _PLUGWORD = re.compile(r"\b(?:smart\s+)?(?:plug|outlet|socket)\b", re.I)
 from ...services.smart_plugs import HOT as _HOT  # noqa: E402  (things that heat: asked about first)
@@ -180,7 +180,7 @@ _TIMER_CANCEL = re.compile(r"(?:cancel|stop|remove|delete|clear)\s+(?:the\s+|my\
 
 def _said(message: str) -> str:
     said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
-    said = re.sub(r"^(?:(?:hey|ok|okay)[,\s]+)?(?:jarvis[,:]?\s+)?(?:(?:please|can\s+you|could\s+you)\s+)?", "", said,
+    said = re.sub(r"^(?:(?:hey|ok|okay)[,\s]+)?(?:orion[,:]?\s+)?(?:(?:please|can\s+you|could\s+you)\s+)?", "", said,
                   flags=re.I)
     return re.sub(r"\s+(?:please|for\s+me)$", "", said, flags=re.I).strip()
 

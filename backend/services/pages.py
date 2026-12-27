@@ -1,8 +1,8 @@
-"""Publishing a site to GitHub Pages -- the one place JARVIS deploys to.
+"""Publishing a site to GitHub Pages -- the one place ORION deploys to.
 
 The owner's choices (2026-12-05): GitHub Pages only; a public repository is
 fine for a site; every deploy asks first; nothing goes out if a secret is
-found in it; JARVIS never signs in to GitHub -- the owner adds a token at
+found in it; ORION never signs in to GitHub -- the owner adds a token at
 the PC, and it's kept sealed.
 
 How it goes:
@@ -33,17 +33,17 @@ from typing import Any, Dict, List, Optional, Tuple
 from ..core.screening import screener
 from .snapshots import SKIP_DIRS
 
-logger = logging.getLogger("jarvis.pages")
+logger = logging.getLogger("orion.pages")
 
 API = "https://api.github.com"
-RECORD = ".jarvis-deploy.json"
+RECORD = ".orion-deploy.json"
 MAX_FILES = 400
 MAX_FILE_BYTES = 25 * 1024 * 1024
 MAX_TOTAL_BYTES = 100 * 1024 * 1024
 SCAN_BYTES = 2 * 1024 * 1024
 LIVE_WAIT_S = 360
 _SKIP_NAMES = re.compile(r"^(\.env.*|.*\.(pem|key|pfx|p12|keystore|jks|sqlite|db)|id_(rsa|ed25519|ecdsa).*|"
-                         r"PROJECT_LOG\.md|\.jarvis-[a-z]+\.json|\.DS_Store|Thumbs\.db|\.npmrc|\.pypirc)$", re.I)
+                         r"PROJECT_LOG\.md|\.orion-[a-z]+\.json|\.DS_Store|Thumbs\.db|\.npmrc|\.pypirc)$", re.I)
 _SKIP_FOLDERS = set(SKIP_DIRS) | {".git", ".github", ".vscode", ".idea", "__pycache__"}
 _TEXT = {".html", ".htm", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".css", ".json", ".txt", ".md", ".xml",
          ".svg", ".yml", ".yaml", ".toml", ".ini", ".cfg", ".env", ".py", ".map", ".webmanifest", ".csv"}
@@ -58,7 +58,7 @@ class PagesError(Exception):
 
 def repo_name(folder: Path, wanted: str = "") -> str:
     name = wanted or Path(folder).name
-    name = re.sub(r"-\d{8}-\d{4}$", "", name)                 # JARVIS's project folders end in a date
+    name = re.sub(r"-\d{8}-\d{4}$", "", name)                 # ORION's project folders end in a date
     name = re.sub(r"[^A-Za-z0-9._-]+", "-", name).strip("-.").lower()[:90]
     return name or "site"
 
@@ -195,7 +195,9 @@ class Pages:
     @staticmethod
     def record(folder: Path) -> Dict[str, Any]:
         try:
-            return json.loads((Path(folder) / RECORD).read_text(encoding="utf-8"))
+            from ..core.rebrand import adopt
+
+            return json.loads(adopt(Path(folder) / RECORD, ".jarvis-deploy.json").read_text(encoding="utf-8"))   # kept as JARVIS: renamed
         except (OSError, ValueError):
             return {}
 
@@ -236,7 +238,7 @@ class Pages:
         if not any(path == ".nojekyll" for path, _ in content):
             content.append((".nojekyll", b"\n"))                  # folders starting _ are served too
         pushed = await self.push(repo, content, f"Publish {folder.name} ({datetime.now().strftime('%Y-%m-%d %H:%M')})",
-                                 create=not plan.get("update"), description="A site published from JARVIS.")
+                                 create=not plan.get("update"), description="A site published from ORION.")
         branch, commit = pushed["branch"], {"sha": pushed["commit"]}
         pages = await self._call("POST", f"/repos/{repo}/pages", ok=(201, 409), json={
             "build_type": "legacy", "source": {"branch": branch, "path": "/"}})

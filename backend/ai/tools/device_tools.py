@@ -1,4 +1,4 @@
-"""The devices that reach JARVIS, and what each may do (2.0 stage 8), as tools.
+"""The devices that reach ORION, and what each may do (2.0 stage 8), as tools.
 
   devices             every device and its switches
   device_permission   switch one thing for one device: off from anywhere, on only at the PC;
@@ -24,7 +24,7 @@ _SWITCH_WORDS = [
     ("delete", r"delete\s+(?:my\s+)?files"),
     ("terminal", r"(?:use|run)\s+(?:the\s+)?terminal(?:\s+commands)?|run\s+commands"),
     ("power", r"(?:shut\s+down|restart|turn\s+off)\s+(?:the\s+|my\s+)?(?:pc|computer)"),
-    ("self_edit", r"(?:change|edit)\s+(?:your|jarvis'?s?)\s+(?:own\s+)?code"),
+    ("self_edit", r"(?:change|edit)\s+(?:your|orion'?s?)\s+(?:own\s+)?code"),
     ("apps", r"(?:use|control|close)\s+(?:my\s+|other\s+|the\s+)?apps"),
     ("email", r"send\s+(?:e-?mails?|mail)"),
     ("home_security", r"(?:use\s+)?(?:the\s+)?(?:locks|cameras|alarm)"),
@@ -70,7 +70,7 @@ def _switch_called(text: str) -> Optional[str]:
 
 def device_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
-    said = re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+", "", said, flags=re.I)
+    said = re.sub(r"^(?:hey\s+)?orion[,:]?\s+", "", said, flags=re.I)
     said = re.sub(r"^(?:please\s+|can\s+you\s+|could\s+you\s+)", "", said, flags=re.I)
     for pattern, allowed in ((_LET, True), (_STOP, False)):
         match = pattern.fullmatch(said)
@@ -137,8 +137,8 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "devices",
-        "List the devices that reach JARVIS (phone, iPhone app, Discord, other browsers) and what each one "
-        "may do: remote control and the per-device switches (shut down, delete files, terminal, JARVIS's own "
+        "List the devices that reach ORION (phone, iPhone app, Discord, other browsers) and what each one "
+        "may do: remote control and the per-device switches (shut down, delete files, terminal, ORION's own "
         "code, apps, email, locks and cameras, builds).",
         {"type": "object", "properties": {}},
         category="devices",
@@ -179,7 +179,7 @@ def register(registry: ToolRegistry) -> None:
     @registry.add(
         "device_permission",
         "Allow or stop one thing for one device. 'switch' is one of: power (shut down/restart/sleep), delete "
-        "(delete files), terminal, self_edit (JARVIS's own code), apps, email, home_security (locks, cameras), "
+        "(delete files), terminal, self_edit (ORION's own code), apps, email, home_security (locks, cameras), "
         "coding (builds, tests, git), view / control / approve (remote control). Switching OFF works from "
         "anywhere; switching ON only at the PC itself. With 'minutes' the change lasts that long and then "
         "goes back by itself ('for an hour' = 60).",

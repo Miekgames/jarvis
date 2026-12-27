@@ -6,7 +6,7 @@ import { useStore } from '../state/store';
  * Atmosphere.
  *
  * Screen effects that sit over everything and touch nothing: scanlines, a
- * slow scan sweep, a vignette that takes its tone from what JARVIS is doing,
+ * slow scan sweep, a vignette that takes its tone from what ORION is doing,
  * telemetry streaming down the margins, a bloom that breathes with the voice,
  * and a brief dropout when something goes wrong.
  *
@@ -27,7 +27,7 @@ import { useStore } from '../state/store';
  *     `prefers-reduced-motion` through the same stylesheet rules as the rest
  *     of the interface.
  *   * **Asleep means asleep.** This renders inside the same guard as the HUD,
- *     so a sleeping JARVIS is genuinely a black screen with nothing animating
+ *     so a sleeping ORION is genuinely a black screen with nothing animating
  *     behind it -- not a dark panel over a running show.
  */
 
@@ -125,7 +125,7 @@ export function AtmosphereFX() {
 /**
  * A glow that breathes with the actual audio amplitude.
  *
- * Its own component because amplitude changes every frame while JARVIS
+ * Its own component because amplitude changes every frame while ORION
  * speaks. Keeping that subscription on a leaf that renders one empty div
  * means a frame costs one tiny reconciliation rather than re-running the
  * whole atmosphere.

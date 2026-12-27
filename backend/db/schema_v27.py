@@ -5,7 +5,7 @@
   * widget_presets -- a whole layout kept under a name ("school day", "gaming").
   * saved_state    -- small things to find again at the next start: the results board that's up, the last one
                       cleared, the last nightly self-check.
-  * held_back      -- commands JARVIS's own rules stopped because the words didn't seem to ask for them, so
+  * held_back      -- commands ORION's own rules stopped because the words didn't seem to ask for them, so
                       "why didn't you do that?" has an answer.
 
 Never edit a migration that has shipped -- add a new one.

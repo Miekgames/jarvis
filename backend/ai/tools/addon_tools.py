@@ -4,7 +4,7 @@
 "yep" / "install it" (only while the built add-on waits for an answer), "not now", "build it anyway",
 "change the moon-phase add-on to show tomorrow too", "remove the moon-phase add-on".
 
-Installing needs the owner's own yes: their words (a one-time ticket made by JARVIS's word matcher when they say
+Installing needs the owner's own yes: their words (a one-time ticket made by ORION's word matcher when they say
 it, which the model never sees) or the card's Install button. The model asking to install gets a no."""
 from __future__ import annotations
 
@@ -19,15 +19,15 @@ ASK_FOR_S = 10 * 60            # the build question (a long card to read) waits 
 READY_FOR_S = 30 * 60          # "yep" means install for half an hour after the card came up
 _tickets: Dict[str, float] = {}
 
-_LEAD = re.compile(r"^(?:(?:hey|ok(?:ay)?)[,\s]+)?(?:jarvis[,:]?\s+)?(?:please\s+|(?:can|could|would)\s+you\s+"
+_LEAD = re.compile(r"^(?:(?:hey|ok(?:ay)?)[,\s]+)?(?:orion[,:]?\s+)?(?:please\s+|(?:can|could|would)\s+you\s+"
                    r"(?:please\s+)?)?", re.I)
-_TAIL = re.compile(r"(?:\s+(?:please|for\s+me|jarvis))+$", re.I)          # not "now": "not now" is an answer
+_TAIL = re.compile(r"(?:\s+(?:please|for\s+me|orion))+$", re.I)          # not "now": "not now" is an answer
 _BUILD = re.compile(r"(?:build|make|write|create)\s+(?:me\s+|yourself\s+)?(?:an?\s+)?(?:new\s+)?(?:add-?on|plugin)\s+"
                     r"(?:that|which|to|for)\s+(.{4,300})|(?:upgrade|teach)\s+yourself\s+to\s+(.{4,300})", re.I)
 _ANYWAY = re.compile(r"build\s+it\s+anyway|make\s+(?:the\s+)?add-?on\s+anyway|build\s+the\s+add-?on\s+anyway", re.I)
 _STOP = re.compile(r"stop\s+(?:building\s+)?(?:the\s+|that\s+)?(?:add-?on|build|plugin)(?:\s+build)?|cancel\s+the\s+add-?on", re.I)
 _YES = re.compile(r"(?:yes|yeah|yep|yup|sure|ok(?:ay)?|do\s+it|go\s+ahead|install\s+it|install\s+(?:the\s+)?add-?on|"
-                  r"put\s+it\s+in)(?:[\s,!.]+(?:please|jarvis|install\s+it|go\s+ahead|do\s+it|now))*", re.I)
+                  r"put\s+it\s+in)(?:[\s,!.]+(?:please|orion|install\s+it|go\s+ahead|do\s+it|now))*", re.I)
 _NOT_NOW = re.compile(r"not\s+now|no\s+thanks?|don'?t\s+install\s+it|leave\s+it(?:\s+for\s+now)?|maybe\s+later", re.I)
 _CHANGE = re.compile(r"change\s+(?:the\s+|my\s+)?([a-z0-9][a-z0-9 -]{0,30}?)\s+(?:add-?on|plugin)\s+(?:so\s+it|to)\s+(.{4,300})",
                      re.I)
@@ -95,7 +95,7 @@ def register(registry: ToolRegistry) -> None:
         folder = change or name_for(ask)
         confirmations = ctx.get("confirmations")
         question = (f"Have Claude Code {what}?\n\nIt works in a folder of its own ({folder}), with Python's standard "
-                    "library only and nothing installed, and JARVIS tests it. You'll see what it built, what it can "
+                    "library only and nothing installed, and ORION tests it. You'll see what it built, what it can "
                     "reach and the words to say before anything is installed.")
         if confirmations is None:
             return fail("You didn't OK it, so nothing was built.")
@@ -115,9 +115,9 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "build_addon",
-        "Self-upgrade: have Claude Code build a new JARVIS add-on (a plugin) that does what the owner asks, in a "
-        "folder of its own; JARVIS tests it and shows it, and installs it only after the owner's yes. "
-        "anyway: build it even though JARVIS can already do it. Asks first.",
+        "Self-upgrade: have Claude Code build a new ORION add-on (a plugin) that does what the owner asks, in a "
+        "folder of its own; ORION tests it and shows it, and installs it only after the owner's yes. "
+        "anyway: build it even though ORION can already do it. Asks first.",
         {"type": "object", "properties": {"ask": {"type": "string"}, "anyway": {"type": "boolean"}}, "required": ["ask"]},
         permission="code.delegate",
         category="add-on addon plugin self-upgrade upgrade yourself teach yourself new skill build claude code",

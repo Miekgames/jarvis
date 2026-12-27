@@ -1,4 +1,4 @@
-"""The Remote Control Engine, as tools: JARVIS on the real desktop.
+"""The Remote Control Engine, as tools: ORION on the real desktop.
 
   do_on_pc        a whole job, across apps: look, one step, check, until done
   pc_screenshot   what's on screen now (shown in the chat, the phone, Discord)
@@ -23,23 +23,23 @@ from ...core.util import truncate
 from .registry import ToolRegistry, fail, ok
 
 # Said plainly: these run at once, never through the model.
-ENABLE_SAID = re.compile(r"(?:jarvis[,\s]+)?(?:turn|switch)\s+on\s+remote\s+control(?:\s+please)?|enable\s+remote\s+control",
+ENABLE_SAID = re.compile(r"(?:orion[,\s]+)?(?:turn|switch)\s+on\s+remote\s+control(?:\s+please)?|enable\s+remote\s+control",
                          re.I)
 # "On my PC, open Notepad and ...", "use my mouse to ...", "take control and ...": a job on the real desktop.
-ON_MY_PC = re.compile(r"(?:jarvis[,\s]+)?(?:(?:on|using)\s+my\s+(?:pc|computer|desktop)[,:]?\s+|use\s+my\s+(?:pc|computer|mouse"
+ON_MY_PC = re.compile(r"(?:orion[,\s]+)?(?:(?:on|using)\s+my\s+(?:pc|computer|desktop)[,:]?\s+|use\s+my\s+(?:pc|computer|mouse"
                       r"(?:\s+and\s+keyboard)?)\s+to\s+|take\s+(?:control|over)(?:\s+of\s+my\s+(?:pc|computer))?\s+and\s+)"
                       r"(?P<goal>.{6,})", re.I)
-STOP_SAID = re.compile(r"(?:jarvis[,\s]+)?(?:stop(?:\s+(?:it|that|now|controlling(?:\s+my)?\s+(?:pc|computer)|"
+STOP_SAID = re.compile(r"(?:orion[,\s]+)?(?:stop(?:\s+(?:it|that|now|controlling(?:\s+my)?\s+(?:pc|computer)|"
                        r"using\s+my\s+(?:pc|computer|mouse)))?|let\s+go(?:\s+of\s+(?:my\s+)?(?:pc|mouse))?)"
                        r"(?:\s+please)?", re.I)
-PAUSE_SAID = re.compile(r"(?:jarvis[,\s]+)?(?:pause|hold\s+on|wait)(?:\s+(?:it|that|a\s+sec(?:ond)?|now))?(?:\s+please)?",
+PAUSE_SAID = re.compile(r"(?:orion[,\s]+)?(?:pause|hold\s+on|wait)(?:\s+(?:it|that|a\s+sec(?:ond)?|now))?(?:\s+please)?",
                         re.I)
-DISCONNECT_SAID = re.compile(r"(?:jarvis[,\s]+)?disconnect\s+(?:all|every)\s+(?:my\s+)?devices?(?:\s+now)?", re.I)
-RESUME_SAID = re.compile(r"(?:jarvis[,\s]+)?(?:resume|carry\s+on|continue|keep\s+going|go\s+on)(?:\s+please)?", re.I)
+DISCONNECT_SAID = re.compile(r"(?:orion[,\s]+)?disconnect\s+(?:all|every)\s+(?:my\s+)?devices?(?:\s+now)?", re.I)
+RESUME_SAID = re.compile(r"(?:orion[,\s]+)?(?:resume|carry\s+on|continue|keep\s+going|go\s+on)(?:\s+please)?", re.I)
 
 
 def remote_said(message: str, engine) -> Optional[tuple]:
-    """Stop / pause / resume, only while JARVIS is actually in control (else they mean something else)."""
+    """Stop / pause / resume, only while ORION is actually in control (else they mean something else)."""
     said = " ".join((message or "").strip().rstrip("?!.").split())
     if engine is not None and DISCONNECT_SAID.fullmatch(said):
         return "remote_disconnect", {}
@@ -123,11 +123,11 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "remote_enable",
-        "Switch remote control on, so JARVIS can use the real mouse and keyboard for tasks the owner asks for. "
+        "Switch remote control on, so ORION can use the real mouse and keyboard for tasks the owner asks for. "
         "Only at the PC itself. Once on it stays on; stopping always works (Ctrl+Alt+End, 'stop').",
         {"type": "object", "properties": {}},
         risk=Risk.HIGH,
-        confirm_summary=lambda a: ("Switch remote control on for good? JARVIS will be able to use your real mouse "
+        confirm_summary=lambda a: ("Switch remote control on for good? ORION will be able to use your real mouse "
                                    "and keyboard for tasks you ask for, with a banner showing and Ctrl+Alt+End to "
                                    "stop it. The switch can't be turned off again, but stopping always works."),
         category="remote control enable switch on mouse keyboard pc",
@@ -400,7 +400,7 @@ def register(registry: ToolRegistry) -> None:
             if bridge is not None:
                 owners = ((await bridge.status()) or {}).get("owners") or []
             if not owners:
-                return fail("No Discord account is paired with JARVIS yet. Say “pair Discord” first.")
+                return fail("No Discord account is paired with ORION yet. Say “pair Discord” first.")
             names = []
             for owner in owners:
                 device = await devices.authorize_discord(str(owner["id"]), f"Discord: {owner.get('name') or owner['id']}")
@@ -408,7 +408,7 @@ def register(registry: ToolRegistry) -> None:
             return ok({"devices": names}, f"Done: {', '.join(names)} can now see and control this PC from Discord, "
                                           "with approvals for anything sensitive. “Disconnect all devices” undoes it.")
         pairing = devices.start_pairing("phone", can_control=bool(control), can_approve=bool(control))
-        return ok(pairing, f"On your phone, open JARVIS → Remote, and enter the code **{pairing['code']}**. It works for "
+        return ok(pairing, f"On your phone, open ORION → Remote, and enter the code **{pairing['code']}**. It works for "
                            "5 minutes, once.")
 
     @registry.add(
@@ -431,7 +431,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "remote_disconnect",
-        "Disconnect every authorized device from this PC at once (and stop JARVIS using it). Always works, from "
+        "Disconnect every authorized device from this PC at once (and stop ORION using it). Always works, from "
         "anywhere. 'disconnect all devices'.",
         {"type": "object", "properties": {}},
         category="remote disconnect devices revoke emergency",
@@ -447,7 +447,7 @@ def register(registry: ToolRegistry) -> None:
     # -- in control ------------------------------------------------------------------------------
     @registry.add(
         "remote_stop",
-        "Stop JARVIS using the PC right now. Always works, from anywhere.",
+        "Stop ORION using the PC right now. Always works, from anywhere.",
         {"type": "object", "properties": {"why": {"type": "string"}}},
         category="remote stop control let go",
     )
@@ -461,7 +461,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "remote_pause",
-        "Pause JARVIS using the PC; 'resume' carries on.",
+        "Pause ORION using the PC; 'resume' carries on.",
         {"type": "object", "properties": {}},
         category="remote pause control hold",
     )
@@ -474,7 +474,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "remote_resume",
-        "Carry on with the job JARVIS was doing on the PC after a pause.",
+        "Carry on with the job ORION was doing on the PC after a pause.",
         {"type": "object", "properties": {}},
         category="remote resume continue control",
     )
@@ -490,7 +490,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "remote_status",
-        "Whether remote control is on, and what JARVIS is doing on the PC right now, step by step.",
+        "Whether remote control is on, and what ORION is doing on the PC right now, step by step.",
         {"type": "object", "properties": {}},
         category="remote status control what doing pc",
     )

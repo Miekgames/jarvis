@@ -65,7 +65,7 @@ async def board(services: Dict[str, Any]) -> Dict[str, Any]:
                                      done, total, f"{done} of {total} steps done"))
         except Exception:
             logger.debug("planned jobs unavailable", exc_info=True)
-            left_out.append("JARVIS's planned jobs")
+            left_out.append("ORION's planned jobs")
 
     rows.sort(key=lambda r: (COLUMNS.index(r["column"]), -r["percent"], r["title"].lower()))
     return {"columns": {name: [r for r in rows if r["column"] == name] for name in COLUMNS},
@@ -75,7 +75,7 @@ async def board(services: Dict[str, Any]) -> Dict[str, Any]:
 def say(view: Dict[str, Any]) -> str:
     going = view["columns"]["Going"]
     if not view["count"]:
-        return ("The task board is empty: it fills with checklists, goals with a number and JARVIS's planned jobs. "
+        return ("The task board is empty: it fills with checklists, goals with a number and ORION's planned jobs. "
                 "Say “make a packing checklist” or “my goal is to read 20 books”.")
     head = f"{view['count']} on the board"
     if going:

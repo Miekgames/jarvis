@@ -24,7 +24,7 @@ _WARN = re.compile(r"turn\s+(?P<how>on|off)\s+(?:the\s+)?(?:low\s+)?battery\s+(?
 
 def battery_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     said = " ".join((message or "").strip().replace("’", "'").split()).rstrip("?!.")
-    said = re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+|^(?:please|can\s+you|could\s+you)\s+", "", said, flags=re.I)
+    said = re.sub(r"^(?:hey\s+)?orion[,:]?\s+|^(?:please|can\s+you|could\s+you)\s+", "", said, flags=re.I)
     found = _WARN.fullmatch(said)
     if found:
         return "device_batteries", {"warnings": "off" if found.group("stop") or found.group("how") == "off" else "on"}

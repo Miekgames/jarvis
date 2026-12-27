@@ -1,4 +1,4 @@
-"""Make JARVIS reachable from your phone -- and say honestly what that costs.
+"""Make ORION reachable from your phone -- and say honestly what that costs.
 
     python scripts/remote_access.py status    what would work right now
     python scripts/remote_access.py on        open it up (asks for a password)
@@ -7,7 +7,7 @@
 
 Three things have to change together, and each one alone is useless or unsafe:
 
-  1. **The bind address.** JARVIS listens on 127.0.0.1 by default, which no
+  1. **The bind address.** ORION listens on 127.0.0.1 by default, which no
      other device can reach. It has to listen on 0.0.0.0.
 
   2. **The auth mode.** `local` mode does not merely skip the password -- it
@@ -59,19 +59,19 @@ TAILNET_RANGE = "100.64.0.0/10"
 # tailnet answers on both, and treating the v6 one as an ordinary network
 # address makes the report claim the port is exposed somewhere it is not.
 TAILNET_RANGE_V6 = "fd7a:115c:a1e0::/48"
-FIREWALL_RULE = "JARVIS (tailnet only)"
+FIREWALL_RULE = "ORION (tailnet only)"
 
 # Short enough to type on a phone, long enough not to be guessed by anything
 # that finds the port. Twelve is the floor, not a recommendation.
 MIN_PASSWORD = 12
 
 SETTINGS_FOR_REMOTE = {
-    "JARVIS_HOST": "0.0.0.0",
-    "JARVIS_AUTH_MODE": "password",
+    "ORION_HOST": "0.0.0.0",
+    "ORION_AUTH_MODE": "password",
 }
 SETTINGS_FOR_LOCAL = {
-    "JARVIS_HOST": "127.0.0.1",
-    "JARVIS_AUTH_MODE": "local",
+    "ORION_HOST": "127.0.0.1",
+    "ORION_AUTH_MODE": "local",
 }
 
 
@@ -133,7 +133,7 @@ def write_env(changes: Dict[str, str]) -> Path:
 # ---------------------------------------------------------------------------
 def port() -> int:
     try:
-        return int(read_env().get("JARVIS_PORT", "8000"))
+        return int(read_env().get("ORION_PORT", "8000"))
     except ValueError:
         return 8000
 
@@ -242,12 +242,12 @@ def backend_responding(host: str = "127.0.0.1") -> bool:
 # ---------------------------------------------------------------------------
 def status() -> int:
     env = read_env()
-    host = env.get("JARVIS_HOST", "127.0.0.1")
-    mode = env.get("JARVIS_AUTH_MODE", "local").lower()
-    has_password = bool(env.get("JARVIS_PASSWORD", ""))
+    host = env.get("ORION_HOST", "127.0.0.1")
+    mode = env.get("ORION_AUTH_MODE", "local").lower()
+    has_password = bool(env.get("ORION_PASSWORD", ""))
     dist = ROOT / "frontend" / "dist"
 
-    print("Reaching JARVIS from another device")
+    print("Reaching ORION from another device")
     print()
     print("  Configuration")
     print(f"    bind address      {host}"
@@ -294,7 +294,7 @@ def status() -> int:
         print(f"  Open this on your phone:  http://{address}:{port()}")
         print("  (Both devices need to be logged in to the same Tailscale account.)")
     elif ready:
-        print("  JARVIS is configured for remote access, but there is no private")
+        print("  ORION is configured for remote access, but there is no private")
         print("  network to reach it over yet. Install Tailscale and log in on both")
         print("  this machine and your phone, then run this again for the address.")
     else:
@@ -320,7 +320,7 @@ def choose_password(given: Optional[str]) -> Optional[str]:
             print("! no password given, and nothing to prompt on.")
             print("  Re-run with:  python scripts/remote_access.py on --password '...'")
             return None
-        print(f"Choose a password for reaching JARVIS remotely ({MIN_PASSWORD}+ characters).")
+        print(f"Choose a password for reaching ORION remotely ({MIN_PASSWORD}+ characters).")
         print("It is stored in .env on this machine. Nothing is sent anywhere.")
         candidate = getpass.getpass("  password: ")
         again = getpass.getpass("  again:    ")
@@ -333,7 +333,7 @@ def choose_password(given: Optional[str]) -> Optional[str]:
         print(f"! too short -- {MIN_PASSWORD} characters at minimum. This is the only "
               "thing between your assistant and the network it is on.")
         return None
-    if candidate.lower() in {"password", "jarvis", "letmein", "changeme"} or candidate.isdigit():
+    if candidate.lower() in {"password", "orion", "letmein", "changeme"} or candidate.isdigit():
         print("! pick something less guessable.")
         return None
     return candidate
@@ -345,17 +345,17 @@ def turn_on(password_arg: Optional[str]) -> int:
         return 1
 
     changes = dict(SETTINGS_FOR_REMOTE)
-    changes["JARVIS_PASSWORD"] = password
+    changes["ORION_PASSWORD"] = password
     backup = write_env(changes)
 
     print()
-    print("  Done. JARVIS will now:")
+    print("  Done. ORION will now:")
     print("    - listen on all interfaces (0.0.0.0) rather than just this machine")
     print("    - require that password from every browser, including this one")
     print(f"  .env backed up to {backup}")
     print()
     print("  Next:")
-    print("    1. Restart JARVIS so it picks this up.")
+    print("    1. Restart ORION so it picks this up.")
     if not (ROOT / "frontend" / "dist").exists():
         print("    2. Build the interface:  cd frontend && npm run build")
     address, detail = tailscale_address()
@@ -381,14 +381,14 @@ def turn_off() -> int:
     backup = write_env(changes)
     print("  Back to this machine only: 127.0.0.1, local auth.")
     print(f"  .env backed up to {backup}")
-    print("  Restart JARVIS for it to take effect.")
+    print("  Restart ORION for it to take effect.")
     print("  The password is still in .env, so turning it back on needs no new one.")
     print("  To remove it as well:  python scripts/remote_access.py off --forget")
     return 0
 
 
 def forget_password() -> int:
-    backup = write_env({**SETTINGS_FOR_LOCAL, "JARVIS_PASSWORD": ""})
+    backup = write_env({**SETTINGS_FOR_LOCAL, "ORION_PASSWORD": ""})
     print("  Back to this machine only, and the password has been cleared.")
     print(f"  .env backed up to {backup}")
     return 0
@@ -474,7 +474,7 @@ def add_firewall_rule() -> int:
         f"Remove-NetFirewallRule -DisplayName '{FIREWALL_RULE}' "
         "-ErrorAction SilentlyContinue",
         f"New-NetFirewallRule -DisplayName '{FIREWALL_RULE}' "
-        "-Description 'JARVIS, reachable only from this tailnet.' "
+        "-Description 'ORION, reachable only from this tailnet.' "
         "-Direction Inbound -Action Allow -Protocol TCP "
         f"-LocalPort {port()} -RemoteAddress {TAILNET_RANGE} "
         "-Profile Any | Out-Null",
@@ -534,7 +534,7 @@ def add_firewall_rule() -> int:
 # ---------------------------------------------------------------------------
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Make JARVIS reachable from another device, safely.")
+        description="Make ORION reachable from another device, safely.")
     parser.add_argument("command", choices=["status", "on", "off", "firewall"])
     parser.add_argument("--password", help="the password, if you would rather not be "
                                            "prompted (it will be in your shell history)")

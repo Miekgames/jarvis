@@ -1,5 +1,5 @@
 """Understanding a request however it's put: "skip this song", "stop bugging me
-about water", "whats the time in london" -- not just the phrasings JARVIS knows."""
+about water", "whats the time in london" -- not just the phrasings ORION knows."""
 from __future__ import annotations
 
 import json
@@ -53,7 +53,7 @@ async def test_talk_is_never_a_command(registry):
 
     def never(prompt, system):
         raise AssertionError("greetings shouldn't reach the model as a command")
-    for said in ("hello jarvis", "cool thanks jarvis", "hey", "thanks thats all", "ok thank you so much"):
+    for said in ("hello orion", "cool thanks orion", "hey", "thanks thats all", "ok thank you so much"):
         assert await u.understand(_asking(never), registry, said) is None
     assert not u.is_talk("screenshot") and not u.is_talk("thank you for the help")
 
@@ -110,7 +110,7 @@ async def test_the_orchestrator_runs_the_command_that_was_meant(registry, db):
     assert found == ("skip this song", "media_control")
     reply = await orchestrator._run_meant("media_control", "next track please", found[0], None)
     assert ran == [("media_control", {"action": "next"})] and reply.startswith("ran media_control")
-    # Not when JARVIS has just asked something, and not for automations.
+    # Not when ORION has just asked something, and not for automations.
     assert await orchestrator._understood("next track please", None, "automation") is None
 
 

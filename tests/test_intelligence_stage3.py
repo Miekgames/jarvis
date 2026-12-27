@@ -1,4 +1,4 @@
-"""JARVIS 2.0, stage 3: the intelligence upgrade.
+"""ORION 2.0, stage 3: the intelligence upgrade.
 
 Personality in the owner's own words -- reaching the local model too, which
 until now got none of the personality settings.
@@ -23,7 +23,7 @@ def _no_old_changes():
 # -- personality ---------------------------------------------------------------------------------------
 @pytest.mark.parametrize("said,expected", [
     ("set your personality to calm, dry wit, a bit like a butler", ("set", "calm, dry wit, a bit like a butler")),
-    ("Jarvis, change your personality to Upbeat and Encouraging", ("set", "Upbeat and Encouraging")),
+    ("Orion, change your personality to Upbeat and Encouraging", ("set", "Upbeat and Encouraging")),
     ("your personality is: a laid-back surfer", ("set", "a laid-back surfer")),
     ("from now on, be more blunt with me", ("set", "more blunt with me")),
     ("talk like a pirate from now on", ("set", "like a pirate")),
@@ -78,7 +78,7 @@ async def test_too_long_is_refused(settings_store):
 
 
 async def test_the_local_model_gets_the_personality(db, settings_store):
-    settings = SimpleNamespace(ASSISTANT_NAME="JARVIS", OWNER_NAME="Sam")
+    settings = SimpleNamespace(ASSISTANT_NAME="ORION", OWNER_NAME="Sam")
     personality = {"description": "calm, dry wit", "response_length": "balanced",
                    "custom_instructions": "Give me the short answer first.", "tone": "playful"}
     compact = await prompt.build_compact_prompt(settings, personality, db, settings_store)
@@ -107,7 +107,7 @@ from backend.ai import honesty  # noqa: E402
     ("what's the capital of France?", False),          # doesn't change
     ("how do I boil an egg?", False),
     ("what's the latest on my research?", False),       # the owner's own things
-    ("what's your current personality?", False),        # JARVIS itself
+    ("what's your current personality?", False),        # ORION itself
     ("what time is it now?", False),
     ("set the price alert", False),                     # not a question
 ])
@@ -124,7 +124,7 @@ def test_the_note_only_when_it_matters():
 
 
 async def test_both_prompts_carry_the_honesty_rule(db, settings_store):
-    settings = SimpleNamespace(ASSISTANT_NAME="JARVIS", OWNER_NAME="Sam")
+    settings = SimpleNamespace(ASSISTANT_NAME="ORION", OWNER_NAME="Sam")
     compact = await prompt.build_compact_prompt(settings, {}, db, settings_store)
     assert honesty.HONESTY in compact
 
@@ -145,7 +145,7 @@ from backend.security import context as security_context  # noqa: E402
     ("no, never close my music without asking again", "Closed Spotify.", ("rule", "Never close my music without asking again")),
     ("no", "Opened Notes.", None),                                  # declines; says nothing about what was wrong
     ("no thanks", "Want me to research that?", None),
-    ("no, just tell me", "Want me to research that?", None),        # answering JARVIS's question
+    ("no, just tell me", "Want me to research that?", None),        # answering ORION's question
     ("no, it's at 3", "Your meeting is at 2.", None),               # a fact put right: the model's to handle
     ("nobody asked", "x", None),
 ])
@@ -173,7 +173,7 @@ async def test_lessons_are_kept_matched_listed_and_forgotten(db):
     lessons = Lessons(db)
     await lessons.learn_meaning("Skip this!", "skip the song", "media_control", "skip_reminder")
     await lessons.learn_rule("Always use the Spotify app")
-    assert (await lessons.meaning_for("jarvis, skip this please"))["meant"] == "skip the song"
+    assert (await lessons.meaning_for("orion, skip this please"))["meant"] == "skip the song"
     assert await lessons.meaning_for("skip this one") is None, "exact words only; the rest is the model's"
     assert await lessons.examples() == [("Skip this!", "media_control")]
     assert "Always use the Spotify app" in await lessons.rules_for("open spotify")
@@ -266,7 +266,7 @@ async def test_a_rule_is_kept_and_said(db):
 
 async def test_no_after_a_question_is_just_an_answer(db):
     made = _taught(db)
-    await _say(made, "research headphones")      # ran nothing; JARVIS asked a question
+    await _say(made, "research headphones")      # ran nothing; ORION asked a question
     made.lessons._turns["c1"]["reply"] = "Want me to start deep research on that?"
     await _say(made, "no, just tell me")
     assert made.runs[-1][0] == "no, just tell me" and made.runs[-1][1] == ""

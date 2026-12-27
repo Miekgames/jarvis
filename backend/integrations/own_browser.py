@@ -1,15 +1,15 @@
-"""JARVIS's own browser: a separate Chromium with a profile of its own.
+"""ORION's own browser: a separate Chromium with a profile of its own.
 
 Not the owner's Chrome -- no shared cookies, logins, history or extensions.
 Its window is visible, so the owner can watch it work and, if a site needs
 an account, sign in there themselves; that sign-in stays in this browser's
-own profile (in JARVIS's data folder) and never touches their real browser.
+own profile (in ORION's data folder) and never touches their real browser.
 
 "Open bbc.co.uk in your browser", "what does the page say?", "click Sign up
 on the page", "type Denver in the search box on the page", "search for
 flights to Denver in your browser", "close your browser".
 
-JARVIS never types into a password field, and pressing anything that
+ORION never types into a password field, and pressing anything that
 submits, buys, sends, posts or confirms asks the owner first.
 """
 from __future__ import annotations
@@ -24,7 +24,7 @@ from urllib.parse import quote_plus
 
 from ..core.util import truncate
 
-logger = logging.getLogger("jarvis.own_browser")
+logger = logging.getLogger("orion.own_browser")
 
 _DOMAIN = re.compile(r"^(?:https?://)?(?:[\w-]+\.)+[a-z]{2,}(?::\d+)?(?:/\S*)?$", re.I)
 _SECRET_FIELDS = re.compile(r"password|passcode|card\s*number|cc-?num|cvv|cvc|security\s*code|ssn|"
@@ -134,7 +134,7 @@ START_PAGE = "https://duckduckgo.com/?kp=1"
 
 
 def _refuse_blocked(route) -> None:
-    """JARVIS's content filter, in its own browser: adult and 'nudify' sites don't load,
+    """ORION's content filter, in its own browser: adult and 'nudify' sites don't load,
     whether opened, clicked, or redirected to."""
     from ..services.web_safety import blocked_url
 
@@ -325,7 +325,7 @@ class OwnBrowser:
         hints = " ".join(filter(None, [kind, field.get_attribute("name"), field.get_attribute("autocomplete"),
                                        field.get_attribute("aria-label"), target]))
         if kind == "password" or _SECRET_FIELDS.search(hints):
-            raise PermissionError("That's a password or payment field. JARVIS never types those; you can "
+            raise PermissionError("That's a password or payment field. ORION never types those; you can "
                                   "type it yourself in the browser window.")
         field.fill(text, timeout=10000)
         if submit:
@@ -353,7 +353,7 @@ class OwnBrowser:
                 const type = (el.tagName === 'SELECT' ? 'select' : (el.type || el.tagName)).toLowerCase();
                 if (skip.includes(type) || !visible(el) || el.disabled || el.readOnly) continue;
                 const n = out.length;
-                el.setAttribute('data-jarvis-field', String(n));
+                el.setAttribute('data-orion-field', String(n));
                 out.push({n, type, name: el.name || '', id: el.id || '',
                           autocomplete: (el.getAttribute('autocomplete') || '').toLowerCase(),
                           label: label(el).slice(0, 80), filled: type !== 'password' && type !== 'select' && !!el.value,
@@ -367,7 +367,7 @@ class OwnBrowser:
     def _fill(self, plan: List[Dict[str, Any]]) -> Dict[str, Any]:
         page = self._ensure()
         for item in plan:
-            element = page.locator(f"[data-jarvis-field='{int(item['n'])}']").first
+            element = page.locator(f"[data-orion-field='{int(item['n'])}']").first
             # Checked again as it's filled: the page may have changed since it was read.
             seen = element.evaluate("""el => ({type: (el.tagName === 'SELECT' ? 'select' : (el.type || '')).toLowerCase(),
                 name: el.name || '', id: el.id || '', autocomplete: (el.getAttribute('autocomplete') || '').toLowerCase(),

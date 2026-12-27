@@ -27,7 +27,7 @@ _WHICH = re.compile(
 
 def _said(message: str) -> str:
     said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
-    said = re.sub(r"^(?:(?:hey|ok|okay)[,\s]+)?(?:jarvis[,:]?\s+)?(?:(?:please|can\s+you|could\s+you)\s+)?", "", said,
+    said = re.sub(r"^(?:(?:hey|ok|okay)[,\s]+)?(?:orion[,:]?\s+)?(?:(?:please|can\s+you|could\s+you)\s+)?", "", said,
                   flags=re.I)
     return re.sub(r"\s+(?:please|for\s+me|now|instead)$", "", said, flags=re.I).strip()
 

@@ -25,7 +25,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from ..core.util import now_iso
 
-logger = logging.getLogger("jarvis.pc_health")
+logger = logging.getLogger("orion.pc_health")
 
 ACT, WATCH = "act", "watch"
 _DRIVES_KEEP_S = 1800.0

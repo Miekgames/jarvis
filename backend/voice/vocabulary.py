@@ -14,7 +14,7 @@ import re
 from pathlib import Path
 from typing import Any, Dict, Iterable, List
 
-logger = logging.getLogger("jarvis.voice.vocabulary")
+logger = logging.getLogger("orion.voice.vocabulary")
 
 REFRESH_SECONDS = 30 * 60
 MAX_WORDS = 40

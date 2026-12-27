@@ -162,7 +162,7 @@ def test_what_is_said_reaches_the_recovery_tool():
     from backend.ai.tools.privacy_tools import recovery_said
 
     assert recovery_said("make a recovery code") == ("recovery_code", {"action": "make"})
-    assert recovery_said("Jarvis, give me a new recovery code") == ("recovery_code", {"action": "make"})
+    assert recovery_said("Orion, give me a new recovery code") == ("recovery_code", {"action": "make"})
     assert recovery_said("use my recovery code") == ("recovery_code", {"action": "use"})
     assert recovery_said("get my conversations back") == ("recovery_code", {"action": "use"})
     assert recovery_said("do I have a recovery code?") == ("recovery_code", {"action": "status"})

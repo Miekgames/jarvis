@@ -1,18 +1,18 @@
-"""JARVIS online (3.0): how JARVIS can be reached, and a public link for AI apps -- off unless the owner turns it on.
+"""ORION online (3.0): how ORION can be reached, and a public link for AI apps -- off unless the owner turns it on.
 
 Three levels, shown in Settings -> Online:
 
 * This PC -- always.
-* Your devices -- the owner's own Tailscale devices (their phone), when JARVIS is set up for it in .env
-  (JARVIS_HOST and JARVIS_TRUST_TAILNET). Shown as it is, with how to change it; never changed from here.
+* Your devices -- the owner's own Tailscale devices (their phone), when ORION is set up for it in .env
+  (ORION_HOST and ORION_TRUST_TAILNET). Shown as it is, with how to change it; never changed from here.
 * A public link -- a https address on the internet, through Tailscale Funnel (Tailscale only, as decided for
-  2.0; no router ports). It leads to the connector door (online/door.py) and nothing else: never to JARVIS's
+  2.0; no router ports). It leads to the connector door (online/door.py) and nothing else: never to ORION's
   main server, which trusts this PC. Off by default, it needs the "Public link" permission, turning it on asks
   first, it's in the audit log and the notifications, a sign shows while it's on, and turning it off always
   works -- a lockdown turns it off too.
 
 Tailscale's own answer is what counts: the link is only called on once `tailscale funnel status` lists it, and
-JARVIS never takes over a Funnel port the owner uses for something else.
+ORION never takes over a Funnel port the owner uses for something else.
 """
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ from ..core.events import bus
 from ..core.util import now_iso
 from ..online.door import Door
 
-logger = logging.getLogger("jarvis.online")
+logger = logging.getLogger("orion.online")
 
 SETTING = "online"
 LINK_PORT = 8443            # Funnel allows 443, 8443 and 10000; 443 is left for the owner's own `tailscale serve`
@@ -44,7 +44,7 @@ class Online:
         self.services = services
         self.settings = settings
         port = int(getattr(settings, "PORT", 8000) or 8000)
-        self.door_port = int(os.getenv("JARVIS_DOOR_PORT", "") or port + 43)
+        self.door_port = int(os.getenv("ORION_DOOR_PORT", "") or port + 43)
         self.door = Door(self.door_port)
         self.last_said = ""                 # Tailscale's last words, shown when something didn't work
         self._made_lock: Optional[asyncio.Lock] = None
@@ -136,12 +136,12 @@ class Online:
         password = str(getattr(self.settings, "AUTH_MODE", "local")) == "password"
         listening = host not in _LOOPBACK
         if listening and (trust or password):
-            how = ("Your Tailscale devices can open JARVIS" + (" with your password." if password and not trust
+            how = ("Your Tailscale devices can open ORION" + (" with your password." if password and not trust
                                                                 else ", your phone included."))
             return {"on": True, "how": how}
         return {"on": False,
-                "how": "Only this PC can open JARVIS. For your phone, over Tailscale only: set JARVIS_HOST=0.0.0.0 "
-                       "and JARVIS_TRUST_TAILNET=true in .env, then restart JARVIS. Nothing else on the network "
+                "how": "Only this PC can open ORION. For your phone, over Tailscale only: set ORION_HOST=0.0.0.0 "
+                       "and ORION_TRUST_TAILNET=true in .env, then restart ORION. Nothing else on the network "
                        "gets in."}
 
     async def saved(self) -> Dict[str, Any]:
@@ -166,7 +166,7 @@ class Online:
 
     async def summary(self) -> str:
         status = await self.status()
-        parts = ["This PC can always reach JARVIS.", status["devices"]["how"]]
+        parts = ["This PC can always reach ORION.", status["devices"]["how"]]
         if status["link"]:
             parts.append(f"The public link is on ({status['url']}): it reaches only the connector door"
                          + (f", which has {', '.join(status['door']['behind_it'])} behind it." if
@@ -188,12 +188,12 @@ class Online:
                 return False, ts["detail"]
             mine, theirs = self._who_has(await self._funnel())
             if theirs:
-                return False, (f"Tailscale already uses port {LINK_PORT} for something else, so JARVIS won't take "
+                return False, (f"Tailscale already uses port {LINK_PORT} for something else, so ORION won't take "
                                "it over.")
             opened = await asyncio.get_running_loop().run_in_executor(None, self.door.start)
             if not opened:
                 return False, (f"The connector door couldn't open on port {self.door_port}: something else may be "
-                               "using it (JARVIS_DOOR_PORT picks another).")
+                               "using it (ORION_DOOR_PORT picks another).")
             if not mine:
                 _code, out = await self._exec("funnel", "--bg", "--yes", f"--https={LINK_PORT}",
                                               f"http://127.0.0.1:{self.door_port}", timeout=40)
@@ -209,14 +209,14 @@ class Online:
             url = f"https://{ts['name']}:{LINK_PORT}/"
             await self._save(link=True, url=url, since=now_iso())
         await self._record("online.link.on", via)
-        await self._notify("JARVIS has a public link",
+        await self._notify("ORION has a public link",
                            f"{url} leads to the connector door, and only that. Turn it off in Settings (Online), or "
-                           "say “take JARVIS offline”.")
+                           "say “take ORION offline”.")
         bus.publish(EVENT, await self.brief(), source="online")
         behind = self.door.behind()
-        return True, (f"JARVIS has a public link: {url}. It reaches only the connector door"
+        return True, (f"ORION has a public link: {url}. It reaches only the connector door"
                       + (f" ({', '.join(behind)} behind it)." if behind else ", and nothing is behind the door yet.")
-                      + " Say “take JARVIS offline” to close it.")
+                      + " Say “take ORION offline” to close it.")
 
     async def link_off(self, via: str = "screen") -> Tuple[bool, str]:
         """Always works: whatever Tailscale says, the door is shut, so nothing gets through."""
@@ -237,9 +237,9 @@ class Online:
             await self._record("online.link.off", via)
             bus.publish(EVENT, await self.brief(), source="online")
         if not was and not mine:
-            return True, "There's no public link: nothing of JARVIS can be reached from the internet."
-        return True, ("The public link is off: nothing of JARVIS can be reached from the internet." if not tail
-                      else "The public link is off on JARVIS's side: the door is shut." + tail)
+            return True, "There's no public link: nothing of ORION can be reached from the internet."
+        return True, ("The public link is off: nothing of ORION can be reached from the internet." if not tail
+                      else "The public link is off on ORION's side: the door is shut." + tail)
 
     async def boot(self) -> None:
         """At start: a link that was on gets its door back (Tailscale keeps the link itself across restarts)."""
@@ -256,7 +256,7 @@ class Online:
             logger.exception("couldn't check the public link at start")
 
     async def close(self) -> None:
-        """JARVIS shutting down: the door shuts (the link stays set; it answers again when JARVIS is back)."""
+        """ORION shutting down: the door shuts (the link stays set; it answers again when ORION is back)."""
         await asyncio.get_running_loop().run_in_executor(None, self.door.stop)
 
     async def lockdown(self, _why: str = "") -> str:

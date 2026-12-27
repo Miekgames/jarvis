@@ -1,8 +1,8 @@
 """Fun mode (3.0, the owner's list 50): "fun mode on", "play rock paper scissors", "ask me a trivia question".
 
 Fun mode turns the humour up and the emojis on (the personality settings), and "fun mode off" puts back exactly what
-they were. The games are small and local: rock paper scissors (JARVIS's pick is random, from `secrets`, and never
-depends on the owner's move) and trivia from JARVIS's own question list, nothing fetched. Coins and dice are
+they were. The games are small and local: rock paper scissors (ORION's pick is random, from `secrets`, and never
+depends on the owner's move) and trivia from ORION's own question list, nothing fetched. Coins and dice are
 quickfacts' (flip_coin_roll_dice).
 
 A game waits a short while for the answer: within a minute "rock" (or within two, "B" or "Canberra") is that

@@ -95,7 +95,7 @@ def test_said_instantly():
     assert layout_said("put them back") == ("windows_put_back", {})
     assert layout_said("put the window back") == ("windows_put_back", {})
     assert layout_said("put it back") is None, "that one brings back what was forgotten (restore_memory)"
-    # JARVIS's own cards, and "it" (the AI knows what that is), aren't window moves.
+    # ORION's own cards, and "it" (the AI knows what that is), aren't window moves.
     assert layout_said("move the clock to the left") is None and layout_said("put the weather widget on the right") is None
     assert layout_said("move it to the left") is None
 
@@ -169,7 +169,7 @@ async def test_the_tool_replies(desk_and_layouts):
     assert back.ok
 
 
-async def test_a_card_on_jarvis_screen_goes_first():
+async def test_a_card_on_orion_screen_goes_first():
     from backend.ai.tools.assist_phrases import assist_said
 
     class Shelf:

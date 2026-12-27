@@ -6,7 +6,7 @@ pictures for my phone", "show my images", "send those images to my phone".
 Plus sending files to the owner's own machines over Tailscale. Nothing here
 publishes, uploads to a storefront or posts anywhere.
 
-Making images is a second or two of CPU and a few MB in JARVIS's own folder,
+Making images is a second or two of CPU and a few MB in ORION's own folder,
 so it doesn't ask first. Sending to a device does.
 """
 from __future__ import annotations
@@ -32,7 +32,7 @@ def image_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     """"make me an image of the ocean", "make 3 wallpapers for my phone", "show my images",
     "send those images to my phone". Not 3D, not a photo of something real, not a screenshot."""
     said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
-    said = re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+", "", said, flags=re.I)
+    said = re.sub(r"^(?:hey\s+)?orion[,:]?\s+", "", said, flags=re.I)
     said = re.sub(r"^(?:please\s+|can\s+you\s+|could\s+you\s+|would\s+you\s+)", "", said, flags=re.I)
     if re.search(r"\b3\s*d\b|\bmodel\b|\bprint\b|\bscreen\s*shot|\bmy\s+screen\b", said, re.I):
         return None
@@ -83,7 +83,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "my_images",
-        "List the images JARVIS has made, newest first, and open the image maker. Use for 'show my images', "
+        "List the images ORION has made, newest first, and open the image maker. Use for 'show my images', "
         "'what images have you made'.",
         {"type": "object", "properties": {}},
         permission="files.read",
@@ -172,7 +172,7 @@ def register_taildrop(registry: ToolRegistry) -> None:
 
     @registry.add(
         "send_images_to_phone",
-        "Send the newest images JARVIS made to the user's phone over Tailscale. Use for 'send those images to "
+        "Send the newest images ORION made to the user's phone over Tailscale. Use for 'send those images to "
         "my phone', 'put that picture on my phone'.",
         {"type": "object", "properties": {
             "count": {"type": "integer", "description": "How many of the newest to send (default: the last batch, max 6)"},
@@ -246,7 +246,7 @@ def register_taildrop(registry: ToolRegistry) -> None:
         from pathlib import Path
 
         target = Path(path)
-        # Confine it to the folders JARVIS is allowed to read, so "send a
+        # Confine it to the folders ORION is allowed to read, so "send a
         # file to my phone" cannot be turned into exfiltrating anything on
         # the machine.
         if files is not None:

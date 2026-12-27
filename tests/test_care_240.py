@@ -1,4 +1,4 @@
-"""2.4: why JARVIS didn't do something, the nightly self-check, starting Ollama and the coding model."""
+"""2.4: why ORION didn't do something, the nightly self-check, starting Ollama and the coding model."""
 from __future__ import annotations
 
 import asyncio
@@ -27,7 +27,7 @@ def _fresh():
 
 # -- the words ------------------------------------------------------------------------------------------------------
 @pytest.mark.parametrize("words, tool", [
-    ("why didn't you do that?", "why_not"), ("Jarvis, why didn't you do it", "why_not"), ("why didn’t that work?", "why_not"),
+    ("why didn't you do that?", "why_not"), ("Orion, why didn't you do it", "why_not"), ("why didn’t that work?", "why_not"),
     ("what stopped you?", "why_not"), ("so why didn't you?", "why_not"), ("what did you hold back lately", "why_not"),
     ("start ollama", "start_ollama"), ("can you start Ollama please", "start_ollama"), ("open ollama", "start_ollama"),
     ("get the coding model", "get_coding_model"), ("download your coding model", "get_coding_model"),
@@ -50,14 +50,14 @@ def test_the_local_ai_by_what_it_is(words):
 
 
 @pytest.mark.parametrize("words", ["you didn't do it", "it didn't work", "huh it didn't work", "what happened", "what happened?", "nothing happened",
-                                   "that didn’t work", "Jarvis, you didn't do that"])
+                                   "that didn’t work", "Orion, you didn't do that"])
 def test_it_didnt_work(words):
     assert didnt_said(words) and asked_for("why_not", words)
 
 
 @pytest.mark.parametrize("words", ["what happened in the news", "it didn't work out between us", "what happened to the bears last night",
                                    "my car didn't start", "you didn't have to"])
-def test_not_about_jarvis(words):
+def test_not_about_orion(words):
     assert not didnt_said(words) and not asked_for("why_not", words)
 
 
@@ -69,7 +69,7 @@ def test_a_plain_yes_only_right_after_the_reason():
 
 # -- held back, and why --------------------------------------------------------------------------------------------
 @pytest.fixture
-async def jarvis(db, settings_store):
+async def orion(db, settings_store):
     ran = []
     services = {"db": db, "settings_store": settings_store}
     registry = build_registry(services)
@@ -82,8 +82,8 @@ async def jarvis(db, settings_store):
     return registry, db, ran
 
 
-async def test_why_and_do_it_anyway(jarvis):
-    registry, db, ran = jarvis
+async def test_why_and_do_it_anyway(orion):
+    registry, db, ran = orion
     nothing = await registry.dispatch("why_not", {}, conversation_id="c")
     assert nothing.ok and "haven't held anything back" in nothing.message
     await held_back.keep(db, "the beach one was nice", "my_images", None, "your words didn't clearly ask for it", "c")
@@ -96,11 +96,11 @@ async def test_why_and_do_it_anyway(jarvis):
     assert await held_back.wanted(db, "the beach") == []
 
 
-async def test_it_didnt_work_is_answered_only_right_after(jarvis, monkeypatch):
+async def test_it_didnt_work_is_answered_only_right_after(orion, monkeypatch):
     """"It didn't work" gets the reason when something was just held back or failed; otherwise it's just talk."""
     from backend.ai.orchestrator import Orchestrator
 
-    registry, db, _ran = jarvis
+    registry, db, _ran = orion
     brain = Orchestrator.__new__(Orchestrator)
     brain.registry, brain._last_tool = registry, {}
     assert await brain._plain_anyway("huh, it didn't work", "c") is None
@@ -133,8 +133,8 @@ async def test_do_it_anyway_still_asks_first(db, settings_store):
     assert asked == ["pretend_send"] and sent == [] and not done.ok and "did not approve" in done.message
 
 
-async def test_a_command_that_failed_is_the_answer(jarvis):
-    registry, db, _ran = jarvis
+async def test_a_command_that_failed_is_the_answer(orion):
+    registry, db, _ran = orion
     await held_back.keep(db, "first", "my_images", None, "x", "c")
     held_back.note_failed("c", "weather", "The weather service didn't answer.")
     why = await registry.dispatch("why_not", {}, conversation_id="c")

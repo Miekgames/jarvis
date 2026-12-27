@@ -74,7 +74,7 @@ export const useWidgets = create<WidgetStore>((set, get) => ({
   async load() {
     try {
       const view = await api.get<View>('/widgets');
-      // While an update goes in, this page can be newer than the JARVIS it asks: that one answers with a web page.
+      // While an update goes in, this page can be newer than the ORION it asks: that one answers with a web page.
       if (!Array.isArray(view?.widgets)) return;
       set({ ...view, loaded: true });
     } catch { /* shown as they were until the next load */ }
@@ -182,7 +182,7 @@ export const useWidgets = create<WidgetStore>((set, get) => ({
 }));
 
 /** The events the PC sends about these, from the store's own stream (state/store.ts). */
-window.addEventListener('jarvis:widgets', (event) => {
+window.addEventListener('orion:widgets', (event) => {
   const { type, data } = (event as CustomEvent<{ type: string; data: any }>).detail;
   const store = useWidgets.getState();
   if (type === 'widgets.edit') store.setEditing(!!data?.on);

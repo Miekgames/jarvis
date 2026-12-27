@@ -19,7 +19,7 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence
 from .schema import MIGRATIONS
 from ..security.vault import protect_params, reveal
 
-logger = logging.getLogger("jarvis.db")
+logger = logging.getLogger("orion.db")
 
 
 def _dict_factory(cursor: sqlite3.Cursor, row: tuple) -> Dict[str, Any]:
@@ -36,7 +36,7 @@ class Database:
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._conn: Optional[sqlite3.Connection] = None
-        self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="jarvis-db")
+        self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="orion-db")
         self._lock = threading.Lock()
         self._closed = False
 

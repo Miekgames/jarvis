@@ -7,8 +7,8 @@ import { useStore } from '../../state/store';
 
 /**
  * 3.0 the virtual desk's menu, in Settings: the choices that open round your hand when you close it. Each is a short
- * label and the words it says (anything JARVIS understands, routines too). Saved on the PC, so every screen's desk
- * has the same menu; JARVIS checks it the same way it checks "add … to my desk menu".
+ * label and the words it says (anything ORION understands, routines too). Saved on the PC, so every screen's desk
+ * has the same menu; ORION checks it the same way it checks "add … to my desk menu".
  */
 interface DeskInfo { menu: DeskItem[]; usual: DeskItem[]; max: number; label_max: number; say_max: number;
   everywhere?: boolean; everywhere_screen?: string }

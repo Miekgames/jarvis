@@ -24,7 +24,7 @@ from ..core.proc import run as _run
 from ..core.events import bus
 from ..core.util import new_id, now_iso, since, truncate
 
-logger = logging.getLogger("jarvis.awareness")
+logger = logging.getLogger("orion.awareness")
 
 IS_WINDOWS = platform.system() == "Windows"
 
@@ -176,12 +176,12 @@ class AwarenessService:
         self._running = False
 
         self.current: Optional[Dict[str, Any]] = None
-        # The window before this one that wasn't JARVIS (3.0): what "this" means when JARVIS is in front.
+        # The window before this one that wasn't ORION (3.0): what "this" means when ORION is in front.
         self.previous: Optional[Dict[str, Any]] = None
         self._session_id: Optional[str] = None
         self._session_started = 0.0
         self._was_idle = False
-        self._arrived = True             # sat down since the last look (or JARVIS just started)
+        self._arrived = True             # sat down since the last look (or ORION just started)
         self._idle_from = time.time()
         self._known_pids: Dict[str, int] = {}
         self._hang_strikes: Dict[str, int] = defaultdict(int)
@@ -299,9 +299,9 @@ class AwarenessService:
         await self._check_hang(window)
 
     def _remember_previous(self) -> None:
-        from ..services.screen_sense import is_jarvis
+        from ..services.screen_sense import is_orion
 
-        if self.current and not is_jarvis(self.current.get("app", ""), self.current.get("title", "")):
+        if self.current and not is_orion(self.current.get("app", ""), self.current.get("title", "")):
             self.previous = {"app": self.current.get("app", ""), "title": self.current.get("title", "")}
 
     # ==================================================================

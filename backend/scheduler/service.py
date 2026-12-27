@@ -22,7 +22,7 @@ from ..core.util import iso, new_id, now_iso, parse_iso, utcnow
 from ..db.database import dumps, loads
 from .cron import CronError, CronExpression
 
-logger = logging.getLogger("jarvis.scheduler")
+logger = logging.getLogger("orion.scheduler")
 
 
 class Kind:

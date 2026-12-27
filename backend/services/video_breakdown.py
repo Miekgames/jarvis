@@ -1,14 +1,14 @@
 """Video breakdown (3.0, the owner's list 70): what a video says, part by part, with the time each part starts.
 
-The words come only from where JARVIS may have them:
+The words come only from where ORION may have them:
 
 - **A transcript the owner pastes**: YouTube's own "Show transcript" (under the video's description), copied and
   pasted, times and all. Or any text.
 - **A subtitle file**: .srt or .vtt.
 - **A video or sound file on this PC**: heard by the speech-to-text already set up on this PC (Whisper), on the PC.
-  If it isn't set up, JARVIS says so and doesn't download anything.
+  If it isn't set up, ORION says so and doesn't download anything.
 
-JARVIS doesn't fetch videos or captions from YouTube itself: YouTube's terms don't allow other programs to. For a
+ORION doesn't fetch videos or captions from YouTube itself: YouTube's terms don't allow other programs to. For a
 YouTube link it only asks YouTube's official oEmbed service for the title and channel, and the card says how to
 paste the transcript. Each part then links to that moment of the video.
 
@@ -25,7 +25,7 @@ import time
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-logger = logging.getLogger("jarvis.video_breakdown")
+logger = logging.getLogger("orion.video_breakdown")
 
 OEMBED_URL = "https://www.youtube.com/oembed"
 MOST_CHARS = 400_000
@@ -202,7 +202,7 @@ class VideoBreakdown:
             return {"url": url.strip(), "id": "", "title": "", "channel": ""}
         import httpx
 
-        options: Dict[str, Any] = {"timeout": 10.0, "headers": {"User-Agent": "JARVIS-video/3.0"}}
+        options: Dict[str, Any] = {"timeout": 10.0, "headers": {"User-Agent": "ORION-video/3.0"}}
         if self._transport is not None:
             options["transport"] = self._transport
         title = channel = ""

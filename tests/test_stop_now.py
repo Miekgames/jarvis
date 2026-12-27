@@ -139,9 +139,9 @@ def test_whoever_asked_going_away_ends_the_reply():
     assert ended == [True] and orch.turns_running() == 0
 
 
-@pytest.mark.parametrize("said", ["stop", "Stop.", "stop that", "Stop it!", "JARVIS, stop", "stop, jarvis",
+@pytest.mark.parametrize("said", ["stop", "Stop.", "stop that", "Stop it!", "ORION, stop", "stop, orion",
                                   "never mind", "nevermind", "stop thinking", "cancel that", "forget it",
-                                  "stop what you’re doing", "please stop", "ok jarvis stop now"])
+                                  "stop what you’re doing", "please stop", "ok orion stop now"])
 def test_said_stop(said):
     assert stopping.said_stop(said)
 
@@ -219,7 +219,7 @@ def test_stop_everything_ends_the_jobs_but_leaves_a_paused_one():
     assert services["tasks"].cancelled == ["t1", "t2"]                 # the paused one stays paused
     assert result["tasks"] == 2 and result["routines"] == 1 and result["agents"] == 1
     assert result["said"].startswith("Stopped.") and "Backup" in result["said"]
-    assert services["audit"].records[0][0] == "jarvis.stop" and services["audit"].records[0][1]["how"] == "button"
+    assert services["audit"].records[0][0] == "orion.stop" and services["audit"].records[0][1]["how"] == "button"
 
 
 def test_nothing_going_on():
@@ -251,7 +251,7 @@ def test_the_route(monkeypatch):
 
 def test_the_screens_stop_button_and_esc():
     bar = (ROOT / "frontend" / "src" / "components" / "CommandBar.tsx").read_text(encoding="utf-8")
-    assert 'aria-label="Stop what JARVIS is doing"' in bar and "stopNow()" in bar
+    assert 'aria-label="Stop what ORION is doing"' in bar and "stopNow()" in bar
     assert "fieldState === 'thinking' || fieldState === 'working'" in bar
     store = (ROOT / "frontend" / "src" / "state" / "store.ts").read_text(encoding="utf-8")
     assert "api.post<{ said: string }>('/ai/stop')" in store

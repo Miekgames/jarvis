@@ -10,14 +10,14 @@ from __future__ import annotations
 import re
 from typing import Any, Dict, Optional, Tuple
 
-_LAUNCH = re.compile(r"(?:(?:hey\s+)?jarvis[,:]?\s+)?(?:please\s+|can\s+you\s+|could\s+you\s+)?"
+_LAUNCH = re.compile(r"(?:(?:hey\s+)?orion[,:]?\s+)?(?:please\s+|can\s+you\s+|could\s+you\s+)?"
                      r"(?:open|launch|start|run|fire\s+up|load)\s+(?:up\s+)?(?:the\s+|my\s+)?"
                      r"(?P<app>[\w .&'+-]{2,40}?)(?:\s+app)?(?:\s+(?:for\s+me|please))?", re.I)
 
 
 # Asked so often, and so easily read as something else ("any notifications" listed the reminders; "what research have
 # I done" searched the research for those very words).
-_PLEASE = r"(?:(?:hey\s+)?jarvis[\s,]+)?(?:please\s+)?"
+_PLEASE = r"(?:(?:hey\s+)?orion[\s,]+)?(?:please\s+)?"
 _ASKED = (
     (re.compile(_PLEASE + r"(?:what(?:'s|\s+is)?|which|list|show(?:\s+me)?)\s+(?:all\s+)?(?:(?:my|the)\s+)?(?:saved\s+|past\s+)?"
                 r"research(?:\s+projects?)?(?:\s+(?:have|did|do)\s+(?:i|we|you)\s+(?:done|do|have|got|saved))?[\s?.!]*", re.I),
@@ -33,7 +33,7 @@ _ASKED = (
 _SPLIT = re.compile(r"[.?!]+\s+|,\s+")
 _CHANGES_IT = re.compile(r"\b(?:don'?t|do\s+not|not|never(?!\s*mind)|if|when|whenever|unless|after|before|until|once|"
                          r"tomorrow|tonight|later|at|in|on|every|each|while|then)\b", re.I)
-_FILLER = re.compile(r"^(?:(?:but|just|now|instead|please|so|and|okay|ok|alright|jarvis)[,\s]+)+", re.I)
+_FILLER = re.compile(r"^(?:(?:but|just|now|instead|please|so|and|okay|ok|alright|orion)[,\s]+)+", re.I)
 
 
 def last_command_part(message: str) -> str:
@@ -87,7 +87,7 @@ async def _assist_said_whole(message: str, context) -> Optional[Tuple[str, Dict[
     from .business_tools import image_said
     from .doer_tools import doer_said
     from .night_tools import night_said
-    from .jarvis_update_tools import update_said
+    from .orion_update_tools import update_said
     from .report_tools import report_said
     from .spending_tools import spending_said
     from .models3d_tools import model_named_said, model_said, print_match
@@ -110,7 +110,7 @@ async def _assist_said_whole(message: str, context) -> Optional[Tuple[str, Dict[
     if routine is not None:
         return routine
 
-    # 3.0 online: "put JARVIS online" (asks first), "take JARVIS offline", "is JARVIS online?".
+    # 3.0 online: "put ORION online" (asks first), "take ORION offline", "is ORION online?".
     from .online_tools import online_said
 
     online = online_said(message)
@@ -257,13 +257,13 @@ async def _assist_said_whole(message: str, context) -> Optional[Tuple[str, Dict[
     arranged = layout_said(message)
     if arranged is not None:
         if arranged[0] == "snap_window":
-            # "move the core to the left" is JARVIS's own screen (61), not a window called "the core".
+            # "move the core to the left" is ORION's own screen (61), not a window called "the core".
             from .layout_tools import layout_said as core_layout_said
 
             core = core_layout_said(message)
             if core is not None:
                 return core
-            # "move the music to the right": a card on JARVIS's own screen by that name goes first.
+            # "move the music to the right": a card on ORION's own screen by that name goes first.
             from .widget_tools import widget_match
 
             card = await widget_match(message, context)
@@ -350,13 +350,6 @@ async def _assist_said_whole(message: str, context) -> Optional[Tuple[str, Dict[
     if camera is not None:
         return camera
 
-    # 2.2 Ultron mode: "activate Ultron mode" (asks first), "back to JARVIS".
-    from .ultron_tools import ultron_said
-
-    ultron = ultron_said(message)
-    if ultron is not None:
-        return ultron
-
     # Christmas mode: "Christmas mode", "let's get festive", "take off your Santa hat", and "yes" / "no thanks" to
     # "Want some Christmas music?" while it waits. ("It's Christmas" and "play Christmas music" aren't these.)
     from .christmas_tools import christmas_said
@@ -422,7 +415,7 @@ async def _assist_said_whole(message: str, context) -> Optional[Tuple[str, Dict[
     if maths is not None:
         return maths
 
-    # Clip that (73): "Jarvis, clip that", "save the last 30 seconds".
+    # Clip that (73): "Orion, clip that", "save the last 30 seconds".
     from .clip_tools import clip_said
 
     clipped = clip_said(message)
@@ -446,7 +439,7 @@ async def _assist_said_whole(message: str, context) -> Optional[Tuple[str, Dict[
     if care is not None:
         return care
 
-    # "Open when I say wake up Jarvis", "stop listening when you're closed".
+    # "Open when I say wake up Orion", "stop listening when you're closed".
     from .wake_up_tools import wake_up_said
 
     opening = wake_up_said(message)
@@ -563,7 +556,7 @@ async def _assist_said_whole(message: str, context) -> Optional[Tuple[str, Dict[
     if printed is not None:
         return printed
 
-    # "add sunscreen to the packing list doc": only when JARVIS wrote a document by that name.
+    # "add sunscreen to the packing list doc": only when ORION wrote a document by that name.
     document = await document_match(message, context.get("document_writer") if context is not None else None)
     if document is not None:
         return document
@@ -610,7 +603,7 @@ async def _assist_said_whole(message: str, context) -> Optional[Tuple[str, Dict[
             return found
 
     # Plugins (3.0): "turn on the dice plugin", and a plugin's own words once it's on ("roll 2d6") -- after
-    # JARVIS's own, so a plugin never takes over something JARVIS already understands.
+    # ORION's own, so a plugin never takes over something ORION already understands.
     from .plugin_tools import plugin_said
 
     plugged = plugin_said(message, context)

@@ -1,4 +1,4 @@
-"""The document index (folders, progress, a search to try it) and the documents JARVIS writes (2.0.3)."""
+"""The document index (folders, progress, a search to try it) and the documents ORION writes (2.0.3)."""
 from __future__ import annotations
 
 import asyncio
@@ -35,7 +35,7 @@ async def _tool(name: str, arguments: Dict[str, Any]) -> Dict[str, Any]:
     """Through the tool runner, as saying it does: permissions, device switches and the audit log."""
     orchestrator = container.get("orchestrator")
     if orchestrator is None or orchestrator.registry is None:
-        raise HTTPException(status_code=503, detail="JARVIS isn't ready yet.")
+        raise HTTPException(status_code=503, detail="ORION isn't ready yet.")
     result = await orchestrator.registry.dispatch(name, arguments)
     if not result.ok:
         raise HTTPException(status_code=400, detail=result.message or "That couldn't be done.")
@@ -80,18 +80,18 @@ async def overview(user: Dict[str, Any] = Depends(current_user)):
 
 @router.post("/documents/folders", tags=["documents"])
 async def add_folder(payload: Folder, request: Request, user: Dict[str, Any] = Depends(current_user)):
-    """A folder outside the ones JARVIS may use needs the owner's yes (`allow`), given at the PC:
+    """A folder outside the ones ORION may use needs the owner's yes (`allow`), given at the PC:
     the same rule as every other permission, so a lost phone can't hand itself more."""
     index = _index()
     grant = False
     if index.needs_allowing(payload.path):
         if not at_the_pc(request):
             raise HTTPException(status_code=403, detail=(
-                "JARVIS isn't allowed in that folder yet, and that can only be allowed at the PC itself: open "
+                "ORION isn't allowed in that folder yet, and that can only be allowed at the PC itself: open "
                 "http://localhost:8000 there, then Documents."))
         if not payload.allow:
             raise HTTPException(status_code=409, detail=(
-                f"JARVIS isn't allowed in {payload.path.strip()} yet. If you allow it, JARVIS can read the files there, "
+                f"ORION isn't allowed in {payload.path.strip()} yet. If you allow it, ORION can read the files there, "
                 "save new documents in it, and change or delete files there when you ask (deleting asks you first). "
                 "“Stop indexing” takes that away again."))
         grant = True
@@ -165,7 +165,7 @@ async def open_made(document_id: str, user: Dict[str, Any] = Depends(current_use
 
 @router.delete("/documents/made/{document_id}", tags=["documents"])
 async def remove_made(document_id: str, file: bool = Query(False), user: Dict[str, Any] = Depends(current_user)):
-    """Off the list; with `file`, the file goes to JARVIS's trash too (which asks first)."""
+    """Off the list; with `file`, the file goes to ORION's trash too (which asks first)."""
     item = await _made(document_id)
     if file and item["exists"] and Path(item["path"]).is_file():
         await _tool("delete_file", {"path": item["path"]})

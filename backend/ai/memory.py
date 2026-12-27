@@ -3,7 +3,7 @@ Long-term memory.
 
 Deliberately simple and fully inspectable: rows in a table the user can read,
 edit and delete from the UI. Nothing is hidden, nothing is implicit -- if
-JARVIS remembers something, it is visible in Settings -> Memory.
+ORION remembers something, it is visible in Settings -> Memory.
 
 Retrieval is keyword scoring rather than embeddings so it works offline and
 with no extra model. Given the scale of a personal memory store (hundreds to a
@@ -20,7 +20,7 @@ from datetime import timedelta
 
 from ..core.util import new_id, now_iso, parse_iso, truncate, utcnow
 
-logger = logging.getLogger("jarvis.memory")
+logger = logging.getLogger("orion.memory")
 
 CATEGORIES = [
     "preference",
@@ -36,7 +36,7 @@ _STOPWORDS = {
     "the", "a", "an", "and", "or", "but", "is", "are", "was", "were", "be", "been",
     "to", "of", "in", "on", "at", "for", "with", "my", "me", "i", "you", "it",
     "that", "this", "what", "when", "how", "do", "does", "did", "can", "could",
-    "would", "should", "please", "jarvis",
+    "would", "should", "please", "orion",
 }
 
 
@@ -50,7 +50,7 @@ def _tokens(text: str) -> List[str]:
 # working on". Set high on purpose.
 #
 # The first attempt used six, and the list it produced was "What is my CPU
-# usage?", "name two colours" and "hello jarvis this is a test" -- because a
+# usage?", "name two colours" and "hello orion this is a test" -- because a
 # single question plus a tool call and a reply already makes several rows.
 # Noise in a prompt is worse than an empty section: the model treats it as
 # context and reasons from it. Better for this to return nothing most of the
@@ -94,13 +94,13 @@ class MemoryStore:
         category: str = "general",
         key: str = "",
         importance: int = 3,
-        source: str = "jarvis",
+        source: str = "orion",
         pinned: bool = False,
         confirmed: Optional[bool] = None,
         confidence: Optional[int] = None,
         expires_at: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """Keep a memory. What JARVIS picked up on its own (source "learned") is an
+        """Keep a memory. What ORION picked up on its own (source "learned") is an
         assumption until the owner confirms it; what they said to keep is confirmed.
         `expires_at`: a temporary fact ("I'm in Paris this week") stops being used then."""
         if not await self.enabled():
@@ -194,7 +194,7 @@ class MemoryStore:
             # somewhere.
             #
             # Titles come from the first message, so most conversations are
-            # named things like "hello jarvis this is a test" -- which is
+            # named things like "hello orion this is a test" -- which is
             # exactly what the first attempt put in front of the model as
             # "recently under discussion". A length check does not separate
             # those from real work, but the number of exchanges does: a test
@@ -289,7 +289,7 @@ class MemoryStore:
         status: Optional[str] = CURRENT,
     ) -> List[Dict[str, Any]]:
         """Memories, newest-important first. `status`: "current" (the default -- what
-        JARVIS uses), "assumed" (current, not yet confirmed), "history" (outdated,
+        ORION uses), "assumed" (current, not yet confirmed), "history" (outdated,
         expired or rejected), one status by name, or None for everything."""
         await self._expire_when_due()
         sql = "SELECT * FROM memory WHERE 1=1"

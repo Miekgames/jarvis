@@ -10,6 +10,11 @@ the owner has asked for that.
 If Claude Code can't take it (not installed, not signed in, out of usage),
 the reason is said plainly and the job goes to away mode, where the best
 local coding model builds what it can.
+
+3.0: both get the same brief -- what "done" means for this kind of job
+(autonomy/brief.py) -- and may read the owner's files in the folders ORION
+may use. Neither deletes anything: what should go is listed, and ORION asks
+the owner with one card ("deletion still asks for ok").
 """
 from __future__ import annotations
 
@@ -20,13 +25,22 @@ import time
 from pathlib import Path
 from typing import Any, Dict, List
 
+from ...autonomy import additions
 from ...core.util import truncate
 from ..engine import TaskContext
 
-logger = logging.getLogger("jarvis.tasks.project")
+logger = logging.getLogger("orion.tasks.project")
 
 # Claude Code jobs one at a time: two at once would fight over the owner's usage.
 _ONE_AT_A_TIME = asyncio.Lock()
+# How long the "OK to delete these?" card waits: the job is otherwise done, so there's no hurry.
+DELETE_TIMEOUT = 30 * 60.0
+_ORION_ROOT = Path(__file__).resolve().parents[3]
+ASKED_FOR_LOCAL = "you asked for the local coder"
+
+
+class _ForTheLocalCoder(Exception):
+    """The owner named the local coder: Claude Code isn't asked at all."""
 
 
 async def project_handler(ctx: TaskContext) -> Dict[str, Any]:
@@ -81,21 +95,31 @@ async def project_handler(ctx: TaskContext) -> Dict[str, Any]:
     async def log(line: str) -> None:            # as before, and the time worked is kept every minute
         ctx.checkpoint_now()
         await ctx.log(line)
+        # 3.0: the card shows what it's doing now, and how far through its time it is when it was given one --
+        # before, a Claude Code job sat at "Starting" and 0% from start to finish.
+        if line.strip():
+            await ctx.progress(min(0.95, _used(state) / minutes) if minutes else 0.0, truncate(line.strip(), 110))
         if state.get("session") and time.time() - float(state.get("saved_at") or 0) > 60:
             state.update(used_minutes=round(_used(state), 1), saved_at=time.time())
             await ctx.save_checkpoint(state)
     await ctx.log((f"Resuming project: {task}" if resumed else f"Project: {task}")
                   + (f" (about {minutes} minutes)" if minutes else "") + f" -- in {folder}")
+    job, reach = await _prepare(ctx, task, folder)
     try:
+        if ctx.params.get("engine") == "local":
+            raise _ForTheLocalCoder()
         async with _ONE_AT_A_TIME:
             before = ({"number": state["snapshot_before"]} if state.get("snapshot_before")
                       else await _snapshot(ctx, folder, f"before: {task}"))
             if before and not state.get("snapshot_before"):
                 state["snapshot_before"] = before["number"]
                 await ctx.save_checkpoint(state)
-            result = await claude_code.run_job(task, folder, minutes, log, lambda: ctx.cancelled or ctx.paused,
+            # 3.0: what the owner adds while it works ("add rain to the game") goes in between its steps.
+            result = await claude_code.run_job(job, folder, minutes, log, lambda: ctx.cancelled or ctx.paused,
                                                resume=state.get("session", "") if resumed else "",
-                                               used_minutes=before_now, on_session=remember)
+                                               used_minutes=before_now, on_session=remember, reach=reach,
+                                               incoming=lambda: additions.take(ctx.task_id))
+            _look_over(result, folder)
             after = await _snapshot(ctx, folder, f"after: {task}")
             if before:
                 result["snapshot_before"] = before["number"]
@@ -113,16 +137,158 @@ async def project_handler(ctx: TaskContext) -> Dict[str, Any]:
     except claude_code.JobStopped:
         ctx.checkpoint_now()                     # raises: the task ends as cancelled
         raise
+    except _ForTheLocalCoder:
+        await ctx.log("The local coder does this one, as you asked.")
+        result, message = await _local_coder(ctx, task, minutes, ASKED_FOR_LOCAL, reach)
     except claude_code.ClaudeUnavailable as why:
         await ctx.log(f"Claude Code couldn't take it: {why}")
-        result, message = await _local_coder(ctx, task, minutes, str(why))
+        result, message = await _local_coder(ctx, task, minutes, str(why), reach)
 
     await _deliver(ctx, task, message)
+    if result.get("to_delete"):
+        await _ask_to_delete(ctx, task, result)
     # Only when asked ("...and send it to my Discord"); otherwise "send me the
     # tip calculator on Discord" sends it later.
     if result.get("engine") in ("claude-code", "local") and result.get("folder") and ctx.params.get("send_files"):
         await _send_to_discord(ctx, task, result)
     return result
+
+
+async def _prepare(ctx: TaskContext, task: str, folder: Path):
+    """The job as the coder is given it -- the request plus what "done" means for it -- and the owner's
+    folders it may read."""
+    from ...autonomy import brief as briefing
+
+    files = ctx.services.get("files")
+    reach = briefing.reach_for(list(getattr(files, "roots", None) or []), folder)
+    the_brief = briefing.brief_for(task)
+    if the_brief.kind == "learning" and not (folder / briefing.ENGINE_NAME).exists():
+        # In the folder, where Claude Code may work: it never has to reach into ORION's own code for it.
+        from ...autonomy.kit import engine_into
+
+        try:
+            engine_into(folder)
+            await ctx.log(f"Put ORION's tested learning engine in the folder as {briefing.ENGINE_NAME}.")
+        except OSError as exc:
+            await ctx.log(f"Couldn't put the learning engine in the folder: {exc}")
+    if the_brief.kind == "3d":
+        from ...autonomy.studio import kits_for, kits_into
+
+        try:
+            put = kits_into(folder, kits_for(task))
+            if put:
+                await ctx.log("Put ORION's tested 3D kit in the folder: " + ", ".join(put) + ".")
+        except OSError as exc:
+            await ctx.log(f"Couldn't put the 3D kit in the folder: {exc}")
+    if the_brief.kind != "general":
+        await ctx.log(f"Brief: a {the_brief.kind} job, with {len(the_brief.done)} things it must be before "
+                      "it's done" + (", and proof to show" if the_brief.proof else "") + ".")
+    if reach:
+        await ctx.log("It may read your files in: " + ", ".join(str(p) for p in reach[:6])
+                      + (f" and {len(reach) - 6} more" if len(reach) > 6 else "") + ". It deletes nothing.")
+    return task + the_brief.for_claude(), reach
+
+
+def _look_over(result: Dict[str, Any], folder: Path) -> None:
+    """What the coder changed outside its folder, and what it says should be deleted: both to the owner."""
+    from ...autonomy import brief as briefing
+
+    result["outside"] = briefing.outside(result.get("files") or [], folder)[:20]
+    result["to_delete"] = [str(item.path) for item in briefing.deletions(result.get("report") or "", folder)]
+
+
+def _why_not_delete(path: Path, files) -> str:
+    """Why ORION won't even ask about deleting this, or "" if the owner may be asked."""
+    from ...autonomy.brief import _SECRET
+
+    if not path.is_absolute():
+        return "not a full path"
+    try:
+        target = path.resolve()
+    except (OSError, RuntimeError):
+        return "not a usable path"
+    if not target.exists():
+        return "not there"
+    if _SECRET.search(str(target)):
+        return "private (passwords and keys)"
+    roots = [Path(r).resolve() for r in getattr(files, "roots", []) or []]
+    for root in roots:
+        if target == root or root.is_relative_to(target):
+            return "a whole folder ORION uses"
+    project_roots = [Path(r).resolve() for r in getattr(files, "project_roots", []) or []]
+    if (target == _ORION_ROOT or target.is_relative_to(_ORION_ROOT)) and \
+            not any(target.is_relative_to(r) and target != r for r in project_roots):
+        return "part of ORION itself"
+    try:
+        files.resolve(str(target))
+    except PermissionError:
+        return "outside the folders ORION may use"
+    except Exception:
+        return "not a usable path"
+    return ""
+
+
+async def _ask_to_delete(ctx: TaskContext, task: str, result: Dict[str, Any]) -> None:
+    """"deletion still asks for ok": the coder listed what should go; the owner answers once, on one card, and
+    a yes moves them to ORION's trash -- where they can be got back -- never deletes them outright."""
+    from ...core.permissions import Risk
+
+    files = ctx.services.get("files")
+    confirmations = ctx.services.get("confirmations")
+    audit = ctx.services.get("audit")
+    asked: List[Path] = []
+    refused: List[str] = []
+    for raw in result.get("to_delete") or []:
+        path = Path(raw)
+        why = _why_not_delete(path, files) if files is not None else "no file access here"
+        if why:
+            refused.append(f"{path} ({why})")
+        elif path.resolve() not in asked:
+            asked.append(path.resolve())
+    result["delete_refused"] = refused
+    if refused:
+        await ctx.log("Won't delete: " + "; ".join(refused[:6]))
+    if not asked:
+        if refused:
+            await _deliver(ctx, task, "🗑️ I didn't ask about deleting anything: " + "; ".join(refused[:6]) + ".")
+        return
+    if confirmations is None or files is None:
+        await ctx.log("Nothing was deleted: there's no way to ask you here. The list is in the report.")
+        return
+    shown = "\n".join(f"• {p}" for p in asked[:12]) + (f"\n…and {len(asked) - 12} more" if len(asked) > 12 else "")
+    await ctx.log(f"Waiting for your OK to move {len(asked)} item(s) to ORION's trash (the card in ORION).")
+    approved = await confirmations.request(
+        tool="project_delete", risk=Risk.HIGH, always=True, timeout=DELETE_TIMEOUT,
+        summary=(f"The coder on “{truncate(task, 60)}” says {'this should' if len(asked) == 1 else 'these should'} "
+                 f"be deleted. Move {'it' if len(asked) == 1 else 'them'} to ORION's trash? You can get "
+                 f"{'it' if len(asked) == 1 else 'them'} back from there.\n\n{shown}"),
+        detail={"paths": [str(p) for p in asked], "task": task},
+        conversation_id=ctx.params.get("conversation_id"), task_id=getattr(ctx, "task_id", None))
+    if not approved:
+        result["deleted"] = []
+        await ctx.log("You didn't OK it, so nothing was deleted.")
+        if audit is not None:
+            await audit.record("project.delete", subject=truncate(task, 180),
+                               detail={"paths": [str(p) for p in asked]}, result="declined")
+        await _deliver(ctx, task, f"🗑️ Nothing was deleted for “{truncate(task, 70)}”: you didn't OK it.")
+        return
+    moved: List[Dict[str, Any]] = []
+    failed: List[str] = []
+    for path in asked:
+        try:
+            moved.append(await files.delete(str(path)))
+        except Exception as exc:
+            failed.append(f"{path.name}: {exc}")
+    result["deleted"] = [m["deleted"] for m in moved]
+    if audit is not None:
+        await audit.record("project.delete", subject=truncate(task, 180),
+                           detail={"moved": moved, "failed": failed}, result="ok" if not failed else "partial")
+    lines = [f"🗑️ Moved {len(moved)} to ORION's trash, as you OK'd (get any back from {files.trash})."]
+    lines += [f"• {m['deleted']}" for m in moved[:12]]
+    if failed:
+        lines.append("Couldn't move: " + "; ".join(failed[:6]))
+    await ctx.log(lines[0])
+    await _deliver(ctx, task, "\n".join(lines))
 
 
 def _used(state: Dict[str, Any]) -> float:
@@ -233,20 +399,23 @@ async def _send_to_discord(ctx: TaskContext, task: str, result: Dict[str, Any]) 
         await ctx.log(f"Couldn't send the files to Discord: {exc}")
 
 
-async def _local_coder(ctx: TaskContext, task: str, minutes: int, why: str):
+async def _local_coder(ctx: TaskContext, task: str, minutes: int, why: str, reach=None):
     """Hand the job to away mode, where the local coding model works on it."""
     autonomy = ctx.services.get("autonomy")
     reason = _plain_reason(why)
+    asked = why == ASKED_FOR_LOCAL
     if autonomy is None:
-        message = (f"I couldn't start “{truncate(task, 80)}”: {reason}, and the local coder isn't "
-                   "available either.")
+        message = (f"I couldn't start “{truncate(task, 80)}”: the local coder isn't available here." if asked else
+                   f"I couldn't start “{truncate(task, 80)}”: {reason}, and the local coder isn't available either.")
         return {"engine": "none", "reason": why}, message
     # Busy with another build: wait for it rather than refusing this one.
     if getattr(autonomy, "busy", False):
         current = ((autonomy.status().get("current") or {}).get("prompt") or "another app")[:80]
-        await _deliver(ctx, task, f"⏳ Claude Code can't take “{truncate(task, 80)}” right now ({reason}), and the "
-                                  f"local coder is still building “{current}”. This one will start as soon as that "
-                                  "finishes. Say “stop the local coder” to start it sooner.")
+        await _deliver(ctx, task, (f"⏳ The local coder is still building “{current}”, so “{truncate(task, 80)}” "
+                                   if asked else
+                                   f"⏳ Claude Code can't take “{truncate(task, 80)}” right now ({reason}), and the "
+                                   f"local coder is still building “{current}”. This one ")
+                       + "will start as soon as that finishes. Say “stop the local coder” to start it sooner.")
         await ctx.log(f"Waiting for the local coder to finish “{current}”.")
         waited = 0
         while autonomy.busy and waited < 12 * 3600:
@@ -254,15 +423,19 @@ async def _local_coder(ctx: TaskContext, task: str, minutes: int, why: str):
             await asyncio.sleep(20)
             waited += 20
     try:
-        await autonomy.start(task, float(minutes or 60), float(minutes or 60), False)
+        await autonomy.start(task, float(minutes or 60), float(minutes or 60), False,
+                             **({"reach": list(reach)} if reach else {}))
     except (RuntimeError, ValueError) as exc:
-        message = f"I couldn't start “{truncate(task, 80)}”: {reason}, and the local coder said: {exc}"
+        message = (f"The local coder couldn't start “{truncate(task, 80)}”: {exc}" if asked else
+                   f"I couldn't start “{truncate(task, 80)}”: {reason}, and the local coder said: {exc}")
         return {"engine": "none", "reason": why, "local_error": str(exc)}, message
     await ctx.log("Handed to the local coder (away mode).")
     budget = int(minutes or 60)
-    await _deliver(ctx, task, f"🛠️ Claude Code couldn't take “{truncate(task, 80)}” ({reason}), so the local "
-                              f"coder is on it instead, for up to {budget} minutes. It's less capable, so expect "
-                              "a smaller result. I'll bring you the app when it's done.")
+    await _deliver(ctx, task, (f"🛠️ The local coder is on “{truncate(task, 80)}”, as you asked, for up to {budget} "
+                               "minutes. I'll bring you the app when it's done." if asked else
+                               f"🛠️ Claude Code couldn't take “{truncate(task, 80)}” ({reason}), so the local "
+                               f"coder is on it instead, for up to {budget} minutes. It's less capable, so expect "
+                               "a smaller result. I'll bring you the app when it's done."))
     return await _follow_local(ctx, autonomy, task, why, budget)
 
 
@@ -282,6 +455,10 @@ async def _follow_local(ctx: TaskContext, autonomy, task: str, why: str, budget:
     try:
         while session is not None and session.running:
             ctx.checkpoint_now()                 # "stop the project" stops the local coder too
+            added = additions.take(ctx.task_id)  # 3.0: what the owner adds while it works: its next job
+            if added:
+                session.add_owner_jobs(added)
+                await ctx.log("You added: " + "; ".join(added) + ". The local coder does it next.")
             status = session.status()
             elapsed = float(status.get("elapsed_minutes") or 0)
             await ctx.progress(min(0.95, elapsed / max(1.0, float(budget))),
@@ -313,13 +490,16 @@ async def _follow_local(ctx: TaskContext, autonomy, task: str, why: str, budget:
         files = [str(p) for p in folder.rglob("*") if p.is_file()][:200]
     minutes = round((time.monotonic() - started) / 60, 1)
     result = {"engine": "local", "reason": why, "report": report.strip(), "folder": str(folder),
-              "files": files, "minutes": minutes, "artifact": artifact}
+              "files": files, "minutes": minutes, "artifact": artifact,
+              "added": additions.taken(ctx.task_id)}
     try:
         log_project(folder, task, result)
     except OSError:
         logger.debug("project log not written", exc_info=True)
 
     first = "\n\n".join(report.strip().split("\n\n")[:2]) if report else ""
+    if result["added"]:
+        first += "\n\n➕ You added while it worked: " + "; ".join(f"“{a}”" for a in result["added"]) + "."
     if artifact and (folder / artifact).exists():
         head = (f"✅ **Project done: {truncate(task, 70)}** (the local coder, {minutes} min)\n\n"
                 f"Open it: `{folder / artifact}`")
@@ -346,7 +526,7 @@ def log_project(folder: Path, task: str, result: Dict[str, Any]) -> Path:
     """PROJECT_LOG.md in the project: every job done on it, newest last.
 
     Claude Code keeps README.md and CHANGELOG.md itself (it's told to); this
-    is JARVIS's own record of what was asked, by whom it was done, and which
+    is ORION's own record of what was asked, by whom it was done, and which
     files changed, so the project's history is in the project."""
     from datetime import datetime
 
@@ -357,7 +537,7 @@ def log_project(folder: Path, task: str, result: Dict[str, Any]) -> Path:
             files.append(str(Path(name).resolve().relative_to(Path(folder).resolve())).replace("\\", "/"))
         except (ValueError, OSError):
             files.append(Path(name).name)
-    engine = {"claude-code": "Claude Code", "local": "the local coder"}.get(result.get("engine"), "JARVIS")
+    engine = {"claude-code": "Claude Code", "local": "the local coder"}.get(result.get("engine"), "ORION")
     passes = result.get("passes", 1)
     entry = [f"## {datetime.now().strftime('%Y-%m-%d %H:%M')}: {task.strip()}", "",
              f"- Done by {engine}" + (f" in {result.get('minutes', 0)} min" if result.get("minutes") else "")
@@ -366,7 +546,7 @@ def log_project(folder: Path, task: str, result: Dict[str, Any]) -> Path:
     report = (result.get("report") or "").strip()
     if report:
         entry += [truncate(report, 3000), ""]
-    head = "" if path.exists() else ("# Project log\n\nKept by JARVIS: every job done on this project, "
+    head = "" if path.exists() else ("# Project log\n\nKept by ORION: every job done on this project, "
                                      "what was asked, and what changed.\n\n")
     with path.open("a", encoding="utf-8") as out:
         out.write(head + "\n".join(entry) + "\n")
@@ -379,6 +559,15 @@ def _finished(task: str, result: Dict[str, Any]) -> str:
             + (f", {passes} passes" if passes > 1 else "") + ")")
     report = result.get("report") or "It finished without writing a report."
     checked = _checked(Path(result.get("folder") or "").name or "it", result.get("autofix") or {})
+    if result.get("outside"):
+        checked += ("\n\n⚠️ It also changed files outside the project folder: "
+                    + ", ".join(f"`{f}`" for f in result["outside"][:8])
+                    + (f" and {len(result['outside']) - 8} more" if len(result["outside"]) > 8 else "") + ".")
+    if result.get("to_delete"):
+        checked += ("\n\n🗑️ It deleted nothing. It says " + str(len(result["to_delete"]))
+                    + " item(s) should go; I'll ask you before anything moves to ORION's trash.")
+    if result.get("added"):
+        checked += "\n\n➕ You added while it worked: " + "; ".join(f"“{a}”" for a in result["added"]) + "."
     saved = ""
     if result.get("snapshot_before"):
         saved = (f"\n\n📸 Snapshot #{result['snapshot_before']} holds it as it was before; say “go back to "
@@ -387,7 +576,7 @@ def _finished(task: str, result: Dict[str, Any]) -> str:
 
 
 def _checked(name: str, outcome: Dict[str, Any]) -> str:
-    """What JARVIS's own check after the job found: measured, not taken from Claude Code's report."""
+    """What ORION's own check after the job found: measured, not taken from Claude Code's report."""
     from ...services.autofix import report
 
     if not outcome:

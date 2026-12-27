@@ -15,10 +15,13 @@ that may never be needed.
 """
 from __future__ import annotations
 
+import re
+
 import asyncio
 import io
 import logging
 import tempfile
+import threading
 import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -39,7 +42,7 @@ def line_key(text: str) -> str:
 
     return " ".join(re.sub(r"[^a-z0-9]+", " ", (text or "").lower()).split())[:60]
 
-logger = logging.getLogger("jarvis.voice")
+logger = logging.getLogger("orion.voice")
 
 
 
@@ -53,10 +56,10 @@ def without_emojis(text: str) -> str:
     return __import__("re").sub(r"\s+([.,!?;:])", r"\1", spoken)
 
 
-# Words said to JARVIS a lot, given to speech recognition as a hint: on a
+# Words said to ORION a lot, given to speech recognition as a hint: on a
 # phone call "give me a report on the apps" came out as "...the airport on
 # the apps". A hint, not a filter -- anything can still be heard.
-VOCABULARY = ("JARVIS. Report on the apps and projects. Checklist, check off, loop, reminder, "
+VOCABULARY = ("ORION. Report on the apps and projects. Checklist, check off, loop, reminder, "
               "Claude Code, the local coder, Discord, screenshot, build me an app.")
 
 
@@ -67,12 +70,16 @@ class VoiceService:
         self.activity = activity
         self._whisper = None
         self._whisper_error: Optional[str] = None
+        # 3.0: one Whisper for everything. Commands come first: the background "was Orion said?" looks step aside
+        # while a command is waiting, instead of queueing in front of it (the wake word was dropping commands).
+        self._stt_lock = threading.Lock()
+        self._commands_waiting = 0
         # The owner's own names (voice/vocabulary.py), added to the hint (2.0).
         self.extra_words: List[str] = []
         self._loading = False
         self._speaking = False
         # When speech last finished. The wake-word detector uses this to
-        # ignore JARVIS's own voice arriving through the speakers a beat
+        # ignore ORION's own voice arriving through the speakers a beat
         # after it stops -- otherwise it wakes itself.
         self.speaking_ended_at = 0.0
         # What is being said right now, for the barge-in check.
@@ -101,6 +108,8 @@ class VoiceService:
         package is missing or the service is unreachable."""
         # Emojis are for reading: spoken, "✅" comes out as "check mark button".
         text = without_emojis(text)
+        # The name is written ORION; said in capitals, a voice may spell it out letter by letter (3.0).
+        text = re.sub(r"\bORION\b", "Orion", text)
         if not text.strip():
             raise ValueError("Nothing to say.")
         try:
@@ -197,7 +206,7 @@ class VoiceService:
         return result
 
     def prompt(self) -> str:
-        """The hint given to Whisper: JARVIS's common words, then the owner's own names."""
+        """The hint given to Whisper: ORION's common words, then the owner's own names."""
         if not self.extra_words:
             return VOCABULARY
         return VOCABULARY + " " + ", ".join(self.extra_words) + "."
@@ -223,7 +232,7 @@ class VoiceService:
     def stt_problem(self) -> Optional[str]:
         return self._whisper_error
 
-    async def transcribe_samples(self, samples) -> str:
+    async def transcribe_samples(self, samples, background: bool = False) -> str:
         """Transcribe 16 kHz mono float32 samples that are already in memory.
 
         `transcribe()` takes encoded audio from the browser and round-trips it
@@ -235,15 +244,27 @@ class VoiceService:
         loop = asyncio.get_running_loop()
 
         def _run() -> str:
-            segments, _info = model.transcribe(
-                samples, language="en", beam_size=1,
-                vad_filter=False,            # the capture already did this
-                condition_on_previous_text=False,
-                initial_prompt=self.prompt(),
-            )
-            return " ".join(segment.text for segment in segments).strip()
+            # `background`: the name spotter's look at what the room said. It never holds up a command.
+            if background and self._commands_waiting:
+                return ""
+            with self._stt_lock:
+                if background and self._commands_waiting:
+                    return ""
+                segments, _info = model.transcribe(
+                    samples, language="en", beam_size=1,
+                    vad_filter=False,            # the capture already did this
+                    condition_on_previous_text=False,
+                    initial_prompt=self.prompt(),
+                )
+                return " ".join(segment.text for segment in segments).strip()
 
-        return await loop.run_in_executor(None, _run)
+        if background:
+            return await loop.run_in_executor(None, _run)
+        self._commands_waiting += 1
+        try:
+            return await loop.run_in_executor(None, _run)
+        finally:
+            self._commands_waiting -= 1
 
     async def _get_whisper(self):
         if self._whisper is not None:
@@ -285,7 +306,7 @@ class VoiceService:
     # ==================================================================
     # presence signalling -- drives the particle field
     # ==================================================================
-    # -- 3.0 one voice: JARVIS speaks from one place at a time ------------------------------
+    # -- 3.0 one voice: ORION speaks from one place at a time ------------------------------
     def take_floor(self, speaker: str, text: str = "") -> bool:
         """`speaker` is about to say `text`. False when another place is already saying that same line (so it isn't
         said twice, out of step); otherwise it's this place's turn, and whoever was talking is told to stop."""
@@ -302,7 +323,7 @@ class VoiceService:
         return True
 
     def release_floor(self, speaker: str = "") -> bool:
-        """`speaker` finished. False when another place has taken over since: JARVIS is still talking, there.
+        """`speaker` finished. False when another place has taken over since: ORION is still talking, there.
         No speaker (the wake word stopping everything): it's free."""
         if speaker and self.floor_holder and speaker != self.floor_holder:
             return False
@@ -324,7 +345,7 @@ class VoiceService:
             return False
         self._speaking = True
         # Kept, not just broadcast. The wake-word detector needs to know what
-        # is coming out of the speakers to tell "JARVIS said its own name"
+        # is coming out of the speakers to tell "ORION said its own name"
         # apart from "the user spoke over it" -- which is the whole of
         # barge-in.
         self.speaking_text = text or ""
@@ -333,10 +354,10 @@ class VoiceService:
         return True
 
     def speaking_elsewhere(self, text: str) -> None:
-        """JARVIS is talking somewhere else this PC may hear -- a Discord call.
+        """ORION is talking somewhere else this PC may hear -- a Discord call.
 
-        Sets what the wake-word detector checks, so JARVIS saying "Hi, it's
-        JARVIS" in a call isn't heard back through the speakers as the wake
+        Sets what the wake-word detector checks, so ORION saying "Hi, it's
+        ORION" in a call isn't heard back through the speakers as the wake
         word (it did that once, and answered its own greeting). Nothing is
         broadcast: the screen isn't the one speaking.
         """
@@ -350,7 +371,7 @@ class VoiceService:
 
     def speaking_ended(self, interrupted: bool = False, speaker: str = "") -> bool:
         """Speech stopped. 3.0: a place that was told to stop because another took over changes nothing (False):
-        JARVIS is still talking, from there."""
+        ORION is still talking, from there."""
         if not self.release_floor(speaker):
             return False
         self._speaking = False
@@ -390,7 +411,7 @@ class VoiceService:
             self._probing = loop.run_in_executor(None, self._probe)
         if quick:
             # At boot: are they installed at all? Instant. The import itself, which once took 73 s with the AI model
-            # loading off the same disk and kept JARVIS from answering anyone, carries on in the background.
+            # loading off the same disk and kept ORION from answering anyone, carries on in the background.
             import importlib.util
             return (importlib.util.find_spec("edge_tts") is not None,
                     importlib.util.find_spec("faster_whisper") is not None)

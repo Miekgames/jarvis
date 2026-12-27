@@ -1,5 +1,5 @@
 /**
- * How JARVIS works, for showing to people who have never used it (2.5).
+ * How ORION works, for showing to people who have never used it (2.5).
  *
  * A drawing over the whole screen: six steps from asking to being answered, what stays on this PC and what uses
  * the internet. Tap a part to read about it, or pick a request and follow it all the way through. Nothing is sent
@@ -93,10 +93,10 @@ export function HowItWorks() {
   const load = useCallback(() => {
     setProblem('');
     api.get<Picture>('/how-it-works').then(setPicture)
-      .catch((error) => setProblem((error as Error)?.message || 'JARVIS isn’t answering.'));
+      .catch((error) => setProblem((error as Error)?.message || 'ORION isn’t answering.'));
   }, []);
 
-  // Fresh every time it's opened: what it says depends on how JARVIS is set up now.
+  // Fresh every time it's opened: what it says depends on how ORION is set up now.
   useEffect(() => {
     if (!open) return;
     setExample(null); setAt(null); setPlaying(false); setSaved(''); setMore(false);
@@ -245,7 +245,7 @@ export function HowItWorks() {
   const savePage = () => {
     if (!picture) return;
     keep(new Blob([page(picture)], { type: 'text/html;charset=utf-8' }), PAGE);
-    setSaved(`Your browser is saving ${PAGE}. Anybody can open it, without JARVIS.`);
+    setSaved(`Your browser is saving ${PAGE}. Anybody can open it, without ORION.`);
   };
 
   if (!open) return null;
@@ -259,9 +259,9 @@ export function HowItWorks() {
   const title = at === 'memory' ? picture?.memory.title : step?.title;
 
   return (
-    <div className="how" role="dialog" aria-modal="true" aria-label="How JARVIS works" ref={view} tabIndex={-1}>
+    <div className="how" role="dialog" aria-modal="true" aria-label="How ORION works" ref={view} tabIndex={-1}>
       <header className="how__head">
-        <h2 className="how__title">{picture?.title ?? 'How JARVIS works'}</h2>
+        <h2 className="how__title">{picture?.title ?? 'How ORION works'}</h2>
         {saved && <span className="how__saved" role="status">{saved}</span>}
         {picture && <button className="btn how__save" onClick={() => void save()}>{tall ? 'Save picture' : 'Save as a picture'}</button>}
         {picture && <button className="btn how__save" onClick={savePage}>{tall ? 'Save page' : 'Save as a page'}</button>}
@@ -371,8 +371,8 @@ function keepInside(event: KeyboardEvent, root: HTMLElement | null) {
   all[next].focus();
 }
 
-const FILE = 'how-jarvis-works.png';
-const PAGE = 'how-jarvis-works.html';
+const FILE = 'how-orion-works.png';
+const PAGE = 'how-orion-works.html';
 
 /** Hands a file to the browser to save. */
 function keep(blob: Blob, name: string) {

@@ -3,7 +3,7 @@ import { api } from '../lib/api';
 
 /** 3.0 (the owner's list 26): the focus session on the screen -- what it is for, the time left, and End. A nudge
  *  ("Back to your essay?") shows under it for a few seconds when they drift; when it ends, the wrap-up shows here
- *  (how long, how often they drifted, what waited). The time comes from JARVIS, so it is the same on every screen. */
+ *  (how long, how often they drifted, what waited). The time comes from ORION, so it is the same on every screen. */
 
 interface FocusState { on: boolean; goal?: string; minutes?: number; left_s?: number; drifts?: number }
 
@@ -53,10 +53,10 @@ export function FocusPill() {
       else if (detail.type === 'focus.done') show(detail.said ?? '', 25);
     };
     const back = () => { if (document.visibilityState === 'visible') void load(); };
-    window.addEventListener('jarvis:focus', heard);
+    window.addEventListener('orion:focus', heard);
     document.addEventListener('visibilitychange', back);
     return () => {
-      window.removeEventListener('jarvis:focus', heard);
+      window.removeEventListener('orion:focus', heard);
       document.removeEventListener('visibilitychange', back);
       window.clearTimeout(noteTimer.current);
     };

@@ -1,6 +1,6 @@
 """Learning about the owner from what they say, without being told to.
 
-Until now JARVIS only remembered something when the model decided to call
+Until now ORION only remembered something when the model decided to call
 its `remember` tool -- which a small local model mostly does not, so "I'm
 vegetarian" said in passing was gone by the next conversation. This listens
 to each exchange afterwards and keeps the durable facts: preferences,
@@ -10,7 +10,7 @@ The rules it keeps, because a memory that learns on its own has to be one
 the owner can trust:
 
   * **Only what the owner said.** Facts are drawn from the owner's own
-    message. JARVIS's reply is shown for context, but nothing it said --
+    message. ORION's reply is shown for context, but nothing it said --
     and nothing a web page or tool said -- becomes a fact about the owner.
   * **No secrets.** Anything that looks like a key, token or password is
     refused outright, not stored with a redaction.
@@ -24,7 +24,7 @@ the owner can trust:
 
 Ported from OpenJarvis ``memory/extractor.py`` (Stanford Hazy Research,
 Apache-2.0): the prompt and the defensive "any failure means no facts"
-design. The gating, the owner-only rule and the de-duplication are JARVIS's.
+design. The gating, the owner-only rule and the de-duplication are ORION's.
 """
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ from typing import Any, Dict, List
 from .memory import CATEGORIES, _tokens
 from .memory_care import candidates_for, compare, replaced_note, until_from
 
-logger = logging.getLogger("jarvis.learning")
+logger = logging.getLogger("orion.learning")
 
 MAX_FACTS = 5
 MAX_FACT_CHARS = 200
@@ -252,7 +252,7 @@ class FactLearner:
             said = statements(cleaned)
 
             # Only the owner's statements are sent -- not their questions and
-            # not JARVIS's reply, which is where facts about other things
+            # not ORION's reply, which is where facts about other things
             # (the contents of a document, a web page) would come from.
             today = datetime.now().astimezone().strftime("%A %d %B %Y")
             reply = await self.orchestrator.ask(

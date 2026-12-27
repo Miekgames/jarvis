@@ -46,7 +46,7 @@ _RESET = re.compile(r"(?:reset|put\s+back)\s+my\s+" + _MENU + r"|put\s+(?:back\s
 
 def desk_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
-    said = re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+", "", said, flags=re.I)
+    said = re.sub(r"^(?:hey\s+)?orion[,:]?\s+", "", said, flags=re.I)
     if _MOUSE_OFF.fullmatch(said):
         return "desk_mode", {"on": False, "everywhere": False}
     if _MOUSE_ON.fullmatch(said):
@@ -95,7 +95,7 @@ def register(registry: ToolRegistry) -> None:
         {"type": "object", "properties": {
             "on": {"type": "boolean"},
             "everywhere": {"type": "boolean", "description": "true: the hand is the PC's real mouse in every app; "
-                                                            "false: back to the JARVIS screen only"},
+                                                            "false: back to the ORION screen only"},
         }, "required": ["on"]},
         permission="camera.view",
         category="camera",
@@ -109,7 +109,7 @@ def register(registry: ToolRegistry) -> None:
 
             hub = ctx.get("hub")
             if hub is not None and _screens(hub) == 0:
-                return fail("The virtual desk needs the JARVIS screen open on the PC: the camera is the screen's.")
+                return fail("The virtual desk needs the ORION screen open on the PC: the camera is the screen's.")
         if everywhere is not None:
             result = await desk.set_everywhere(bool(on and everywhere), via="said", screen=_asking_screen(ctx))
         else:
@@ -133,7 +133,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "desk_menu_add",
-        "Add a choice to the virtual desk's circle menu. say is the words it says when picked (anything JARVIS "
+        "Add a choice to the virtual desk's circle menu. say is the words it says when picked (anything ORION "
         "understands); label is the short name on the menu (optional).",
         {"type": "object", "properties": {"say": {"type": "string"}, "label": {"type": "string"}},
          "required": ["say"]},

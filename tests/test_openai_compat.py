@@ -16,7 +16,7 @@ def test_addresses_are_normalised_to_the_api_root():
     assert api_base("http://127.0.0.1:8081/v1/") == "http://127.0.0.1:8081/v1"
 
 
-def test_jarvis_conversation_becomes_openai_messages():
+def test_orion_conversation_becomes_openai_messages():
     messages = [
         {"role": "user", "content": "Weather in Paris?"},
         {"role": "assistant", "content": [
@@ -39,7 +39,7 @@ def _provider(handler) -> OpenAICompatProvider:
 
 
 @pytest.mark.asyncio
-async def test_a_tool_call_comes_back_in_jarvis_form():
+async def test_a_tool_call_comes_back_in_orion_form():
     def handler(request):
         return httpx.Response(200, json={
             "choices": [{"message": {"content": "", "tool_calls": [

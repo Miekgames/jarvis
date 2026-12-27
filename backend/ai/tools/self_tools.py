@@ -1,4 +1,4 @@
-"""JARVIS about itself (2026-12-09): what it is, how it's doing, and publishing its own updates.
+"""ORION about itself (2026-12-09): what it is, how it's doing, and publishing its own updates.
 
   "what version are you", "tell me about yourself", "what's waiting to be published",
   "how many people have downloaded you", "any issues on your github",
@@ -7,7 +7,7 @@
   "get an update ready", "how's the update going", "stop the update".
 
 The work is services/self_release.py. Publishing always asks first, whatever the confirmation
-settings; from a phone it also needs that phone to be allowed to change JARVIS's code.
+settings; from a phone it also needs that phone to be allowed to change ORION's code.
 """
 from __future__ import annotations
 
@@ -37,12 +37,12 @@ STAGES = {
 }
 
 _VERSION = r"(?:v(?:ersion)?\s*)?\d+\.\d+\.\d+"
-_ME = r"(?:you|yourself|jarvis)"
+_ME = r"(?:you|yourself|orion)"
 _OPT_VERSION = r"(?:\s+" + _VERSION + r")?"
 _SAID = [
     ("about_yourself", {"topic": "version"}, re.compile(
-        r"what\s+version\s+(?:are\s+you|of\s+jarvis\s+(?:is\s+this|are\s+you|am\s+i\s+(?:on|running))|"
-        r"(?:are\s+you|is\s+jarvis)\s+(?:on|running))|which\s+version\s+(?:are\s+you|is\s+this)(?:\s+on)?|"
+        r"what\s+version\s+(?:are\s+you|of\s+orion\s+(?:is\s+this|are\s+you|am\s+i\s+(?:on|running))|"
+        r"(?:are\s+you|is\s+orion)\s+(?:on|running))|which\s+version\s+(?:are\s+you|is\s+this)(?:\s+on)?|"
         r"what'?s\s+your\s+version(?:\s+number)?", re.I)),
     ("about_yourself", {"topic": "update"}, re.compile(
         r"what'?s\s+(?:new|changed)\s+since\s+(?:your|the)\s+last\s+(?:release|update)|"
@@ -85,7 +85,7 @@ _SAID = [
 
 def self_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
-    said = re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+", "", said, flags=re.I)
+    said = re.sub(r"^(?:hey\s+)?orion[,:]?\s+", "", said, flags=re.I)
     said = re.sub(r"^(?:please\s+|can\s+you\s+|could\s+you\s+|will\s+you\s+)", "", said, flags=re.I)
     said = re.sub(r"\s+(?:please|for\s+me|now)$", "", said, flags=re.I)
     for tool, arguments, pattern in _SAID:
@@ -117,7 +117,7 @@ def whats_new(root, version: str) -> str:
     found = news.read(root, version)
     if not found["items"]:
         return ""
-    return (f"New in JARVIS {found['version']}:\n" + "\n".join(f"- **{i['name']}**: {i['what']}" for i in found["items"])
+    return (f"New in ORION {found['version']}:\n" + "\n".join(f"- **{i['name']}**: {i['what']}" for i in found["items"])
             + "\n\nSay “help” and a name (“help 3d”) for how to use each.")
 
 
@@ -125,7 +125,7 @@ def describe_facts(facts: Dict[str, Any], topic: str = "") -> str:
     version = facts.get("version")
     edition = "your own copy, with everything allowed" if facts.get("edition") == "own" else "the public edition"
     if topic == "version":
-        return f"I'm JARVIS {version} ({edition}). My code lives at {facts.get('home')}."
+        return f"I'm ORION {version} ({edition}). My code lives at {facts.get('home')}."
     waiting = facts.get("waiting") or {}
     update = facts.get("update") or {}
     if topic == "update":
@@ -154,7 +154,7 @@ def describe_facts(facts: Dict[str, Any], topic: str = "") -> str:
         return f"{errors['count']} error(s) in my log in the last day. The latest: {latest}"
     code = facts.get("code") or {}
     lines = [
-        f"I'm JARVIS {version}, {edition}, running from {facts.get('folder')} on Python {facts.get('python')}, "
+        f"I'm ORION {version}, {edition}, running from {facts.get('folder')} on Python {facts.get('python')}, "
         f"up for {_ago(facts.get('uptime_s') or 0)}.",
         f"My code: {code.get('python_files', 0)} Python files ({code.get('python_lines', 0):,} lines) behind "
         f"{code.get('screen_files', 0)} screen files ({code.get('screen_lines', 0):,} lines), checked by "
@@ -216,7 +216,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "about_yourself",
-        "JARVIS about itself: its version and edition, its code (files, lines, tests, tools), how long it has "
+        "ORION about itself: its version and edition, its code (files, lines, tests, tools), how long it has "
         "been running, errors in its own log, and what's waiting to be published. topic: version, update, "
         "errors, new (what's new in this version), or empty for all of it.",
         {"type": "object", "properties": {
@@ -231,7 +231,7 @@ def register(registry: ToolRegistry) -> None:
         if topic == "new":
             new = whats_new(service.root, __version__)
             if not new:
-                return fail(f"I can't find what's new in {__version__}: docs/WHAT-JARVIS-CAN-DO.md isn't here.")
+                return fail(f"I can't find what's new in {__version__}: docs/WHAT-ORION-CAN-DO.md isn't here.")
             return ok({"version": __version__}, new)
         facts = await service.facts()
         if not topic:
@@ -240,7 +240,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "your_github",
-        "JARVIS's own repository on GitHub: stars, forks, releases and their downloads, open issues, and "
+        "ORION's own repository on GitHub: stars, forks, releases and their downloads, open issues, and "
         "whether a newer version than this one is out. Public information only.",
         {"type": "object", "properties": {}},
         category="self github stars downloads issues releases repository",
@@ -262,7 +262,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "check_yourself",
-        "Check JARVIS itself for bugs: run its own test suite (in the background; it takes a while) and look "
+        "Check ORION itself for bugs: run its own test suite (in the background; it takes a while) and look "
         "at its own log for errors. The result comes back here and as a notification.",
         {"type": "object", "properties": {}},
         permission="dev.execute",
@@ -288,7 +288,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "update_status",
-        "Where an update of JARVIS itself stands: being got ready, ready, published, or why it stopped.",
+        "Where an update of ORION itself stands: being got ready, ready, published, or why it stopped.",
         {"type": "object", "properties": {}},
         category="self update release status publish progress",
     )
@@ -302,7 +302,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "stop_update",
-        "Stop getting an update of JARVIS ready, or stop a self-check. A publish already pushing can't be "
+        "Stop getting an update of ORION ready, or stop a self-check. A publish already pushing can't be "
         "stopped half-way.",
         {"type": "object", "properties": {}},
         category="self update release stop cancel",
@@ -317,7 +317,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "prepare_update",
-        "Get an update of JARVIS itself ready, without publishing it: carry this copy's changes to the public "
+        "Get an update of ORION itself ready, without publishing it: carry this copy's changes to the public "
         "copy, set the next version, write or keep the release notes, check every file for secrets and personal "
         "details, and run the tests. Nothing goes public.",
         {"type": "object", "properties": {
@@ -369,7 +369,7 @@ def register(registry: ToolRegistry) -> None:
 
     def _publish_summary(a: Dict[str, Any]) -> str:
         plan = a.get("_plan") or {}
-        return (f"Publish JARVIS v{plan.get('version')} to github.com/{plan.get('repo')}? It goes out to everyone, "
+        return (f"Publish ORION v{plan.get('version')} to github.com/{plan.get('repo')}? It goes out to everyone, "
                 f"for good: {plan.get('files')} changed file(s) are committed and pushed to {plan.get('branch')}, "
                 f"then tagged v{plan.get('version')}, which makes GitHub build the download. “{plan.get('title')}”"
                 + (f" -- {plan['intro']}" if plan.get("intro") else "")
@@ -377,7 +377,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "publish_update",
-        "Publish a new update of JARVIS itself to its own GitHub: 'publish an update', 'release version 2.1.0'. "
+        "Publish a new update of ORION itself to its own GitHub: 'publish an update', 'release version 2.1.0'. "
         "If none is ready it gets one ready first (port, version, notes, privacy check, tests) and asks when it "
         "passes. Always asks the owner before anything goes public; never force-pushes.",
         {"type": "object", "properties": {
@@ -403,5 +403,5 @@ def register(registry: ToolRegistry) -> None:
         except Exception as exc:
             return fail(f"Publishing stopped part-way: {type(exc).__name__}: {str(exc)[:200]}")
         _show_on_screen()
-        return ok(done, f"📤 Pushed JARVIS {done['tag']} to github.com/{done['repo']} (commit {done['commit']}). "
+        return ok(done, f"📤 Pushed ORION {done['tag']} to github.com/{done['repo']} (commit {done['commit']}). "
                         "GitHub is building the download now; I'll say when it's really up. It isn't out until then.")

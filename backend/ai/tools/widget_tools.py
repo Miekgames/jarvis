@@ -19,7 +19,7 @@ from ...services import custom_pages, widgets as w
 from .registry import ToolRegistry, fail, ok
 
 _W = r"(?:widgets?|cards?)"
-_SCREEN = r"(?:(?:the|my)\s+)?(?:(?:main|home|jarvis)\s+)?(?:screen|display|dashboard)"
+_SCREEN = r"(?:(?:the|my)\s+)?(?:(?:main|home|orion)\s+)?(?:screen|display|dashboard)"
 _ON_SCREEN = rf"(?:\s+(?:(?:up\s+)?on|to|onto)\s+{_SCREEN})?"
 _SPOT = (r"(?P<where>(?:(?:upper|lower|top|bottom)\s*-?\s*(?:left|right)|left|right|top|bottom)(?:\s*-?\s*hand)?)"
          r"(?:\s+(?:side|corner|edge))?(?:\s+of\s+" + _SCREEN + r")?")
@@ -122,9 +122,9 @@ _WHEN_WORDS = {"morning": "in the morning", "day": "during the day", "evening": 
 
 def _said(message: str) -> str:
     said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
-    said = re.sub(r"^(?:(?:hey|ok|okay)\s+)?jarvis[,:]?\s+", "", said, flags=re.I)
+    said = re.sub(r"^(?:(?:hey|ok|okay)\s+)?orion[,:]?\s+", "", said, flags=re.I)
     said = re.sub(r"^(?:please\s+|(?:can|could|would|will)\s+you\s+(?:please\s+)?)", "", said, flags=re.I)
-    return re.sub(r",?\s+(?:please|for\s+me|jarvis)$", "", said, flags=re.I)
+    return re.sub(r",?\s+(?:please|for\s+me|orion)$", "", said, flags=re.I)
 
 
 def _cap(text: str) -> str:
@@ -402,7 +402,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "add_widget",
-        "Put a widget (a small card) on JARVIS's main screen. `what`: a built-in one -- clock, timers, countdowns, weather, next "
+        "Put a widget (a small card) on ORION's main screen. `what`: a built-in one -- clock, timers, countdowns, weather, next "
         "event, now playing, note, checklist, counter, this PC, the Santa tracker (Google's, 1 December to 6 January) -- or 'days until Christmas', or one of the owner's own pages or "
         "checklists by name, or in their own words what a new one should do ('counts my pushups today'). back=true brings back one "
         "that was removed. `where`: left, right, top left, bottom right...",
@@ -448,7 +448,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "my_widgets",
-        "The widgets on JARVIS's main screen and the ones that can be added. edit=true turns on arranging them (drag, resize, "
+        "The widgets on ORION's main screen and the ones that can be added. edit=true turns on arranging them (drag, resize, "
         "remove) on the screen, edit=false turns it off.",
         {"type": "object", "properties": {"edit": {"type": "boolean"}}},
         category="widget card screen edit arrange list",
@@ -472,7 +472,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "change_widget",
-        "Move, resize or rename a widget on JARVIS's main screen. `move`: left, right, up, down, top left, bottom right... "
+        "Move, resize or rename a widget on ORION's main screen. `move`: left, right, up, down, top left, bottom right... "
         "`size`: bigger, smaller, wider, narrower, taller, shorter, much bigger, huge, tiny.",
         {"type": "object", "properties": {
             "widget": {"type": "string", "description": "Which widget, by name"},
@@ -509,7 +509,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "remove_widget",
-        "Take a widget off JARVIS's main screen (all=true: every one). What's in it is kept, so it can be brought back.",
+        "Take a widget off ORION's main screen (all=true: every one). What's in it is kept, so it can be brought back.",
         {"type": "object", "properties": {
             "widget": {"type": "string", "description": "Which widget, by name"}, "all": {"type": "boolean"},
         }},

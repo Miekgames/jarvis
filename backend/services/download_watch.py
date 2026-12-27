@@ -4,7 +4,7 @@ Every 30 seconds the Downloads folder (top level only) is listed. A new file who
 something when opened -- a program or script, a shortcut, a disk image, a zip, an Office file --
 is checked by file_check once its size has stopped changing. A file that needs care is one
 notification; one that's fine is just remembered (shown when asked). Files that were already
-there when JARVIS started are left alone.
+there when ORION started are left alone.
 
 Nothing is opened, moved or deleted. Settings "download_check": {"on": true} by default;
 "turn off download checks" switches it off.
@@ -20,7 +20,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from ..core.util import now_iso, truncate
 from . import file_check
 
-logger = logging.getLogger("jarvis.download_watch")
+logger = logging.getLogger("orion.download_watch")
 
 SETTING = "download_check"
 POLL_SECONDS = 30

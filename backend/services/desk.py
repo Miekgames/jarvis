@@ -6,9 +6,9 @@ camera is watching, and there's a quick way to turn it off.
 
 How it works:
 
-* **On the screen, not here.** The hand tracking runs in the PC's JARVIS screen (MediaPipe Hands, its code and
-  model served by JARVIS itself, so nothing is fetched from anywhere else). No picture, video or hand position
-  leaves the screen. All JARVIS hears is the choice, as if it was said.
+* **On the screen, not here.** The hand tracking runs in the PC's ORION screen (MediaPipe Hands, its code and
+  model served by ORION itself, so nothing is fetched from anywhere else). No picture, video or hand position
+  leaves the screen. All ORION hears is the choice, as if it was said.
 * **Per screen.** It's a PC thing: a phone never opens its camera for it. "Turn on the desk" tells the open PC
   screens; each one remembers, and comes back watching after a reload, sign showing.
 * **Off quickly.** Click the sign, or say "stop watching my hands". Sleep, or the page being hidden, lets go of
@@ -20,7 +20,7 @@ How it works:
   checks), only while it's on (it's never on after a restart), and only with "Remote control" allowed too. Clicks
   go in the audit log. If the real mouse is moved by hand it stops following until the screen sees an open hand
   held up again.
-* **The owner's menu.** Up to MAX_ITEMS choices, each a short label and the words it says: anything JARVIS
+* **The owner's menu.** Up to MAX_ITEMS choices, each a short label and the words it says: anything ORION
   understands, routines included. A choice is the same as saying it, so whatever asks first still asks.
 """
 from __future__ import annotations
@@ -32,7 +32,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from ..core.events import bus
 
-logger = logging.getLogger("jarvis.desk")
+logger = logging.getLogger("orion.desk")
 
 MOUSE_PERMISSION = "remote.control"  # the hand as the mouse: the same permission as the phone's remote control
 MOVED_PX = 24                       # the real pointer this far from where the hand put it: someone used the mouse
@@ -40,7 +40,7 @@ SETTING = "desk"                    # {"menu": [{"label": "Time", "say": "what t
 MAX_ITEMS = 8
 LABEL_MAX = 24
 SAY_MAX = 120
-# The usual choices are all words JARVIS answers by itself, so the desk works while the model is busy or off.
+# The usual choices are all words ORION answers by itself, so the desk works while the model is busy or off.
 DEFAULT_MENU: List[Dict[str, str]] = [
     {"label": "Time", "say": "what time is it"},
     {"label": "Today", "say": "what's on my calendar today"},
@@ -205,7 +205,7 @@ class Desk:
                     "app: hold up an open hand to start, move it to move the pointer, and close it to click. Touching "
                     "the real mouse takes it back. Say “stop using my hand as the mouse” to stop."}
         return {"ok": True, "everywhere": False, "message": "Your hand isn't the mouse any more. The desk is still on "
-                                                            "for the JARVIS screen."}
+                                                            "for the ORION screen."}
 
     def _monitors(self, desktop: Any) -> List[Dict[str, Any]]:
         now = time.monotonic()
@@ -221,7 +221,7 @@ class Desk:
         if not self.everywhere:
             return {"ok": False, "off": True, "message": "Your hand isn't the mouse right now."}
         if self.mouse_screen and screen != self.mouse_screen:
-            return {"ok": False, "elsewhere": True, "message": "Another JARVIS screen is the mouse."}
+            return {"ok": False, "elsewhere": True, "message": "Another ORION screen is the mouse."}
         if desktop is None:
             from ..remote import desktop
         screens = self._monitors(desktop)

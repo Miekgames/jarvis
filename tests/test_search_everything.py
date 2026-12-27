@@ -92,7 +92,7 @@ async def test_a_broken_source_is_named(db):
 
 def test_only_search_everything_wordings_are_taken():
     assert search_said("search everything for heat pumps") == ("search_everything", {"query": "heat pumps"})
-    assert search_said("Jarvis, where did I mention the landlord?") == ("search_everything", {"query": "landlord"})
+    assert search_said("Orion, where did I mention the landlord?") == ("search_everything", {"query": "landlord"})
     assert search_said("find tax return anywhere") == ("search_everything", {"query": "tax return"})
     assert search_said("look everywhere for my passport") == ("search_everything", {"query": "passport"})
     assert search_said("find the file budget anywhere") is None

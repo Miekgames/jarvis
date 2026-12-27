@@ -5,11 +5,11 @@ running.
 
 ## Authentication
 
-Two modes, set by `JARVIS_AUTH_MODE`.
+Two modes, set by `ORION_AUTH_MODE`.
 
 **`local` (default).** Requests from this machine are trusted and transparently
 issued a real session; the token comes back as an `httpOnly` cookie and in the
-`X-Jarvis-Token` response header. Non-loopback requests still get `401`.
+`X-Orion-Token` response header. Non-loopback requests still get `401`.
 
 **`password`.** Everyone authenticates:
 
@@ -19,7 +19,7 @@ curl -X POST http://127.0.0.1:8000/api/auth/login \
   -d '{"password":"your-password"}'
 ```
 
-Then send `Authorization: Bearer <token>`, `X-Jarvis-Token: <token>`, or the
+Then send `Authorization: Bearer <token>`, `X-Orion-Token: <token>`, or the
 cookie. Only the SHA-256 hash of a token is stored, so a copied database cannot
 be replayed against a live server.
 
@@ -207,10 +207,10 @@ Priorities: `critical`, `high`, `normal`, `low`, `background`.
 Narrow the stream (useful for a phone that doesn't want 3-second metrics):
 
 ```json
-{"type": "subscribe", "topics": ["task.*", "notification.new", "jarvis.state"]}
+{"type": "subscribe", "topics": ["task.*", "notification.new", "orion.state"]}
 ```
 
-Principal event types: `jarvis.state`, `jarvis.sleep`, `jarvis.wake`,
+Principal event types: `orion.state`, `orion.sleep`, `orion.wake`,
 `conversation.message`, `conversation.delta`, `conversation.tool.start|end`,
 `task.created|started|progress|log|completed|failed|cancelled|paused|resumed`,
 `schedule.fired`, `automation.fired`, `system.metrics`, `system.health`,

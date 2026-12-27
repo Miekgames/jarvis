@@ -2,11 +2,11 @@ name: Release
 
 # Push a version tag and this builds the download and publishes the release:
 #
-#     git tag -a v1.0.1 -m "JARVIS v1.0.1"
+#     git tag -a v1.0.1 -m "ORION v1.0.1"
 #     git push origin v1.0.1
 #
 # The download is the app with its interface already built, so people need
-# Python but not Node.js: unzip, double-click JARVIS.bat. Release notes come
+# Python but not Node.js: unzip, double-click ORION.bat. Release notes come
 # from docs/releases/<tag>.md when there is one.
 on:
   push:
@@ -33,11 +33,11 @@ jobs:
 
       - name: Package the download
         run: |
-          name="JARVIS-${GITHUB_REF_NAME}-windows"
+          name="ORION-${GITHUB_REF_NAME}-windows"
           mkdir -p "release/$name"
           git archive --format=tar HEAD | tar -x -C "release/$name"
           cp -r frontend/dist "release/$name/frontend/dist"
-          # Marks a copy installed from this download: JARVIS offers to update itself only then.
+          # Marks a copy installed from this download: ORION offers to update itself only then.
           printf '{"version": "%s", "repo": "%s"}\n' "${GITHUB_REF_NAME#v}" "$GITHUB_REPOSITORY" > "release/$name/release.json"
           # Windows batch files need CRLF line endings.
           find "release/$name" -name "*.bat" -exec sed -i 's/\r*$/\r/' {} +
@@ -50,14 +50,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          zip="release/JARVIS-${GITHUB_REF_NAME}-windows.zip"
+          zip="release/ORION-${GITHUB_REF_NAME}-windows.zip"
           notes="docs/releases/${GITHUB_REF_NAME}.md"
           # A test build (v3-alpha1, -beta2, -rc1) is a pre-release: never "latest", so no copy on a real
           # release is offered it and the releases page still leads with the last real one.
           pre=""
           case "$GITHUB_REF_NAME" in *-alpha*|*-beta*|*-rc*) pre="--prerelease" ;; esac
           if [ -f "$notes" ]; then
-            gh release create "$GITHUB_REF_NAME" "$zip" --title "JARVIS ${GITHUB_REF_NAME}" --notes-file "$notes" $pre
+            gh release create "$GITHUB_REF_NAME" "$zip" --title "ORION ${GITHUB_REF_NAME}" --notes-file "$notes" $pre
           else
-            gh release create "$GITHUB_REF_NAME" "$zip" --title "JARVIS ${GITHUB_REF_NAME}" --generate-notes $pre
+            gh release create "$GITHUB_REF_NAME" "$zip" --title "ORION ${GITHUB_REF_NAME}" --generate-notes $pre
           fi

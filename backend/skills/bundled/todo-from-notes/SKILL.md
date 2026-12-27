@@ -2,7 +2,7 @@
 name: todo-from-notes
 description: Pull the actual to-dos out of messy notes, an email or a brain dump.
 version: 1.0.0
-author: jarvis (adapted from OpenJarvis)
+author: orion (adapted from OpenJarvis)
 color: "#7ee081"
 ---
 

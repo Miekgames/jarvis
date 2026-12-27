@@ -17,7 +17,7 @@ import sys
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-logger = logging.getLogger("jarvis.window_layouts")
+logger = logging.getLogger("orion.window_layouts")
 
 SETTING = "window_layouts"
 MOST_WINDOWS = 12

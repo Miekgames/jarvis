@@ -64,7 +64,7 @@ def test_kept_so_far():
     assert stopping.kept_so_far("Here's the plan:\n") == "Here's the plan — stopped."
 
 
-@pytest.mark.parametrize("said", ["stop talking", "Stop speaking.", "be quiet", "Jarvis, shut up", "ok that's enough",
+@pytest.mark.parametrize("said", ["stop talking", "Stop speaking.", "be quiet", "Orion, shut up", "ok that's enough",
                                   "quiet please", "shh", "you can stop talking now", "okay, be quiet, thanks",
                                   "hush", "That’s enough."])
 def test_said_quiet(said):
@@ -83,7 +83,7 @@ def test_be_quiet_stops_the_voice_and_isnt_said(monkeypatch):
     monkeypatch.setattr(bus, "publish", lambda name, data=None, **kw: published.append((name, data)))
     orch, _ = _orchestrator()
     assert _run(orch._plain_stop("be quiet", "c9")) == "Okay."
-    assert published == [("jarvis.speaking.stop", {"why": "quiet"})]
+    assert published == [("orion.speaking.stop", {"why": "quiet"})]
     assert "c9" in orch._plain_quiet, "its reply goes out marked quiet"
     assert _run(orch._plain_stop("stop the music", "c9")) is None
 

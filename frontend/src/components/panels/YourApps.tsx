@@ -4,7 +4,7 @@ import { api, eventStream } from '../../lib/api';
 import { useStore } from '../../state/store';
 
 /**
- * The owner's apps (stage 7): every project JARVIS knows, with what's really
+ * The owner's apps (stage 7): every project ORION knows, with what's really
  * there -- its snapshots, a packaged Windows .exe, whether it installs on a
  * phone, and where it was published. All of it is read from the project's
  * files and git each time; nothing here is remembered or assumed.

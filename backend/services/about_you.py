@@ -1,9 +1,9 @@
-"""Get to know me (2.0.3): a short interview, and what JARVIS does with the answers.
+"""Get to know me (2.0.3): a short interview, and what ORION does with the answers.
 
 "Get to know me" asks one question at a time, in the chat, out loud or on the You page. Every question
 can be skipped, and the whole thing stopped and picked up later. Each answer changes something real:
 
-  what to call you      the name JARVIS uses
+  what to call you      the name ORION uses
   what you're into      answers that fit you, and "what's new for me?"
   your days             planning and suggestions
   what you open first   an automation that opens them (or "start my day")
@@ -13,7 +13,7 @@ can be skipped, and the whole thing stopped and picked up later. Each answer cha
   food, people, goals   kept in mind; birthdays are mentioned before they come round
   how to answer         the answer-length setting
 
-After that it asks a small follow-up now and then (one a day at most, on the JARVIS screen, never a
+After that it asks a small follow-up now and then (one a day at most, on the ORION screen, never a
 notification). What's said is kept encrypted on this PC. A local model is told about it; an online one
 only if the owner switches that on. Each answer can be changed or deleted, which undoes what it set up.
 """
@@ -31,7 +31,7 @@ from ..core.events import bus
 from ..core.util import new_id, now_iso
 from ..security.vault import protect, reveal
 
-logger = logging.getLogger("jarvis.about_you")
+logger = logging.getLogger("orion.about_you")
 
 STORE = "about_you"
 PENDING_S = 45 * 60
@@ -103,7 +103,7 @@ _PRYING = re.compile(r"password|passcode|\bpin\b|credit|\bcard\b|bank|salary|inc
                      r"|social security|\bssn\b|passport|address|where (?:exactly )?do you live|phone number|medical|diagnos|"
                      r"medication|illness|religio|politic|\bvote|sexual|\bsex\b|weigh|trauma|illegal|drugs?\b", re.I)
 MORE_SYSTEM = (
-    "You are JARVIS, getting to know the person you work for, the way a good assistant would. Write ONE short, "
+    "You are ORION, getting to know the person you work for, the way a good assistant would. Write ONE short, "
     "friendly question that follows up on what they've told you, about one specific thing they mentioned, so you can "
     "help them better day to day. At most 20 words. Never ask about health, money, politics, religion, passwords, "
     "or where they live. Never ask something already answered. Reply with the question only."
@@ -314,18 +314,18 @@ def site_in(text: str) -> str:
 # ===========================================================================
 # what's being said: an answer, "skip", or something else entirely
 # ===========================================================================
-_JARVIS = r"(?:(?:hey\s+|ok(?:ay)?\s+)?jarvis[,:]?\s+)?(?:please\s+|(?:can|could)\s+you\s+|let's\s+|i\s+want\s+you\s+to\s+|i'd\s+like\s+you\s+to\s+)?"
+_ORION = r"(?:(?:hey\s+|ok(?:ay)?\s+)?orion[,:]?\s+)?(?:please\s+|(?:can|could)\s+you\s+|let's\s+|i\s+want\s+you\s+to\s+|i'd\s+like\s+you\s+to\s+)?"
 _START = re.compile(
-    _JARVIS + r"(?:(?:get|start\s+getting|keep\s+getting)\s+to\s+know\s+(?:me|each\s+other|one\s+another)(?:\s+(?:better|more|a\s+bit(?:\s+better)?))?"
+    _ORION + r"(?:(?:get|start\s+getting|keep\s+getting)\s+to\s+know\s+(?:me|each\s+other|one\s+another)(?:\s+(?:better|more|a\s+bit(?:\s+better)?))?"
     r"|(?:interview|quiz)\s+me(?:\s+about\s+(?:me|myself))?|learn\s+(?:more\s+)?about\s+me|ask\s+me\s+(?:some\s+|a\s+few\s+)?(?:questions?\s+)?about\s+(?:me|myself|my\s+life)"
     r"|(?:do|start|continue|finish|restart)\s+(?:the\s+)?(?:get(?:ting)?\s+to\s+know\s+(?:me|you)|about\s+me)(?:\s+(?:questions?|interview|thing))?)[.!?]*", re.I)
-_MORE = re.compile(_JARVIS + r"ask\s+me\s+(?:something|another(?:\s+(?:one|question))?|more(?:\s+questions?)?|something\s+(?:else|about\s+(?:me|myself)))[.!?]*", re.I)
+_MORE = re.compile(_ORION + r"ask\s+me\s+(?:something|another(?:\s+(?:one|question))?|more(?:\s+questions?)?|something\s+(?:else|about\s+(?:me|myself)))[.!?]*", re.I)
 _SKIP = re.compile(r"(?:skip|pass|next|next\s+(?:one|question)|skip\s+(?:it|this|that|this\s+one|that\s+one)|not\s+that\s+one|"
                    r"(?:i'?d\s+)?rather\s+not(?:\s+say)?|prefer\s+not\s+to(?:\s+say)?|none\s+of\s+your\s+business|no\s+comment|"
                    r"i\s+don'?t\s+know|idk|not\s+sure|dunno)(?:\s+(?:please|thanks))?[.!]*", re.I)
 _STOP = re.compile(r"(?:(?:please\s+)?(?:stop|stop\s+(?:it|asking|now|there|the\s+questions?)|that'?s\s+(?:enough|it|all)|enough(?:\s+for\s+now)?|i'?m\s+done|"
                    r"done|quit|cancel|later|maybe\s+later|not\s+now|finish\s+(?:later|this\s+later)|let'?s\s+stop(?:\s+(?:here|there))?|end|pause|"
-                   r"never\s*mind))(?:\s+(?:please|thanks|thank\s+you|for\s+now|for\s+today|jarvis))*[.!]*", re.I)
+                   r"never\s*mind))(?:\s+(?:please|thanks|thank\s+you|for\s+now|for\s+today|orion))*[.!]*", re.I)
 _BACK = re.compile(r"(?:go\s+back|back|previous(?:\s+(?:one|question))?|go\s+back\s+(?:one|a\s+question)|last\s+question\s+again)[.!]*", re.I)
 _WHY = re.compile(r"(?:why(?:\s+(?:do\s+you\s+(?:ask|need|want)(?:\s+(?:that|to\s+know(?:\s+that)?))?|are\s+you\s+asking))?|what(?:'s|\s+is)\s+(?:that|it|this)\s+for|"
                   r"what\s+(?:will|do)\s+you\s+(?:do\s+with|use)\s+(?:that|it|this)(?:\s+for)?)\??", re.I)
@@ -865,7 +865,7 @@ class AboutYou:
         return bool(self._pending.get(conversation or "") or _START.fullmatch(said) or _MORE.fullmatch(said))
 
     async def said(self, message: str, conversation: Optional[str], last_reply: Callable[[], Awaitable[str]]) -> Optional[str]:
-        """JARVIS's reply when this message is part of getting to know them, else None."""
+        """ORION's reply when this message is part of getting to know them, else None."""
         said = " ".join(tidy(message).split())
         if not said:
             return None
@@ -1083,7 +1083,7 @@ class AboutYou:
             await self.audit.record("about_you.share_online", subject="you page", detail={"on": bool(share_online)})
 
     async def card(self) -> Dict[str, Any]:
-        """The quiet card on the JARVIS screen: an offer to start or carry on, or one small question a day."""
+        """The quiet card on the ORION screen: an offer to start or carry on, or one small question a day."""
         state = await self._load()
         today = self.today().isoformat()
         left, started = self._left(state), bool(state["answers"] or state["skipped"])

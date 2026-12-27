@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '../lib/api';
 
 /**
- * 3.0 (the owner's list 74): the wake-up alarm ringing. Good morning, the weather and the day (JARVIS also says
+ * 3.0 (the owner's list 74): the wake-up alarm ringing. Good morning, the weather and the day (ORION also says
  * them from the PC's speakers), the song if Spotify is playing it, else a soft chime from this page -- and
  * Snooze (9 minutes) and I'm up. Saying "snooze" or "I'm up" does the same.
  */
@@ -43,11 +43,11 @@ export function WakeCard() {
       setRing(null);
       if (detail?.snoozed_until) setNote(`Snoozed till ${detail.snoozed_until}.`);
     };
-    window.addEventListener('jarvis:wake', rang);
-    window.addEventListener('jarvis:wake-stop', stopped);
+    window.addEventListener('orion:wake', rang);
+    window.addEventListener('orion:wake-stop', stopped);
     return () => {
-      window.removeEventListener('jarvis:wake', rang);
-      window.removeEventListener('jarvis:wake-stop', stopped);
+      window.removeEventListener('orion:wake', rang);
+      window.removeEventListener('orion:wake-stop', stopped);
     };
   }, []);
 

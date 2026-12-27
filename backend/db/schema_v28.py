@@ -1,6 +1,6 @@
 """v28 -- earlier days (3.0).
 
-  * days -- one row per day JARVIS was used: a few lines on what was talked about, what was done (the commands
+  * days -- one row per day ORION was used: a few lines on what was talked about, what was done (the commands
             that ran, as the history has them), and whether the owner said to forget it. Made the first quiet
             moment after the day is over; nothing in it that isn't in the conversations or the history already.
 

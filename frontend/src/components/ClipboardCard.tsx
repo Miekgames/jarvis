@@ -45,11 +45,11 @@ export function ClipboardCard() {
       void load();
     };
     const changed = () => { setOpen((now) => { if (now) void load(); return now; }); };
-    window.addEventListener('jarvis:clipboard', shown);
-    window.addEventListener('jarvis:clipboard-changed', changed);
+    window.addEventListener('orion:clipboard', shown);
+    window.addEventListener('orion:clipboard-changed', changed);
     return () => {
-      window.removeEventListener('jarvis:clipboard', shown);
-      window.removeEventListener('jarvis:clipboard-changed', changed);
+      window.removeEventListener('orion:clipboard', shown);
+      window.removeEventListener('orion:clipboard-changed', changed);
     };
   }, [load]);
 

@@ -20,7 +20,7 @@ const TILE_ZOOM = 3;                 // 64 tiles, fetched once per visit
 const TILES = 1 << TILE_ZOOM;
 const MOSAIC = 256 * TILES;
 const MAX_MERC = 85.0511 * D;
-const COLORS: Record<Thing['kind'], string> = { flight: '#ffc861', satellite: '#c8f6ff', ship: '#3be0b0' };
+const COLORS: Record<Thing['kind'], string> = { flight: '#ffc861', satellite: '#ffc8c8', ship: '#3be0b0' };
 
 function clampLat(lat: number) { return Math.max(-85, Math.min(85, lat)); }
 function wrapLon(lon: number) { return ((((lon + 180) % 360) + 360) % 360) - 180; }
@@ -144,11 +144,11 @@ export function GodsEye() {
       setOpen(true);
     };
     const closed = () => { setPicked(null); setOpen(false); };       // "close the globe"
-    window.addEventListener('jarvis:globe', opened);
-    window.addEventListener('jarvis:globe-close', closed);
+    window.addEventListener('orion:globe', opened);
+    window.addEventListener('orion:globe-close', closed);
     return () => {
-      window.removeEventListener('jarvis:globe', opened);
-      window.removeEventListener('jarvis:globe-close', closed);
+      window.removeEventListener('orion:globe', opened);
+      window.removeEventListener('orion:globe-close', closed);
     };
   }, []);
 
@@ -212,8 +212,8 @@ export function GodsEye() {
     const cx = w / 2, cy = h / 2;
     ctx.clearRect(0, 0, w, h);
     const glow = ctx.createRadialGradient(cx, cy, r * 0.9, cx, cy, r * 1.18);
-    glow.addColorStop(0, 'rgba(90, 200, 250, 0.35)');
-    glow.addColorStop(1, 'rgba(90, 200, 250, 0)');
+    glow.addColorStop(0, 'rgba(250, 98, 90, 0.35)');
+    glow.addColorStop(1, 'rgba(250, 98, 90, 0)');
     ctx.fillStyle = glow;
     ctx.beginPath(); ctx.arc(cx, cy, r * 1.18, 0, Math.PI * 2); ctx.fill();
     // The ball, at a lower detail while it's being turned so it keeps up with the hand.
@@ -227,7 +227,7 @@ export function GodsEye() {
     ctx.drawImage(ball, cx - r, cy - r, r * 2, r * 2);
     ctx.restore();
     // Lines of latitude and longitude, every 30 degrees.
-    ctx.strokeStyle = 'rgba(140, 220, 255, 0.18)';
+    ctx.strokeStyle = 'rgba(255, 146, 140, 0.18)';
     ctx.lineWidth = 1;
     const line = (pts: [number, number][]) => {
       ctx.beginPath();
@@ -244,7 +244,7 @@ export function GodsEye() {
     for (let lo = -180; lo < 180; lo += 30) line(Array.from({ length: 35 }, (_, k) => [-85 + k * 5, lo] as [number, number]));
     // A satellite's path, when one is picked.
     if (track.length > 1) {
-      ctx.strokeStyle = 'rgba(200, 246, 255, 0.7)';
+      ctx.strokeStyle = 'rgba(255, 200, 200, 0.7)';
       ctx.setLineDash([5, 4]);
       line(track.map(([la, lo]) => [la, lo] as [number, number]));
       ctx.setLineDash([]);
@@ -270,7 +270,7 @@ export function GodsEye() {
           ctx.lineTo(p.x - 3.5, p.y); ctx.closePath(); ctx.fill();
         } else {
           const big = /^ISS|TIANGONG|CSS/i.test(thing.name);
-          ctx.shadowColor = 'rgba(200, 246, 255, 0.9)'; ctx.shadowBlur = big ? 10 : 5;
+          ctx.shadowColor = 'rgba(255, 200, 200, 0.9)'; ctx.shadowBlur = big ? 10 : 5;
           ctx.beginPath(); ctx.arc(p.x, p.y, big ? 3.6 : 2, 0, Math.PI * 2); ctx.fill();
           ctx.shadowBlur = 0;
           if (big) { ctx.font = '11px system-ui, sans-serif'; ctx.fillText(thing.name.replace(/\s*\(.*\)/, ''), p.x + 6, p.y - 6); }

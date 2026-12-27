@@ -57,7 +57,7 @@ class StyleRequest(BaseModel):
 
 @router.get("/personality", tags=["settings"])
 async def personality_styles(user: Dict[str, Any] = Depends(current_user)):
-    """The styles, which one JARVIS is in ("" = the owner's own mix or description), and a sentence saying how."""
+    """The styles, which one ORION is in ("" = the owner's own mix or description), and a sentence saying how."""
     from ..services import personality
 
     current = (await container.get("settings_store").get("personality", {})) or {}
@@ -83,7 +83,7 @@ async def personality_style(payload: StyleRequest, user: Dict[str, Any] = Depend
 from ..services.shopping import UNDO_CHOICES  # noqa: E402
 
 
-# -- 3.0 online: how JARVIS is reached, and the public link ---------------------------------------------
+# -- 3.0 online: how ORION is reached, and the public link ---------------------------------------------
 class LinkRequest(BaseModel):
     on: bool
 
@@ -199,7 +199,7 @@ async def phone_line_settings(payload: Dict[str, Any], request: Request, user: D
 @router.post("/phone/line/hang-up", tags=["phone line"])
 async def phone_line_hang_up(user: Dict[str, Any] = Depends(current_user)):
     ended = await _phone_line().end_calls("screen")
-    return {"ok": True, "ended": ended, "message": f"Ended {ended} call(s)." if ended else "JARVIS isn't on a call."}
+    return {"ok": True, "ended": ended, "message": f"Ended {ended} call(s)." if ended else "ORION isn't on a call."}
 
 
 # -- 3.0 AI apps: the connector, and the cloud brain ---------------------------------------------------------------
@@ -467,7 +467,7 @@ async def export_data(
     await container.get("audit").record("data.exported", detail={"include": sorted(wanted)})
     return JSONResponse(
         content=json.loads(json.dumps(payload, default=str)),
-        headers={"Content-Disposition": f'attachment; filename="jarvis_export_{now_iso()[:10]}.json"'},
+        headers={"Content-Disposition": f'attachment; filename="orion_export_{now_iso()[:10]}.json"'},
     )
 
 

@@ -1,11 +1,11 @@
 # Running on local models
 
-JARVIS runs on [Ollama](https://ollama.com). No API key, no account, no network
+ORION runs on [Ollama](https://ollama.com). No API key, no account, no network
 call to a model provider. This is the default and does not need configuring.
 
 ```bash
 # .env
-JARVIS_AI_PROVIDER=ollama
+ORION_AI_PROVIDER=ollama
 ```
 
 ---
@@ -38,7 +38,7 @@ Three places that could otherwise have leaked are pinned explicitly:
 | --- | --- |
 | Conversation and tools | `_provider_order()` returns `["ollama"]` before privacy settings are consulted |
 | Screen vision | Local vision model, or an honest "no vision model installed" |
-| Self-editing | Forced to Ollama even if `JARVIS_SELFEDIT_PROVIDER=anthropic` is left over — your source code is exactly what must not leak |
+| Self-editing | Forced to Ollama even if `ORION_SELFEDIT_PROVIDER=anthropic` is left over — your source code is exactly what must not leak |
 
 That last one has a test of its own.
 
@@ -46,7 +46,7 @@ That last one has a test of its own.
 
 ## Choosing models
 
-Leave the routing blank and JARVIS picks per purpose from what you have
+Leave the routing blank and ORION picks per purpose from what you have
 installed, using the capabilities Ollama reports through `/api/show` — not a
 hardcoded list of names:
 
@@ -62,12 +62,12 @@ With those two installed, routing resolves to:
 | conversation, fast, reasoning, coding | `llama3.2:latest` |
 | vision | `gemma3:latest` |
 
-Override any of them in `.env` (`JARVIS_OLLAMA_CODING=qwen2.5-coder`, etc.).
+Override any of them in `.env` (`ORION_OLLAMA_CODING=qwen2.5-coder`, etc.).
 
 ### Why the preference order is what it is
 
 Model choice was measured, not assumed. Tool calling is the thing that actually
-breaks: a model that chats well but emits malformed tool calls makes JARVIS
+breaks: a model that chats well but emits malformed tool calls makes ORION
 useless, because almost everything it does is a tool call.
 
 - `llama3.2` and `qwen3` produced valid tool calls 2/2.
@@ -103,7 +103,7 @@ Stated plainly, because the alternative is you discovering it yourself:
 - **First call after boot is slow** while Ollama loads the model into memory.
   Subsequent calls are fast. A plain question answered in ~8s on this machine.
 
-Arithmetic JARVIS must not get wrong — milestone dates, free calendar blocks,
+Arithmetic ORION must not get wrong — milestone dates, free calendar blocks,
 conflicts, resource numbers — is computed in Python and only phrased by the
 model, precisely so a smaller model cannot corrupt it.
 
@@ -113,7 +113,7 @@ model, precisely so a smaller model cannot corrupt it.
 
 ```bash
 # .env
-JARVIS_AI_PROVIDER=auto
+ORION_AI_PROVIDER=auto
 ANTHROPIC_API_KEY=sk-ant-...
 ```
 
@@ -156,12 +156,12 @@ everything past it. qwen2.5 advertises 32768 tokens and was effectively being
 given a fraction of that -- so sending more history would not have helped at
 all: it was arriving and being thrown away at the far end.
 
-Both are fixed. `JARVIS_OLLAMA_NUM_CTX` is now sent on every request, and
+Both are fixed. `ORION_OLLAMA_NUM_CTX` is now sent on every request, and
 history is trimmed to what actually fits:
 
 ```
-  context window        16384 tokens   (JARVIS_OLLAMA_NUM_CTX)
-  - reply allowance      4096          (JARVIS_MAX_TOKENS)
+  context window        16384 tokens   (ORION_OLLAMA_NUM_CTX)
+  - reply allowance      4096          (ORION_MAX_TOKENS)
   - prompt and tools     1800          (measured at ~800; the rest is headroom)
   = conversation        10488 tokens   ~42000 characters
 ```

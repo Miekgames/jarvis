@@ -1,6 +1,6 @@
 """Workout mode, by voice.
 
-"Jarvis, it's time to work out" starts a workout: it calls the owner on
+"Orion, it's time to work out" starts a workout: it calls the owner on
 Discord (they're at the gym with their phone), starts their workout playlist
 on the phone's Spotify, and says the first exercise on the Workout checklist.
 Then, said in the call or anywhere:
@@ -91,9 +91,9 @@ def workout_said(message: str, active: bool = False, music: bool = False,
     from ...services.workouts import digits, set_said
 
     said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
-    said = re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+", "", said, flags=re.I)
+    said = re.sub(r"^(?:hey\s+)?orion[,:]?\s+", "", said, flags=re.I)
     said = re.sub(r"^(?:ok(?:ay)?|alright|so|right)[,\s]+|^(?:please\s+|can\s+you\s+|could\s+you\s+)", "", said, flags=re.I)
-    said = re.sub(r",?\s+(?:please|jarvis)$", "", said, flags=re.I)
+    said = re.sub(r",?\s+(?:please|orion)$", "", said, flags=re.I)
     # The address Spotify sent them back to, pasted in (signing in on the phone).
     landing = re.search(r"https?://(?:127\.0\.0\.1|localhost)(?::\d+)?/api/spotify/callback\?\S+", message or "")
     if landing:
@@ -135,7 +135,7 @@ def workout_said(message: str, active: bool = False, music: bool = False,
         return "workout_history", {}
     m = _PROGRESS.fullmatch(said)
     if m:
-        # Only for an exercise JARVIS knows (checked before it runs): not "how's my savings goal going".
+        # Only for an exercise ORION knows (checked before it runs): not "how's my savings goal going".
         return "exercise_progress", {"exercise": (m.group("ex") or m.group("ex2") or m.group("ex3") or "").strip()}
     if active and _NEXT.fullmatch(said):
         return "next_exercise", {}
@@ -572,7 +572,7 @@ def register(registry: ToolRegistry) -> None:
     # -- Spotify ---------------------------------------------------------------------
     @registry.add(
         "connect_spotify",
-        "Set up Spotify so JARVIS can play the workout playlist on the owner's phone: 'connect Spotify', "
+        "Set up Spotify so ORION can play the workout playlist on the owner's phone: 'connect Spotify', "
         "'my Spotify client id is …', or the address of the page Spotify sent them back to.",
         {"type": "object", "properties": {"client_id": {"type": "string"},
                                           "landing": {"type": "string",
@@ -604,12 +604,12 @@ def register(registry: ToolRegistry) -> None:
                               f"1. Go to {DASHBOARD}, sign in, and **Create app** (any name). Tick **Web API**, and add "
                               f"this Redirect URI: `{spotify.redirect_uri}`\n"
                               "2. Copy the app's **Client ID** and tell me: “my Spotify client id is …”.\n"
-                              "It's free; playing music from JARVIS needs Spotify Premium.",
+                              "It's free; playing music from ORION needs Spotify Premium.",
                           links=[{"label": "Open the Spotify dashboard", "url": DASHBOARD}])
             link = await spotify.sign_in_link()
         except Exception as exc:
             return fail(str(exc))
-        return ok({"link": link}, f"Last step: open this and allow JARVIS (you sign in, not me):\n\n"
+        return ok({"link": link}, f"Last step: open this and allow ORION (you sign in, not me):\n\n"
                                   f"{link}\n\n"
                                   "- **On this PC:** that's it, the page will say Spotify is connected.\n"
                                   "- **On your phone:** after you allow it, the last page won't load (it's looking "

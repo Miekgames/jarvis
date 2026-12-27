@@ -2,7 +2,7 @@
 
 Two clocks, and the difference between them is the point.
 
-**Away** is when you will be back. **Work** is how long JARVIS should
+**Away** is when you will be back. **Work** is how long ORION should
 actually be busy, and may be shorter -- because the useful thing is not a
 session that stops the instant you walk in, it is one that has tidied up
 before you do. The last slice of the working budget is therefore reserved:
@@ -41,7 +41,7 @@ from typing import Any, Dict, List, Optional
 from ..core.events import bus
 from .guard import Decision, Guard, Verdict
 
-logger = logging.getLogger("jarvis.autonomy")
+logger = logging.getLogger("orion.autonomy")
 
 # The tail of the working budget kept for finishing up. Proportional, with a
 # floor, because ten per cent of twenty minutes is not enough time to write
@@ -63,7 +63,19 @@ TICK_SECONDS = 5.0
 # Where a run keeps what it needs and the owner does not: earlier versions,
 # the candidate under test, the saved record. A dot-directory, so the list
 # of what was made shows the app rather than the scaffolding around it.
-HIDDEN = ".jarvis"
+HIDDEN = ".orion"
+OLD_HIDDEN = ".jarvis"                    # what it was called before the rename (3.0)
+
+
+def adopt_hidden(workspace) -> Path:
+    """The hidden folder of a build: one started while it was JARVIS kept it as .jarvis, renamed .orion once."""
+    new, old = Path(workspace) / HIDDEN, Path(workspace) / OLD_HIDDEN
+    if not new.exists() and old.is_dir():
+        try:
+            old.rename(new)
+        except OSError:
+            return old
+    return new
 RECORD = "run.json"
 
 
@@ -83,7 +95,7 @@ class Job:
 
     title: str
     detail: str = ""
-    source: str = "prompt"          # prompt | research | followup
+    source: str = "prompt"          # prompt | research | followup | owner (added while it worked)
     state: str = "pending"          # pending | doing | done | abandoned
     note: str = ""
 
@@ -246,6 +258,21 @@ class AutonomySession:
             self.note("note", f"added {added} job(s) from {source}")
         return added
 
+    def add_owner_jobs(self, titles: List[str]) -> int:
+        """3.0: what the owner adds while it works -- done next, ahead of everything already planned."""
+        pending = [i for i, job in enumerate(self.jobs) if job.state == "pending"]
+        at = pending[0] if pending else len(self.jobs)
+        added = 0
+        for title in titles:
+            clean = " ".join((title or "").split())
+            if not clean:
+                continue
+            self.jobs.insert(at + added, Job(title=clean, source="owner"))
+            added += 1
+        if added:
+            self.note("note", f"the owner added {added} thing(s): done next")
+        return added
+
     @property
     def next_job(self) -> Optional[Job]:
         return next((j for j in self.jobs if j.state == "pending"), None)
@@ -296,7 +323,7 @@ class AutonomySession:
         the previous record rather than half of a new one.
         """
         try:
-            hidden = self.workspace / HIDDEN
+            hidden = adopt_hidden(self.workspace)
             hidden.mkdir(parents=True, exist_ok=True)
             record = self.status()
             record["journal"] = record["journal"][-60:]

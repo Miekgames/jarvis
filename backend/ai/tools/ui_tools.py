@@ -1,7 +1,7 @@
-"""Opening any part of JARVIS by asking: "open my reminders", "show settings".
+"""Opening any part of ORION by asking: "open my reminders", "show settings".
 
 Everything in the sidebar can be reached by saying so. The screen opens the
-panel when it receives the event; if no JARVIS screen is connected, that is
+panel when it receives the event; if no ORION screen is connected, that is
 said plainly rather than claiming something opened.
 """
 from __future__ import annotations
@@ -57,11 +57,11 @@ PANELS: Dict[str, Tuple[str, List[str]]] = {
     "plugins": ("Plug-ins", ["plugins", "plug ins", "mcp"]),
     "settings": ("Settings", ["preferences", "options"]),
     # Not a panel either: the full-screen diagram (store.ts hands it over).
-    "howitworks": ("How JARVIS works", ["how it works", "how you work", "how you work diagram", "how jarvis works diagram"]),
+    "howitworks": ("How ORION works", ["how it works", "how you work", "how you work diagram", "how orion works diagram"]),
     "whatsnew": ("What's new", ["what's new", "whats new", "the what's new tour", "the tour"]),
     "setupcheck": ("Setup check", ["setup check", "set up check", "my setup", "the setup checklist", "setup checklist"]),
-    "self": ("JARVIS itself", ["jarvis itself", "itself", "about jarvis", "about you", "about yourself",
-                               "your updates", "jarvis updates", "releases", "your github", "updates panel"]),
+    "self": ("ORION itself", ["orion itself", "itself", "about orion", "about you", "about yourself",
+                               "your updates", "orion updates", "releases", "your github", "updates panel"]),
     # Last, so "you" in another panel's name never wins a loose match.
     "you": ("You", ["about me", "what you learned about me", "what you know about me", "my profile",
                     "digital twin", "my digital twin", "my habits", "you page", "my teams", "my interests",
@@ -70,7 +70,7 @@ PANELS: Dict[str, Tuple[str, List[str]]] = {
 
 
 def _screens(hub) -> int:
-    """How many JARVIS screens are connected (a property on the real hub)."""
+    """How many ORION screens are connected (a property on the real hub)."""
     count = getattr(hub, "client_count", None)
     return int(count() if callable(count) else count or 0)
 
@@ -95,7 +95,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "open_panel",
-        "Open a part of JARVIS on screen: " + ", ".join(label for label, _ in PANELS.values())
+        "Open a part of ORION on screen: " + ", ".join(label for label, _ in PANELS.values())
         + ". Use for 'open settings', 'show my reminders', 'go to email'. Use 'close' to close the "
         "open panel.",
         {"type": "object", "properties": {
@@ -106,13 +106,13 @@ def register(registry: ToolRegistry) -> None:
     async def open_panel(ctx, panel: str):
         hub = ctx.get("hub")
         if hub is not None and _screens(hub) == 0:
-            return fail("No JARVIS screen is open right now, so there's nothing to open it on.")
+            return fail("No ORION screen is open right now, so there's nothing to open it on.")
         if (panel or "").strip().lower() in ("close", "close it", "none", "hide"):
             bus.publish("ui.open_panel", {"panel": None}, source="ui")
             return ok({"panel": None}, "Closed the panel.")
         key = which_panel(panel)
         if key is None:
-            return fail(f"There's no part of JARVIS called “{panel}”. The parts are: "
+            return fail(f"There's no part of ORION called “{panel}”. The parts are: "
                         + ", ".join(label for label, _ in PANELS.values()) + ".")
         from ...services import show_mode
 

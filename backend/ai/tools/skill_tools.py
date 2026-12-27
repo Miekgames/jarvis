@@ -62,6 +62,6 @@ def register(registry: ToolRegistry) -> None:
             return fail(str(exc))
         note = "" if skill.enabled else (
             " It was saved switched off because its instructions looked like an "
-            "attempt to override JARVIS's rules.")
+            "attempt to override ORION's rules.")
         return ok({"name": skill.name}, f"Saved the skill '{skill.name}'.{note} "
                   f"Invoke it any time with /{skill.name}.")

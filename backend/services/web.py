@@ -17,9 +17,9 @@ from html.parser import HTMLParser
 from typing import Any, Dict, List, Optional
 from urllib.parse import urlparse
 
-logger = logging.getLogger("jarvis.web")
+logger = logging.getLogger("orion.web")
 
-USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) JARVIS/1.0 (personal assistant)"
+USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) ORION/1.0 (personal assistant)"
 _CACHE_TTL = 600.0
 
 _BLOCKED_HOSTS = {"localhost", "127.0.0.1", "0.0.0.0", "::1", "metadata.google.internal"}
@@ -70,7 +70,7 @@ class _TextExtractor(HTMLParser):
 
 
 def _filtered(url: str, title: str = "") -> Optional[Dict[str, Any]]:
-    """The refusal for a page JARVIS's filter blocks, or None."""
+    """The refusal for a page ORION's filter blocks, or None."""
     from .web_safety import OWN_BLOCK, blocked_text, blocked_url
 
     why = blocked_url(url)
@@ -78,12 +78,12 @@ def _filtered(url: str, title: str = "") -> Optional[Dict[str, Any]]:
         logger.info("web filter: refused to read a blocked page")
         if why.startswith(OWN_BLOCK):
             return {"ok": False, "url": url, "blocked": True,
-                    "error": f"That's {why}: JARVIS doesn't contact it. Unblocking it asks you first."}
+                    "error": f"That's {why}: ORION doesn't contact it. Unblocking it asks you first."}
         return {"ok": False, "url": url, "blocked": True, "error": FILTERED}
     return None
 
 
-FILTERED = "That site is blocked by JARVIS's content filter."
+FILTERED = "That site is blocked by ORION's content filter."
 # Strict safe search, always: adult results are never wanted.
 SAFESEARCH = "on"
 

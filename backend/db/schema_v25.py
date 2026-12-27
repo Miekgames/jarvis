@@ -1,6 +1,6 @@
 """v25 -- your pages (2.0 section 17: AI-generated application interfaces).
 
-`custom_pages`: small screens JARVIS designs from a description (services/custom_pages.py).
+`custom_pages`: small screens ORION designs from a description (services/custom_pages.py).
   * title -- the page's name (encrypted, like everything personal)
   * spec  -- its design: which parts, checked before it's kept (encrypted)
   * data  -- what's been entered (encrypted)

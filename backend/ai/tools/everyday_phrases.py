@@ -1,16 +1,16 @@
 """Everyday words that went to the AI (the tester's hand-test of 3.0.0-alpha1, 2026-12-23): timers, countdowns,
 gaming mode, the double clap, "remember that ...", the alarm, the PC's state, updates, the weather. Each is a tool
-JARVIS already has; these only catch the plain ways of saying them, so they're answered at once, model or no model.
-They come after JARVIS's other words (tools/assist_phrases.py), so nothing already understood is taken from them.
+ORION already has; these only catch the plain ways of saying them, so they're answered at once, model or no model.
+They come after ORION's other words (tools/assist_phrases.py), so nothing already understood is taken from them.
 """
 from __future__ import annotations
 
 import re
 from typing import Any, Dict, Optional, Tuple
 
-_LEAD = re.compile(r"^(?:(?:hey|ok(?:ay)?)[,\s]+)?(?:jarvis[,:]?\s+)?(?:please\s+|(?:can|could|would|will)\s+you\s+"
+_LEAD = re.compile(r"^(?:(?:hey|ok(?:ay)?)[,\s]+)?(?:orion[,:]?\s+)?(?:please\s+|(?:can|could|would|will)\s+you\s+"
                    r"(?:please\s+)?)?", re.I)
-_TAIL = re.compile(r"(?:\s+(?:please|for\s+me|jarvis))+$", re.I)
+_TAIL = re.compile(r"(?:\s+(?:please|for\s+me|orion))+$", re.I)
 
 _WORDS = {"a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8,
           "nine": 9, "ten": 10, "twelve": 12, "fifteen": 15, "twenty": 20, "thirty": 30, "forty": 40, "forty five": 45,
@@ -71,8 +71,8 @@ _PC = re.compile(r"how(?:'?s|\s+is)\s+(?:my\s+|the\s+)?(?:pc|computer|system|mac
 
 _APP_UPDATES = re.compile(r"(?:check\s+for|look\s+for)\s+(?:app\s+|software\s+)?updates|(?:are\s+there\s+)?any\s+(?:app\s+|software\s+)?"
                           r"updates|what\s+(?:apps\s+)?needs?\s+updating|do\s+(?:any\s+of\s+)?my\s+apps\s+need\s+updat(?:ing|es?)", re.I)
-_JARVIS_UPDATE = re.compile(r"is\s+there\s+an?\s+(?:new\s+)?(?:update|version)(?:\s+(?:for|of)\s+(?:you|jarvis))?"
-                            r"|(?:is\s+there|are\s+there)\s+(?:any\s+)?(?:new\s+)?(?:updates|versions)\s+(?:for|of)\s+(?:you|jarvis)", re.I)
+_ORION_UPDATE = re.compile(r"is\s+there\s+an?\s+(?:new\s+)?(?:update|version)(?:\s+(?:for|of)\s+(?:you|orion))?"
+                            r"|(?:is\s+there|are\s+there)\s+(?:any\s+)?(?:new\s+)?(?:updates|versions)\s+(?:for|of)\s+(?:you|orion)", re.I)
 
 _PLACE = r"(?P<place>[a-z][a-z .,'-]{1,40})"
 _WEATHER = re.compile(
@@ -213,8 +213,8 @@ def everyday_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
         return "wake_alarm", {"action": "status"}
     if _PC.fullmatch(said):
         return "system_status", {"detail": "summary"}
-    if _JARVIS_UPDATE.fullmatch(said):
-        return "check_jarvis_update", {}
+    if _ORION_UPDATE.fullmatch(said):
+        return "check_orion_update", {}
     if _APP_UPDATES.fullmatch(said):
         return "check_updates", {}
     found = _WEATHER.fullmatch(said)

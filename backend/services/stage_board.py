@@ -23,7 +23,7 @@ from urllib.parse import urlparse
 from ..core.events import bus
 from ..core.util import now_iso, truncate
 
-logger = logging.getLogger("jarvis.stage")
+logger = logging.getLogger("orion.stage")
 
 MAX_SOURCES = 12
 MAX_BARS = 6

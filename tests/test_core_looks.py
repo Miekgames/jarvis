@@ -1,6 +1,6 @@
 """v3 ideas 57, 59 and 60: the brain view, the speaking face and the hologram home look.
 What lights the brain view is real (the orchestrator's "brain.recalled", never what was recalled); the face's mouth
-follows JARVIS's own voice level; the hologram look is a setting the owner picks. Run in node where it's drawn."""
+follows ORION's own voice level; the hologram look is a setting the owner picks. Run in node where it's drawn."""
 from __future__ import annotations
 
 import asyncio
@@ -63,7 +63,7 @@ def _registry(store=None):
 def test_the_brain_view_phrases_leave_the_second_brain_alone():
     from backend.ai.tools.brain_view_tools import brain_view_said
 
-    for said in ("brain view", "Jarvis, show me your brain map", "open the brain view please",
+    for said in ("brain view", "Orion, show me your brain map", "open the brain view please",
                  "show me what your brain is doing"):
         assert brain_view_said(said) == ("brain_view", {"open": True}), said
     assert brain_view_said("hide the brain view") == ("brain_view", {"open": False})
@@ -100,7 +100,7 @@ def test_remembering_is_lit_by_what_really_happened_and_says_only_where_from():
 def test_the_face_phrases_and_setting():
     from backend.ai.tools.face_tools import face_said
 
-    wanted = {"show your face": "on", "Jarvis, show me your face": "on", "turn on the speaking face": "on",
+    wanted = {"show your face": "on", "Orion, show me your face": "on", "turn on the speaking face": "on",
               "show your face when you talk": "talking", "use your face only while you're speaking": "talking",
               "hide your face": "off", "bring back the hexagon": "off"}
     for said, mode in wanted.items():
@@ -151,7 +151,7 @@ def test_the_face_reads_the_real_voice_level():
 def test_the_hologram_phrases_and_setting():
     from backend.ai.tools.home_look_tools import look_said
 
-    for said in ("switch to the hologram home screen", "Jarvis, use the hologram look", "home screen hologram",
+    for said in ("switch to the hologram home screen", "Orion, use the hologram look", "home screen hologram",
                  "show me the hologram"):
         assert look_said(said) == ("home_look", {"look": "hologram"}), said
     for said in ("back to the rings", "go back to the normal home screen", "turn off the hologram"):

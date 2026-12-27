@@ -31,7 +31,7 @@ from datetime import datetime
 from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
-logger = logging.getLogger("jarvis.long_research")
+logger = logging.getLogger("orion.long_research")
 
 MIN_MINUTES = 15
 MAX_MINUTES = 20

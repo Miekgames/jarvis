@@ -3,7 +3,7 @@
 Said plainly, and only taken as Spotify's when Spotify is connected and the words say music: "play the
 song Yellow", "play Yellow by Coldplay", "play some Daft Punk", "play the album Random Access Memories",
 "what's playing", "turn the music up", "set the Spotify volume to 40", "shuffle on". These use the
-permissions JARVIS already has, so nobody signs in to Spotify again.
+permissions ORION already has, so nobody signs in to Spotify again.
 """
 from __future__ import annotations
 
@@ -69,10 +69,10 @@ def _clean(text: Optional[str]) -> str:
 def music_said(message: str, dj: bool = False) -> Optional[Tuple[str, Dict[str, Any]]]:
     """(tool, arguments) for plainly worded music requests -- only called when Spotify is connected."""
     said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
-    said = re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+", "", said, flags=re.I)
+    said = re.sub(r"^(?:hey\s+)?orion[,:]?\s+", "", said, flags=re.I)
     said = re.sub(r"^(?:ok(?:ay)?|alright|so)[,\s]+|^(?:please\s+|can\s+you\s+|could\s+you\s+|will\s+you\s+)", "",
                   said, flags=re.I)
-    said = re.sub(r",?\s+(?:please|jarvis|for\s+me)$", "", said, flags=re.I)
+    said = re.sub(r",?\s+(?:please|orion|for\s+me)$", "", said, flags=re.I)
     if not said:
         return None
     # 3.0: the DJ first, so "play something chill" is a mood, not a band called "something chill".

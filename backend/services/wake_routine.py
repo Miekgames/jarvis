@@ -1,12 +1,12 @@
 """The wake-up routine (3.0, the owner's list 74): an alarm that wakes the owner with the weather, their day and a
 song. "Wake me up at 7", "wake me up at 6:30 on weekdays", "wake me up with Here Comes the Sun", "snooze", "I'm up".
 
-When it rings: the screen wakes (JARVIS's sleep ends and the monitor comes on), the song plays on Spotify if it's
-connected -- otherwise the screen plays a soft chime and says why there's no song -- and JARVIS says good morning,
+When it rings: the screen wakes (ORION's sleep ends and the monitor comes on), the song plays on Spotify if it's
+connected -- otherwise the screen plays a soft chime and says why there's no song -- and ORION says good morning,
 the time, the weather and what's on today, from the PC's speakers. Quiet hours don't apply: it's an alarm.
 "Snooze" gives nine more minutes; "I'm up" (or "stop") ends it. Unanswered, it stops by itself after 10 minutes.
 
-It rings only while the PC is on (JARVIS's sleep keeps the PC on with the screen off): shut down, nothing can ring,
+It rings only while the PC is on (ORION's sleep keeps the PC on with the screen off): shut down, nothing can ring,
 and the goodnight routine says so.
 """
 from __future__ import annotations
@@ -19,7 +19,7 @@ from typing import Any, Callable, Dict, List, Optional
 
 from ..core.events import bus
 
-logger = logging.getLogger("jarvis.wake_routine")
+logger = logging.getLogger("orion.wake_routine")
 
 SETTING = "wake_alarm"
 SNOOZE_MIN = 9

@@ -2,7 +2,7 @@
 Behavioural learning.
 
 Learns which commands you actually use, when you use them, and what tends to
-follow what — so JARVIS can predict a likely next action and offer it instead
+follow what — so ORION can predict a likely next action and offer it instead
 of waiting to be asked.
 
 Everything here is transparent and inspectable: patterns are rows you can read
@@ -24,11 +24,11 @@ from ..db.database import dumps, loads
 from ..security.vault import fingerprint as _kept_as
 from ..security.vault import protect, reveal
 
-logger = logging.getLogger("jarvis.patterns")
+logger = logging.getLogger("orion.patterns")
 
 # Words that carry no intent, stripped before a command is fingerprinted.
 _FILLER = {
-    "please", "could", "would", "you", "can", "jarvis", "hey", "ok", "okay",
+    "please", "could", "would", "you", "can", "orion", "hey", "ok", "okay",
     "just", "now", "the", "a", "an", "for", "me", "my", "i", "to", "of", "and",
     "is", "it", "that", "this", "do", "get", "give",
 }

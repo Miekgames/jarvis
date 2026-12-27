@@ -7,12 +7,12 @@
                    (an assumption the owner said was wrong -- kept so it isn't
                    picked up again). Only current memories are used; the rest
                    is history the owner can read and restore.
-  * confirmed   -- 1 when the owner said it or confirmed it, 0 when JARVIS picked
+  * confirmed   -- 1 when the owner said it or confirmed it, 0 when ORION picked
                    it up on its own (an assumption until confirmed).
-  * confidence  -- 0-100: how sure JARVIS is.
+  * confidence  -- 0-100: how sure ORION is.
   * replaced_by -- the memory that replaced this one.
   * ended_at    -- when it stopped being current.
-  * asked_at    -- when JARVIS last asked the owner to confirm it.
+  * asked_at    -- when ORION last asked the owner to confirm it.
 
 `timeline` holds the important events the owner mentions ("I started a new
 job") and each day's journal highlights. Finished goals and projects and past

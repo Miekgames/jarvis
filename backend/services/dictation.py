@@ -8,7 +8,7 @@ is open on the PC, where the cursor already is.
 The rules:
 * Only the owner's own words: said at the PC or from a device allowed to control it -- never a text message, a
   Discord message, an AI app or an automation (they'd be typing into the owner's window).
-* Where: the window in front. If that's JARVIS itself (the owner spoke to its tab), the window they were in just
+* Where: the window in front. If that's ORION itself (the owner spoke to its tab), the window they were in just
   before. Never a password field, a password manager, a private window, or a banking or sign-in page.
 * A terminal asks first: typed words there are commands.
 * Enter is never pressed: new lines become spaces, so a chat message is never sent by dictating.
@@ -19,7 +19,7 @@ from __future__ import annotations
 import time
 from typing import Any, Callable, Dict, Optional, Tuple
 
-from .screen_sense import is_jarvis, off_limits
+from .screen_sense import is_orion, off_limits
 
 NEXT_S = 60.0          # "type this": the words have this long to come
 QUIET_S = 120.0        # "start dictating" ends after this long with nothing said
@@ -77,15 +77,15 @@ class Dictation:
         """(window, "") or (None, why not)."""
         apps = self.apps_ui
         if apps is None or not getattr(apps, "available", lambda: {"ok": False})().get("ok"):
-            return None, "Typing into other apps only works on the PC running JARVIS (Windows)."
+            return None, "Typing into other apps only works on the PC running ORION (Windows)."
         window = await apps.foreground()
-        if window is not None and is_jarvis(window.process, window.title):
+        if window is not None and is_orion(window.process, window.title):
             before = getattr(self.awareness, "previous", None) or {}
             window = None
-            if before.get("title") and not is_jarvis(before.get("app", ""), before["title"]):
+            if before.get("title") and not is_orion(before.get("app", ""), before["title"]):
                 window = next((w for w in await apps.windows() if w.title == before["title"]), None)
         if window is None:
-            return None, ("I don't know which box you mean: JARVIS is in front. Click the box you want the words in, "
+            return None, ("I don't know which box you mean: ORION is in front. Click the box you want the words in, "
                           "then say it again.")
         if off_limits(window.process, window.title):
             return None, (f"I don't type into {window.title or 'that window'}: password managers, private windows, "

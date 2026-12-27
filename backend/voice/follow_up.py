@@ -1,13 +1,13 @@
-"""Listening for the answer when JARVIS ends with a question (2.1).
+"""Listening for the answer when ORION ends with a question (2.1).
 
-JARVIS asked "Want me to add it to your calendar?" and stopped -- and the owner had to say "Jarvis" again
+ORION asked "Want me to add it to your calendar?" and stopped -- and the owner had to say "Orion" again
 before answering. Now, when what was said out loud ends with a question, the microphone opens for the answer
 by itself: the listening chime plays, and if nothing is said within a few seconds it closes again quietly
 (the closing tone, no "sorry").
 
 It only follows up:
   * when the whole reply was spoken (not cut short, not talked over) and its last sentence is a question;
-  * when the owner spoke to JARVIS to begin with (a typed question gets a typed answer);
+  * when the owner spoke to ORION to begin with (a typed question gets a typed answer);
   * when the wake word is listening on this PC and isn't paused (by the owner, a call or a game);
   * up to three times in a row, so a chain of questions can't keep the microphone open for ever;
   * with "When I ask you a question, listen for the answer" on (Voice settings; on by default).

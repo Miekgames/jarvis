@@ -248,12 +248,12 @@ export function mouseStep(s: MouseState, hand: Landmark[] | null, now: number, w
 }
 
 // -- this screen ------------------------------------------------------------------------------------------------
-export const DESK_KEY = 'jarvis.desk';
+export const DESK_KEY = 'orion.desk';
 
 /** Whether this screen is one the desk is for: a PC with a camera to ask for (not a phone or the iPhone app). */
 export function deskCan(): boolean {
   if (typeof window === 'undefined') return false;
-  if ((window as any).JarvisNative) return false;
+  if ((window as any).OrionNative) return false;
   if (window.matchMedia?.('(pointer: coarse)').matches) return false;
   return !!navigator.mediaDevices?.getUserMedia;
 }

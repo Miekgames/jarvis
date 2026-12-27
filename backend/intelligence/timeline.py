@@ -6,7 +6,7 @@ What's on it is what the owner chose (stage 4):
   picked up when said (ai/learning.py) or added on request; kept in the
   `timeline` table.
 * **each day's journal highlights** -- from the evening wrap-up; also kept.
-* **finished goals and projects** (and the big multi-step jobs JARVIS
+* **finished goals and projects** (and the big multi-step jobs ORION
   finished for them), and **calendar events that happened** -- read from their
   own tables when the timeline is shown, so nothing is stored twice and
   nothing can go stale.
@@ -22,7 +22,7 @@ from typing import Any, Dict, Iterable, List, Optional
 from ..ai.memory_care import day_from
 from ..core.util import new_id, now_iso, parse_iso, truncate
 
-logger = logging.getLogger("jarvis.timeline")
+logger = logging.getLogger("orion.timeline")
 
 KINDS = ("life", "journal", "goal", "project", "task", "calendar")
 LABELS = {"life": "🌟", "journal": "📓", "goal": "🎯", "project": "🏁", "task": "✅", "calendar": "📅"}

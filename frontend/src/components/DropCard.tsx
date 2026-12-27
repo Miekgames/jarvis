@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../lib/api';
 
-/** 3.0 (the owner's list 34 and 35): the phone drop. "From your PC" is what JARVIS sent to the phone (a screenshot,
+/** 3.0 (the owner's list 34 and 35): the phone drop. "From your PC" is what ORION sent to the phone (a screenshot,
  *  a file) with Download; "From your phone" is what the phone sent, saved on the PC in Downloads\From your phone.
  *  "Send a file to the PC" picks a file here and sends it. Opened by "show the phone drop", a tap on the phone's
- *  notification, or JARVIS sending something. */
+ *  notification, or ORION sending something. */
 
 interface DropItem {
   id: string; name: string; size: number; size_words: string; kind: string; to: 'phone' | 'pc';
@@ -56,11 +56,11 @@ export function DropCard() {
   useEffect(() => {
     const opened = () => { setOpen(true); setSaid(''); void load(); };
     const changed = () => { void load(); };
-    window.addEventListener('jarvis:drop', opened);
-    window.addEventListener('jarvis:drop-changed', changed);
+    window.addEventListener('orion:drop', opened);
+    window.addEventListener('orion:drop-changed', changed);
     return () => {
-      window.removeEventListener('jarvis:drop', opened);
-      window.removeEventListener('jarvis:drop-changed', changed);
+      window.removeEventListener('orion:drop', opened);
+      window.removeEventListener('orion:drop-changed', changed);
     };
   }, [load]);
 

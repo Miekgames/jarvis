@@ -1,7 +1,7 @@
 """
 Repo-wide code understanding.
 
-Indexes an authorised project so JARVIS can answer questions across the whole
+Indexes an authorised project so ORION can answer questions across the whole
 codebase rather than one file at a time: where a symbol is defined, what uses
 it, what a stack trace actually points at, and where the obvious problems are.
 
@@ -25,7 +25,7 @@ from ..core.events import bus
 from ..core.util import new_id, now_iso, truncate
 from ..db.database import dumps, loads
 
-logger = logging.getLogger("jarvis.code")
+logger = logging.getLogger("orion.code")
 
 LANGUAGES = {
     ".py": "python", ".ts": "typescript", ".tsx": "typescript", ".js": "javascript",
@@ -78,7 +78,7 @@ class CodeIntelligence:
     # workspaces
     # ==================================================================
     def _authorise(self, path: str) -> Path:
-        """A workspace must sit inside the folders you already allow JARVIS to
+        """A workspace must sit inside the folders you already allow ORION to
         read. Registering one does not widen the sandbox."""
         candidate = Path(os.path.expandvars(path)).expanduser().resolve()
         if not candidate.is_dir():
@@ -94,7 +94,7 @@ class CodeIntelligence:
                 continue
         raise PermissionError(
             f"'{candidate}' is outside the folders I'm allowed to read "
-            f"({', '.join(str(r) for r in roots[:2])}…). Add it to JARVIS_FILE_ROOTS first."
+            f"({', '.join(str(r) for r in roots[:2])}…). Add it to ORION_FILE_ROOTS first."
         )
 
     async def add_workspace(self, path: str, name: str = "") -> Dict[str, Any]:
@@ -126,7 +126,7 @@ class CodeIntelligence:
         listing = await self.workspaces()
         if not listing:
             raise LookupError(
-                "No workspace is registered. Add one first, e.g. the JARVIS project itself."
+                "No workspace is registered. Add one first, e.g. the ORION project itself."
             )
         if not reference:
             return listing[0]

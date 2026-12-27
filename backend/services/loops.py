@@ -1,17 +1,17 @@
-"""Loops: anything JARVIS can do, done again and again until told to stop.
+"""Loops: anything ORION can do, done again and again until told to stop.
 
 "Remind me to drink water every hour", "every morning at 8, summarise my
 unread emails", "check if my website is up every 2 hours", "every 30
 minutes, check my email and tell me if anything is urgent", "take a
 screenshot every 10 minutes until 5pm", "every Friday at 5, send me my week
-on Discord". A loop is a repeating job -- anything JARVIS understands when
+on Discord". A loop is a repeating job -- anything ORION understands when
 said, run as if said -- or simply a repeating nudge. It behaves the way a
 person would:
 
   * Frequent loops (every so many minutes or hours) run only during waking
     hours unless told otherwise (8am to 10pm), or the hours given ("between
     9 and 5"). Nobody wants "drink water" at 3am.
-  * Quiet while JARVIS is asleep; skipped rounds are counted, not piled up.
+  * Quiet while ORION is asleep; skipped rounds are counted, not piled up.
   * A job loop says something only when there's something worth saying:
     "check my email and tell me if anything is urgent" stays silent when
     nothing is.
@@ -27,7 +27,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from ..core.util import new_id, now_iso, truncate
 
-logger = logging.getLogger("jarvis.loops")
+logger = logging.getLogger("orion.loops")
 
 DEFAULT_HOURS = ("08:00", "22:00")
 MIN_NOTIFY_S = 5 * 60

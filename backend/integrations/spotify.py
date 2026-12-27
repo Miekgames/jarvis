@@ -1,13 +1,13 @@
 """Spotify: play a playlist on the owner's phone, skip, pause, resume.
 
-For workout mode: "Jarvis, it's time to work out" starts the workout playlist
+For workout mode: "Orion, it's time to work out" starts the workout playlist
 on the phone's Spotify at the gym, and "skip this song" moves it on.
 
-Set up once, by the owner (JARVIS never signs in for them):
+Set up once, by the owner (ORION never signs in for them):
   1. Make a free app at developer.spotify.com/dashboard, with the Web API, and
-     add the redirect URI JARVIS shows ("connect spotify" says it).
-  2. Tell JARVIS the app's Client ID (not a secret).
-  3. Open the sign-in link JARVIS gives, on this PC, and allow it.
+     add the redirect URI ORION shows ("connect spotify" says it).
+  2. Tell ORION the app's Client ID (not a secret).
+  3. Open the sign-in link ORION gives, on this PC, and allow it.
 Sign-in uses PKCE, so there is no client secret anywhere. The refresh token is
 sealed with Windows' own encryption before it's stored.
 
@@ -37,7 +37,7 @@ from urllib.parse import urlencode
 
 from ..core.events import bus
 
-logger = logging.getLogger("jarvis.spotify")
+logger = logging.getLogger("orion.spotify")
 
 AUTH_URL = "https://accounts.spotify.com/authorize"
 TOKEN_URL = "https://accounts.spotify.com/api/token"
@@ -45,7 +45,7 @@ API = "https://api.spotify.com/v1"
 SCOPES = ("user-read-playback-state user-modify-playback-state playlist-read-private playlist-read-collaborative "
           "user-library-modify")                       # 2.1.1: "like this song" saves to Liked Songs
 LIBRARY_SCOPE = "user-library-modify"
-NEEDS_LIBRARY = ("Saving songs needs a Spotify permission JARVIS didn't ask for when you connected it. Say “connect "
+NEEDS_LIBRARY = ("Saving songs needs a Spotify permission ORION didn't ask for when you connected it. Say “connect "
                  "Spotify” to connect again -- it asks for that too -- then say it again.")
 HOLD_KEY = "held"                                       # 2.1.1: Spotify's "not now", kept across a restart
 DASHBOARD = "https://developer.spotify.com/dashboard"
@@ -56,8 +56,8 @@ CHRISTMAS_WORDS = re.compile(r"christmas|x-?mas|\bnoel\b|santa|jingle|yule|festi
 # Spotify's busy signal (429): waited out and tried again when it's short, at most this many times.
 RETRY_429 = 3
 RETRY_WAIT_MAX_S = 5.0
-NOT_ON_LIST = ("Spotify won't let JARVIS in for this account: it isn't on your Spotify app's user list. "
-               "Apps like JARVIS's work only for the person who made the app and up to 5 people they add. "
+NOT_ON_LIST = ("Spotify won't let ORION in for this account: it isn't on your Spotify app's user list. "
+               "Apps like ORION's work only for the person who made the app and up to 5 people they add. "
                f"Open {DASHBOARD}, choose the app, then User Management, and add the name and email of "
                "the Spotify account you sign in with. Then ask again.")
 
@@ -109,7 +109,7 @@ def problem(response) -> str:
         if reason == "QUOTA_EXCEEDED" or "quota" in said:
             return (f"Your Spotify app has used up its Spotify allowance for now, so Spotify isn't taking requests "
                     f"from it. Try again in about {wait}.")
-        return f"Spotify asked JARVIS to slow down for a moment. Try again in about {wait}."
+        return f"Spotify asked ORION to slow down for a moment. Try again in about {wait}."
     if status == 403 or reason == "PREMIUM_REQUIRED":
         return "Spotify only lets apps control music on Premium accounts."
     if status == 404 or reason == "NO_ACTIVE_DEVICE":
@@ -122,7 +122,7 @@ def from_landing_page(address: str) -> Dict[str, str]:
 
     Signing in on the phone, Spotify sends it to 127.0.0.1 -- this PC, which the
     phone can't open -- so that page fails. Its address still carries the
-    one-time code; pasted into JARVIS, it finishes the sign-in."""
+    one-time code; pasted into ORION, it finishes the sign-in."""
     from urllib.parse import parse_qs, urlparse
 
     query = parse_qs(urlparse((address or "").strip()).query)
@@ -199,7 +199,7 @@ class Spotify:
             if kept.get("state") == state and time.time() - float(kept.get("made") or 0) < PENDING_S:
                 verifier = unseal(kept.get("verifier", ""))
         if not verifier or not code:
-            raise SpotifyError("That sign-in link has expired or didn't come from JARVIS. Say “connect "
+            raise SpotifyError("That sign-in link has expired or didn't come from ORION. Say “connect "
                                "Spotify” for a fresh one.")
         await self._save(pending={})
         client_id = (await self.config()).get("client_id", "")
@@ -258,7 +258,7 @@ class Spotify:
         return self._access[0]
 
     def limited(self) -> Optional[Dict[str, Any]]:
-        """While Spotify isn't taking requests from JARVIS's app (its 429, 2.1): until when, and why.
+        """While Spotify isn't taking requests from ORION's app (its 429, 2.1): until when, and why.
         None once that time has passed."""
         held = self._held
         if held is None or time.time() >= held["until"]:
@@ -302,7 +302,7 @@ class Spotify:
             # Spotify said when it would take requests again: asking sooner only extends the wait (its rules).
             raise SpotifyError(
                 ("Your Spotify app has used up its Spotify allowance for now" if held["used_up"]
-                 else "Spotify asked JARVIS to slow down") + f", so JARVIS isn't asking it again until "
+                 else "Spotify asked ORION to slow down") + f", so ORION isn't asking it again until "
                 f"{_short(time.localtime(held['until']))} (about {held['wait']}).")
         refreshed, busy = False, 0
         while True:
@@ -425,7 +425,7 @@ class Spotify:
         return bool(player.get("is_playing")) and ((player.get("device") or {}).get("type") or "").lower() != "computer"
 
     # -- more music (2.1): by name, what's on, volume, shuffle -------------------------
-    # Only the permissions JARVIS already asked for (SCOPES): searching needs none, and the player ones
+    # Only the permissions ORION already asked for (SCOPES): searching needs none, and the player ones
     # are user-read-playback-state / user-modify-playback-state -- nobody signs in to Spotify again.
     async def search(self, query: str, kinds: str = "track") -> Dict[str, List[Dict[str, Any]]]:
         """Spotify's best matches, in its own order: {"track": [...], "artist": [...], "album": [...]}.
@@ -515,7 +515,7 @@ class Spotify:
                 found = []
             choices += [{"from": kind, "name": f["name"], "by": f.get("by", ""), "uri": f["uri"]} for f in found[:3]]
         if not choices:
-            raise SpotifyError("Spotify didn't find any Christmas music for JARVIS to play.")
+            raise SpotifyError("Spotify didn't find any Christmas music for ORION to play.")
         said = ""
         for choice in choices:
             response = await self._api("PUT", f"/me/player/play?device_id={device['id']}",
@@ -529,7 +529,7 @@ class Spotify:
 
     async def queue_named(self, name: str, artist: str = "") -> Dict[str, Any]:
         """Add a song to play next, after the one that's on (POST /me/player/queue; the permission to control
-        playback JARVIS already has)."""
+        playback ORION already has)."""
         name, artist = " ".join((name or "").split()), " ".join((artist or "").split())
         if not name:
             raise SpotifyError("Which song should play next?")

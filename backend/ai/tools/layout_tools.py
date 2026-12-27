@@ -11,10 +11,10 @@ from .registry import ToolRegistry, fail, ok
 SETTING = "screen_layout"
 LAYOUTS = ("middle", "left", "right")
 
-_LEAD = re.compile(r"^(?:(?:hey|ok(?:ay)?)[,\s]+)?(?:jarvis[,:]?\s+)?(?:please\s+|(?:can|could|would)\s+you\s+"
+_LEAD = re.compile(r"^(?:(?:hey|ok(?:ay)?)[,\s]+)?(?:orion[,:]?\s+)?(?:please\s+|(?:can|could|would)\s+you\s+"
                    r"(?:please\s+)?)?", re.I)
 _TAIL = re.compile(r"(?:\s+(?:please|now|for\s+me|again|of\s+the\s+screen))+$", re.I)
-_THING = r"(?:the\s+core|yourself|you|the\s+circle|the\s+rings|the\s+sphere|jarvis)"
+_THING = r"(?:the\s+core|yourself|you|the\s+circle|the\s+rings|the\s+sphere|orion)"
 _SIDE = re.compile(rf"(?:move|put|shift|slide)\s+{_THING}\s+(?:back\s+)?(?:to\s+the\s+|on\s+the\s+|in\s+the\s+|"
                    r"over\s+to\s+the\s+)?"
                    r"(left|right|middle|centre|center)(?:\s+side)?|(?:centre|center)\s+the\s+core|"

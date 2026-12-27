@@ -10,7 +10,7 @@ from ...core.permissions import Risk
 from ...services.dictation import owner_speaking
 from .registry import ToolRegistry, fail, ok
 
-_LEAD = re.compile(r"^(?:(?:hey|ok(?:ay)?)[,\s]+)?(?:jarvis[,:]?\s+)?(?:please\s+|(?:can|could|would)\s+you\s+"
+_LEAD = re.compile(r"^(?:(?:hey|ok(?:ay)?)[,\s]+)?(?:orion[,:]?\s+)?(?:please\s+|(?:can|could|would)\s+you\s+"
                    r"(?:please\s+)?)?", re.I)
 _NOW = re.compile(r"(?:type|dictate)\s+this(?:\s+(?:in|into)\s+(?:here|there|it))?\s*[:,.;—–-]?\s+(?P<words>\S.*)",
                   re.I | re.S)

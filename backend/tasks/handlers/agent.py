@@ -15,7 +15,7 @@ from typing import Any, Dict
 from ...core.util import truncate
 from ..engine import TaskContext
 
-logger = logging.getLogger("jarvis.tasks.agent")
+logger = logging.getLogger("orion.tasks.agent")
 
 AGENT_PROFILES: Dict[str, Dict[str, str]] = {
     "general": {

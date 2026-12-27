@@ -1,4 +1,4 @@
-"""The image maker: one service holding the pictures JARVIS has made.
+"""The image maker: one service holding the pictures ORION has made.
 
 2.2: the wallpaper-pack maker is gone (packs, zips, a price, a readme and a
 licence -- a shop's worth of packaging). What it was built on stays: original
@@ -21,7 +21,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from . import palettes
 from .wallpapers import RESOLUTIONS, STYLE_DESCRIPTIONS, STYLES, Spec, render_spec
 
-logger = logging.getLogger("jarvis.business")
+logger = logging.getLogger("orion.business")
 
 # Rendering is CPU work, so one batch at a time. Made on first use: on Python 3.9 a lock made at import time needs an
 # event loop right then, and importing this module outside one (a plain test) failed.

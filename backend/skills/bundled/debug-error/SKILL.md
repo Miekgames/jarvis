@@ -3,7 +3,7 @@ name: debug-error
 description: Work out why an error happened and how to fix it, from an error message
   or stack trace.
 version: 1.0.0
-author: jarvis (adapted from OpenJarvis)
+author: orion (adapted from OpenJarvis)
 color: "#ff5c6e"
 ---
 

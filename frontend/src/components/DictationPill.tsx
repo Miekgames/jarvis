@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
 
 /**
- * 3.0 (the owner's list 71): while JARVIS is typing what the owner says into another app, this says so, where,
+ * 3.0 (the owner's list 71): while ORION is typing what the owner says into another app, this says so, where,
  * and how to stop -- saying "stop dictating" or pressing Stop.
  */
 
@@ -17,8 +17,8 @@ export function DictationPill() {
       const next = (event as CustomEvent<State>).detail;
       setState(next && next.on ? next : null);
     };
-    window.addEventListener('jarvis:dictation', changed);
-    return () => window.removeEventListener('jarvis:dictation', changed);
+    window.addEventListener('orion:dictation', changed);
+    return () => window.removeEventListener('orion:dictation', changed);
   }, []);
 
   useEffect(() => {                                   // it stops by itself after a quiet spell: so does this

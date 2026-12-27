@@ -11,7 +11,7 @@ interface WakeUpStatus {
 }
 
 /**
- * Settings, under Voice (2.4): "wake up, Jarvis" while JARVIS is closed.
+ * Settings, under Voice (2.4): "wake up, Orion" while ORION is closed.
  *
  * What it says about the listener is what the listener itself last reported, not what the switch is set to.
  */
@@ -47,21 +47,21 @@ export function WakeUpSettings() {
 
   const { listener } = state;
   const doing = !state.wake_launch
-    ? state.can.ok ? 'Off: while JARVIS is closed, nothing listens.' : state.can.why
+    ? state.can.ok ? 'Off: while ORION is closed, nothing listens.' : state.can.why
     : !listener.running ? 'On, but the listener isn’t running yet.'
       : listener.state === 'can\'t listen' ? `On, but it can’t listen: ${listener.detail}`
-        : 'On. While JARVIS is closed, this PC listens for those words by itself and opens JARVIS in your browser. '
+        : 'On. While ORION is closed, this PC listens for those words by itself and opens ORION in your browser. '
           + 'Nothing is recorded or sent anywhere.';
 
   return (
     <>
       <div className="control">
         <div>
-          <div className="control__label">Open with “Wake up, Jarvis”</div>
+          <div className="control__label">Open with “Wake up, Orion”</div>
           <div className="control__help" role="status">{doing}</div>
         </div>
         <button className={`switch ${state.wake_launch ? 'switch--on' : ''}`} aria-pressed={state.wake_launch}
-                aria-label="Open with “Wake up, Jarvis”" disabled={saving || (!state.wake_launch && !state.can.ok)}
+                aria-label="Open with “Wake up, Orion”" disabled={saving || (!state.wake_launch && !state.can.ok)}
                 onClick={() => void change(!state.wake_launch)} />
       </div>
       {state.wake_launch ? (
@@ -70,8 +70,8 @@ export function WakeUpSettings() {
             <div className="control__label">Only after two claps</div>
             <div className="control__help">
               {state.clap_only
-                ? 'Clap twice, then say “Wake up, Jarvis” within a few seconds. Without the claps, the words alone don’t open it.'
-                : 'Two claps before the words always help it hear you. Turn this on so the words open JARVIS only after them.'}
+                ? 'Clap twice, then say “Wake up, Orion” within a few seconds. Without the claps, the words alone don’t open it.'
+                : 'Two claps before the words always help it hear you. Turn this on so the words open ORION only after them.'}
             </div>
           </div>
           <button className={`switch ${state.clap_only ? 'switch--on' : ''}`} aria-pressed={!!state.clap_only}

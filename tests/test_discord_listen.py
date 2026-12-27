@@ -100,7 +100,7 @@ class Voice:
 
 
 @needs_opus
-async def test_a_spoken_sentence_reaches_jarvis_after_a_pause(monkeypatch):
+async def test_a_spoken_sentence_reaches_orion_after_a_pause(monkeypatch):
     monkeypatch.setattr(discord_listen, "PAUSE_S", 0.2)
     voice = Voice()
     lengths, heard = [], []
@@ -129,7 +129,7 @@ async def test_a_spoken_sentence_reaches_jarvis_after_a_pause(monkeypatch):
 
 
 @needs_opus
-async def test_nothing_is_heard_while_jarvis_talks_or_from_a_cough(monkeypatch):
+async def test_nothing_is_heard_while_orion_talks_or_from_a_cough(monkeypatch):
     monkeypatch.setattr(discord_listen, "PAUSE_S", 0.2)
     voice = Voice()
     heard = []

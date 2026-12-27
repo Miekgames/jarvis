@@ -19,8 +19,8 @@ _FORGET = re.compile(r"(?:forget|drop|clear|cancel)\s+(?:what'?s|what\s+is|every
 
 def offline_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
-    said = re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+", "", said, flags=re.I)
-    said = re.sub(r",?\s+(?:jarvis|right\s+now|now)$", "", said, flags=re.I)
+    said = re.sub(r"^(?:hey\s+)?orion[,:]?\s+", "", said, flags=re.I)
+    said = re.sub(r",?\s+(?:orion|right\s+now|now)$", "", said, flags=re.I)
     if _FORGET.fullmatch(said):
         return "offline_status", {"action": "forget"}
     if _STATUS.fullmatch(said):

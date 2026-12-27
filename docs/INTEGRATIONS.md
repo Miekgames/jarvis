@@ -24,7 +24,7 @@ After editing `.env`, restart the backend and press **Re-check** in the panel.
 No key, no account. Optionally set a default location:
 
 ```bash
-JARVIS_WEATHER_LOCATION=Manchester, UK
+ORION_WEATHER_LOCATION=Manchester, UK
 ```
 
 Current conditions, five-day forecast, geocoding for any place name.
@@ -72,7 +72,7 @@ from ordinary devices, and it defaults to off.
 
 Connected in the **Email** panel, not `.env`: your address plus an *app
 password* (for Gmail: turn on 2-Step Verification, then create one at
-<https://myaccount.google.com/apppasswords> named "JARVIS"). JARVIS signs in
+<https://myaccount.google.com/apppasswords> named "ORION"). ORION signs in
 for real before saving anything; the password is sealed with Windows DPAPI in
 `data/email.json`, never returned to the browser, and only sent to the
 provider's IMAP/SMTP servers. Disconnect (in the Email panel or here) deletes it.
@@ -80,7 +80,7 @@ provider's IMAP/SMTP servers. Disconnect (in the Email panel or here) deletes it
 Tools: `check_email`, `search_email` (Gmail search syntax on Gmail, across All
 Mail), `read_email` — reading never changes the mailbox (folders opened
 read-only, messages fetched with PEEK, so nothing is marked read) — and
-`send_email`, which is HIGH risk: before you are asked, JARVIS works out the
+`send_email`, which is HIGH risk: before you are asked, ORION works out the
 real recipient (from your contacts or their last email) and which email a reply
 answers, the confirmation shows the exact message, and nothing is sent until you
 approve. Away mode can never send. Email contents are screened for prompt
@@ -94,7 +94,7 @@ sign-in only); the panel says so.
 ## Declared but not finished
 
 These connectors have a real interface, a real settings entry and a real data
-path into JARVIS. What is missing is the OAuth authorisation-code exchange,
+path into ORION. What is missing is the OAuth authorisation-code exchange,
 which needs an application you register with the provider plus a redirect back
 to this machine. They report `not_implemented` rather than pretending.
 
@@ -117,7 +117,7 @@ against it.
 
 ## Recording and consent
 
-JARVIS does not record or transcribe meetings. If you build that on top of this
+ORION does not record or transcribe meetings. If you build that on top of this
 foundation, note that recording and transcription are subject to platform
 policy and to consent law that varies by jurisdiction — in many places every
 participant must be informed. The meeting tooling here deliberately stops at
@@ -127,7 +127,7 @@ preparation, notes you write, and follow-up reminders.
 
 ## Disconnecting
 
-**Disconnect** clears JARVIS's stored config for that integration and marks it
+**Disconnect** clears ORION's stored config for that integration and marks it
 disconnected. It cannot delete the credentials from your `.env` file — the
 response says so explicitly. To revoke access fully, remove the variables from
 `.env` and revoke the token at the provider.

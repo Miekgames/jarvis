@@ -22,7 +22,7 @@ export function ScoresWidget(_: KindProps) {
       setScores({ error: said(error) });
     }
   }, []);
-  useFresh(load, ['jarvis:sports'], 60_000);
+  useFresh(load, ['orion:sports'], 60_000);
 
   if (!scores) return <p className="w-empty">Looking…</p>;
   if ('error' in scores) {

@@ -57,10 +57,10 @@ export function PhoneLineSettings() {
     <div className="panel__section phone-line">
       <div className="panel__section-title">Calls and texts</div>
       <p style={{ fontSize: '0.76rem', color: 'var(--ink-ghost)', marginBottom: '0.9rem' }}>
-        Optional, and off until you add your own {label} account here. JARVIS doesn’t sign up, buy a number or pay
-        for anything: calls and texts cost money on your {label} account. Calls only go out, and JARVIS says it’s an
-        AI assistant calling for you. You can text JARVIS from your own number and it texts back. Texts to other
-        people only go out, signed as from JARVIS, unless you let someone reply below. Every call and text asks you
+        Optional, and off until you add your own {label} account here. ORION doesn’t sign up, buy a number or pay
+        for anything: calls and texts cost money on your {label} account. Calls only go out, and ORION says it’s an
+        AI assistant calling for you. You can text ORION from your own number and it texts back. Texts to other
+        people only go out, signed as from ORION, unless you let someone reply below. Every call and text asks you
         first, and they’re all in the audit log.
       </p>
 
@@ -86,7 +86,7 @@ export function PhoneLineSettings() {
         <div className="control" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
           <div className="control__label">Your {label} account</div>
           <div className="control__help">
-            Your API key from {label}’s dashboard, kept sealed on this PC and never shown again. JARVIS’s number is
+            Your API key from {label}’s dashboard, kept sealed on this PC and never shown again. ORION’s number is
             one in your {label} account (texts need a {label} plan with texting and a number registered for it).
           </div>
           <div style={{ display: 'flex', gap: '0.4rem', marginTop: '0.5rem', flexWrap: 'wrap' }}>
@@ -100,8 +100,8 @@ export function PhoneLineSettings() {
             )}
           </div>
           <div style={{ display: 'flex', gap: '0.4rem', marginTop: '0.5rem', flexWrap: 'wrap' }}>
-            <input className="text-input" inputMode="tel" autoComplete="off" value={agent} aria-label="JARVIS's number"
-                   placeholder={shown.agent_number ? `JARVIS’s number: ${shown.agent_number}` : 'JARVIS’s number (+1 …)'}
+            <input className="text-input" inputMode="tel" autoComplete="off" value={agent} aria-label="ORION's number"
+                   placeholder={shown.agent_number ? `ORION’s number: ${shown.agent_number}` : 'ORION’s number (+1 …)'}
                    onChange={(e) => setAgent(e.target.value)} />
             <button className="btn btn--small" disabled={!agent.trim()}
                     onClick={() => void change({ agent_number: agent }, () => setAgent(''))}>Save</button>
@@ -119,7 +119,7 @@ export function PhoneLineSettings() {
       <div className="control" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
         <div className="control__label">Who can text back</div>
         <div className="control__help">
-          Replies from anyone else are dropped. A reply that’s let through is shown to you; JARVIS never takes
+          Replies from anyone else are dropped. A reply that’s let through is shown to you; ORION never takes
           orders from it.
         </div>
         {shown.replies_from.map((number) => (

@@ -6,7 +6,7 @@ import { fitDistance, lookAt, Mesh, multiply, orbitEye, perspective, readGlb, re
 import { useStore } from '../../state/store';
 
 /**
- * 3D models (2.0.2): models JARVIS builds from a sentence: toys, words in real letters, things with parts that
+ * 3D models (2.0.2): models ORION builds from a sentence: toys, words in real letters, things with parts that
  * move once they're printed (a fidget board), and designs of its own.
  *
  * The viewer draws the model's own GLB file with WebGL (no 3D library is downloaded): drag to
@@ -461,7 +461,7 @@ export function Models3DPanel() {
       <FileOnThisPc />
       <div className="panel__section">
         <div className="control__help">
-          Ask for a toy, a word or a thing and JARVIS builds it, ready to 3D print. Toys look like toys, not like
+          Ask for a toy, a word or a thing and ORION builds it, ready to 3D print. Toys look like toys, not like
           the real animal or person, and are one solid piece; the ones under “Make something that moves” really move.
         </div>
         <div className="checklist__add">
@@ -474,7 +474,7 @@ export function Models3DPanel() {
           </button>
         </div>
         {busy === 'make' && <div className="control__help" role="status">Toys take a few seconds; something
-          new to JARVIS can take up to a minute.</div>}
+          new to ORION can take up to a minute.</div>}
         {problemAt('make')}
       </div>
       {works && (
@@ -525,7 +525,7 @@ export function Models3DPanel() {
             <div className="control__help">
               {works.printer?.bed_mm
                 ? `Your printer: ${works.printer.name || 'a'} ${works.printer.bed_mm.filter((n) => n).join(' × ')} mm bed. Every model says whether it fits.`
-                : 'Tell JARVIS your printer (“my printer is a Bambu A1 mini” or “my print bed is 220 by 220”) and every model says whether it fits.'}
+                : 'Tell ORION your printer (“my printer is a Bambu A1 mini” or “my print bed is 220 by 220”) and every model says whether it fits.'}
             </div>
             <div className="control__help">
               The space left around moving parts. Print the fit test, find the smallest number that turns freely, and put it here.
@@ -611,7 +611,7 @@ type Look = 'round' | 'front' | 'down';
 
 function Viewer({ id, updated, title, look, source }: {
   id: string; updated: string; title: string; look: Look;
-  /** 3.0 (66): a file from this PC, read in the browser, instead of one of JARVIS's own models. */
+  /** 3.0 (66): a file from this PC, read in the browser, instead of one of ORION's own models. */
   source?: () => Promise<Mesh>;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -858,7 +858,7 @@ function Viewer({ id, updated, title, look, source }: {
 // -- 3.0 (the owner's list 66): any 3D file from this PC ------------------------------------------------------------
 
 /** Pick or drop an STL, OBJ or GLB file and turn it round in the same viewer. The file is read here in the
- *  browser: it isn't sent to JARVIS or anywhere else, and nothing is saved. */
+ *  browser: it isn't sent to ORION or anywhere else, and nothing is saved. */
 function FileOnThisPc() {
   const [file, setFile] = useState<File | null>(null);
   const [facts, setFacts] = useState('');

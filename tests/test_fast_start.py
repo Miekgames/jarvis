@@ -110,7 +110,7 @@ async def test_the_page_starting_it_at_the_same_moment_is_one_start():
     await service.stop()
 
 
-async def test_a_wake_word_that_cannot_start_says_so_and_jarvis_goes_on():
+async def test_a_wake_word_that_cannot_start_says_so_and_orion_goes_on():
     service = _service(wake_word_enabled=True)
     service._availability = {"available": False, "missing": ["openwakeword"], "detail": "It needs openwakeword."}
     box, steps = Container.__new__(Container), []

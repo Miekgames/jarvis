@@ -1,4 +1,4 @@
-"""Drafts you approve (3.0, the owner's list 24): emails and calendar events JARVIS has written but not sent or
+"""Drafts you approve (3.0, the owner's list 24): emails and calendar events ORION has written but not sent or
 added. They wait on the screen (components/DraftsCard.tsx) with Send / Add and Discard, and the owner can change
 the words first. Nothing is sent and nothing lands in the calendar until the owner presses Send or Add on the exact
 text, or says yes to it when asked (send_draft always asks).
@@ -16,7 +16,7 @@ from typing import Any, Dict, List, Optional
 from ..core.util import new_id, now_iso
 from ..db.database import dumps, loads
 
-logger = logging.getLogger("jarvis.drafts")
+logger = logging.getLogger("orion.drafts")
 
 KINDS = ("email", "calendar")
 _ORDINAL = {"first": 1, "1st": 1, "second": 2, "2nd": 2, "third": 3, "3rd": 3, "fourth": 4, "4th": 4,
@@ -161,7 +161,7 @@ class Drafts:
         item = await self.update(draft_id, to, subject, body)
         account = self.services.get("email")
         if account is None or not getattr(account, "connected", False):
-            raise DraftError("Email isn't connected, so it wasn't sent (Email in JARVIS's menu). The draft is kept.")
+            raise DraftError("Email isn't connected, so it wasn't sent (Email in ORION's menu). The draft is kept.")
         address = item["to_address"] or (", ".join(_ADDRESS.findall(item["to"])) if _ADDRESS.search(item["to"]) else "")
         if not address:
             raise DraftError(f"I don't have an email address for “{item['to']}”, so it wasn't sent. Put the "
@@ -259,6 +259,6 @@ def said_list(items: List[Dict[str, Any]], mailbox_waiting: int = 0) -> str:
         text = (f"{len(items)} draft{'s' if len(items) != 1 else ''} waiting for your OK — on the screen with "
                 "Send / Add and Discard:\n" + "\n".join(lines))
     if mailbox_waiting:
-        text += (f"\nJARVIS's own mailbox also has {mailbox_waiting} repl{'ies' if mailbox_waiting != 1 else 'y'} "
+        text += (f"\nORION's own mailbox also has {mailbox_waiting} repl{'ies' if mailbox_waiting != 1 else 'y'} "
                  "waiting (“show the waiting replies”).")
     return text

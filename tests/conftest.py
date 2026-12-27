@@ -1,7 +1,7 @@
 """Shared test fixtures.
 
 Every test runs against a real SQLite database in a temporary directory and the
-real service classes — no mocking of JARVIS's own machinery, because the things
+real service classes — no mocking of ORION's own machinery, because the things
 worth testing here (task recovery, permission gating, cron arithmetic) are
 exactly the things a mock would paper over.
 """
@@ -77,7 +77,7 @@ class Settings:
         self.PASSWORD = "test-password"
         self.SESSION_HOURS = 1
         self.OWNER_NAME = "Tester"
-        self.ASSISTANT_NAME = "JARVIS"
+        self.ASSISTANT_NAME = "ORION"
         self.MAX_TOKENS = 512
         self.MAX_HISTORY_TURNS = 5
         self.FILE_ROOTS = [str(tmp_path)]

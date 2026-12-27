@@ -13,7 +13,7 @@ from .registry import ToolRegistry, fail, ok
 
 
 def _in_project(ctx, path: Optional[str]) -> bool:
-    """Inside one of JARVIS's own project folders, where deleting doesn't ask."""
+    """Inside one of ORION's own project folders, where deleting doesn't ask."""
     service = ctx.get("files")
     return bool(path) and service is not None and hasattr(service, "in_project") and service.in_project(path)
 
@@ -185,7 +185,7 @@ def register(registry: ToolRegistry) -> None:
     # ==================================================================
     @registry.add(
         "write_file",
-        "Create a file or overwrite an existing one. The previous version is kept in JARVIS's trash.",
+        "Create a file or overwrite an existing one. The previous version is kept in ORION's trash.",
         {"type": "object", "properties": {
             "path": {"type": "string"},
             "content": {"type": "string"},
@@ -253,17 +253,17 @@ def register(registry: ToolRegistry) -> None:
     # ==================================================================
     @registry.add(
         "delete_file",
-        "Delete a file or folder. It is moved to JARVIS's recoverable trash, not erased. Asks first, "
-        "except for files inside JARVIS's own project folders.",
+        "Delete a file or folder. It is moved to ORION's recoverable trash, not erased. Asks first, "
+        "except for files inside ORION's own project folders.",
         {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]},
         permission="files.delete",
         risk=Risk.HIGH,
         confirm_summary=lambda a: (
-            f"Delete '{a.get('path')}'? It will be moved to JARVIS's trash folder inside the data "
+            f"Delete '{a.get('path')}'? It will be moved to ORION's trash folder inside the data "
             f"directory, so it can be recovered -- but it will disappear from where it is now."
         ),
         category="files",
-        # A project's own files (what JARVIS built) go without asking; anything else asks.
+        # A project's own files (what ORION built) go without asking; anything else asks.
         risk_for=lambda ctx, a: Risk.LOW if _in_project(ctx, a.get("path")) else Risk.HIGH,
     )
     async def delete_file(ctx, path: str):
@@ -295,7 +295,7 @@ def register(registry: ToolRegistry) -> None:
     # ==================================================================
     @registry.add(
         "recently_changed_files",
-        "Files the user changed or saved recently, newest first, across the folders JARVIS may look in. "
+        "Files the user changed or saved recently, newest first, across the folders ORION may look in. "
         "Use for 'what files did I change today', 'what was I working on yesterday', 'files I edited this "
         "week', 'what did I save in the last 3 hours'.",
         {"type": "object", "properties": {
@@ -501,7 +501,7 @@ def register(registry: ToolRegistry) -> None:
     # ==================================================================
     @registry.add(
         "trash",
-        "Inspect or restore items in JARVIS's recoverable trash.",
+        "Inspect or restore items in ORION's recoverable trash.",
         {"type": "object", "properties": {
             "action": {"type": "string", "enum": ["list", "restore"]},
             "path": {"type": "string", "description": "Trash path to restore"},

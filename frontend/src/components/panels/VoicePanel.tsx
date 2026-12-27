@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { api } from '../../lib/api';
 import { useStore } from '../../state/store';
+import { play, saveSoundSettings, soundSettings } from '../../lib/sounds';
 
 /**
  * What the microphone has heard.
@@ -49,8 +50,8 @@ export function VoicePanel() {
   // detection already arrives over the websocket.
   useEffect(() => {
     const onHeard = () => { window.setTimeout(() => void load(), 2500); };
-    window.addEventListener('jarvis:wakeword', onHeard);
-    return () => window.removeEventListener('jarvis:wakeword', onHeard);
+    window.addEventListener('orion:wakeword', onHeard);
+    return () => window.removeEventListener('orion:wakeword', onHeard);
   }, [load]);
 
   const listening = hotword?.running && hotword.phase !== 'failed';
@@ -94,7 +95,7 @@ export function VoicePanel() {
         {events === null && !error && <div className="control__help">Loading…</div>}
         {events?.length === 0 && (
           <div className="control__help">
-            Nothing yet. Say “hey {useStore.getState().settings?.wake_word ?? 'jarvis'}”
+            Nothing yet. Say “hey {useStore.getState().settings?.wake_word ?? 'orion'}”
             and it will appear here.
           </div>
         )}
@@ -144,7 +145,7 @@ function confidenceTone(score: number | null): string {
 // ---------------------------------------------------------------------------
 /**
  * Listening controls (2.0): pause the wake word (the microphone is let go), let it
- * wait by itself during calls and games, speak over JARVIS in talk mode, and the
+ * wait by itself during calls and games, speak over ORION in talk mode, and the
  * owner's own words it has been taught. Every switch is a real setting; the pause
  * is the real detector stopping.
  */
@@ -283,12 +284,40 @@ function ListeningControls() {
             <span>When I ask you a question, listen for the answer</span>
           </label>
         </div>
+        <SoundControls />
         <div className="control__help">
           Words I listen out for (your projects, checklists and countdowns, so speech recognition spells them right):{' '}
           {words === null ? '…' : words.length ? words.join(', ') : 'none yet.'}
         </div>
         {note && <div className="control__help">{note}</div>}
       </div>
+    </div>
+  );
+}
+
+
+/** 3.0: sound effects and the ambient bed, for this screen (a phone and the PC can differ). */
+function SoundControls() {
+  const [sounds, setSounds] = useState(soundSettings);
+  const change = (next: Partial<typeof sounds>) => setSounds(saveSoundSettings(next));
+  return (
+    <div className="plugin__switches">
+      <label className="plugin__switch">
+        <button className={`switch ${sounds.effects ? 'switch--on' : ''}`} role="switch" aria-checked={sounds.effects}
+                onClick={() => { change({ effects: !sounds.effects }); if (!sounds.effects) window.setTimeout(() => play('swoosh'), 50); }} />
+        <span>Sound effects on this screen (a soft swoosh for notices, a pop for replies, a chime when a task is done)</span>
+      </label>
+      <label className="plugin__switch">
+        <button className={`switch ${sounds.ambient ? 'switch--on' : ''}`} role="switch" aria-checked={sounds.ambient}
+                onClick={() => change({ ambient: !sounds.ambient })} />
+        <span>Ambient sound on this screen (a quiet low hum; it steps aside when I listen or talk)</span>
+      </label>
+      <label className="control__help">
+        Sound volume{' '}
+        <input type="range" min={0} max={1} step={0.05} value={sounds.volume} aria-label="Sound volume"
+               onChange={(event) => change({ volume: Number(event.target.value) })}
+               onPointerUp={() => play('pop')} />
+      </label>
     </div>
   );
 }

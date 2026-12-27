@@ -1,11 +1,11 @@
-"""Browsing: JARVIS's own browser, and the owner's Chrome through the extension.
+"""Browsing: ORION's own browser, and the owner's Chrome through the extension.
 
 Own browser: "open bbc.co.uk in your browser", "search for cheap flights to
 Denver in your browser", "what does the page say?", "click Sign up on the
 page", "type Denver in the search box on the page", "go back", "close your
 browser".
 
-Forms in JARVIS's own browser: "fill in the form on the page" fills
+Forms in ORION's own browser: "fill in the form on the page" fills
 ordinary fields (name, email, phone, address) from the details the owner
 saved, shows what went where, and "submit the form" asks before sending.
 Never passwords, card numbers or ID numbers.
@@ -16,7 +16,7 @@ Chrome and Edge, through the extension: "what's the page I'm on about?",
 extension". Bookmarks, history, downloads and site checks are in
 browser_data_tools.
 
-Before opening a link -- in JARVIS's browser or the owner's -- the address
+Before opening a link -- in ORION's browser or the owner's -- the address
 is checked for look-alikes of well-known sites; a likely fake asks first.
 """
 from __future__ import annotations
@@ -31,11 +31,11 @@ from ...systemmon.uia import risky_target
 from .app_tools import ask_owner
 from .registry import ToolRegistry, fail, ok
 
-_YOURS = r"(?:in|on|with)\s+(?:your|jarvis'?s?|the\s+jarvis)\s+(?:own\s+)?browser"
+_YOURS = r"(?:in|on|with)\s+(?:your|orion'?s?|the\s+orion)\s+(?:own\s+)?browser"
 _PAGE = r"(?:on|in)\s+(?:the|this|that)\s+(?:page|site|website)"
 _SAID: List[Tuple[str, "re.Pattern[str]"]] = [
     # "open your browser": the window on its own, no website named.
-    ("start", re.compile(r"(?:open|start|launch|fire\s+up|bring\s+up|pull\s+up)\s+(?:up\s+)?(?:your|jarvis'?s?|the\s+jarvis)"
+    ("start", re.compile(r"(?:open|start|launch|fire\s+up|bring\s+up|pull\s+up)\s+(?:up\s+)?(?:your|orion'?s?|the\s+orion)"
                          r"\s+(?:own\s+)?(?:web\s+)?browser(?:\s+window)?", re.I)),
     ("open", re.compile(rf"(?:open|go\s+to|browse\s+to|visit|load|pull\s+up)\s+(?P<where>\S+)\s+{_YOURS}", re.I)),
     ("site_search", re.compile(r"search\s+(?P<site>[\w-]+\.[a-z]{2,}[\w./-]*|amazon|ebay|etsy|walmart|target|youtube|wikipedia|reddit|github|bestbuy)\s+for\s+(?P<words>.+?)(?:\s+" + _YOURS + r")?" + r"|(?:search|look)\s+(?:for\s+)?(?P<words2>.+?)\s+on\s+(?P<site2>[\w.-]+\.[a-z]{2,}|amazon|ebay|etsy|walmart|target|youtube|wikipedia|reddit|github)(?:\s+" + _YOURS + r")?", re.I)),
@@ -47,7 +47,7 @@ _SAID: List[Tuple[str, "re.Pattern[str]"]] = [
     ("type", re.compile(rf"(?:type|enter|put|write)\s+[\"“']?(?P<text>.+?)[\"”']?\s+(?:in|into)\s+(?:the\s+)?"
                         rf"(?P<field>[\w .'-]{{2,40}}?)(?:\s+(?:field|box))?\s+(?:{_PAGE}|{_YOURS})(?P<submit>\s+and\s+(?:press\s+enter|submit|search|go))?", re.I)),
     ("back", re.compile(rf"go\s+back\s+(?:{_YOURS}|{_PAGE}|a\s+page)", re.I)),
-    ("close", re.compile(r"close\s+(?:your|the\s+jarvis|jarvis'?s?)\s+(?:own\s+)?browser", re.I)),
+    ("close", re.compile(r"close\s+(?:your|the\s+orion|orion'?s?)\s+(?:own\s+)?browser", re.I)),
     ("tab", re.compile(r"(?:summari[sz]e|explain)\s+(?:this|the|my\s+current|the\s+current)\s+(?:tab|page|article)(?:\s+in\s+chrome)?|"
                        r"what'?s\s+(?:this|the|my\s+current)\s+(?:tab|page)(?:\s+(?:about|in\s+chrome))?|"
                        r"what(?:'s|\s+is)\s+the\s+page\s+i'?m\s+on(?:\s+about)?", re.I)),
@@ -56,7 +56,7 @@ _SAID: List[Tuple[str, "re.Pattern[str]"]] = [
     ("tabs", re.compile(r"what\s+tabs\s+(?:do\s+i\s+have|are)\s+open|(?:list|show)\s+(?:me\s+)?my\s+(?:chrome\s+|edge\s+|browser\s+)?tabs", re.I)),
     ("chrome_open", re.compile(r"open\s+(?P<where>\S+)\s+in\s+(?:my\s+)?(?:microsoft\s+)?(?P<browser>chrome|edge)", re.I)),
     ("pair", re.compile(r"pair\s+(?:the\s+|my\s+)?(?:chrome|edge|browser)\s+extension|connect\s+(?:the\s+)?(?:chrome|edge|browser)\s+extension", re.I)),
-    # Forms in JARVIS's own browser.
+    # Forms in ORION's own browser.
     ("fill", re.compile(rf"fill\s+(?:in|out)\s+(?:the|this|that)\s+form(?:\s+(?:{_PAGE}|{_YOURS}))?(?:\s+(?:with|using)\s+my\s+(?:details|info(?:rmation)?))?"
                         r"|fill\s+in\s+my\s+(?:details|info(?:rmation)?)(?:\s+(?:on|in)\s+(?:the|this)\s+(?:page|form))?", re.I)),
     ("submit", re.compile(rf"(?:submit|send)\s+(?:the|this|that)\s+form(?:\s+(?:{_PAGE}|{_YOURS}))?", re.I)),
@@ -89,7 +89,7 @@ _SAID: List[Tuple[str, "re.Pattern[str]"]] = [
 
 def browser_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
-    said = re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+", "", said, flags=re.I)
+    said = re.sub(r"^(?:hey\s+)?orion[,:]?\s+", "", said, flags=re.I)
     said = re.sub(r"^(?:please\s+|can\s+you\s+|could\s+you\s+)", "", said, flags=re.I)
     for action, pattern in _SAID:
         m = pattern.fullmatch(said)
@@ -211,7 +211,7 @@ async def _fake_site_ok(ctx, url: str, tool: str) -> Tuple[bool, str]:
 
 
 async def _form_details(ctx) -> Dict[str, str]:
-    """The owner's details for forms: the ones they saved, and an email or phone number they told JARVIS."""
+    """The owner's details for forms: the ones they saved, and an email or phone number they told ORION."""
     store = ctx.get("settings_store")
     saved = {}
     if store is not None:
@@ -257,10 +257,10 @@ async def _about(ctx, text: str, question: str, what: str) -> str:
 
 def register(registry: ToolRegistry) -> None:
 
-    # -- JARVIS's own browser ---------------------------------------------------
+    # -- ORION's own browser ---------------------------------------------------
     @registry.add(
         "browser_open",
-        "Open a website (or a web search) in JARVIS's own browser -- a separate window with its own "
+        "Open a website (or a web search) in ORION's own browser -- a separate window with its own "
         "profile, not the owner's Chrome -- and read it: 'open bbc.co.uk in your browser', 'search for "
         "flights to Denver in your browser'. With no address or search it just opens the window: 'open your browser'.",
         {"type": "object", "properties": {
@@ -302,7 +302,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "browser_read",
-        "Read the page open in JARVIS's own browser: its text, fields and buttons.",
+        "Read the page open in ORION's own browser: its text, fields and buttons.",
         {"type": "object", "properties": {"question": {"type": "string"}}},
         permission="browser.own",
         category="browser page read what does it say own",
@@ -321,7 +321,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "browser_click",
-        "Click a button, link or tab on the page in JARVIS's own browser: 'click Sign up on the page'. "
+        "Click a button, link or tab on the page in ORION's own browser: 'click Sign up on the page'. "
         "Anything that submits, buys, sends, posts or confirms asks the owner first.",
         {"type": "object", "properties": {"target": {"type": "string"}}, "required": ["target"]},
         permission="browser.own",
@@ -357,7 +357,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "browser_type",
-        "Type into a field on the page in JARVIS's own browser: 'type Denver in the search box on the "
+        "Type into a field on the page in ORION's own browser: 'type Denver in the search box on the "
         "page'. Never password or payment fields. With submit, presses Enter (asks first).",
         {"type": "object", "properties": {
             "text": {"type": "string"}, "field": {"type": "string"}, "submit": {"type": "boolean"},
@@ -382,7 +382,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "browser_fill_form",
-        "Fill in the form on the page in JARVIS's own browser with the owner's saved details (name, "
+        "Fill in the form on the page in ORION's own browser with the owner's saved details (name, "
         "email, phone, address), then show what went where. Never passwords, card numbers or ID "
         "numbers. Doesn't send it: that's browser_submit_form, which asks first.",
         {"type": "object", "properties": {}},
@@ -427,7 +427,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "browser_submit_form",
-        "Send the form JARVIS just filled in its own browser. Always asks the owner first, showing what "
+        "Send the form ORION just filled in its own browser. Always asks the owner first, showing what "
         "was filled; a form with a password or payment field is left for the owner to send.",
         {"type": "object", "properties": {}},
         permission="browser.own",
@@ -458,7 +458,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "browser_back",
-        "Go back a page in JARVIS's own browser.",
+        "Go back a page in ORION's own browser.",
         {"type": "object", "properties": {}},
         permission="browser.own",
         category="browser back previous page own",
@@ -472,7 +472,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "browser_close",
-        "Close JARVIS's own browser window.",
+        "Close ORION's own browser window.",
         {"type": "object", "properties": {}},
         permission="browser.own",
         category="browser close quit own",
@@ -493,7 +493,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "chrome_current_tab",
-        "Read the tab the owner has open in Chrome or Edge (through the JARVIS extension) and answer "
+        "Read the tab the owner has open in Chrome or Edge (through the ORION extension) and answer "
         "about it: 'summarise this tab', 'what's the page I'm on about?'.",
         {"type": "object", "properties": {"question": {"type": "string"}}},
         permission="browser.extension",
@@ -585,7 +585,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "pair_chrome_extension",
-        "Pair the JARVIS browser extension in Chrome or Edge: gives a code to type into the extension.",
+        "Pair the ORION browser extension in Chrome or Edge: gives a code to type into the extension.",
         {"type": "object", "properties": {}},
         permission="browser.extension",
         category="chrome edge extension pair connect install",
@@ -602,7 +602,7 @@ def register(registry: ToolRegistry) -> None:
             f"🧩 Pairing code: **{code}** (good for 5 minutes).\n"
             f"1. In Chrome open `chrome://extensions` (in Edge, `edge://extensions`), turn on Developer mode, "
             f"click **Load unpacked** and choose `{folder}` (once per browser).\n"
-            f"2. Click the JARVIS extension's icon, check the address is http://127.0.0.1:{port}, type the "
-            f"code and press Pair. (Or press “Ask JARVIS to connect” there and say yes on this screen.)\n"
+            f"2. Click the ORION extension's icon, check the address is http://127.0.0.1:{port}, type the "
+            f"code and press Pair. (Or press “Ask ORION to connect” there and say yes on this screen.)\n"
             f"After that it connects by itself whenever the browser is open. Pair Chrome and Edge one at a "
             f"time: each gets its own key."))

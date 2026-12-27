@@ -5,7 +5,7 @@
   "change the rocket 3D model so the fins are red", "undo the last change to the rocket model",
   "save the rocket model as an STL", "delete the rocket 3D model" (asks first).
 
-The design is JARVIS's own AI's, from simple shapes only; the mesh and the files (STL for 3D
+The design is ORION's own AI's, from simple shapes only; the mesh and the files (STL for 3D
 printing, OBJ and GLB for games and Blender) are plain code: services/models3d.py. Words, name plates and
 keychains are plain code all the way: services/words3d.py.
 """
@@ -156,7 +156,7 @@ _DELETE = re.compile(r"(?:delete|remove|get\s+rid\s+of)\s+(?:the|my)\s+(?P<which
 
 def _said(message: str) -> str:
     said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
-    said = re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+", "", said, flags=re.I)
+    said = re.sub(r"^(?:hey\s+)?orion[,:]?\s+", "", said, flags=re.I)
     said = re.sub(r"^(?:please\s+|can\s+you\s+|could\s+you\s+|will\s+you\s+)", "", said, flags=re.I)
     return re.sub(r"\s+(?:please|for\s+me)$", "", said, flags=re.I)
 
@@ -175,7 +175,7 @@ def _works_about(choices: Dict[str, Any]) -> str:
 
 
 async def owner_name(services) -> str:
-    """What the owner goes by, or "" when all JARVIS has is "sir". `services` has .get(name)."""
+    """What the owner goes by, or "" when all ORION has is "sir". `services` has .get(name)."""
     store, name = services.get("settings_store"), ""
     if store is not None:
         name = ((await store.get("personality", {}) or {}).get("address_user_as") or "").strip()
@@ -411,7 +411,7 @@ async def _on_shopping_list(ctx, item: str) -> str:
 
 
 def _show_on_screen(model_id: str = "") -> None:
-    """Open 3D models on any JARVIS screen, at this model (or the list)."""
+    """Open 3D models on any ORION screen, at this model (or the list)."""
     bus.publish("ui.open_panel", {"panel": "models3d"}, source="ui")
     bus.publish("models3d.show", {"id": model_id}, source="models3d")
 
@@ -640,7 +640,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "list_3d_prints",
-        "What the owner has 3D printed, from the prints they told JARVIS about: 'what have I printed this month?'.",
+        "What the owner has 3D printed, from the prints they told ORION about: 'what have I printed this month?'.",
         {"type": "object", "properties": {"when": {"type": "string", "description": "today, this week, this month, this year, or empty for all"}}},
         permission="tasks.create",
         category="3d print printed log history list",
@@ -839,7 +839,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "my_3d_models",
-        "The 3D models JARVIS has made: list them, or with `model`, what one is made of.",
+        "The 3D models ORION has made: list them, or with `model`, what one is made of.",
         {"type": "object", "properties": {
             "model": {"type": "string", "description": "Which model, by name. Empty = list them all."},
         }},
@@ -866,7 +866,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "change_3d_model",
-        "Change one of the 3D models JARVIS made, in words ('make the fins red', 'make it taller', 'add a "
+        "Change one of the 3D models ORION made, in words ('make the fins red', 'make it taller', 'add a "
         "window'). The last versions are kept, so a change can be undone.",
         {"type": "object", "properties": {
             "model": {"type": "string", "description": "Which model, by name; empty = the latest"},
@@ -1002,7 +1002,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "save_3d_model",
-        "Save one of the 3D models as files on this PC, in Documents\\JARVIS 3D Models: STL (3D printing), "
+        "Save one of the 3D models as files on this PC, in Documents\\ORION 3D Models: STL (3D printing), "
         "3MF (3D printing in colour), OBJ (with colours) and GLB, or just the one format asked for.",
         {"type": "object", "properties": {
             "model": {"type": "string", "description": "Which model, by name; empty = the latest"},
@@ -1026,7 +1026,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "delete_3d_model",
-        "Delete one of the 3D models JARVIS made (and its earlier versions). Asks first.",
+        "Delete one of the 3D models ORION made (and its earlier versions). Asks first.",
         {"type": "object", "properties": {
             "model": {"type": "string", "description": "Which model, by name"},
         }, "required": ["model"]},

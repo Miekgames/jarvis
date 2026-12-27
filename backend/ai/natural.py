@@ -2,7 +2,7 @@
 
 Speech isn't typed. "Um, can you go ahead and turn off the lamp for me, thanks" is "turn off the lamp" with an um, a
 lead-in and a thanks around it, and "turn on, turn on the lamp" is a word said twice. When what was said isn't one of
-the ways JARVIS knows, it's tried once more without them (orchestrator._plain_chain).
+the ways ORION knows, it's tried once more without them (orchestrator._plain_chain).
 
 Only the wrapping comes off: never a word that changes what's asked ("don't", "not", a time, a name). The model, when
 it's needed, still gets exactly what was said.
@@ -21,7 +21,7 @@ _TWICE = re.compile(r"\b((?:[\w']+\s+){0,2}[\w']+)(?:[\s,]+\1\b)+", re.I)
 _LEAD = re.compile(
     r"^(?:"
     r"(?:okay|ok|alright|all\s+right|so|well|hey|yo|right|now|and|like|actually|oh|uh|um|yeah|yes|cool)\b[,.!\s]*"
-    r"|(?:hey\s+)?jarvis\b[,:.!\s]*"
+    r"|(?:hey\s+)?orion\b[,:.!\s]*"
     r"|(?:can|could|would|will)\s+you\s+(?:please\s+)?(?:just\s+)?(?:go\s+ahead\s+and\s+)?(?:please\s+)?"
     r"|(?:can|could)\s+i\s+get\s+you\s+to\s+"
     r"|(?:please\s+)?(?:go\s+ahead\s+and|just)\s+"
@@ -34,7 +34,7 @@ _LEAD = re.compile(
 # What's said after it.
 _TAIL = re.compile(
     r"(?:[\s,]+(?:please|for\s+me|thanks|thank\s+you(?:\s+(?:so|very)\s+much)?|thx|cheers|if\s+you\s+(?:can|could|would|"
-    r"don'?t\s+mind)|real\s+quick|quickly|jarvis|okay|ok|would\s+you|will\s+you|could\s+you|can\s+you|right\s+now|now|"
+    r"don'?t\s+mind)|real\s+quick|quickly|orion|okay|ok|would\s+you|will\s+you|could\s+you|can\s+you|right\s+now|now|"
     r"(?:and\s+)?that'?s\s+it|buddy|man|bro|mate|yeah|(?:that\s+would|that'?d|it\s+would|it'?d)\s+be\s+(?:great|nice|"
     r"awesome|perfect|amazing|cool|good)))+[\s?.!,]*$", re.I)
 

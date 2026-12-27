@@ -12,14 +12,14 @@ from .registry import ToolRegistry, fail, ok
 _SAID = re.compile(
     r"(?:search|look)\s+(?:through\s+)?(?:everything|everywhere|all\s+(?:of\s+)?my\s+(?:stuff|things|data))"
     r"\s+(?:for|about)\s+(?P<a>.{2,120})"
-    r"|find\s+(?P<b>.{2,120}?)\s+anywhere(?:\s+in\s+(?:jarvis|my\s+(?:stuff|things|data)))?"
+    r"|find\s+(?P<b>.{2,120}?)\s+anywhere(?:\s+in\s+(?:orion|my\s+(?:stuff|things|data)))?"
     r"|where\s+(?:have|did)\s+i\s+(?:mention(?:ed)?|write|written|wrote|save[d]?|note[d]?)\s+(?P<c>.{2,120})",
     re.I)
 
 
 def search_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
-    said = re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+", "", said, flags=re.I)
+    said = re.sub(r"^(?:hey\s+)?orion[,:]?\s+", "", said, flags=re.I)
     said = re.sub(r"^(?:please\s+|can\s+you\s+|could\s+you\s+)", "", said, flags=re.I)
     m = _SAID.fullmatch(said)
     if m is None:
@@ -35,7 +35,7 @@ def search_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
 def register(registry: ToolRegistry) -> None:
     @registry.add(
         "search_everything",
-        "Search everything JARVIS holds at once: past conversations, notes, memory, research, checklists, "
+        "Search everything ORION holds at once: past conversations, notes, memory, research, checklists, "
         "reminders, calendar, contacts, tasks, goals, indexed files, reading list, clipboard, snippets, code, "
         "feeds and the activity log. Results come grouped by where they were found; any place that couldn't "
         "be searched is named. Use for 'search everything for X', 'where did I mention X?', 'find X anywhere'. "

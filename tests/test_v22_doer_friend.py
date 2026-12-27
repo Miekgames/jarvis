@@ -1,6 +1,6 @@
 """2.2: a doer, and someone you'd talk to often.
 
-From the owner: JARVIS should finish jobs instead of describing them ("plan my evening" checks the calendar,
+From the owner: ORION should finish jobs instead of describing them ("plan my evening" checks the calendar,
 weather and reminders, then sets the reminders, picks defaults and says which, and sums up), and be like a
 chief of staff they trust -- proactive without spamming, does the legwork, honest, warm and curious (follows
 up: "how did the quiz go?"), talks like a person, and leaves the decisions to them.
@@ -32,7 +32,7 @@ RULES = {
 
 
 async def _prompts(db, settings_store, personality=None):
-    settings = SimpleNamespace(ASSISTANT_NAME="JARVIS", OWNER_NAME="Sam")
+    settings = SimpleNamespace(ASSISTANT_NAME="ORION", OWNER_NAME="Sam")
     registry = SimpleNamespace(schemas=lambda: [], all=lambda: [], context=SimpleNamespace(get=lambda *_: None))
     compact = await prompt.build_compact_prompt(settings, personality or {}, db, settings_store)
     full = await prompt.build_system_prompt(settings, personality or {}, "", registry, db, settings_store)
@@ -139,7 +139,7 @@ def _event(title, start, minutes=60, where=""):
     ("plan my evening", "evening"), ("Plan my evening for me", "evening"), ("plan tonight", "evening"),
     ("plan my day", "day"), ("can you plan tomorrow", "tomorrow"), ("plan my morning", "morning"),
     ("help me plan my afternoon", "afternoon"), ("plan out my day tomorrow", "tomorrow"),
-    ("jarvis, sort out my evening", "evening"),
+    ("orion, sort out my evening", "evening"),
 ])
 def test_asking_to_plan(said, which):
     assert plan_time.plan_said(said) == which

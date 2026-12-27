@@ -5,7 +5,7 @@ leaves) and the owner's birthday (balloons and confetti).
 
 The drawing is the screen's (frontend/src/lib/holidays.ts has the same dates); this keeps the setting and answers
 "what theme is on?", "turn off holiday themes", "show me the Halloween theme" (a ten-minute preview) and "set my
-birthday theme for March 3". The core stays blue: red is only for Ultron mode, so Valentine's is pink. Christmas
+birthday theme for March 3". The core stays ORION's red, so Valentine's is pink. Christmas
 keeps its own mode; while it's on, no other theme shows.
 
 The birthday is its own setting here, not read from "get to know me": those answers are the owner's to give.

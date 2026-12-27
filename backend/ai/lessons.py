@@ -1,10 +1,10 @@
 """Learning from being corrected.
 
-"Skip this" -- and JARVIS skipped the reminder instead of the song. "No, I
+"Skip this" -- and ORION skipped the reminder instead of the song. "No, I
 meant the next song." Until now that correction did the right thing once and
 taught nothing: the next "skip this" went wrong the same way.
 
-Now, the moment the owner corrects JARVIS:
+Now, the moment the owner corrects ORION:
 
 * **It does what they meant**, straight away, as the request.
 * **It learns only if that worked.** The lesson is kept only when the
@@ -21,7 +21,7 @@ Now, the moment the owner corrects JARVIS:
 * **Every lesson can be seen and forgotten**: "what have you learned from me",
   "forget that lesson", or the list in the Memory panel.
 
-Not a correction: "no" answering a question JARVIS asked ("Want me to research
+Not a correction: "no" answering a question ORION asked ("Want me to research
 that?" -- "no, thanks"), or anything said long after.
 """
 from __future__ import annotations
@@ -33,7 +33,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from ..core.util import new_id, now_iso, truncate
 
-logger = logging.getLogger("jarvis.lessons")
+logger = logging.getLogger("orion.lessons")
 
 TURN_FRESH_S = 15 * 60              # a correction is about what just happened
 MAX_EXAMPLES = 30                    # learned wordings shown to the understanding step
@@ -70,16 +70,16 @@ _LIST = re.compile(
 def normalise(text: str) -> str:
     """The words, as compared for "the same thing said again"."""
     said = (text or "").lower().replace("’", "'").replace("‘", "'")
-    said = re.sub(r"^(?:hey\s+)?jarvis[,!.]?\s+", "", said.strip())
+    said = re.sub(r"^(?:hey\s+)?orion[,!.]?\s+", "", said.strip())
     said = re.sub(r"[^\w\s']", " ", said)
-    said = re.sub(r"\b(?:please|for\s+me|thanks|thank\s+you|now|jarvis)\b", " ", said)
+    said = re.sub(r"\b(?:please|for\s+me|thanks|thank\s+you|now|orion)\b", " ", said)
     return " ".join(said.split())
 
 
 def correction_of(message: str, previous_reply: str = "", acted: bool = True) -> Optional[Tuple[str, str]]:
     """("meant", X) / ("rule", text) / ("ask", "") for a correction, else None.
 
-    `acted`: whether JARVIS did (or tried) something for the last request. If it
+    `acted`: whether ORION did (or tried) something for the last request. If it
     only talked, a bare "no, ..." is more likely disagreement than a correction,
     so only "I meant ..." / "that's not what I asked ..." count."""
     said = " ".join((message or "").replace("’", "'").split()).strip()
@@ -97,7 +97,7 @@ def correction_of(message: str, previous_reply: str = "", acted: bool = True) ->
         return None
     explicit = bool(re.match(rf"^{_I_MEANT}", said, re.I) or re.search(rf"{_I_MEANT}", said[:40], re.I)
                     or not re.match(r"^no+\b|^nope\b|^nah\b", said, re.I))
-    # A bare "no, ..." answering a question JARVIS asked is an answer, not a correction.
+    # A bare "no, ..." answering a question ORION asked is an answer, not a correction.
     if not explicit and (not acted or (previous_reply or "").rstrip().endswith("?")):
         return None
     if _RULE.match(rest):

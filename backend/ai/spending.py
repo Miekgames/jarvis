@@ -1,7 +1,7 @@
 """This month's AI spending, and an optional monthly limit (2.1).
 
 Every reply from a paid AI is priced (ai/pricing.py) and added up for the calendar month (local time).
-With a limit set, JARVIS tells the owner at 80% and when it's reached; from then until the 1st it uses
+With a limit set, ORION tells the owner at 80% and when it's reached; from then until the 1st it uses
 only the local model -- it never quietly keeps spending. No limit is set unless the owner sets one.
 
 The figures are estimates from list prices; the provider's own bill is the real one.
@@ -14,7 +14,7 @@ from typing import Any, Callable, Dict, List, Optional
 
 from . import pricing
 
-logger = logging.getLogger("jarvis.spending")
+logger = logging.getLogger("orion.spending")
 
 SETTING = "spending"
 WARN_AT = 0.8
@@ -116,9 +116,9 @@ class Spending:
         days = self.prices_age()
         if days <= pricing.STALE_AFTER_DAYS:
             return ""
-        return (f"JARVIS's AI price table was last checked against the providers' price lists on "
+        return (f"ORION's AI price table was last checked against the providers' price lists on "
                 f"{pricing.PRICES_AS_OF}, {days} days ago. Providers change their prices, so these costs may be "
-                "off. A newer JARVIS brings a newer table; until then you can set your own price for a model here.")
+                "off. A newer ORION brings a newer table; until then you can set your own price for a model here.")
 
     async def tell_if_prices_old(self, rows: Optional[List[Dict[str, Any]]] = None) -> bool:
         """Say once (per price table) that it's over STALE_AFTER_DAYS old -- only when the costs matter:
@@ -133,7 +133,7 @@ class Spending:
         if self.limit() is None and not any(r["basis"] != "free" for r in rows):
             return False
         await self._save(told_prices=checked)
-        await self.notifications.create("JARVIS's AI prices are over 90 days old", note,
+        await self.notifications.create("ORION's AI prices are over 90 days old", note,
                                         source="spending", action={"panel": "system"})
         return True
 
@@ -191,7 +191,7 @@ class Spending:
         else:
             await self.notifications.create(
                 "AI spending is at 80% of the limit",
-                f"{money(spent)} of {money(limit)} this month. At the limit JARVIS switches to the local model "
+                f"{money(spent)} of {money(limit)} this month. At the limit ORION switches to the local model "
                 f"until {next_month_words(now)}.",
                 source="spending", action={"panel": "system"})
 

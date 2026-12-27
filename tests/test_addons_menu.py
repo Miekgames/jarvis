@@ -1,7 +1,7 @@
 """3.0 (the owner, 2026-12-24: "make a addons seperate drop down, for the side bar and just condense it all into one
 option, sorted, so i can acccess everything i can connect with one thing").
 
-Everything JARVIS can be connected to is one fold-up group in the side menu, A to Z, and each opens the screen where
+Everything ORION can be connected to is one fold-up group in the side menu, A to Z, and each opens the screen where
 it's really set up -- at its own heading when it shares a screen."""
 from __future__ import annotations
 

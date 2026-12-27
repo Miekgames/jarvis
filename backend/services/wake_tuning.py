@@ -6,11 +6,11 @@ score). Four steps, each a few seconds:
 
 1. quiet   -- stay quiet: how loud the room is.
 2. voice   -- read a sentence: how loud the owner's voice comes in over the room (the mic room test).
-3. wake    -- say "Hey Jarvis" five times: how strongly the detector hears *this* voice in *this* room.
+3. wake    -- say "Hey Orion" five times: how strongly the detector hears *this* voice in *this* room.
 4. talk    -- read a sentence without the wake word: how high ordinary talk scores.
 
-The wake threshold is then set between the quietest "Hey Jarvis" and the loudest ordinary talk -- only when the
-owner presses "Use it", and it can be put back to the default. While tuning, the wake word doesn't wake JARVIS.
+The wake threshold is then set between the quietest "Hey Orion" and the loudest ordinary talk -- only when the
+owner presses "Use it", and it can be put back to the default. While tuning, the wake word doesn't wake ORION.
 """
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ import logging
 import math
 from typing import Any, Dict, List, Optional, Tuple
 
-logger = logging.getLogger("jarvis.wake_tuning")
+logger = logging.getLogger("orion.wake_tuning")
 
 QUIET_S = 4.0
 VOICE_S = 6.0
@@ -71,12 +71,12 @@ def pick_threshold(wake_peaks: List[float], talk_peak: float) -> Tuple[Optional[
     """(the threshold to use, or None with why not)."""
     heard = [p for p in wake_peaks if p >= 0.05]
     if len(heard) < 3:
-        return None, (f"Only {len(heard)} of your {len(wake_peaks)} “Hey Jarvis” were heard at all, which isn't "
+        return None, (f"Only {len(heard)} of your {len(wake_peaks)} “Hey Orion” were heard at all, which isn't "
                       "enough to tune from. Check the microphone (the room test above), then try again.")
     low = min(heard)
     if low <= talk_peak + 0.05:
-        return None, ("Ordinary talk scored about as high as your quietest “Hey Jarvis”, so a lower setting would "
-                      "wake JARVIS by mistake. The setting stays as it is; a quieter spot or a closer microphone "
+        return None, ("Ordinary talk scored about as high as your quietest “Hey Orion”, so a lower setting would "
+                      "wake ORION by mistake. The setting stays as it is; a quieter spot or a closer microphone "
                       "will help.")
     threshold = round(min(HIGHEST, max(LOWEST, (low + talk_peak) / 2)), 2)
     return threshold, ""
@@ -119,7 +119,7 @@ class WakeTuning:
             if not (started or {}).get("running"):
                 raise RuntimeError((started or {}).get("detail") or "The microphone couldn't be opened.")
             self.started_it = True
-        hotword.tuning = True                       # heard, scored, but doesn't wake JARVIS meanwhile
+        hotword.tuning = True                       # heard, scored, but doesn't wake ORION meanwhile
         if self._tap not in hotword.taps:
             hotword.taps.append(self._tap)
         self.on = True
@@ -165,7 +165,7 @@ class WakeTuning:
         else:
             change = ("the same as now" if abs(threshold - current) < 0.01
                       else f"{'lower' if threshold < current else 'higher'} than now ({current:.2f})")
-            said = (f"Your “Hey Jarvis” scored {min(heard):.2f} to {max(heard):.2f}; ordinary talk peaked at "
+            said = (f"Your “Hey Orion” scored {min(heard):.2f} to {max(heard):.2f}; ordinary talk peaked at "
                     f"{self.talk_peak or 0:.2f}. The best setting for you is {threshold:.2f}, {change}.")
         return {"threshold": threshold, "current": current, "said": said, "wake_peaks": self.wake_peaks,
                 "talk_peak": self.talk_peak, "room_db": self.room_db, "voice_db": self.voice_db}

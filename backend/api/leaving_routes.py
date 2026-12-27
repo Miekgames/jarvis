@@ -1,4 +1,4 @@
-"""'When you leave' in the While away panel (2.0.2): what JARVIS does when the owner says "I'm leaving",
+"""'When you leave' in the While away panel (2.0.2): what ORION does when the owner says "I'm leaving",
 the leaving list, and the last trip.
 
 Leaving and coming back go through the tool runner, as saying them does (permissions, the
@@ -29,7 +29,7 @@ def _service():
 async def _tool(name: str, arguments: Dict[str, Any]) -> Dict[str, Any]:
     orchestrator = container.get("orchestrator")
     if orchestrator is None or orchestrator.registry is None:
-        raise HTTPException(503, "JARVIS isn't ready yet.")
+        raise HTTPException(503, "ORION isn't ready yet.")
     result = await orchestrator.registry.dispatch(name, arguments)
     if not result.ok:
         raise HTTPException(400, result.message or "That couldn't be done.")

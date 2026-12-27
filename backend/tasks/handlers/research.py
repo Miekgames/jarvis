@@ -13,7 +13,7 @@ from typing import Any, Dict, List
 from ...core.util import truncate
 from ..engine import TaskContext
 
-logger = logging.getLogger("jarvis.tasks.research")
+logger = logging.getLogger("orion.tasks.research")
 
 MAX_SOURCES = 8
 

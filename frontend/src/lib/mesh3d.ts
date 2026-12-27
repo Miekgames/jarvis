@@ -1,8 +1,8 @@
 /**
  * The maths behind the 3D model viewer, kept pure so node can check it (mesh3d.test.cjs):
- * reading the GLB files JARVIS writes (services/models3d.py), and an orbit camera.
+ * reading the GLB files ORION writes (services/models3d.py), and an orbit camera.
  *
- * Only what JARVIS's own GLB holds is read -- one mesh, one triangle-list primitive per
+ * Only what ORION's own GLB holds is read -- one mesh, one triangle-list primitive per
  * colour, float positions and normals -- and anything else is refused, not guessed at.
  */
 
@@ -224,11 +224,11 @@ export function readStl(buffer: ArrayBuffer): Mesh {
     }
   } else {
     const text = new TextDecoder().decode(new Uint8Array(buffer));
-    if (!/^\s*solid\b/i.test(text) || !/\bvertex\b/i.test(text)) throw new Error('That isn’t an STL file JARVIS can read.');
+    if (!/^\s*solid\b/i.test(text) || !/\bvertex\b/i.test(text)) throw new Error('That isn’t an STL file ORION can read.');
     const vertex = /vertex\s+(\S+)\s+(\S+)\s+(\S+)/gi;
     let found: RegExpExecArray | null;
     while ((found = vertex.exec(text))) put(Number(found[1]), Number(found[2]), Number(found[3]));
-    if (out.some((n) => !Number.isFinite(n))) throw new Error('That STL file has numbers JARVIS can’t read.');
+    if (out.some((n) => !Number.isFinite(n))) throw new Error('That STL file has numbers ORION can’t read.');
     out.length -= out.length % 9;
   }
   return asMesh(new Float32Array(out));
@@ -251,7 +251,7 @@ export function readObj(text: string): Mesh {
       for (let k = 1; k + 1 < corners.length; k += 1) out.push(...corners[0], ...corners[k], ...corners[k + 1]);
     }
   }
-  if (out.some((n) => !Number.isFinite(n))) throw new Error('That OBJ file has numbers JARVIS can’t read.');
+  if (out.some((n) => !Number.isFinite(n))) throw new Error('That OBJ file has numbers ORION can’t read.');
   return asMesh(new Float32Array(out));
 }
 
@@ -262,5 +262,5 @@ export function readModelFile(name: string, buffer: ArrayBuffer): Mesh {
   if (kind === 'stl') return readStl(buffer);
   if (kind === 'obj') return readObj(new TextDecoder().decode(new Uint8Array(buffer)));
   if (kind === 'glb') return readGlb(buffer);
-  throw new Error('JARVIS can show STL, OBJ and GLB files.');
+  throw new Error('ORION can show STL, OBJ and GLB files.');
 }

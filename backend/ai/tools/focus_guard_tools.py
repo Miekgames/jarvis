@@ -9,7 +9,7 @@ from typing import Any, Dict, Optional, Tuple
 
 from .registry import ToolRegistry, fail, ok
 
-_LEAD = re.compile(r"^(?:hey\s+)?jarvis[,:]?\s+|^(?:please\s+|can\s+you\s+|could\s+you\s+|let'?s\s+|i\s+want\s+to\s+|"
+_LEAD = re.compile(r"^(?:hey\s+)?orion[,:]?\s+|^(?:please\s+|can\s+you\s+|could\s+you\s+|let'?s\s+|i\s+want\s+to\s+|"
                    r"i\s+need\s+to\s+|help\s+me\s+)", re.I)
 _WORDS = {"a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "five": 5, "ten": 10, "fifteen": 15, "twenty": 20,
           "twenty five": 25, "thirty": 30, "forty": 40, "forty five": 45, "fifty": 50, "sixty": 60, "ninety": 90,

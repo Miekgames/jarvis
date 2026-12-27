@@ -1,4 +1,4 @@
-"""Loops (any task, again and again) and JARVIS's own mailbox (drafts the owner approves)."""
+"""Loops (any task, again and again) and ORION's own mailbox (drafts the owner approves)."""
 from __future__ import annotations
 
 import asyncio
@@ -91,11 +91,11 @@ async def test_a_job_loop_only_speaks_up_when_there_is_something(db, scheduler, 
     assert titles == ["🔁 check if my website is up"]
 
 
-# -- JARVIS's own mailbox --------------------------------------------------------------
+# -- ORION's own mailbox --------------------------------------------------------------
 
 class FakeAccount:
     connected = True
-    address = "jarvis.helper@example.com"
+    address = "orion.helper@example.com"
 
     def __init__(self, messages):
         self.messages = messages
@@ -136,7 +136,7 @@ async def test_forwarded_mail_gets_a_draft_that_waits(db, settings_store, notifi
 
         async def ask(self, prompt, purpose="fast"):
             asked.append(prompt)
-            return "Hi Sam, thanks! Tester will confirm Saturday soon.\n\nJARVIS\nAI assistant to Tester"
+            return "Hi Sam, thanks! Tester will confirm Saturday soon.\n\nORION\nAI assistant to Tester"
 
     mail = AssistantMail(".", db, settings_store, Model(), notifications, account=account)
     # Switched on without the background check, so this test does the checking.

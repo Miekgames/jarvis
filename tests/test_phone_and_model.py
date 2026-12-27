@@ -1,8 +1,8 @@
-"""Why JARVIS "wouldn't do any task": a phone that hung up mid-reply lost the
+"""Why ORION "wouldn't do any task": a phone that hung up mid-reply lost the
 reply, "scratch pull ups off my workout checklist" deleted the item (or did
 nothing), "what’s on my plate?" typed on a phone missed every plain phrase, and
 the local model was reloaded (~50 s) whenever the warm-up or another copy of
-JARVIS asked for it with a different context size."""
+ORION asked for it with a different context size."""
 from __future__ import annotations
 
 import asyncio
@@ -35,7 +35,7 @@ class _Notifications:
     def __init__(self):
         self.made = []
 
-    async def create(self, title, body="", priority="normal", source="jarvis", action=None, say=""):
+    async def create(self, title, body="", priority="normal", source="orion", action=None, say=""):
         self.made.append({"title": title, "body": body, "action": action})
         return {"id": "ntf_1"}
 

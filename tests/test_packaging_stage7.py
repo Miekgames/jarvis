@@ -22,9 +22,9 @@ PAGE = ("<!doctype html><html><head><title>Tip Calculator</title></head><body><h
 
 
 def _skip_without_chromium(checked):
-    """These two need JARVIS's own browser (Playwright's Chromium); without it the check says so plainly."""
+    """These two need ORION's own browser (Playwright's Chromium); without it the check says so plainly."""
     if checked["problems"] == [packaging.NO_BROWSER]:
-        pytest.skip("JARVIS's own browser (Playwright's Chromium) isn't installed here")
+        pytest.skip("ORION's own browser (Playwright's Chromium) isn't installed here")
 
 
 def _web(root: Path) -> Path:

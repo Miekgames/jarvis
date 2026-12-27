@@ -2,7 +2,7 @@
 
 Each button is a label and what it says. Tapped, it's sent as if typed -- the same path, the same permissions and
 cards. One that ends with "…" is put in the message bar to be finished instead ("Remind me to …").
-Saved on JARVIS (setting quick_buttons), so every phone has the same row; edited from the row itself.
+Saved on ORION (setting quick_buttons), so every phone has the same row; edited from the row itself.
 """
 from __future__ import annotations
 

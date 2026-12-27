@@ -5,7 +5,7 @@ this turns it into an actual .docx or .xlsx with real headings, lists and tables
 gives the same Markdown, so "add sunscreen to the packing list" starts from what's in the file
 now, including anything the owner changed in Word since.
 
-Nothing is downloaded: python-docx and openpyxl come with JARVIS, and a PDF is printed by the
+Nothing is downloaded: python-docx and openpyxl come with ORION, and a PDF is printed by the
 Edge or Chrome already on the PC, from a page with no scripts in it.
 """
 from __future__ import annotations
@@ -463,7 +463,7 @@ def to_xlsx(blocks: List[Block], title: str = "") -> bytes:
             sheet.column_dimensions[get_column_letter(x)].width = max(10, min(longest + 3, 50))
         sheet.freeze_panes = "A2"
     book.properties.title = _BAD_XML.sub("", title)[:200]
-    book.properties.creator = "JARVIS"
+    book.properties.creator = "ORION"
     out = io.BytesIO()
     book.save(out)
     return out.getvalue()
@@ -561,7 +561,7 @@ def to_pdf(blocks: List[Block], title: str = "") -> bytes:
     if not browser:
         raise FormatError("Making a PDF needs Edge or Chrome on this PC, and I can't find either. "
                           "I can make it a Word document instead.")
-    work = Path(tempfile.mkdtemp(prefix="jarvis-pdf-"))
+    work = Path(tempfile.mkdtemp(prefix="orion-pdf-"))
     try:
         page, made = work / "page.html", work / "page.pdf"
         page.write_text(to_html(blocks, title), encoding="utf-8")

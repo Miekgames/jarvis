@@ -1,6 +1,6 @@
 """Workouts by voice: a session, the sets logged in it, and what was done last time.
 
-"Jarvis, it's time to work out" starts a session. "Did 10 at 50" logs a set of
+"Orion, it's time to work out" starts a session. "Did 10 at 50" logs a set of
 the exercise in hand ("chest press 3 sets of 10 at 50" names it). A logged
 exercise on the Workout checklist is ticked off there. "Last time you did 50"
 comes from what was logged, never a guess.
@@ -90,7 +90,7 @@ _SET_FORMS = [
 def set_said(text: str) -> Optional[Dict[str, Any]]:
     """A set described out loud, or None: {"exercise", "reps", "weight", "unit", "sets"}."""
     said = " ".join(digits(" ".join((text or "").strip().rstrip(".!").split())).split())
-    said = re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+|^(?:ok(?:ay)?|so|alright)[,\s]+", "", said, flags=re.I)
+    said = re.sub(r"^(?:hey\s+)?orion[,:]?\s+|^(?:ok(?:ay)?|so|alright)[,\s]+", "", said, flags=re.I)
     did = bool(re.match(r"(?:i\s+)?(?:just\s+)?(?:did|done|finished)\s+", said, re.I))
     said = re.sub(r"^(?:i\s+)?(?:just\s+)?(?:did|done|finished)\s+", "", said, flags=re.I)
     for form, pattern in _SET_FORMS:
@@ -220,7 +220,7 @@ class Workouts:
         return " ".join(w.capitalize() if w.islower() else w for w in exercise.split())
 
     async def _names(self) -> List[str]:
-        """Every exercise JARVIS knows: on the Workout list or a day's list, or logged before."""
+        """Every exercise ORION knows: on the Workout list or a day's list, or logged before."""
         names: List[str] = []
         if self.checklists is not None:
             for listed in await self.checklists.all():

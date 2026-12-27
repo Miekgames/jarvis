@@ -17,7 +17,7 @@ _SHOW = re.compile(r"(?:show|list|open|see)\s+(?:me\s+)?(?:my\s+|the\s+|all\s+(?
 
 def drafts_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
-    said = re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+", "", said, flags=re.I)
+    said = re.sub(r"^(?:hey\s+)?orion[,:]?\s+", "", said, flags=re.I)
     said = re.sub(r"^(?:please\s+|can\s+you\s+|could\s+you\s+)", "", said, flags=re.I)
     if _SHOW.fullmatch(said):
         return "drafts_waiting", {}

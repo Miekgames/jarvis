@@ -1,6 +1,6 @@
-"""Install everything JARVIS needs, into the Python that runs this script.
+"""Install everything ORION needs, into the Python that runs this script.
 
-start.bat (and JARVIS.bat) run it before every start. It does real work only
+start.bat (and ORION.bat) run it before every start. It does real work only
 when something changed: the first run, or an update that brought a new
 requirements list. Otherwise it returns at once.
 
@@ -13,7 +13,7 @@ Required, and start.bat stops with the reason if it fails:
 
 Best effort, and each says plainly when it didn't work:
   - the Discord voice-call extras (requirements-voice.txt)
-  - the Chromium that JARVIS's own browser drives (Playwright's download)
+  - the Chromium that ORION's own browser drives (Playwright's download)
 
 Asked first, never done silently:
   - Node.js, only when the interface isn't built and npm is missing
@@ -37,7 +37,7 @@ VOICE = ROOT / "requirements-voice.txt"
 DIST = ROOT / "frontend" / "dist" / "index.html"
 # Bump to make every existing install run all of its steps again.
 STEPS_VERSION = 1
-# The local model offered when Ollama has none yet: what JARVIS is tuned on.
+# The local model offered when Ollama has none yet: what ORION is tuned on.
 LOCAL_MODEL, LOCAL_MODEL_SIZE = "qwen2.5", "about 4.7 GB"
 
 
@@ -162,10 +162,10 @@ def winget() -> Optional[str]:
 
 # -- the steps ----------------------------------------------------------------
 def install_packages() -> bool:
-    say("Installing JARVIS's Python packages (the first time takes a few minutes)...")
+    say("Installing ORION's Python packages (the first time takes a few minutes)...")
     if not pip_install(REQUIRED):
         say("x  The required packages didn't install - see pip's messages above.")
-        say("   Check your internet connection, then start JARVIS again.")
+        say("   Check your internet connection, then start ORION again.")
         return False
     say("OK  Python packages installed")
     if VOICE.exists():
@@ -178,15 +178,15 @@ def install_packages() -> bool:
 
 def install_browser(force: bool) -> None:
     if not playwright_importable():
-        say("!  Playwright isn't installed, so JARVIS's own browser won't work.")
+        say("!  Playwright isn't installed, so ORION's own browser won't work.")
         return
     if chromium_present() and not force:
         return
-    say("Fetching the browser JARVIS drives (Chromium, about 170 MB)...")
+    say("Fetching the browser ORION drives (Chromium, about 170 MB)...")
     if run([sys.executable, "-m", "playwright", "install", "chromium"]):
         say("OK  Browser ready")
     else:
-        say("!  The browser download didn't finish; JARVIS's own browser won't work until it does.")
+        say("!  The browser download didn't finish; ORION's own browser won't work until it does.")
         say(f"   To try again: {Path(sys.executable).name} -m playwright install chromium")
 
 
@@ -198,21 +198,21 @@ def check_node() -> None:
     tool = winget()
     if tool and ask("Install Node.js (LTS) now with winget?"):
         if run([tool, "install", "-e", "--id", "OpenJS.NodeJS.LTS"]):
-            say("OK  Node.js installed. Close this window and start JARVIS again so it's found.")
+            say("OK  Node.js installed. Close this window and start ORION again so it's found.")
         else:
             say("!  winget didn't install Node.js; get it from https://nodejs.org")
     else:
-        say("   Install Node.js 18+ from https://nodejs.org, then start JARVIS again.")
+        say("   Install Node.js 18+ from https://nodejs.org, then start ORION again.")
 
 
 def check_local_ai(stamp: Dict) -> None:
-    """Ollama is optional: JARVIS also runs on a cloud AI with your own key."""
+    """Ollama is optional: ORION also runs on a cloud AI with your own key."""
     asked = stamp.setdefault("asked", {})
     exe = ollama_exe()
     if exe is None:
         if asked.get("ollama"):
             return
-        say("Local AI: Ollama isn't installed. JARVIS can run on it (free, private, on this PC)")
+        say("Local AI: Ollama isn't installed. ORION can run on it (free, private, on this PC)")
         say("or on a cloud AI with your own API key, which the app helps you set up.")
         tool = winget()
         asked["ollama"] = True
@@ -227,7 +227,7 @@ def check_local_ai(stamp: Dict) -> None:
             say("   Later: https://ollama.com (or: winget install Ollama.Ollama)")
             return
     if exe is None:
-        say("   Ollama will be found once this window is closed and JARVIS is started again.")
+        say("   Ollama will be found once this window is closed and ORION is started again.")
         return
     models = ollama_models(exe)
     if models is None:
@@ -239,7 +239,7 @@ def check_local_ai(stamp: Dict) -> None:
     if asked.get("model"):
         return
     asked["model"] = True
-    say(f"Local AI: Ollama has no models yet. JARVIS works best with {LOCAL_MODEL} ({LOCAL_MODEL_SIZE}).")
+    say(f"Local AI: Ollama has no models yet. ORION works best with {LOCAL_MODEL} ({LOCAL_MODEL_SIZE}).")
     if ask(f"Download {LOCAL_MODEL} now?"):
         if run([exe, "pull", LOCAL_MODEL]):
             say(f"OK  {LOCAL_MODEL} downloaded")
@@ -291,7 +291,7 @@ def main(argv: List[str]) -> int:
     check_local_ai(stamp)
     installed[sys.executable] = wanted
     save_stamp(stamp)
-    say("OK  Everything JARVIS needs is installed")
+    say("OK  Everything ORION needs is installed")
     say()
     return 0
 

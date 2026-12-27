@@ -370,7 +370,7 @@ def register(registry: ToolRegistry) -> None:
     # ==================================================================
     @registry.add(
         "why_did_you_do_that",
-        "Explain JARVIS's recent decisions from its own decision log: what it did, why, what it "
+        "Explain ORION's recent decisions from its own decision log: what it did, why, what it "
         "considered instead, and what it based that on.",
         {"type": "object", "properties": {
             "about": {"type": "string", "description": "Optional subject to filter on"},
@@ -393,7 +393,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "my_habits",
-        "Show what JARVIS has learned about the user's command habits: most-used commands, what "
+        "Show what ORION has learned about the user's command habits: most-used commands, what "
         "they usually do around now, and what tends to follow what.",
         {"type": "object", "properties": {}},
         category="awareness",
@@ -427,7 +427,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "suggestions",
-        "List suggestions JARVIS has offered, or generate a fresh one now.",
+        "List suggestions ORION has offered, or generate a fresh one now.",
         {"type": "object", "properties": {
             "action": {"type": "string", "enum": ["list", "generate"]},
         }},

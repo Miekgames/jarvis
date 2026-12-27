@@ -23,7 +23,7 @@ _TRIVIA = re.compile(r"ask\s+me\s+(?:a\s+)?trivia(?:\s+question)?|(?:let'?s\s+)?
 
 def _clean(message: str) -> str:
     said = " ".join((message or "").strip().replace("’", "'").split()).rstrip("?!.")
-    return re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+|^(?:please|can\s+you|could\s+you)\s+", "", said, flags=re.I)
+    return re.sub(r"^(?:hey\s+)?orion[,:]?\s+|^(?:please|can\s+you|could\s+you)\s+", "", said, flags=re.I)
 
 
 def fun_said(message: str, fun=None) -> Optional[Tuple[str, Dict[str, Any]]]:
@@ -67,7 +67,7 @@ def register(registry: ToolRegistry) -> None:
     @registry.add(
         "fun_mode",
         "Fun mode on or off: on turns the humour up and the emojis on, off puts back exactly what they were. "
-        "'fun mode on', 'let's have some fun', 'fun mode off'. It changes how JARVIS talks, never what it may do.",
+        "'fun mode on', 'let's have some fun', 'fun mode off'. It changes how ORION talks, never what it may do.",
         {"type": "object", "properties": {"on": {"type": "boolean"}}, "required": ["on"]},
         category="fun mode playful jokes games personality",
     )
@@ -79,8 +79,8 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "rock_paper_scissors",
-        "Play rock paper scissors with the owner: `move` is theirs (rock, paper or scissors); without one, JARVIS "
-        "asks for it. JARVIS's own pick is random.",
+        "Play rock paper scissors with the owner: `move` is theirs (rock, paper or scissors); without one, ORION "
+        "asks for it. ORION's own pick is random.",
         {"type": "object", "properties": {"move": {"type": "string", "enum": ["rock", "paper", "scissors"]}}},
         category="game play rock paper scissors fun",
     )
@@ -92,7 +92,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "trivia",
-        "A trivia question from JARVIS's own list (four choices), or the owner's `answer` to the one asked (a letter "
+        "A trivia question from ORION's own list (four choices), or the owner's `answer` to the one asked (a letter "
         "A-D, the answer itself, or 'give up'). 'ask me a trivia question', 'quiz me'.",
         {"type": "object", "properties": {"answer": {"type": "string"}}},
         category="game trivia quiz question fun",

@@ -83,11 +83,11 @@ async def test_a_core_fact_is_not_repeated_in_the_relevant_section():
 # --------------------------------------------------------------- threads
 @pytest.mark.asyncio
 async def test_trivial_conversations_are_not_offered_as_current_work():
-    """The first version listed "name two colours" and "hello jarvis this is
+    """The first version listed "name two colours" and "hello orion this is
     a test" under "recently under discussion". A single question plus a tool
     call already makes several rows, so a low bar catches everything."""
     store = MemoryStore(_DB(conversations=[
-        conv("hello jarvis this is a test", 4),
+        conv("hello orion this is a test", 4),
         conv("name two colours", 5),
     ]))
     assert await store.recent_threads() == []

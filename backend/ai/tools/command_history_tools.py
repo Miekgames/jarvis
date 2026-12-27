@@ -17,7 +17,7 @@ _SEARCH = re.compile(r"(?:search|look\s+through|check)\s+my\s+(?:command\s+)?his
 
 def history_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
-    said = re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+", "", said, flags=re.I)
+    said = re.sub(r"^(?:hey\s+)?orion[,:]?\s+", "", said, flags=re.I)
     found = _SEARCH.fullmatch(said)
     if found:
         return "command_history", {"search": found.group("q").strip(" '\"“”")}
@@ -30,7 +30,7 @@ def history_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
 def register(registry: ToolRegistry) -> None:
     @registry.add(
         "command_history",
-        "What the owner has asked JARVIS, newest first, and opens the history card (Ask again, Forget). `when`: "
+        "What the owner has asked ORION, newest first, and opens the history card (Ask again, Forget). `when`: "
         "'today' or 'yesterday'; `search`: words in what they asked. 'show my command history', 'what did I ask you "
         "yesterday?', 'search my history for flights'.",
         {"type": "object", "properties": {

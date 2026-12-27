@@ -16,7 +16,7 @@ from ...core.permissions import Risk
 from ...core.util import parse_iso
 from .registry import ToolRegistry, fail, ok
 
-logger = logging.getLogger("jarvis.news")
+logger = logging.getLogger("orion.news")
 
 # The general headlines: one from each, so it isn't five takes on one story.
 SECTIONS = (("World", "world news"), ("Nation", "national news"), ("Business", "business news"),
@@ -41,7 +41,7 @@ _NOT_NEWS = re.compile(r"(?:my|our|your|this|that|it|(?:download|update|print|or
 
 def news_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     said = " ".join((message or "").strip().rstrip("?.!").split())
-    said = re.sub(r"^(?:hey\s+)?jarvis,?\s+|,?\s+(?:please|jarvis)$", "", said, flags=re.I)
+    said = re.sub(r"^(?:hey\s+)?orion,?\s+|,?\s+(?:please|orion)$", "", said, flags=re.I)
     if _GENERAL.fullmatch(said):
         return "news_now", {}
     found = _TOPIC.fullmatch(said)

@@ -16,12 +16,12 @@ _PERSON = (r"(?:friends?|family|mum|mom|mother|dad|father|parents?|brothers?|sis
 _WHO = rf"(?:someone|somebody|people|everyone|everybody|them|him|her|(?:a|some|my|our|the|these)\s+(?:[\w'-]+\s+){{0,2}}{_PERSON})"
 _SHOW = re.compile(
     r"(?:(?:turn\s+on|switch\s+on|start|activate|enter|go\s+(?:in)?to|use|switch\s+to)\s+)?(?:the\s+)?(?:show|demo|guest)\s+mode(?:\s+on)?"
-    rf"|i(?:'m|\s+am)\s+(?:going\s+to\s+|about\s+to\s+|gonna\s+)?show(?:ing)?\s+(?:(?:you|jarvis|this)\s+(?:off\s+)?to\s+)?{_WHO}(?:\s+(?:you|jarvis|this|how\s+you\s+work))?"
-    r"|i(?:'m|\s+am)\s+(?:going\s+to\s+|about\s+to\s+|gonna\s+)?show(?:ing)?\s+(?:you|jarvis)\s+off"
+    rf"|i(?:'m|\s+am)\s+(?:going\s+to\s+|about\s+to\s+|gonna\s+)?show(?:ing)?\s+(?:(?:you|orion|this)\s+(?:off\s+)?to\s+)?{_WHO}(?:\s+(?:you|orion|this|how\s+you\s+work))?"
+    r"|i(?:'m|\s+am)\s+(?:going\s+to\s+|about\s+to\s+|gonna\s+)?show(?:ing)?\s+(?:you|orion)\s+off"
     r"|hide\s+(?:all\s+)?(?:my|the)\s+(?:private|personal)\s+(?:stuff|things|info(?:rmation)?|data)"
     r"|hide\s+my\s+stuff", re.I)
 _SHOWN = re.compile(
-    r"(?:i(?:'m|\s+am)\s+|we(?:'re|\s+are)\s+)?(?:all\s+)?(?:done|finished)\s+(?:with\s+)?show(?:ing)?(?:\s+(?:mode|you|jarvis|this|people|them|off|everyone|someone|somebody))?(?:\s+off)?"
+    r"(?:i(?:'m|\s+am)\s+|we(?:'re|\s+are)\s+)?(?:all\s+)?(?:done|finished)\s+(?:with\s+)?show(?:ing)?(?:\s+(?:mode|you|orion|this|people|them|off|everyone|someone|somebody))?(?:\s+off)?"
     r"|(?:turn\s+off|switch\s+off|stop|end|exit|leave|quit|deactivate)\s+(?:the\s+)?(?:show|demo|guest)\s+mode|(?:show|demo|guest)\s+mode\s+off"
     r"|(?:show|bring\s+back|unhide)\s+my\s+(?:private\s+|personal\s+)?(?:stuff|things)(?:\s+(?:again|back))?", re.I)
 
@@ -48,8 +48,8 @@ _NUMBERS = {"a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 
 
 def _plain(message: str) -> str:
     said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
-    said = re.sub(r"^(?:(?:hey|ok|okay)[,\s]+)?(?:jarvis[,:]?\s+)?", "", said, flags=re.I)
-    said = re.sub(r"^(?:(?:please|can\s+you|could\s+you|would\s+you)\s+)+|(?:,?\s+(?:please|jarvis|now))$", "", said, flags=re.I)
+    said = re.sub(r"^(?:(?:hey|ok|okay)[,\s]+)?(?:orion[,:]?\s+)?", "", said, flags=re.I)
+    said = re.sub(r"^(?:(?:please|can\s+you|could\s+you|would\s+you)\s+)+|(?:,?\s+(?:please|orion|now))$", "", said, flags=re.I)
     return said
 
 
@@ -102,7 +102,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "show_mode",
-        "Show mode, for when the owner shows JARVIS to somebody: email, notes, memory, chat history and private widgets are off "
+        "Show mode, for when the owner shows ORION to somebody: email, notes, memory, chat history and private widgets are off "
         "the screen and notifications wait, until it's switched off. on=true for 'show mode' or 'I'm showing someone', on=false "
         "for 'I'm done showing'. Nothing is deleted.",
         {"type": "object", "properties": {"on": {"type": "boolean"}}, "required": ["on"]},

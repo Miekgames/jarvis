@@ -3,10 +3,10 @@ import { useEffect, useState } from 'react';
 import { api, ApiError } from '../../lib/api';
 
 /**
- * 3.0 personality styles, in Settings: four ready-made ways for JARVIS to talk. A style sets the tone, how formal,
+ * 3.0 personality styles, in Settings: four ready-made ways for ORION to talk. A style sets the tone, how formal,
  * how much humour, how long the answers are and emojis together (each can still be changed on its own below), and
  * "undo that" puts the last one back. The example line is a fixed one written for the style, not something the
- * model said. It changes how JARVIS talks, never what it may do.
+ * model said. It changes how ORION talks, never what it may do.
  */
 interface Style { key: string; label: string; blurb: string; example: string }
 interface Info { styles: Style[]; current: string; summary: string }

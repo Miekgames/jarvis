@@ -14,7 +14,7 @@ from ...core.events import bus
 from ...services import directions as dirs
 from .registry import ToolRegistry, fail, ok
 
-# The question JARVIS asks; its answer is recognised by it.
+# The question ORION asks; its answer is recognised by it.
 WHERE_FROM = "Driving directions to"
 _OPEN_EVENT = "directions.open"
 _STOP_EVENT = "directions.stop"
@@ -50,7 +50,7 @@ def _clean_place(text: str) -> str:
     return place.strip(" .,!?;:")
 
 
-_LEAD = (r"^(?:(?:hey|ok|okay)\s+)?(?:jarvis[,:]?\s+)?(?:please\s+)?(?:(?:can|could|would|will)\s+you\s+)?"
+_LEAD = (r"^(?:(?:hey|ok|okay)\s+)?(?:orion[,:]?\s+)?(?:please\s+)?(?:(?:can|could|would|will)\s+you\s+)?"
          r"(?:please\s+)?")
 _WANT = r"(?:(?:give|get|show|find|send)\s+me\s+|i\s+(?:need|want|would\s+like)\s+|get\s+|show\s+|find\s+|start\s+)?"
 _ASK_TO = re.compile(_LEAD + _WANT + r"(?:the\s+|some\s+)?(?:driving\s+)?(?:directions|a\s+route|the\s+route|route)"
@@ -97,7 +97,7 @@ def _not_a_destination(place: str) -> bool:
     try:
         from .ui_tools import which_panel
 
-        # "Take me to settings": a part of JARVIS, not a place.
+        # "Take me to settings": a part of ORION, not a place.
         return which_panel(place, exact=True) is not None
     except Exception:
         return False
@@ -294,10 +294,10 @@ def register(registry: ToolRegistry) -> None:
 
         if dirs.is_here(start):
             if from_discord:
-                return fail("“From here” needs your phone's GPS, which Discord can't give me. Ask in the JARVIS "
+                return fail("“From here” needs your phone's GPS, which Discord can't give me. Ask in the ORION "
                             "app on your phone, or tell me a start place.")
             if screens == 0:
-                return fail("No JARVIS screen is open to read a GPS position from. Open JARVIS on your phone and "
+                return fail("No ORION screen is open to read a GPS position from. Open ORION on your phone and "
                             "ask there, or tell me a start place.")
             bus.publish(_OPEN_EVENT, {"to": {"query": destination}, "from": "gps"}, source="directions")
             return ok({"destination": destination, "start": "gps"},
@@ -311,7 +311,7 @@ def register(registry: ToolRegistry) -> None:
             return fail(str(exc))
         text = dirs.summary(route, start_name=route["start"].get("name") or start)
         if from_discord or screens == 0:
-            text += " Say “open directions” in the JARVIS app to see the map."
+            text += " Say “open directions” in the ORION app to see the map."
         else:
             bus.publish(_OPEN_EVENT, {"route": route}, source="directions")
             text += " The map and every turn are open on the screen you asked from; tap Start to follow it."
@@ -339,6 +339,6 @@ def register(registry: ToolRegistry) -> None:
                 return ok({"stopped": True}, "OK, no directions.")
             return ok({"stopped": True}, "Navigation stopped." if screens else "There's no navigation running.")
         if screens == 0 or _source().startswith("discord"):
-            return fail("Directions open in the JARVIS app: open it on your phone and say “open directions” there.")
+            return fail("Directions open in the ORION app: open it on your phone and say “open directions” there.")
         bus.publish(_OPEN_EVENT, {}, source="directions")
         return ok({"opened": True}, "Directions is open: type where from and where to, or say “directions to …”.")

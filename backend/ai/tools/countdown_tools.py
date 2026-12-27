@@ -66,7 +66,7 @@ async def _when(ctx, event: str, model_date: str) -> Tuple[Optional[date], str, 
             m.day == offered for m in event_dates.find_dates(recent, today)):
         return offered, "owner", None
 
-    # 2. A birthday they've already told JARVIS about ("Sam is my sister, birthday May 4").
+    # 2. A birthday they've already told ORION about ("Sam is my sister, birthday May 4").
     whose = re.fullmatch(r"(?P<who>(?:(?:my|our)\s+)?[\w' -]{1,30}?)(?:['’]s?)?\s+(?:birthday|b-?day)", event.strip(), re.I)
     about = ctx.get("about_you")
     if whose and about is not None:

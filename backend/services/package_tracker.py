@@ -1,9 +1,9 @@
 """Package tracker (3.0, the owner's list 41). Packages already came from shipping emails (services/mail_watch.py,
 mail_sense.package_from); this adds the rest:
 
-* tracking numbers the owner gives JARVIS ("track 1Z999AA10123456784 as the new keyboard"), kept for 30 days, so a
+* tracking numbers the owner gives ORION ("track 1Z999AA10123456784 as the new keyboard"), kept for 30 days, so a
   package shows up even without email (or before its email comes);
-* the carrier's own tracking page for each one with a number ("Track on UPS") -- JARVIS doesn't read those pages,
+* the carrier's own tracking page for each one with a number ("Track on UPS") -- ORION doesn't read those pages,
   the link just opens them;
 * one list: the emails' packages and the owner's own, the same number shown once (the email's status, the owner's
   name for it).
@@ -82,7 +82,7 @@ class PackageTracker:
             if added >= cutoff:
                 kept.append(row)
         if len(kept) != len(rows):
-            await self.store.set(SETTING, kept, actor="jarvis")
+            await self.store.set(SETTING, kept, actor="orion")
         return kept
 
     async def add(self, number: str, label: str = "", carrier: str = "") -> Dict[str, Any]:

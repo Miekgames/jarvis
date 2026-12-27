@@ -1,132 +1,136 @@
-# Everything you can do with JARVIS
+# Everything you can do with ORION
 
-JARVIS runs on your PC and you use it in the browser (on the PC, or on your phone as a home-screen web app). Almost everything can be done by saying it or typing it; the screens are there to look and to click when that's quicker.
+ORION runs on your PC and you use it in the browser (on the PC, or on your phone as a home-screen web app). Almost everything can be done by saying it or typing it; the screens are there to look and to click when that's quicker.
 
 Say **“help”** in the app for this list, or **“help <area>”** (“help email”) for one part of it. **Ctrl+K** opens the command palette (go to any screen, search everything). **Ctrl+Shift+J** opens the Command Center.
 
 ## New in 3.0
 
-This is a test build, 3.0.0-alpha2: everything below is in it, and some of it may still change before 3.0.0.
+3.0.0: the biggest update yet. Everything below is new since 2.5.
+
+- **JARVIS is ORION now**: a new name, and red instead of blue, the particles and every glow included. Say **“Orion”** to wake it (“Orion, what's the time?”), or “wake up, Orion” while it's closed. Ultron mode is gone. Everything you had carries over by itself the first time it starts: your settings (the JARVIS_ lines in .env become ORION_, and the old file is kept as .env.before-orion), your data (jarvis.db becomes orion.db), your sign-ins, your paired phone and Siri shortcuts, your routines and the start-with-Windows shortcut.
 
 - **Memory across days**: “what did we talk about yesterday?” and “what was I working on yesterday?” look back over earlier days. “Pick up where I left off” opens the last thing you worked on.
-- **Proactive mode**: “turn on proactive mode” and JARVIS speaks up by itself when something needs you, like work it finished or something waiting for your OK.
+- **Proactive mode**: “turn on proactive mode” and ORION speaks up by itself when something needs you, like work it finished or something waiting for your OK.
 - **Routines**: teach a few steps under one phrase (“when I say set up for homework, open Google Classroom and start study mode for 45 minutes”), then say the phrase to run them. “What routines do I have?” lists them.
 - **Plugins**: “what plugins do I have?” lists new skills put in the plugins folder. Each stays off until you've seen what it does and said yes.
 - **Camera mode and the virtual desk**: “activate camera mode” shows the whole camera picture, only on the screen you asked from. Point and hold at something to ask about it, thumbs up to look it up. “Turn on the virtual desk” opens a circle menu when you close your hand, and your hand is a cursor too: close it over a button to click it. “Use my hand as the mouse” makes it the PC’s real mouse in every app: hold up an open hand to start, close it to click.
 - **Room memory**: “turn on room memory” keeps a picture now and then while camera mode is on, on this PC only, so “where are my keys?” can show where it last saw them.
-- **Personality**: “be my coach” or “be more playful” change how JARVIS talks, a step at a time, with one voice everywhere.
-- **On your phone**: the JARVIS look, a home screen widget, quick buttons, a morning card, sharing to JARVIS and Siri. You choose which notifications reach the phone and when it stays quiet, and screenshots and files go between the PC and the phone.
+- **Personality**: “be my coach” or “be more playful” change how ORION talks, a step at a time, with one voice everywhere.
+- **On your phone**: the ORION look, a home screen widget, quick buttons, a morning card, sharing to ORION and Siri. You choose which notifications reach the phone and when it stays quiet, and screenshots and files go between the PC and the phone.
 - **Calls and texts**: optional, through a phone service you set up yourself. It's off until you do.
-- **AI apps and going online**: AI apps like Claude can use JARVIS as a connector once you say yes (“which AI apps are connected?”). “Is JARVIS online?” says who can reach it.
+- **AI apps and going online**: AI apps like Claude can use ORION as a connector once you say yes (“which AI apps are connected?”). “Is ORION online?” says who can reach it.
 - **Shopping, inside limits**: orders from shops you trust, on its own only inside the limits you set. “Cancel that order” stops one that's still in its undo window.
 - **Everyday helpers**: a file finder that goes by how you describe a file, email and calendar drafts you approve, a two-way translator, focus mode, clipboard history, voice notes, dictation, quick math, and packages and prices it keeps an eye on.
 - **Smart plugs**: “connect my smart plugs” shows how to link Smart Life and Tuya plugs (Aoycocr and others). Then use the names they have in the app: “turn off the desk lamp”, “…in 30 minutes” or “…every night at 11”, “turn off the lamp when I leave”, “save this as movie time”, “is anything still on?”. Something that heats is mentioned when you leave or say goodnight, and it asks before turning one on from afar. There's a smart plugs widget too.
 - **Sound, screen and tabs**: “switch to my headphones” moves the sound to another speaker or headset. “Record my screen” makes a video until you say stop, and “read it to me” reads the open page out loud. “Close my YouTube tabs”, “reopen what I closed” and “search YouTube for” something work too.
-- **More helpers**: a scores widget for the teams you follow, and alerts from Phone Link on the JARVIS screen (off until you turn them on). A Downloads cleaner sorts by type and can be undone, and the weather is in °F (“use Celsius” to change it).
+- **More helpers**: a scores widget for the teams you follow, and alerts from Phone Link on the ORION screen (off until you turn them on). A Downloads cleaner sorts by type and can be undone, and the weather is in °F (“use Celsius” to change it).
 - **Your PC**: PC health with live stats in a side panel, gaming mode that gives the graphics card to the game, a game launcher, window layouts, device batteries, crash recovery and an offline mode.
 - **Mornings and nights**: “wake me up at 7 on weekdays” brings an alarm with the weather, your day and a song. “Goodnight” saves open work, sets the alarm and dims the screen, and there's a nightly recap, a weekly report and weather warnings for your city.
 - **Music, news and fun**: Spotify DJ, a song finder, live TV, video breakdowns, the news when you ask (“what's the news?”), habit streaks, fun mode and holiday themes.
-- **Add-ons**: everything JARVIS can connect to is in one place in the side menu, A to Z (AI apps, calendars, calls and texts, Discord, email, GitHub, smart plugs, Spotify, Siri and more). Each opens where it's set up.
-- **The look**: a hologram home screen (“switch to the hologram home screen”), a speaking face, a view of JARVIS's brain, a God's eye view and a task board for the helpers on a job.
-- **Talking to it**: stop JARVIS part-way through a reply or a task. It listens again after it asks something or offers to do something, answers in the language you wrote in, and two claps before its name help it hear you. Say things the way you'd say them: “um, can you go ahead and turn off the lamp for me, thanks” is “turn off the lamp”, two commands in one breath (“activate the virtual desk and use my hand as the mouse”) are both done, and what you say out loud shows under the last messages on every screen.
-- **For makers**: send work to Claude Code, a GitHub watcher, backups, 3D files and an add-on builder.
+- **Add-ons**: everything ORION can connect to is in one place in the side menu, A to Z (AI apps, calendars, calls and texts, Discord, email, GitHub, smart plugs, Spotify, Siri and more). Each opens where it's set up.
+- **The look**: a hologram home screen (“switch to the hologram home screen”), a speaking face, a view of ORION's brain, a God's eye view and a task board for the helpers on a job.
+- **Talking to it**: stop ORION part-way through a reply or a task. It listens again after it asks something or offers to do something, answers in the language you wrote in, and two claps before its name help it hear you. Say things the way you'd say them: “um, can you go ahead and turn off the lamp for me, thanks” is “turn off the lamp”, two commands in one breath (“activate the virtual desk and use my hand as the mouse”) are both done, and what you say out loud shows under the last messages on every screen.
+- **Camera mode reads and watches**: ask about what you're holding up any way you like (“what card is this?”) and ORION takes a sharp picture, finds the thing, zooms in and reads it, never guessing. “Tell me when the fidget spinner stops” watches it and says when it stops, starts moving or leaves the picture.
+- **Sounds**: a soft swoosh when a notification slides in, a pop for replies, a chime when a task is done, and a quiet ambient hum that steps aside when ORION listens or talks. Voice panel > Sound effects / Ambient sound / Sound volume, for each screen on its own.
+- **A new voice**: Christopher, a natural American voice, is ORION's voice now (Voice panel to pick another).
+- **For makers**: “build me …” gives the same clear brief to Claude Code and the local coder, so both make something that really works. It can read what's on your PC to use it, can add to a build while it's being built, and anything it wants to delete waits for your OK on one card. A learning lab makes simulations where an AI learns a task (like parking a car) and keeps only versions that get better. Also: send work to Claude Code, a GitHub watcher, backups, 3D files and an add-on builder.
 
 ## New in 2.5
 
-- **Show people how JARVIS works**: “show me how you work” opens a simple diagram made for people who have never used it. It shows the six steps from asking to being answered, what stays on this PC and what uses the internet. Tap a part to read about it, or pick a request and follow it all the way through. It says how your own JARVIS is set up, with nothing personal in it, and “Save as a picture” makes one to send.
-- **Show mode**: “I'm showing someone” takes what's private off the screen before you hand JARVIS over: your email, notes, memory, earlier chats and private widgets. Notifications wait too, and JARVIS won't bring up anything personal in an answer. The clock, the weather, your music and timers stay. “I'm done showing”, or the button at the top, puts everything back as it was.
+- **Show people how ORION works**: “show me how you work” opens a simple diagram made for people who have never used it. It shows the six steps from asking to being answered, what stays on this PC and what uses the internet. Tap a part to read about it, or pick a request and follow it all the way through. It says how your own ORION is set up, with nothing personal in it, and “Save as a picture” makes one to send.
+- **Show mode**: “I'm showing someone” takes what's private off the screen before you hand ORION over: your email, notes, memory, earlier chats and private widgets. Notifications wait too, and ORION won't bring up anything personal in an answer. The clock, the weather, your music and timers stay. “I'm done showing”, or the button at the top, puts everything back as it was.
 - **Study mode**: “study mode for 45 minutes” starts a timer, clears the screen and holds your notifications until the time is up. Reminders and other timers you set still come. Say what it's for (“study biology for an hour”), or “done studying” to stop early. “My study playlist is Lo-fi Beats” has it start your music on Spotify each time.
 - **What's due**: “what's due this week?” lists school work from your email, the soonest first. “Add a due soon widget” keeps it on the screen. It reads the emails Google Classroom, Canvas and teachers send, only ever reads them, and knows only what they say: work that's just on your school's site isn't there.
 - **Finished timers stay a minute**: a timer that's done flashes by the core, with “again” for the same length and × to put it away. “Start the timer again” does the same.
-- **Is everything set up?**: “is everything set up?” shows a checklist in plain words: what works, what's off, and a button to fix it where JARVIS can. Each thing that isn't on says what it's for, so you can leave it off.
+- **Is everything set up?**: “is everything set up?” shows a checklist in plain words: what works, what's off, and a button to fix it where ORION can. Each thing that isn't on says what it's for, so you can leave it off.
 - **What's new, a step at a time**: “what's new?” walks you through what an update added, one thing at a time.
-- **Your city**: “my city is Chicago” sets the place for the weather. There was no way to tell JARVIS before, so “what's the weather” and the weather widget kept asking.
-- **The opening**: the animation as JARVIS opens takes a little longer, and the message bar and the buttons only come in with it. They showed for a moment before it began.
-- **Talk from where you are**: since 2.5.1 a normal voice from across the room is enough: JARVIS goes by how loud you said its name, and when it isn't sure it heard the name, it checks the words. “Turn off hearing me quietly” if it answers when it shouldn't.
+- **Your city**: “my city is Chicago” sets the place for the weather. There was no way to tell ORION before, so “what's the weather” and the weather widget kept asking.
+- **The opening**: the animation as ORION opens takes a little longer, and the message bar and the buttons only come in with it. They showed for a moment before it began.
+- **Talk from where you are**: since 2.5.1 a normal voice from across the room is enough: ORION goes by how loud you said its name, and when it isn't sure it heard the name, it checks the words. “Turn off hearing me quietly” if it answers when it shouldn't.
 - **Camera mode doesn't ask**: since 2.5.1 it no longer asks about the things it sees. Tap something, or ask about it yourself, and it answers.
-- **Christmas mode**: since 2.5.1 “Christmas mode” (or “let's get festive”) puts a Santa hat on JARVIS, hangs lights along the top and sets snow falling, then asks “Want some Christmas music?”. Say yes and it's your own Christmas playlist on Spotify, else Spotify's Christmas hits, else iHeart's Christmas Pop station in your browser. Add “with iHeart” or “with no music” to choose up front; “turn off Christmas mode” takes the hat off. From 1 December to 6 January there's a Christmas button in the top bar too, and turning it on puts Google's Santa Tracker up as a widget (or say “show me the Santa tracker”): Santa's Village before Christmas Eve, Santa on the map on the 24th. Since 3.0, “where's Santa?” asks Google's Santa Tracker and says it: where he is or which city he's flying to, the presents delivered so far, or when he takes off (also “has Santa left yet?” and “how many presents has Santa delivered?”).
+- **Christmas mode**: since 2.5.1 “Christmas mode” (or “let's get festive”) puts a Santa hat on ORION, hangs lights along the top and sets snow falling, then asks “Want some Christmas music?”. Say yes and it's your own Christmas playlist on Spotify, else Spotify's Christmas hits, else iHeart's Christmas Pop station in your browser. Add “with iHeart” or “with no music” to choose up front; “turn off Christmas mode” takes the hat off. From 1 December to 6 January there's a Christmas button in the top bar too, and turning it on puts Google's Santa Tracker up as a widget (or say “show me the Santa tracker”): Santa's Village before Christmas Eve, Santa on the map on the 24th. Since 3.0, “where's Santa?” asks Google's Santa Tracker and says it: where he is or which city he's flying to, the presents delivered so far, or when he takes off (also “has Santa left yet?” and “how many presents has Santa delivered?”).
 
 ## New in 2.4
 
-- **Faster**: since 2.4.1 JARVIS is ready sooner after you sign in, answers begin sooner, and an open screen asks about half as much of the graphics card on a fast monitor. Nothing looks different.
-- **“Wake up, Jarvis”**: or “Jarvis, wake up”: JARVIS wakes, the screen comes on and it opens in your browser. While JARVIS is running that needs the wake word on; say “turn on wake up Jarvis” and it works while JARVIS is closed too. Nothing is recorded, and nothing leaves the PC.
-- **No separate program**: JARVIS.exe, which came with 2.4.0, is gone again since 2.4.1. JARVIS lives in your browser, and starts with Windows or start.bat as it always did.
+- **Faster**: since 2.4.1 ORION is ready sooner after you sign in, answers begin sooner, and an open screen asks about half as much of the graphics card on a fast monitor. Nothing looks different.
+- **“Wake up, Orion”**: or “Orion, wake up”: ORION wakes, the screen comes on and it opens in your browser. While ORION is running that needs the wake word on; say “turn on wake up Orion” and it works while ORION is closed too. Nothing is recorded, and nothing leaves the PC.
+- **No separate program**: JARVIS.exe, which came with 2.4.0, is gone again since 2.4.1. ORION lives in your browser, and starts with Windows or start.bat as it always did.
 - **You see it open**: the core sends out a wave, your widgets fly out of it one after another, and a question slides in from the left and unfolds, like a notification. There are new small ones for a message sent, something remembered, a timer that's done and a job that failed. Reduce motion turns them all off.
 - **The clock is a widget**: it's no longer always at the top. Say “add a clock widget” to have one, wherever you like.
 - **Widgets**: optional, round the core, without boxes or titles (those show only while you arrange them): clock, timers, countdowns, weather, next event, now playing, a note, a checklist, a counter, this PC, or one of your own pages. None are there until you add one. Press **Widgets** at the top (or say “edit my widgets”) to add, drag, resize or take them off; or just ask: “add a weather widget”, “make the clock widget bigger”, “remove the weather widget”. Taking one off keeps what's in it, and “undo that” brings it back.
 - **Make your own widget**: “make me a widget that counts my pushups today” or “add a days until Christmas widget”.
 - **Sets of widgets**: “save my widgets as school day”, then “use my school day widgets”. A set can come up by itself in the morning, during the day, in the evening or at night.
 - **Timers on the main screen**: running timers show by the core with the time left. Tap one to pause it, × to cancel it.
-- **Undo that**: one “undo that” for the last thing JARVIS did that can be undone. When something can't be, it says so.
-- **Why didn't you do that?**: JARVIS says what held it back, and “do it anyway” does it (it still asks before anything that needs a yes).
-- **A model for code**: code questions go to a coding model when you have one. When you don't, JARVIS says so and offers to get it, and asks before downloading anything.
+- **Undo that**: one “undo that” for the last thing ORION did that can be undone. When something can't be, it says so.
+- **Why didn't you do that?**: ORION says what held it back, and “do it anyway” does it (it still asks before anything that needs a yes).
+- **A model for code**: code questions go to a coding model when you have one. When you don't, ORION says so and offers to get it, and asks before downloading anything.
 - **Start Ollama**: when the local AI isn't running, there's a button that starts it and asks your question again. “Start Ollama” works too.
 - **Results stay**: a results board is still there after a restart.
-- **It checks itself at night**: every everyday phrase is tried against JARVIS's own rules once a night. The morning brief mentions it only when something broke; “check your phrases” runs it now.
+- **It checks itself at night**: every everyday phrase is tried against ORION's own rules once a night. The morning brief mentions it only when something broke; “check your phrases” runs it now.
 - **Understands more**: “put that away”, “anything new from Sam?”, “how far is Chicago”, “it's too loud” and “I'm cold” do what you'd expect.
 
 ## New in 2.3
 
-- **The particles are back**: the particle field swirls round the core again, in blue. Red is only for Ultron mode. Settings > Theme > Look has the particles on their own, too.
-- **The main screen**: the core sits in the middle and moves to the corner while JARVIS works. Each running job has a card, and finished research opens as a board of panels. “Clear the view”, “tidy the board” and “bring the results back” do it by voice.
+- **The particles are back**: the particle field swirls round the core again, in ORION's red. Settings > Theme > Look has the particles on their own, too.
+- **The main screen**: the core sits in the middle and moves to the corner while ORION works. Each running job has a card, and finished research opens as a board of panels. “Clear the view”, “tidy the board” and “bring the results back” do it by voice.
 - **Time-of-day mood**: the voice, wording and motion are brighter in the morning and calmer late at night. “Set the mood to evening”, “mood off” or “what mood are you in?”. Confirmations never change.
-- **Understands everyday talk better**: “I had a rough day” is talk, not a command. “What time is it”, timers (cancelling one really cancels it), “what's on my to-do list”, “how many ounces in a cup” and “research 3D printers quickly” all do what you'd expect, and JARVIS no longer makes up appointments or says it did something it didn't.
+- **Understands everyday talk better**: “I had a rough day” is talk, not a command. “What time is it”, timers (cancelling one really cancels it), “what's on my to-do list”, “how many ounces in a cup” and “research 3D printers quickly” all do what you'd expect, and ORION no longer makes up appointments or says it did something it didn't.
 - **Gets things done**: “plan my evening” (or “plan my day”, “plan tomorrow”) checks your calendar, the weather, reminders and to-dos, sets the reminders that help and says what it set. Jobs of several steps end with a short summary of what was done.
 - **Talks like a friend**: replies sound like a person, not a form; it remembers things you mention (a quiz, an interview) and asks how they went, once, afterwards, and the greeting says what's next. “What are you going to ask me about?” lists them; “stop following up” turns it off.
-- **Camera mode**: “activate camera mode”: the camera fills the screen and JARVIS looks too. Tap something, or say what it is and it looks it up, with videos. “Highlight it” (or “highlight the keyboard”) outlines things on the feed, and you can tap the feed to point. Tap something and it asks “Is that a mug in the middle? If so, I can look it up.” and listens for your answer: say yes, or what it really is. On a PC it watches for gestures too: point at something and hold still (the same as a tap), a thumbs up looks it up, an open hand clears the outlines (“Gestures on” by the sign turns them off). It uses a local vision model and frames are never saved, and it has its own permission (off until you turn it on).
-- **Ultron mode**: “activate Ultron mode” asks “are you sure?” first; then the screen fades to red and replies get raw, blunt and over the top. Only the tone and effort change: permissions, confirmations and the Security Guardian work the same. “Back to JARVIS” (or the button) ends it.
+- **Camera mode**: “activate camera mode”: the camera fills the screen and ORION looks too. Tap something, or say what it is and it looks it up, with videos. “Highlight it” (or “highlight the keyboard”) outlines things on the feed, and you can tap the feed to point. Tap something and it asks “Is that a mug in the middle? If so, I can look it up.” and listens for your answer: say yes, or what it really is. On a PC it watches for gestures too: point at something and hold still (the same as a tap), a thumbs up looks it up, an open hand clears the outlines (“Gestures on” by the sign turns them off). It uses a local vision model and frames are never saved, and it has its own permission (off until you turn it on).
 - **Sleep mode by voice**: “activate sleep mode”, “sleep mode on” or “go to sleep” now turn the screen off just like the button; any key or mouse move wakes it.
 - **Images and a tidier screen**: the image maker replaces the wallpaper workshop, the sidebar is in six folding groups, finished jobs get a small “done” animation, and Reduce motion calms the whole screen.
 
 ## New in 2.1
 
-- **It listens for your answer**: when JARVIS ends a reply with a question, it listens for your answer without “Jarvis” first, at the PC and on your phone. “Turn off listening for my answer” (or the switch in Voice) stops it.
-- **Times read the way you say them**: “at 2:30” is the afternoon, “every night at 10” is 10 PM, “at 6 tomorrow morning” is 6 AM, and “in an hour and a half”, “half past 7”, “quarter to 5”, “every other day”, “on the 20th”, “on Christmas” and “every day except Sunday” all work. When a time could be either, JARVIS says which it picked. “From 5 to 7” on the calendar is 5 to 7 PM, not all day.
+- **It listens for your answer**: when ORION ends a reply with a question, it listens for your answer without “Orion” first, at the PC and on your phone. “Turn off listening for my answer” (or the switch in Voice) stops it.
+- **Times read the way you say them**: “at 2:30” is the afternoon, “every night at 10” is 10 PM, “at 6 tomorrow morning” is 6 AM, and “in an hour and a half”, “half past 7”, “quarter to 5”, “every other day”, “on the 20th”, “on Christmas” and “every day except Sunday” all work. When a time could be either, ORION says which it picked. “From 5 to 7” on the calendar is 5 to 7 PM, not all day.
 - **Requests with “and”**: “go through my email and check for failed payments from Apple” stays one search, “…show me before sending” only drafts, and “what's the weather tomorrow and my calendar” answers both for tomorrow.
-- **Email search**: a sentence becomes keywords (from:apple, failed or declined), and when nothing matches, JARVIS says what it searched for.
+- **Email search**: a sentence becomes keywords (from:apple, failed or declined), and when nothing matches, ORION says what it searched for.
 - **Lists the way you wrote them**: “mac n cheese” and “salt and pepper chips” stay one item, spelled as you said them, and lists get proper names (“Packing list for my trip”, “Movies to watch”).
 - **Workouts**: “bench” finds Bench Press the first time, and “how's my day looking” gets your day, not your workouts.
-- **Updating JARVIS**: a copy installed from the download says when there's a new version. Say “update JARVIS” (or open JARVIS itself > Updating JARVIS): it asks first, checks the download and keeps your data.
+- **Updating ORION**: a copy installed from the download says when there's a new version. Say “update ORION” (or open ORION itself > Updating ORION): it asks first, checks the download and keeps your data.
 - **Recovery code**: “make a recovery code” (or Security > Recovery code, also offered at the end of setup) lets you get your encrypted conversations and notes back after resetting Windows.
-- **Problem report**: “make a problem report” saves a text file for whoever helps you, with no conversations, keys or personal details. JARVIS itself > Problem report shows what's in it first.
-- **What the AI costs**: System > AI spending shows this month's cost per provider, each reply's cost is under it, and an optional monthly limit switches JARVIS to the local model until the 1st. The prices were read from each provider's own price list, and JARVIS tells you when they're over 90 days old.
-- **Spotify**: “play Yellow by Coldplay”, “play Yellow next”, “what's playing”, “turn the music up” and Assist > Spotify (buttons, volume, shuffle). When Spotify asks JARVIS to slow down, it waits and says until when.
+- **Problem report**: “make a problem report” saves a text file for whoever helps you, with no conversations, keys or personal details. ORION itself > Problem report shows what's in it first.
+- **What the AI costs**: System > AI spending shows this month's cost per provider, each reply's cost is under it, and an optional monthly limit switches ORION to the local model until the 1st. The prices were read from each provider's own price list, and ORION tells you when they're over 90 days old.
+- **Spotify**: “play Yellow by Coldplay”, “play Yellow next”, “what's playing”, “turn the music up” and Assist > Spotify (buttons, volume, shuffle). When Spotify asks ORION to slow down, it waits and says until when.
 - **Your evening wrap-up**: the 9 PM wrap-up that arrives by itself says only what changed since the night before. “Good night” still gives the whole day.
 
 ## New in 2.0.4
 
-- **Sleep mode turns the screen off**: say “go to sleep” (or press sleep) and the monitor goes off while the PC stays on. Any key or mouse move turns it back on and wakes JARVIS.
-- **Night restart**: “restart my pc every night at 12 am” (or System > Night restart) restarts the PC once a night, once nobody's used it for 10 minutes and JARVIS has no job running, with 2 minutes' warning (“cancel shutdown” stops it). If JARVIS was asleep, it goes back to sleep afterwards. For JARVIS to start again without you there, turn on Windows' “Use my sign-in info to automatically finish setting up after an update” (Settings > Accounts > Sign-in options).
+- **Sleep mode turns the screen off**: say “go to sleep” (or press sleep) and the monitor goes off while the PC stays on. Any key or mouse move turns it back on and wakes ORION.
+- **Night restart**: “restart my pc every night at 12 am” (or System > Night restart) restarts the PC once a night, once nobody's used it for 10 minutes and ORION has no job running, with 2 minutes' warning (“cancel shutdown” stops it). If ORION was asleep, it goes back to sleep afterwards. For ORION to start again without you there, turn on Windows' “Use my sign-in info to automatically finish setting up after an update” (Settings > Accounts > Sign-in options).
 
 ## New in 2.0.3
 
-- **Get to know me**: say “get to know me” (or open You) and JARVIS asks one thing at a time: what to call you, your days, what you open first, your news, teams and people, your 3D printer and how you like your answers. Each answer does something: what you open first opens for you each day, birthdays come up in your morning brief, and answers fit what you're into. Your answers stay encrypted on your PC, and the You page shows each one and deletes it.
+- **Get to know me**: say “get to know me” (or open You) and ORION asks one thing at a time: what to call you, your days, what you open first, your news, teams and people, your 3D printer and how you like your answers. Each answer does something: what you open first opens for you each day, birthdays come up in your morning brief, and answers fit what you're into. Your answers stay encrypted on your PC, and the You page shows each one and deletes it.
 - **A full calendar**: repeating events (“football every Tuesday at 7pm”, “book club the first Monday of every month”), all-day events and stays, and your own alert for each. “Cancel football this week” cancels that one and keeps the rest. Ask “what's on this weekend?”, “am I free Thursday afternoon?” or “when's the dentist?”. The Calendar screen has a month view and “this time / every time”. Link a Google, Outlook or iCloud calendar by its private address (at the PC), or bring in and save .ics files.
-- **JARVIS speaks up**: an important email or a meeting 15 minutes away is said out loud without asking: through the PC's speakers when you're there, on your phone when you're not. Quiet at night and in calls, games and focus. Switch it on the Voice screen or say “stop announcing emails”.
+- **ORION speaks up**: an important email or a meeting 15 minutes away is said out loud without asking: through the PC's speakers when you're there, on your phone when you're not. Quiet at night and in calls, games and focus. Switch it on the Voice screen or say “stop announcing emails”.
 - **Tell me more**: ask out loud and the answer is a sentence or two, so you aren't listening to a lecture. Press **Tell me more** under it and the long version is written out, with the details and examples, and isn't read aloud.
 - **Switch models**: tap **MODEL** under STANDING BY to pick the model that talks to you, or the one that writes code. Each installed model shows who made it, its size, whether it fits your graphics card and how fast it's been here. Or say “switch to qwen 3.8”, “use devstral for coding”, “what model are you using?” or “how fast is gemma4:26b?”. On the AI and models screen, **Try it** times one short answer.
-- **Maths, physics and engineering**: a typed physics question goes to a physics model (P1, a silver medallist at the 2025 Physics Olympiad), an engineering one (“what size beam for a 12 foot span?”, “what gauge wire for 20 amps?”) to a Gemma 4 tuned for engineering, and maths to NVIDIA's OpenReasoning-Nemotron, when they're installed. JARVIS says which one is answering. The AI and models screen shows who answers each subject.
+- **Maths, physics and engineering**: a typed physics question goes to a physics model (P1, a silver medallist at the 2025 Physics Olympiad), an engineering one (“what size beam for a 12 foot span?”, “what gauge wire for 20 amps?”) to a Gemma 4 tuned for engineering, and maths to NVIDIA's OpenReasoning-Nemotron, when they're installed. ORION says which one is answering. The AI and models screen shows who answers each subject.
 - **A cleaner look**: plain words instead of spaced-out capitals, one clear main button on a card, Command Center tiles without coloured stripes, and a side menu you can read over anything. A card at the bottom left no longer covers the newest lines of the conversation.
-- **Countdowns**: “countdown to Sam's birthday” uses the birthday JARVIS knows, birthdays and holidays roll on to next year by themselves, and your countdowns are in the morning brief.
-- **Documents**: “write me a letter to my landlord about the broken heating”, “make a spreadsheet of my monthly bills” or “write a packing list as a PDF”, and JARVIS saves a real Word, Excel, PDF, text or Markdown file in your documents folder. “Add sunscreen to the packing list doc” changes it and keeps your own edits; names, dates and amounts you didn't give are left in [square brackets].
-- **Toys and words in 3D**: “make me a toy dinosaur”, “make me the word LUCKY in gold” or “make me a heart keychain that says MOM”, and JARVIS builds it in colour. It knows more than 100 toys by heart, its AI mixes up new ones from kits (“a goblin with an axe”), and words are cut from real letters. Every model also downloads as 3MF, which keeps the colours. Toys look like toys, not like the real animal or person.
+- **Countdowns**: “countdown to Sam's birthday” uses the birthday ORION knows, birthdays and holidays roll on to next year by themselves, and your countdowns are in the morning brief.
+- **Documents**: “write me a letter to my landlord about the broken heating”, “make a spreadsheet of my monthly bills” or “write a packing list as a PDF”, and ORION saves a real Word, Excel, PDF, text or Markdown file in your documents folder. “Add sunscreen to the packing list doc” changes it and keeps your own edits; names, dates and amounts you didn't give are left in [square brackets].
+- **Toys and words in 3D**: “make me a toy dinosaur”, “make me the word LUCKY in gold” or “make me a heart keychain that says MOM”, and ORION builds it in colour. It knows more than 100 toys by heart, its AI mixes up new ones from kits (“a goblin with an axe”), and words are cut from real letters. Every model also downloads as 3MF, which keeps the colours. Toys look like toys, not like the real animal or person.
 - **Things that move**: “make me a fidget board with gears, sliders and a joystick”, “make me a flexi dragon”, a fidget spinner or a gyro keychain print in one go with the moving parts already in place. Print “make me a fit test” first, then say “my printer's gap is 0.3”.
 - **Everyday things**: “make me a phone stand”, “a cable clip for 4 cables”, “a nut and bolt” or “a box with a sliding lid”: drawn to measure by plain code, they print flat without supports and work (the nut screws on, the lid slides in).
 - **Your 3D printer**: say “my printer is a Bambu A1 mini” once, and every model says whether it fits, and how big to make it if it doesn't. “Split the dragon to fit my printer” cuts one into pieces that each fit, to glue together. “I have black, white and red PLA” and “make the dragon in my colours” keep to your filament, “I printed the dragon, it came out stuck” logs it and suggests a gap, and “the print will be done in 3h40” reminds you.
-- **Gifts**: “make a birthday present for Sam” makes a keychain with the name of someone JARVIS knows (a tag for a pet) and says how long until their birthday. Nothing is printed or sent.
+- **Gifts**: “make a birthday present for Sam” makes a keychain with the name of someone ORION knows (a tag for a pet) and says how long until their birthday. Nothing is printed or sent.
 - **3D sizes**: “make the rocket model twice as big”, “half the size” or “20% smaller” scales it exactly, and can be undone.
 - **Your teams**: “follow the Yankees”, then “did the Yankees win?”, “how are my teams doing?” and “when do they play next?”, with last night's result in your morning brief. Baseball, hockey and NFL work straight away; NBA, WNBA and soccer need your own free key.
 - **“Never mind, I'm staying”**: said “I'm leaving” and didn't go? Say it and away mode ends: alerts come back to the PC, and a lock that hasn't happened yet is skipped.
 - **Files you changed**: “what files did I change today?” lists them newest first, and “open the file I was working on” or “open my budget file” opens one.
 - **The microphone on a phone**: a phone now always uses its own microphone (it used the PC's when the wake word was on), hears you from the first word, and has bigger buttons.
-- **Fixes**: a screen that breaks (Directions or Remote control after an update) shows a card in its own place instead of a blank blue screen, and the page reloads itself once for the new version. JARVIS answers quickly after the PC is turned on (it used to take a minute and a half). PowerShell no longer runs nonstop in the background after apps close, going through your folders is several times faster, and an AI model you've removed is no longer asked for.
+- **Fixes**: a screen that breaks (Directions or Remote control after an update) shows a card in its own place instead of a blank blue screen, and the page reloads itself once for the new version. ORION answers quickly after the PC is turned on (it used to take a minute and a half). PowerShell no longer runs nonstop in the background after apps close, going through your folders is several times faster, and an AI model you've removed is no longer asked for.
 
 ## New in 2.0.2
 
-- **3D models**: “make me a 3D model of a rocket”: JARVIS's own AI builds it from simple shapes (boxes, balls, cylinders, cones, rings, wedges…) in colour. Spin it in the app, change it in words (“make the fins red”, and undo), and download it as STL for 3D printing or OBJ / GLB for games and Blender. “Make the rocket model 10 cm tall” sets an exact print size; “make a copy of the rocket model” gives you one to experiment on. Low-poly: props, toys and printable things, not realistic faces or animals.
-- **“I'm leaving”**: say it (or “I'm off to work for 3 hours”) and JARVIS pauses what's playing and locks the PC, makes a checked backup, checks itself for bugs, refreshes stale research watches, builds the next thing on your leaving list (“next time I leave, build me a habit tracker”; risky steps wait for you), and sends alerts to your phone. “I'm back”, or just coming back to the PC, tells you what happened while you were out. “When I'm back, remind me to call the bank” is said first when you're back. Each part can be switched off on the While away screen.
-- **Directions on the phone**: the Directions screen works on a phone. For GPS and following the route live, the phone needs JARVIS's https address: turn on HTTPS Certificates in the Tailscale admin console, then say “set up https for my phone” (it asks first). The Directions screen shows the next step, and links straight to the https address once it's there. “Save home as 12 High Street, Leeds” once, then “directions home” (or tap Home on the Directions screen).
-- **JARVIS itself**: “tell me about yourself” gives its version, how big its code is, how long it has been running and any errors in its own log. “What's new in this version?” reads out this list, “check yourself for bugs” runs its whole test suite, and “how many people have downloaded you?” reads its GitHub. “Publish an update” gets the next version ready, scans it for secrets and personal details, runs the tests, and asks you before anything goes public.
+- **3D models**: “make me a 3D model of a rocket”: ORION's own AI builds it from simple shapes (boxes, balls, cylinders, cones, rings, wedges…) in colour. Spin it in the app, change it in words (“make the fins red”, and undo), and download it as STL for 3D printing or OBJ / GLB for games and Blender. “Make the rocket model 10 cm tall” sets an exact print size; “make a copy of the rocket model” gives you one to experiment on. Low-poly: props, toys and printable things, not realistic faces or animals.
+- **“I'm leaving”**: say it (or “I'm off to work for 3 hours”) and ORION pauses what's playing and locks the PC, makes a checked backup, checks itself for bugs, refreshes stale research watches, builds the next thing on your leaving list (“next time I leave, build me a habit tracker”; risky steps wait for you), and sends alerts to your phone. “I'm back”, or just coming back to the PC, tells you what happened while you were out. “When I'm back, remind me to call the bank” is said first when you're back. Each part can be switched off on the While away screen.
+- **Directions on the phone**: the Directions screen works on a phone. For GPS and following the route live, the phone needs ORION's https address: turn on HTTPS Certificates in the Tailscale admin console, then say “set up https for my phone” (it asks first). The Directions screen shows the next step, and links straight to the https address once it's there. “Save home as 12 High Street, Leeds” once, then “directions home” (or tap Home on the Directions screen).
+- **ORION itself**: “tell me about yourself” gives its version, how big its code is, how long it has been running and any errors in its own log. “What's new in this version?” reads out this list, “check yourself for bugs” runs its whole test suite, and “how many people have downloaded you?” reads its GitHub. “Publish an update” gets the next version ready, scans it for secrets and personal details, runs the tests, and asks you before anything goes public.
 - **Fixes**: a phone dropping its connection is no longer logged as an error (it showed up in “check yourself”). Closing an app no longer logs a failed crash-log read each time. A tool the AI calls with something missing is told what's missing instead of failing. Log lines with an emoji in them no longer fail, and the while-away builder no longer gives up on a step while a model is still loading.
 
 ## New in 2.0
@@ -137,8 +141,8 @@ This is a test build, 3.0.0-alpha2: everything below is in it, and some of it ma
 - **Research**: check a claim against real sources (each one judged with its own words), work out answers from spreadsheets exactly, search the research you've already done, and save a report as a file.
 - **Notifications that learn**: kinds of notification you always dismiss unread come in quieter; ones you always read come in at normal. It never touches critical ones, reminders, timers, security or calendar, the Notifications screen says what it changed and why, and “Stop that” or “turn off notification learning” undoes it.
 - **Security Guardian**: every action is checked against fixed rules plus an AI reviewer that can only make things stricter; “lock down” stops everything at once. Personal text is encrypted on disk (chats, memory, notes, the activity log, what you research and the commands it learns from), and every part of the app needs your sign-in.
-- **Security check-up and your data**: “run a security check” looks at encryption, sealed keys, keys left in chats, who can get in, devices, backups and Windows' antivirus, with buttons for the fixes (each asks first); “permission report” shows who may do what and every change; and you choose how long JARVIS keeps its own records (tidying is off until you turn it on, and it shows what would go first).
-- **Is this file safe?**: “is my last download safe?” or “check setup.exe”: Windows Defender scans it and JARVIS looks for a program dressed as a document, a fake source site, a missing signature and macros, without opening it. New downloads that could run something are checked as they land.
+- **Security check-up and your data**: “run a security check” looks at encryption, sealed keys, keys left in chats, who can get in, devices, backups and Windows' antivirus, with buttons for the fixes (each asks first); “permission report” shows who may do what and every change; and you choose how long ORION keeps its own records (tidying is off until you turn it on, and it shows what would go first).
+- **Is this file safe?**: “is my last download safe?” or “check setup.exe”: Windows Defender scans it and ORION looks for a program dressed as a document, a fake source site, a missing signature and macros, without opening it. New downloads that could run something are checked as they land.
 - **Remote control of your real PC**: from your phone over Tailscale: a banner shows while it works, Ctrl+Alt+End or moving the mouse stops it, and it never types passwords.
 - **A smarter brain**: it learns from your corrections at once, hands maths, science, coding and health questions to specialist local models when they're installed, and tells you when something came from memory rather than a lookup.
 - **Memory you can trust**: facts are confirmed or marked as assumptions, old facts are kept as history when they change, temporary facts expire, and there's a timeline of your life events.
@@ -147,9 +151,9 @@ This is a test build, 3.0.0-alpha2: everything below is in it, and some of it ma
 - **Building and shipping**: snapshots before every change, automatic fix-and-retest, publishing a site to GitHub Pages, making a project an installable web app or an .exe, and an iPhone app build.
 - **Every device**: per-device permissions (power, deleting, terminal and self-editing are off away from the PC), for a while too (“let my phone delete files for an hour”: it goes back by itself), a Devices screen, notifications in step on every screen, and only one screen speaks at a time.
 - **Automations**: if / ask-me-first / wait steps, schedules, a Stop button for running ones, a history of each run, templates, and export / import.
-- **You**: a page of what JARVIS has learned about how you work, each with its evidence; correct or delete any of it, and it asks once before turning one into an automation.
+- **You**: a page of what ORION has learned about how you work, each with its evidence; correct or delete any of it, and it asks once before turning one into an automation.
 - **Reliability**: a checked daily backup, putting one back (“restore yesterday's backup”: it asks first, keeps a copy of how things are now so “undo the restore” works, and restarts by itself), a daily database check, and alerts for low disk space, crashes or a part that stopped.
-- **Command Center**: every part of JARVIS on one page with a live tile each (Ctrl+Shift+J).
+- **Command Center**: every part of ORION on one page with a live tile each (Ctrl+Shift+J).
 
 ## Everything, area by area
 
@@ -189,7 +193,7 @@ Today's facts with sources, web search, weather, units and currency, world clock
 - “tell me about the Eiffel Tower” — a Wikipedia summary
 - “define serendipity” — a word's meaning
 - “what's 15% of 240?” — exact maths
-- “why does a pendulum swing slower on the Moon?” — physics goes to the physics model, and JARVIS says so
+- “why does a pendulum swing slower on the Moon?” — physics goes to the physics model, and ORION says so
 - “what size beam do I need for a 12 foot span?” — engineering goes to the engineering model: numbers, units, a safety margin
 - “roll two dice” — coin flips, dice and random picks
 
@@ -212,7 +216,7 @@ Long research reports with sources and what's next, a quick answer, checking a c
 - “is it true that bananas are berries?” — each source judged with its own words: supported, contradicted, disagreeing or unclear
 - “what did I spend most on in budget.xlsx?” — the sums are done in code, not guessed, and it says how many rows
 - “what did my research say about heat pumps?” — searches the research already done
-- “save the research on heat pumps as a file” — a Markdown file with its sources, in Documents\JARVIS Research
+- “save the research on heat pumps as a file” — a Markdown file with its sources, in Documents\ORION Research
 - “research Switch 2 emulators for Android” — 15 to 20 minutes of reading, then a report with sources and what's next
 - “quick research on tide times” — a few minutes, a short answer
 - “stop the research” — stops it
@@ -239,19 +243,19 @@ What just happened on your screen, and pictures found by what they look like.
 - “watch my screen” — notes what changes on screen, kept on this PC for two hours
 - “what was that error?” — what happened on screen, from what it noted
 - “stop watching my screen” — turns it off and deletes what it noted
-- “(the camera button, or a photo in a Discord DM) what plant is this?” — send JARVIS a photo and ask about it; the local vision model looks
+- “(the camera button, or a photo in a Discord DM) what plant is this?” — send ORION a photo and ask about it; the local vision model looks
 - “send me a screenshot” — a picture of your screen, here or “…on Discord”
-- “show me your browser” — what JARVIS's own browser has open
+- “show me your browser” — what ORION's own browser has open
 - “send me the photo of my dog on the beach” — one of your pictures, found by what is in it
 - “index my pictures” — the local vision model describes your pictures in the background
 - “find the screenshot with the blue error box” — finds pictures by what they look like
 - “make me a blue aurora for my phone” — the image maker: 1-6 original abstract images, made on this PC
 - “show my images” — what the image maker has made, on screen
-- “activate camera mode” — the camera fills the screen and JARVIS looks too. Tap something and it asks "Is that a mug in the middle? If so, I can look it up." and listens: say yes, or what it really is. On a PC, gestures too: point at something and hold still (the same as a tap), thumbs up (looks it up), open hand (clears the outlines); "stop camera mode" ends it
+- “activate camera mode” — the camera fills the screen and ORION looks too. Tap something and it asks "Is that a mug in the middle? If so, I can look it up." and listens: say yes, or what it really is. On a PC, gestures too: point at something and hold still (the same as a tap), thumbs up (looks it up), open hand (clears the outlines); "stop camera mode" ends it
 - “highlight it” — in camera mode: outlines what you were just talking about on the feed (or "highlight the keyboard"); tap the feed to point at something yourself
 - “send those images to my phone” — the newest ones, over Tailscale (asks first)
 
-### What JARVIS knows, joined up
+### What ORION knows, joined up
 
 People, projects, events, files and memories, and how they connect.
 
@@ -261,10 +265,10 @@ People, projects, events, files and memories, and how they connect.
 
 ### Browsing
 
-JARVIS's own browser, and your Chrome and Edge through the JARVIS extension.
+ORION's own browser, and your Chrome and Edge through the ORION extension.
 
-- “open your browser” — opens JARVIS's own browser window, on a search page
-- “open bbc.co.uk in your browser” — opens it in JARVIS's own browser window (not your Chrome)
+- “open your browser” — opens ORION's own browser window, on a search page
+- “open bbc.co.uk in your browser” — opens it in ORION's own browser window (not your Chrome)
 - “search for flights to Denver in your browser” — a web search there
 - “click Sign up on the page” — clicks on the page (asks before submitting anything)
 - “type Denver in the search box on the page” — fills a field (never passwords or card numbers)
@@ -280,7 +284,7 @@ JARVIS's own browser, and your Chrome and Edge through the JARVIS extension.
 - “what did I just download?” — your latest downloads and where they came from
 - “open my last download” — opens it (a program is only shown in its folder)
 - “is paypa1.com legit?” — checks an address for look-alikes of well-known sites
-- “pair the browser extension” — a code to connect the JARVIS extension in Chrome or Edge
+- “pair the browser extension” — a code to connect the ORION extension in Chrome or Edge
 
 ### Projects: apps, sites, games and code
 
@@ -289,6 +293,10 @@ Big coding jobs handed to Claude Code, which builds, tests and reports back; sna
 - “build me a habit tracker app” — Claude Code builds it in its own folder and reports back
 - “while I'm away for two hours, build me a budgeting website” — keeps testing and improving until the time is used
 - “work on my snake game for an hour” — carries on with a project
+- “make a simulation where an AI has to learn to parallel park” — a real learning simulation (small neural networks, generations, a score chart, speed-up, the best brain kept), from Claude Code or, if Claude has hit its limit, from the local coder on ORION's tested learning lab; a version is kept only if a browser run shows it learning
+- “have the local coder make a snake game” (or “…with the local coder”) — the local coder builds it straight away; otherwise Claude Code builds and the local coder steps in only if Claude can't
+- Both coders get the same brief for the job, may read your files in the folders ORION may use, and may build apps that use your local models (Ollama). Neither deletes anything: what should go is listed, ORION asks you with one card, and a yes moves it to ORION's trash. Secrets (.env, keys, browser data) stay unread
+- Add things while it's being built, the way you would with a person: “add rain to the game”, “tell Claude to also add a night mode”, “for the game you're building, make it night time”. Claude Code gets it as soon as the step it's on is finished (the same session carries on with it included); the local coder does it next. The report lists what you added
 - “the tests are failing in my snake game, fix them” — fixes and retests up to three times, keeps only a version that passes, then reports
 - “snapshot my tip calculator” — a local backup of its files, taken before and after every job too
 - “go back to before the last change” — always asks first; what is there now is saved first
@@ -332,9 +340,9 @@ Grocery lists, workouts, anything to tick off.
 
 ### Your pages
 
-Small pages JARVIS designs for you: counters, numbers, checklists, logs and notes.
+Small pages ORION designs for you: counters, numbers, checklists, logs and notes.
 
-- “make me a page to track my water and sleep” — JARVIS designs it and it appears in Your pages
+- “make me a page to track my water and sleep” — ORION designs it and it appears in Your pages
 - “build me a reading tracker” — the same, from a few words
 - “list my pages” — opens Your pages
 - “what's on my water page?” — reads one out and opens it
@@ -362,7 +370,7 @@ Optional cards round the core: clock, timers, weather, lists, counters, your own
 
 Toys, words and other 3D models from a sentence, to spin and download for 3D printing or games.
 
-- “make me a toy dinosaur” — JARVIS designs it and opens it to spin: any toy, animal, vehicle or figure
+- “make me a toy dinosaur” — ORION designs it and opens it to spin: any toy, animal, vehicle or figure
 - “make me a 3D model of a blue dragon with a crown” — say what it wears, holds or has; then “make it red” or “give it a scarf”
 - “make me a keychain of a cat” — any toy, small, with a ring to hang it by
 - “make me a fidget board with gears, sliders and a joystick” — parts that really move once it’s 3D printed, in one go: also dials, buttons, bumps, a spiral
@@ -385,7 +393,7 @@ Toys, words and other 3D models from a sentence, to spin and download for 3D pri
 - “make me the word LUCKY in gold” — real letters standing on a base (or cursive, block, rainbow…)
 - “make me a heart keychain that says MOM” — a keychain with a hole for the ring; or “a name plate that says …”
 - “make my name in 3D” — your name, to put on a desk
-- “make me a 3D model of a rocket” — JARVIS designs it from shapes and opens it to spin
+- “make me a 3D model of a rocket” — ORION designs it from shapes and opens it to spin
 - “make a low-poly treasure chest” — the same, from a few words
 - “change the rocket model so the fins are red” — changes it (the last versions are kept)
 - “change the LUCKY model to say HAPPY” — or “… so it’s cursive”, “… so the base is black”
@@ -394,7 +402,7 @@ Toys, words and other 3D models from a sentence, to spin and download for 3D pri
 - “make the rocket model 10 cm tall” — an exact size for printing, scaled evenly (cm, mm or inches)
 - “make a copy of the rocket model” — a separate copy to try changes on; the original stays
 - “rename the rocket model to Saturn V” — a new name
-- “save the rocket model as an STL” — files in Documents\JARVIS 3D Models (STL, 3MF, OBJ, GLB)
+- “save the rocket model as an STL” — files in Documents\ORION 3D Models (STL, 3MF, OBJ, GLB)
 - “show my 3D models” — opens 3D models, to spin and download them
 - “delete the rocket 3D model” — deletes it and its earlier versions (asks first)
 
@@ -403,7 +411,7 @@ Toys, words and other 3D models from a sentence, to spin and download for 3D pri
 Countdowns on the main screen, how long until anything.
 
 - “countdown to the World Cup” — a countdown on the main screen
-- “countdown to Sam's birthday” — uses the birthday you told JARVIS; birthdays and holidays move on to next year's by themselves, and your countdowns are in the morning brief
+- “countdown to Sam's birthday” — uses the birthday you told ORION; birthdays and holidays move on to next year's by themselves, and your countdowns are in the morning brief
 - “how long until Christmas?” — days, hours and minutes to go
 - “remove the World Cup countdown” — takes one off
 
@@ -430,15 +438,15 @@ What's new, search, read, and reply (only after you approve).
 
 - “any new emails?” — what's new, without marking anything read
 - “any important emails?” — people you write back to, money, deadlines and deliveries; a new one is said out loud as it arrives
-- “stop announcing emails” — JARVIS stops saying new important emails out loud (they still show); "don’t say who emails are from" keeps it to "you’ve got an important email"
+- “stop announcing emails” — ORION stops saying new important emails out loud (they still show); "don’t say who emails are from" keeps it to "you’ve got an important email"
 - “summarise my inbox” — by the local model on this PC; mail never leaves it
 - “where are my packages?” — from your shipping emails: status and expected day
 - “what's due this week?” — school work, from the emails Google Classroom, Canvas and teachers send
 - “find the email from my landlord” — searches your mailbox
 - “read me the latest one” — reads a message
 - “reply and say I'll be there” — sends only after you approve it
-- “any replies waiting?” — JARVIS's own mailbox (optional): mail you forward to it gets a drafted reply
-- “send the reply to Sam” — sends it from JARVIS’s mailbox, always after you approve the exact text
+- “any replies waiting?” — ORION's own mailbox (optional): mail you forward to it gets a drafted reply
+- “send the reply to Sam” — sends it from ORION’s mailbox, always after you approve the exact text
 - “make the reply to Sam shorter” — rewrites a waiting reply
 
 ### Files and documents
@@ -448,7 +456,7 @@ Write Word documents, spreadsheets and PDFs; find, list, move and tidy files; qu
 - “write me a letter to my landlord about the broken heating” — a Word document in your documents folder, with anything it doesn’t know left in [brackets]
 - “make a spreadsheet of my monthly bills” — an Excel file, with totals that add up by themselves
 - “write a packing list for camping as a PDF” — or a Word doc or text file
-- “save that as a Word doc” — keeps JARVIS’s last answer as a file
+- “save that as a Word doc” — keeps ORION’s last answer as a file
 - “add sunscreen to the packing list doc” — changes one it wrote, from what’s in the file now
 - “undo the last change to the landlord letter” — back a version
 - “save the landlord letter as a PDF” — a copy as another kind of file
@@ -486,23 +494,23 @@ Apps, sound and devices, updates, terminal commands, fixing problems, system hea
 - “dark mode on” — dark or light mode; "open Bluetooth settings" opens that Settings page
 - “take a screenshot” — captures the screen
 - “what am I looking at?” — reads what's on screen
-- “run diagnostics” — what's broken in JARVIS's setup and how to fix it; safe repairs done on the spot
+- “run diagnostics” — what's broken in ORION's setup and how to fix it; safe repairs done on the spot
 - “what went wrong lately?” — failed requests, tool errors, corrections and claims, with what would fix them
 - “which models do you use?” — the local models for chat, coding, pictures… and what is loaded
 - “what model are you using?” — which model talks to you and which writes code, and how fast each is here
 - “switch to qwen 3.8” — another installed model talks to you; "switch back to the default model" undoes it
 - “get the coding model” — downloads the model made for code (asks first: it’s big); code goes to the everyday one until then
 - “start Ollama” — starts the program the local models run in, when it’s closed
-- “use devstral for coding” — coding questions, the coding specialist and changes to JARVIS itself, all at once
+- “use devstral for coding” — coding questions, the coding specialist and changes to ORION itself, all at once
 - “how fast is gemma4:26b?” — asks it one short question and times it on this PC
 - “use gemma3 for pictures” — picks the local model for one kind of work
 - “how much have I spent on AI this month?” — every cloud AI priced, local models free; also System → AI spending
-- “set my AI spending limit to $20” — at the limit JARVIS uses only the local model until the 1st; raising or removing it asks first
+- “set my AI spending limit to $20” — at the limit ORION uses only the local model until the 1st; raising or removing it asks first
 - “set up https for my phone” — so voice mode can use the phone microphone
 
 ### Command Center
 
-Every part of JARVIS on one page, a live tile each; Ctrl+Shift+J opens it.
+Every part of ORION on one page, a live tile each; Ctrl+Shift+J opens it.
 
 - “open command center” — agents, tasks, memory, security, automations, system, backups, devices and more
 - “open models” — what's loaded on the graphics card and which model does what, with a picker for each
@@ -514,19 +522,19 @@ Every part of JARVIS on one page, a live tile each; Ctrl+Shift+J opens it.
 The screen off while the PC stays on, and a restart once a night that puts sleep mode back on.
 
 - “go to sleep” — the screen goes off and the PC stays on; any key or mouse move brings it back
-- “wake up, Jarvis” — or “Jarvis, wake up”: wakes it, turns the screen back on and shows JARVIS on the PC
-- “turn on wake up Jarvis” — then saying it opens JARVIS in your browser even when it's closed; the PC listens for that by itself, nothing is recorded (also in Settings, under Voice)
-- “restart my pc every night at 12 am” — once nobody's used it for 10 minutes, with 2 minutes' warning; if JARVIS was asleep, it goes back to sleep afterwards
+- “wake up, Orion” — or “Orion, wake up”: wakes it, turns the screen back on and shows ORION on the PC
+- “turn on wake up Orion” — then saying it opens ORION in your browser even when it's closed; the PC listens for that by itself, nothing is recorded (also in Settings, under Voice)
+- “restart my pc every night at 12 am” — once nobody's used it for 10 minutes, with 2 minutes' warning; if ORION was asleep, it goes back to sleep afterwards
 - “when does my pc restart?” — the time set, and why tonight's is waiting, if it is
 - “turn off the nightly restart” — or change it on the System screen, under Night restart
 - “cancel shutdown” — stops a restart during its 2 minutes' warning
 
 ### Backups and problems
 
-A checked copy of JARVIS's data every day on another drive, putting one back, and a message to you when something's wrong that restarting can't fix.
+A checked copy of ORION's data every day on another drive, putting one back, and a message to you when something's wrong that restarting can't fix.
 
 - “when was the last backup?” — when, where they are kept, whether each copy checked out, any problems
-- “back up JARVIS now” — copies its data to the backup folder on the other drive and checks the copy
+- “back up ORION now” — copies its data to the backup folder on the other drive and checks the copy
 - “restore yesterday's backup” — asks first; keeps a checked copy of now, then restarts to put it back
 - “undo the restore” — puts back the copy made just before the last restore
 - “put my settings files back from yesterday's backup” — at the PC: .env, sealed keys and mail accounts, kept sealed with every backup; asks first
@@ -597,7 +605,7 @@ Facts about you, seen and deletable; old ones kept in history; your timeline.
 
 ### You: getting to know you
 
-What you tell JARVIS about yourself and what it does with it, and what it has noticed; change or delete any of it.
+What you tell ORION about yourself and what it does with it, and what it has noticed; change or delete any of it.
 
 - “get to know me” — a few questions, one at a time: skip any, stop any time, carry on later
 - “what do you know about me?” — what you’ve told it, and what it has noticed
@@ -652,7 +660,7 @@ A workout by voice: a call, your playlist, sets logged, and progress over time.
 
 ### Voice and listening
 
-Pause the wake word, waiting during calls and games, speaking over JARVIS, the words it knows.
+Pause the wake word, waiting during calls and games, speaking over ORION, the words it knows.
 
 - “stop listening for an hour” — the wake word pauses and the microphone is let go
 - “start listening again” — ends the pause
@@ -667,7 +675,7 @@ Pause the wake word, waiting during calls and games, speaking over JARVIS, the w
 
 Wake word, answer length, voice, themes, skill colours, undo.
 
-- “turn on the wake word” — say “Jarvis, …” to start
+- “turn on the wake word” — say “Orion, …” to start
 - “make your answers shorter” — answer length
 - “speak a bit slower” — voice speed and volume
 - “switch to the Ember theme” — themes
@@ -675,7 +683,6 @@ Wake word, answer length, voice, themes, skill colours, undo.
 - “Christmas mode” — a Santa hat, lights and falling snow, then “Want some Christmas music?” (Spotify, else iHeart); add “with iHeart” or “with no music”; “turn off Christmas mode” ends it
 - “show me the Santa tracker” — Google’s Santa Tracker as a widget, 1 December to 6 January; Christmas mode puts it up too
 - “where’s Santa?” — asks Google’s Santa Tracker and says where he is, where he’s flying next and how many presents he’s delivered; before Christmas Eve, when he takes off
-- “activate Ultron mode” — asks first, then the screen goes red and JARVIS gets raw, blunt and over the top -- same safety; "back to JARVIS" ends it
 - “clear the view” — the results board and job cards off the screen; also “tidy the board” and “bring the results back”
 - “set the mood to evening” — how I sound and move by the time of day: morning, day, evening, night, auto or off; “what mood are you in?”
 - “use 24-hour time” — or “use 12-hour time”: how times are said in replies, reminders and the brief (Windows' setting until you say)
@@ -684,16 +691,16 @@ Wake word, answer length, voice, themes, skill colours, undo.
 
 ### Screens
 
-Open or close any part of JARVIS by name.
+Open or close any part of ORION by name.
 
-- “open reminders” — opens any part of JARVIS by name
+- “open reminders” — opens any part of ORION by name
 - “close that” — closes it
 
 ### Discord
 
-Chat with JARVIS through your own Discord bot, notifications as DMs, calls in voice.
+Chat with ORION through your own Discord bot, notifications as DMs, calls in voice.
 
-- “pair Discord” — chat with JARVIS from your own Discord bot
+- “pair Discord” — chat with ORION from your own Discord bot
 - “send my notifications to Discord” — reminders and finished research as DMs
 - “answer me in Discord servers too” — @mentions in servers, not only DMs
 - “turn off Discord” — stops the bot
@@ -705,7 +712,7 @@ Chat with JARVIS through your own Discord bot, notifications as DMs, calls in vo
 - “how will you reach me?” — a text when something big happens, a call only when it can’t wait, no calls at night
 - “stop calling me” — texts only from now on (say “you can call me again” to undo)
 - “continue this on my phone” — calls you on Discord and carries on this same conversation
-- “continue on my computer” — hands the call back to the JARVIS screen on your PC
+- “continue on my computer” — hands the call back to the ORION screen on your PC
 
 ### Phone and devices
 
@@ -719,33 +726,33 @@ What each device may do, send files to your phone, smart home.
 - “send this file to my phone” — to your devices
 - “turn off the living room lights” — smart home, through Home Assistant
 
-### JARVIS itself
+### ORION itself
 
-What JARVIS knows about itself, checking itself, and publishing its own updates.
+What ORION knows about itself, checking itself, and publishing its own updates.
 
 - “tell me about yourself” — its version, its code, how long it has been up, errors in its log
 - “show me how you work” — a simple diagram to show other people: what happens when you ask for something, what stays on this PC, and a request to follow all the way through; it can be saved as a picture
 - “what version are you?” — its version and where its code lives
 - “what's new?” — a short tour of what this version added, one thing at a time
-- “is everything set up?” — a checklist: what works, what is switched off or not connected, with a button to fix it where JARVIS can
+- “is everything set up?” — a checklist: what works, what is switched off or not connected, with a button to fix it where ORION can
 - “what's new since your last release?” — what's waiting to be published
 - “why didn't you do that?” — the rule that held a command back, or what went wrong; “do it anyway” runs it
-- “check your phrases” — do the everyday phrases still reach the right command (JARVIS checks each night too)
+- “check your phrases” — do the everyday phrases still reach the right command (ORION checks each night too)
 - “check yourself for bugs” — runs its whole test suite and reads its own log; the result comes back here
 - “how many people have downloaded you?” — stars, downloads and open issues on its GitHub
-- “is there a new version of JARVIS?” — checks its GitHub releases; a copy installed from the download is also told once, by itself, when one is out
-- “update JARVIS” — asks first, then downloads the new version, checks it and restarts to put it in place; your chats, memories, notes, settings and keys stay as they are
+- “is there a new version of ORION?” — checks its GitHub releases; a copy installed from the download is also told once, by itself, when one is out
+- “update ORION” — asks first, then downloads the new version, checks it and restarts to put it in place; your chats, memories, notes, settings and keys stay as they are
 - “stop telling me about new versions” — or “tell me when a new version is out”
-- “make a problem report” — a text file on your desktop to send to whoever helps you with JARVIS: no chats, no keys, personal details taken out; it isn't sent anywhere
+- “make a problem report” — a text file on your desktop to send to whoever helps you with ORION: no chats, no keys, personal details taken out; it isn't sent anywhere
 - “publish an update” — gets one ready (version, notes, a check for anything private, the tests), then asks you before it goes to GitHub
 - “how's the update going?” — where it stands
-- “open JARVIS itself” — the panel: about it, its GitHub, and the update with its notes
+- “open ORION itself” — the panel: about it, its GitHub, and the update with its notes
 
 ### Security Guardian
 
-Watches every action JARVIS takes; lock it down any time.
+Watches every action ORION takes; lock it down any time.
 
-- “lock down” — freezes JARVIS at once: only reading and stopping things work
+- “lock down” — freezes ORION at once: only reading and stopping things work
 - “unlock” — ends a lockdown; only at the PC itself
 - “security status” — what the Guardian blocked or asked about, and why
 - “turn off the guardian ai” — rules only; asks first
@@ -753,13 +760,13 @@ Watches every action JARVIS takes; lock it down any time.
 
 ### Security check-up and your data
 
-How safe JARVIS is set up, who may do what, and how long it keeps things.
+How safe ORION is set up, who may do what, and how long it keeps things.
 
 - “run a security check” — encryption, sealed keys, who can get in, devices, backups, antivirus and more
 - “make a recovery code” — shown once on the Security screen, at the PC, and never kept: if Windows is ever reset, it opens your conversations, memories and notes again
 - “use my recovery code” — after a Windows reset: enter it under Security → Recovery code to unlock your data
 - “permission report” — what each device and agent may do, what is connected, and every change
-- “save the permission report” — a copy in Documents\JARVIS Reports
+- “save the permission report” — a copy in Documents\ORION Reports
 - “what data do you keep” — each kind of record, how many, and for how long
 - “keep the activity log for 30 days” — a limit for one kind; the audit log keeps 90 days at least
 - “turn on tidying” — old records removed daily after the backup; shows what goes and asks first
@@ -770,12 +777,12 @@ How safe JARVIS is set up, who may do what, and how long it keeps things.
 - “check setup.exe” — the same for one file, in Downloads or on the Desktop
 - “what downloads did you check” — new downloads that could run something are checked as they land
 - “stop checking my downloads” — asks first; “check my downloads again” turns it back on
-- “block example.com” — JARVIS never contacts it: not read, not opened, not handed to any tool
+- “block example.com” — ORION never contacts it: not read, not opened, not handed to any tool
 - “which sites have I blocked” — the list; “unblock example.com” asks first
 
 ### Remote control of your PC
 
-JARVIS on your real mouse and keyboard, for jobs you ask for; Ctrl+Alt+End stops it.
+ORION on your real mouse and keyboard, for jobs you ask for; Ctrl+Alt+End stops it.
 
 - “turn on remote control” — once, at the PC; stopping always works
 - “on my PC, open Notepad and write a shopping list” — looks, does a step, checks, across apps

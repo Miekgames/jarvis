@@ -7,14 +7,14 @@ from ...core.util import truncate
 from .registry import ToolRegistry, fail, ok
 
 # Said plainly, these run at once without the model -- stopping must always work.
-LOCKDOWN_SAID = re.compile(r"(?:jarvis[,\s]+)?(?:lock\s*(?:yourself\s+)?down|lockdown|emergency\s+(?:stop|lockdown)|"
-                           r"freeze(?:\s+(?:yourself|everything|now|jarvis))?|kill\s+switch)(?:\s+now)?(?:\s+please)?",
+LOCKDOWN_SAID = re.compile(r"(?:orion[,\s]+)?(?:lock\s*(?:yourself\s+)?down|lockdown|emergency\s+(?:stop|lockdown)|"
+                           r"freeze(?:\s+(?:yourself|everything|now|orion))?|kill\s+switch)(?:\s+now)?(?:\s+please)?",
                            re.I)
-UNLOCK_SAID = re.compile(r"(?:jarvis[,\s]+)?(?:unlock(?:\s+yourself)?|unfreeze|end\s+(?:the\s+)?lockdown|"
+UNLOCK_SAID = re.compile(r"(?:orion[,\s]+)?(?:unlock(?:\s+yourself)?|unfreeze|end\s+(?:the\s+)?lockdown|"
                          r"lift\s+(?:the\s+)?lockdown)(?:\s+now)?(?:\s+please)?", re.I)
 STATUS_SAID = re.compile(r"(?:what'?s\s+(?:the\s+)?|show\s+(?:me\s+)?(?:the\s+)?)?security\s+(?:status|report|events)"
                          r"|what\s+has\s+the\s+(?:security\s+)?guardian\s+(?:done|blocked|stopped)"
-                         r"|(?:are\s+you|is\s+jarvis)\s+locked\s+down", re.I)
+                         r"|(?:are\s+you|is\s+orion)\s+locked\s+down", re.I)
 
 
 def security_said(message: str):
@@ -34,7 +34,7 @@ def _only_at_the_pc(ctx, arguments):
 
     guardian = ctx.get("guardian")
     if guardian is not None and guardian.locked and not is_local():
-        return fail("JARVIS can only be unlocked at the PC itself: type or say “unlock” there.")
+        return fail("ORION can only be unlocked at the PC itself: type or say “unlock” there.")
     return arguments
 
 
@@ -42,7 +42,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "security_lockdown",
-        "Lock JARVIS down at once: stop background tasks, unattended work and calls, and allow only reading "
+        "Lock ORION down at once: stop background tasks, unattended work and calls, and allow only reading "
         "and stopping things until the owner unlocks it at the PC. 'lock down', 'emergency stop', 'freeze'. "
         "Always allowed, from any device.",
         {"type": "object", "properties": {"reason": {"type": "string"}}},
@@ -63,7 +63,7 @@ def register(registry: ToolRegistry) -> None:
         "the phone or Discord.",
         {"type": "object", "properties": {}},
         risk="high",
-        confirm_summary=lambda a: "Unlock JARVIS and let it act again?",
+        confirm_summary=lambda a: "Unlock ORION and let it act again?",
         category="security unlock unfreeze lockdown guardian",
         prepare=_only_at_the_pc,
     )
@@ -74,7 +74,7 @@ def register(registry: ToolRegistry) -> None:
         if guardian is None:
             return fail("The Security Guardian isn't running.")
         if not guardian.locked:
-            return ok({"locked": False}, "JARVIS isn't locked down.")
+            return ok({"locked": False}, "ORION isn't locked down.")
         try:
             await guardian.unlock(by="owner", local=is_local())
         except PermissionError as exc:
@@ -83,7 +83,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "security_status",
-        "What the Security Guardian has done: whether JARVIS is locked down, and the actions it blocked or "
+        "What the Security Guardian has done: whether ORION is locked down, and the actions it blocked or "
         "asked about lately, with why. 'security status', 'what has the guardian blocked?'.",
         {"type": "object", "properties": {"limit": {"type": "integer"}}},
         category="security status guardian blocked events report",

@@ -1,4 +1,4 @@
-"""How much energy the GPU used while JARVIS was producing a reply.
+"""How much energy the GPU used while ORION was producing a reply.
 
 Two ways to find out, best first:
 
@@ -27,7 +27,7 @@ import time
 from dataclasses import dataclass
 from typing import List, Optional
 
-logger = logging.getLogger("jarvis.energy")
+logger = logging.getLogger("orion.energy")
 
 POLL_SECONDS = 0.5
 

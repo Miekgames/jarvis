@@ -52,7 +52,7 @@ _ASK_MOOD = re.compile(rf"what(?:'s|\s+is)?\s+(?:your\s+|the\s+)?(?:current\s+)?
 
 def _plain(message: str) -> str:
     said = " ".join((message or "").strip().rstrip("?!.").replace("\u2019", "'").split())
-    said = re.sub(r"^(?:(?:hey|ok|okay)\s+)?jarvis[,:]?\s+", "", said, flags=re.I)
+    said = re.sub(r"^(?:(?:hey|ok|okay)\s+)?orion[,:]?\s+", "", said, flags=re.I)
     return re.sub(r"^(?:can|could|would|will)\s+you\s+(?:please\s+)?|^let's\s+", "", said, flags=re.I)
 
 
@@ -71,21 +71,21 @@ def stage_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     if stage_board.just_cleared() and _BRING_THAT_BACK.fullmatch(said):
         return "screen_view", {"action": "back"}
     if _STOP_BEING.fullmatch(said):
-        return "jarvis_mood", {"mode": "day"}
+        return "orion_mood", {"mode": "day"}
     like = _ACT_LIKE.fullmatch(said)
     if like is not None:
-        return "jarvis_mood", {"mode": _LIKE[" ".join(like.group("like").lower().split())]}
+        return "orion_mood", {"mode": _LIKE[" ".join(like.group("like").lower().split())]}
     if _TIDY.fullmatch(said):
         return "screen_view", {"action": "tidy"}
     if _BACK.fullmatch(said):
         return "screen_view", {"action": "back"}
     if _ASK_MOOD.fullmatch(said):
-        return "jarvis_mood", {}
+        return "orion_mood", {}
     found = _SET_MOOD.fullmatch(said)
     if found is None:
         return None
     word = " ".join((found.group("a") or found.group("b") or found.group("c") or found.group("d")).lower().split())
-    return "jarvis_mood", {"mode": "auto" if word == "on" else _MOODS[word]}
+    return "orion_mood", {"mode": "auto" if word == "on" else _MOODS[word]}
 
 
 _NAMES = {"morning": "morning (brighter and quicker)", "day": "daytime (my normal manner)",
@@ -96,8 +96,8 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "screen_view",
-        "JARVIS's own main screen: clear the results board and job cards off it (clear), put the board's panels "
-        "square in a grid (tidy), or bring the last results board back (back). Only JARVIS's screen: not the "
+        "ORION's own main screen: clear the results board and job cards off it (clear), put the board's panels "
+        "square in a grid (tidy), or bring the last results board back (back). Only ORION's screen: not the "
         "Windows desktop, windows, files or folders.",
         {"type": "object", "properties": {"action": {"type": "string", "enum": ["clear", "tidy", "back"]}},
          "required": ["action"]},
@@ -126,14 +126,14 @@ def register(registry: ToolRegistry) -> None:
                   if up is not None else "The view is clear. Anything still running carries on.")
 
     @registry.add(
-        "jarvis_mood",
-        "JARVIS's time-of-day mood: how it sounds and how its screen moves. Leave mode out to say what it is now; "
+        "orion_mood",
+        "ORION's time-of-day mood: how it sounds and how its screen moves. Leave mode out to say what it is now; "
         "auto follows the clock, off turns it off, or hold one: morning, day, evening, night. Not the colour theme.",
         {"type": "object", "properties": {
             "mode": {"type": "string", "enum": ["auto", "off", "morning", "day", "evening", "night"]}}},
         category="mood manner voice calm sleepy time of day",
     )
-    async def jarvis_mood(ctx, mode: str = ""):
+    async def orion_mood(ctx, mode: str = ""):
         from ...services import mood
 
         store = ctx.get("settings_store")

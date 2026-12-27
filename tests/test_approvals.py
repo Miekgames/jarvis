@@ -1,4 +1,4 @@
-"""Destructive actions ask first; files in JARVIS's own projects don't.
+"""Destructive actions ask first; files in ORION's own projects don't.
 
 The owner: "make the destructive things ask for approval, like deleting files
 (but make project files deletable without permission)".
@@ -85,7 +85,7 @@ async def test_the_whole_projects_folder_still_asks(setup):
 def test_a_path_that_climbs_out_of_a_project_isnt_a_project_file(setup):
     files, _, project = setup
     assert files.in_project(str(project / "src" / "app.js"))
-    assert not files.in_project(str(project / ".." / ".." / "jarvis.db"))
+    assert not files.in_project(str(project / ".." / ".." / "orion.db"))
     assert not files.in_project(str(project.parent))
 
 

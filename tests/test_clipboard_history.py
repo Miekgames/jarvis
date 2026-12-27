@@ -86,7 +86,7 @@ async def test_the_phrases_and_tools(db, settings_store, activity, quiet):
     from backend.core.permissions import Risk
 
     assert clip_said("turn on clipboard history") == ("clipboard_history", {"action": "on"})
-    assert clip_said("Jarvis, what did I copy earlier?") == ("clipboard_history", {"action": "list"})
+    assert clip_said("Orion, what did I copy earlier?") == ("clipboard_history", {"action": "list"})
     assert clip_said("show my clipboard history") == ("clipboard_history", {"action": "show"})
     assert clip_said("stop keeping my clipboard") == ("clipboard_history", {"action": "off"})
     assert clip_said("clear my clipboard history") == ("clear_clipboard_history", {})
@@ -115,7 +115,7 @@ async def test_the_phrases_and_tools(db, settings_store, activity, quiet):
 
 def test_the_card_and_routes():
     card = (ROOT / "frontend/src/components/ClipboardCard.tsx").read_text(encoding="utf-8")
-    assert "'/clipboard/switch'" in card and "/copy`" in card and "'jarvis:clipboard'" in card
+    assert "'/clipboard/switch'" in card and "/copy`" in card and "'orion:clipboard'" in card
     assert "window.confirm(" in card                          # Clear all asks first
     assert "<ClipboardCard />" in (ROOT / "frontend/src/App.tsx").read_text(encoding="utf-8")
     from backend.api import personal_routes

@@ -77,8 +77,8 @@ def test_the_routes(monkeypatch):
 
 def test_the_row_on_the_phone():
     row = (ROOT / "frontend" / "src" / "components" / "QuickButtons.tsx").read_text(encoding="utf-8")
-    assert "onPhone" in row and "'/phone/buttons'" in row and "'jarvis:compose'" in row and "send(button.say)" in row
+    assert "onPhone" in row and "'/phone/buttons'" in row and "'orion:compose'" in row and "send(button.say)" in row
     assert 'aria-label="Edit the quick buttons"' in row and "Add one" in row
     bar = (ROOT / "frontend" / "src" / "components" / "CommandBar.tsx").read_text(encoding="utf-8")
-    assert "'jarvis:compose'" in bar                             # what fills the message bar
+    assert "'orion:compose'" in bar                             # what fills the message bar
     assert "<QuickButtons />" in (ROOT / "frontend" / "src" / "App.tsx").read_text(encoding="utf-8")

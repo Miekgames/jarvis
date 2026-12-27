@@ -23,7 +23,7 @@ def price_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     from ...services.price_watch import target_from
 
     said = " ".join((message or "").strip().replace("’", "'").split())
-    said = re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+|^(?:please|can\s+you|could\s+you)\s+", "", said, flags=re.I)
+    said = re.sub(r"^(?:hey\s+)?orion[,:]?\s+|^(?:please|can\s+you|could\s+you)\s+", "", said, flags=re.I)
     found = _WATCH.fullmatch(said.rstrip("?!"))
     if found:
         url = (found.group("url") or found.group("url2") or "").rstrip(".,!?)")

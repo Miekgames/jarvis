@@ -1,6 +1,6 @@
-"""Listening for the answer when JARVIS ends with a question (2.1, item 8).
+"""Listening for the answer when ORION ends with a question (2.1, item 8).
 
-JARVIS asked a question and the owner still had to say "Jarvis" before answering. Now a reply that ends
+ORION asked a question and the owner still had to say "Orion" before answering. Now a reply that ends
 with a question opens the microphone for the answer by itself -- only after the whole reply was said, never
 over a pause, at most three times in a row, and it closes quietly if nothing is said.
 """

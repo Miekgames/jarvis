@@ -1,6 +1,6 @@
 """v18 -- the Remote Control Engine: control sessions, their steps, and authorized devices.
 
-`remote_sessions` is every time JARVIS took the real mouse and keyboard: for
+`remote_sessions` is every time ORION took the real mouse and keyboard: for
 what, who asked (and from which device), every step it took, and how it ended.
 `remote_devices` is each phone or Discord account the owner authorized to
 watch or control the PC: a hashed token (the token itself never stored), what

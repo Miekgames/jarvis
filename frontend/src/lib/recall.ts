@@ -6,8 +6,8 @@
  * site) everything still works, it simply forgets.
  */
 
-const SENT_KEY = 'jarvis.sent';
-const DRAFT_KEY = 'jarvis.draft';
+const SENT_KEY = 'orion.sent';
+const DRAFT_KEY = 'orion.draft';
 const LIMIT = 60;
 
 function read(key: string): string | null {

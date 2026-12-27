@@ -14,7 +14,7 @@ from typing import Any, Dict, List, Optional
 
 from ..core.util import new_id, now_iso, parse_iso, truncate
 
-logger = logging.getLogger("jarvis.research_watch")
+logger = logging.getLogger("orion.research_watch")
 
 WATCH_MINUTES = 10
 NO_CHANGE = "NO CHANGE"

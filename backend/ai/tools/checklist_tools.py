@@ -58,7 +58,7 @@ def nice_days(days: List[int]) -> str:
         return "every weekday"
     names = [_SHORT[d] for d in days]
     return "every " + (", ".join(names[:-1]) + " and " + names[-1] if len(names) > 1 else names[0])
-# "Check this off my workout": which one isn't said, so JARVIS asks.
+# "Check this off my workout": which one isn't said, so ORION asks.
 PRONOUNS = ("it", "that", "this", "them", "these", "those", "one", "this one", "that one")
 WHICH_ONE = "Which one? Still to do on **"
 _SAID: List[Tuple[str, "re.Pattern[str]"]] = [
@@ -107,10 +107,10 @@ _SAID: List[Tuple[str, "re.Pattern[str]"]] = [
 def checklist_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     """(tool, arguments) for a plainly worded checklist request, else None."""
     said = " ".join((message or "").strip().strip("?!.").replace("’", "'").split())
-    said = re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+", "", said, flags=re.I)
+    said = re.sub(r"^(?:hey\s+)?orion[,:]?\s+", "", said, flags=re.I)
     said = re.sub(r"^(?:please\s+|can\s+you\s+|could\s+you\s+)", "", said, flags=re.I)
     said = re.sub(r"^(?:and\s+)?(?:also\s+)", "", said, flags=re.I)     # "can you also check off chest press?"
-    said = re.sub(r",?\s+(?:please|for me|jarvis)$", "", said, flags=re.I)
+    said = re.sub(r",?\s+(?:please|for me|orion)$", "", said, flags=re.I)
     # "…from my checklist named Workout" is "…from my Workout checklist".
     said = re.sub(r"\b(my|the)\s+(check\s*list|list)\s+(?:named|called|titled)\s+[\"“']?(.+?)[\"”']?$",
                   r"\1 \3 \2", said, flags=re.I)

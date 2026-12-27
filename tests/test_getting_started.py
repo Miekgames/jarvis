@@ -21,7 +21,7 @@ CHICAGO = {"name": "Chicago", "admin": "Illinois", "country": "United States", "
     ("what's new?", ("whats_new", {})), ("What’s new in this version?", ("whats_new", {})),
     ("show me what's new", ("whats_new", {})), ("what did the last update add", ("whats_new", {})),
     ("give me the tour", ("whats_new", {})), ("show me the new features", ("whats_new", {})),
-    ("what's new in 2.4", ("whats_new", {"version": "2.4"})), ("Jarvis, what is new in version 2.4.1?", ("whats_new", {"version": "2.4.1"})),
+    ("what's new in 2.4", ("whats_new", {"version": "2.4"})), ("Orion, what is new in version 2.4.1?", ("whats_new", {"version": "2.4.1"})),
     ("is everything set up?", ("check_setup", {})), ("check my setup", ("check_setup", {})),
     ("did I set everything up right?", ("check_setup", {})), ("what's left to set up", ("check_setup", {})),
     ("what's switched off?", ("check_setup", {})), ("am I all set up", ("check_setup", {})), ("is everything set up yet", ("check_setup", {})),
@@ -52,7 +52,7 @@ async def test_they_reach_the_tools():
 # -- the tour --------------------------------------------------------------------------------------------------
 def _guide(tmp_path, text):
     (tmp_path / "docs").mkdir(exist_ok=True)
-    (tmp_path / "docs" / "WHAT-JARVIS-CAN-DO.md").write_text(text, encoding="utf-8")
+    (tmp_path / "docs" / "WHAT-ORION-CAN-DO.md").write_text(text, encoding="utf-8")
     return tmp_path
 
 
@@ -64,7 +64,7 @@ async def test_one_short_sentence_each_and_only_words_that_do_something(tmp_path
     assert got["version"] == "9.1" and [i["name"] for i in got["items"]] == ["Show mode", "The diagram", "Timers"]
     assert got["items"][0] == {"name": "Show mode", "what": "hides your things.", "say": ""}
     assert got["items"][1]["say"] == "show me how you work"                    # not the button's name
-    assert got["items"][2]["say"] == ""                                        # nothing JARVIS has a command for
+    assert got["items"][2]["say"] == ""                                        # nothing ORION has a command for
     assert await whats_new.tour(tmp_path / "nowhere", "9.1.0") == {"version": "9.1.0", "items": []}
 
 

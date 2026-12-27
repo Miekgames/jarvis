@@ -3,7 +3,7 @@
 The owner's choices this follows:
 * a new fact that makes an old one untrue replaces it, says so in one line, and the
   old one is kept as history -- never deleted -- and can be put back;
-* what JARVIS picks up on its own is an assumption until confirmed, asked about in a
+* what ORION picks up on its own is an assumption until confirmed, asked about in a
   short batch in the evening wrap-up, never mid-conversation;
 * temporary facts ("I'm in Paris this week") stop being used when they end;
 * the timeline has life events, finished goals and projects, past calendar events and
@@ -41,7 +41,7 @@ def _ago(**delta) -> str:
 
 # -- the store ---------------------------------------------------------------------------------------------
 async def test_picked_up_is_assumed_said_is_confirmed(memory):
-    told = await memory.remember("The user is a nurse", "fact", source="jarvis")
+    told = await memory.remember("The user is a nurse", "fact", source="orion")
     learned = await memory.remember("The user likes jazz", "preference", source="learned")
     assert told["confirmed"] and told["confidence"] == 100
     assert not learned["confirmed"] and learned["confidence"] == ASSUMED_CONFIDENCE
@@ -486,6 +486,24 @@ async def test_the_evening_asks_a_short_batch_and_keeps_the_highlights(db, setti
 
     preview = await brain.evening(keep=False)
     assert "🤔" not in preview
+
+
+@pytest.mark.parametrize("stamp", ["10:05 PM", "10 PM", "noon", "midnight", "22:05"])
+async def test_what_was_journaled_reaches_the_timeline_at_any_time_of_day(db, settings_store, memory, timeline, stamp):
+    """On the hour the time has no minutes ("10 PM"), and those lines were dropped (found 2026-12-26)."""
+    from backend.services.brain import Brain
+    from backend.services.notes import NotesService
+
+    notes = NotesService(db)
+    brain = Brain(db, notes, settings_store, None, None, None, services={"memory": memory, "timeline": timeline})
+    now = datetime.now().astimezone()
+    note = await notes.journal()
+    await notes.append(note["id"], f"- {stamp} Finally fixed the bike\n- {stamp} 🌙 Your day, as it was said last time")
+
+    await brain._highlights_to_timeline(now, [], [])
+    day = now.date().isoformat()
+    journal = await timeline.events(day, day, kinds=["journal"])
+    assert [e["detail"] for e in journal] == ["📓 Finally fixed the bike"]
 
 
 # -- the knowledge graph -------------------------------------------------------------------------------------

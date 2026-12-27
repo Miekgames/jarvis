@@ -1,7 +1,7 @@
 """Scheduled notifications: "remind me at 7pm to...", "every weekday at 7:30...".
 
 A reminder is a schedule whose action is a notification. When it goes off it
-shows in JARVIS, is spoken if a JARVIS tab is open, and appears as a Windows
+shows in ORION, is spoken if an ORION tab is open, and appears as a Windows
 notification -- so it reaches the owner with no tab open at all.
 
 When it goes off is worked out from the owner's words by `scheduler.phrases`,
@@ -18,7 +18,7 @@ from ..core.util import iso, parse_iso
 from ..scheduler import phrases
 from . import event_dates
 
-logger = logging.getLogger("jarvis.reminders")
+logger = logging.getLogger("orion.reminders")
 
 MAX_MESSAGE = 200
 

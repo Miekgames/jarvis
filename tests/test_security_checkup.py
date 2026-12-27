@@ -1,4 +1,4 @@
-"""Security follow-up: how long JARVIS keeps its own records (tidying, off until turned on), the
+"""Security follow-up: how long ORION keeps its own records (tidying, off until turned on), the
 security check-up, keys sealed out of .env, keys removed from chats, and the permission report."""
 from __future__ import annotations
 
@@ -38,7 +38,7 @@ async def _activity(db, days, n=1):
 
 
 # ----------------------------------------------------------------------
-# what JARVIS keeps
+# what ORION keeps
 # ----------------------------------------------------------------------
 async def test_tidying_is_off_until_turned_on(keep, db):
     await _activity(db, 200, 3)
@@ -136,7 +136,7 @@ def test_words_for_kinds_and_lengths():
 
 @pytest.mark.parametrize("said, tool, args", [
     ("run a security check", "security_checkup", {}),
-    ("Jarvis, how secure am I?", "security_checkup", {}),
+    ("Orion, how secure am I?", "security_checkup", {}),
     ("security check-up", "security_checkup", {}),
     ("permission report", "permission_report", {}),
     ("who can do what", "permission_report", {}),
@@ -256,10 +256,10 @@ def test_plain_secrets_in_env_are_found_by_name(tmp_path):
     from backend.security.sealed_env import plain_secrets
 
     env = tmp_path / ".env"
-    env.write_text("JARVIS_MAX_TOKENS=4096\nPICOVOICE_ACCESS_KEY=abc123xyz\nGITHUB_TOKEN=\n"
-                   "OPENAI_API_KEY=${MY_KEY}\n# OLD_TOKEN=commented\nJARVIS_PASSWORD=\"hunter22\"\n"
-                   "JARVIS_HOST=0.0.0.0\n", encoding="utf-8")
-    assert plain_secrets(env) == ["PICOVOICE_ACCESS_KEY", "JARVIS_PASSWORD"]
+    env.write_text("ORION_MAX_TOKENS=4096\nPICOVOICE_ACCESS_KEY=abc123xyz\nGITHUB_TOKEN=\n"
+                   "OPENAI_API_KEY=${MY_KEY}\n# OLD_TOKEN=commented\nORION_PASSWORD=\"hunter22\"\n"
+                   "ORION_HOST=0.0.0.0\n", encoding="utf-8")
+    assert plain_secrets(env) == ["PICOVOICE_ACCESS_KEY", "ORION_PASSWORD"]
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="DPAPI is Windows only")
@@ -299,10 +299,10 @@ def test_old_copies_of_env_are_found(tmp_path):
     from backend.security.sealed_env import env_copies
 
     (tmp_path / ".env").write_text("PICOVOICE_ACCESS_KEY=abc123xyz\n", encoding="utf-8")
-    (tmp_path / ".env.backup").write_text("ANTHROPIC_API_KEY=old-one-456\nJARVIS_PORT=8000\n", encoding="utf-8")
+    (tmp_path / ".env.backup").write_text("ANTHROPIC_API_KEY=old-one-456\nORION_PORT=8000\n", encoding="utf-8")
     (tmp_path / "backup.env").write_text("GITHUB_TOKEN=tok-789\n", encoding="utf-8")
     (tmp_path / ".env.example").write_text("ANTHROPIC_API_KEY=your-key-here\n", encoding="utf-8")
-    (tmp_path / ".env.old").write_text("JARVIS_PORT=8000\n", encoding="utf-8")       # nothing secret
+    (tmp_path / ".env.old").write_text("ORION_PORT=8000\n", encoding="utf-8")       # nothing secret
     (tmp_path / ".env.sealed").write_text("{}", encoding="utf-8")
     assert env_copies(tmp_path) == {".env.backup": ["ANTHROPIC_API_KEY"], "backup.env": ["GITHUB_TOKEN"]}
 
@@ -316,12 +316,12 @@ def test_cleaning_an_old_copy_loses_nothing(tmp_path):
     env = tmp_path / ".env"
     env.write_text(f"ANTHROPIC_API_KEY={same}\n", encoding="utf-8")
     copy = tmp_path / ".env.backup"
-    copy.write_text(f"ANTHROPIC_API_KEY={same}\nJARVIS_PORT=8000\nPICOVOICE_ACCESS_KEY={older}\n", encoding="utf-8")
+    copy.write_text(f"ANTHROPIC_API_KEY={same}\nORION_PORT=8000\nPICOVOICE_ACCESS_KEY={older}\n", encoding="utf-8")
     done = sealed_env.seal_copy(copy, env)
     assert done == {"removed": ["ANTHROPIC_API_KEY"], "sealed": ["PICOVOICE_ACCESS_KEY"]}
     after = copy.read_text(encoding="utf-8")
-    assert same not in after and older not in after and "JARVIS_PORT=8000" in after
-    assert "the same as the one JARVIS uses" in after and "sealed in .env.backup.sealed" in after
+    assert same not in after and older not in after and "ORION_PORT=8000" in after
+    assert "the same as the one ORION uses" in after and "sealed in .env.backup.sealed" in after
     kept = json.loads((tmp_path / ".env.backup.sealed").read_text(encoding="utf-8"))
     assert secrets.unseal(kept["PICOVOICE_ACCESS_KEY"]) == older and "ANTHROPIC_API_KEY" not in kept
     assert sealed_env.env_copies(tmp_path) == {}
@@ -446,7 +446,7 @@ def checkup(checkup_services, settings, tmp_path, monkeypatch):
                                                               "AntivirusSignatureAge": 0})
     root = tmp_path / "root"
     root.mkdir()
-    (root / ".env").write_text("JARVIS_HOST=127.0.0.1\n", encoding="utf-8")
+    (root / ".env").write_text("ORION_HOST=127.0.0.1\n", encoding="utf-8")
     settings.HOST, settings.AUTH_MODE, settings.TRUST_TAILNET = "127.0.0.1", "local", True
     return CheckUp(checkup_services, settings, root)
 

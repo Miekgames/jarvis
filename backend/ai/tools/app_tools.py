@@ -40,7 +40,7 @@ _SAID: List[Tuple[str, "re.Pattern[str]"]] = [
 def app_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     """(tool, arguments) for a plainly worded request to use another app."""
     said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
-    said = re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+", "", said, flags=re.I)
+    said = re.sub(r"^(?:hey\s+)?orion[,:]?\s+", "", said, flags=re.I)
     said = re.sub(r"^(?:please\s+|can\s+you\s+|could\s+you\s+)", "", said, flags=re.I)
     for action, pattern in _SAID:
         m = pattern.fullmatch(said)

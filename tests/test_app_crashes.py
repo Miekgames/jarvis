@@ -1,7 +1,7 @@
 """Closing an app is not a crash (found 2026-12-09).
 
 Every watched app that closed was published as "app.crashed" and counted as a crash, because
-the "JARVIS closed it" mark was never set -- so an automation "when Discord crashes, reopen it"
+the "ORION closed it" mark was never set -- so an automation "when Discord crashes, reopen it"
 reopened Discord whenever it was closed. Now only Windows' own crash record (Application Error
 1000 / hang 1002, close to when it ended) makes it a crash.
 """
@@ -65,7 +65,7 @@ async def _no_crashes(name, limit=5):
     return []
 
 
-async def test_a_close_jarvis_made_is_never_checked(service, monkeypatch):
+async def test_a_close_orion_made_is_never_checked(service, monkeypatch):
     checked = []
 
     async def check(name, pid, ended_at, rows=None):
@@ -88,7 +88,7 @@ def _procs(*pairs):
     return [SimpleNamespace(info={"pid": pid, "name": name}) for pid, name in pairs]
 
 
-async def test_jarvis_own_helpers_are_never_apps(service, monkeypatch):
+async def test_orion_own_helpers_are_never_apps(service, monkeypatch):
     """The crash check's own PowerShell ending set off the next check, nonstop (34 reads in 15 s, live)."""
     checked, published = [], []
 
@@ -106,7 +106,7 @@ async def test_jarvis_own_helpers_are_never_apps(service, monkeypatch):
     running = _procs((20, "Discord.exe"), (21, "powershell.exe"), (22, "powershell.exe"), (23, "Steam.exe"))
     own = {21, 22}
     await service._scan_processes()
-    assert published == [("app.launched", 23)]                   # not JARVIS's own PowerShell
+    assert published == [("app.launched", 23)]                   # not ORION's own PowerShell
     running, own = [], set()
     await service._scan_processes()                              # everything ends
     for task in list(service._crash_checks):

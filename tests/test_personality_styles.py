@@ -1,4 +1,4 @@
-"""3.0 personality styles: four ready-made ways for JARVIS to talk, words that nudge one part a step, the same undo
+"""3.0 personality styles: four ready-made ways for ORION to talk, words that nudge one part a step, the same undo
 as every other setting, and the local model told about formality and humour too."""
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from backend.ai.tools.registry import ToolContext, ToolRegistry
 from backend.services import personality as styles
 
 ROOT = Path(__file__).resolve().parents[1]
-USUAL = {"name": "JARVIS", "address_user_as": "", "tone": "composed", "formality": "formal", "humour": 0.2,
+USUAL = {"name": "ORION", "address_user_as": "", "tone": "composed", "formality": "formal", "humour": 0.2,
          "response_length": "concise", "custom_instructions": "", "description": "", "emojis": True}
 
 
@@ -75,7 +75,7 @@ def mine(store):
     ("be serious", ("adjust", "humour:less")),
     ("be more formal", ("adjust", "formality:more")),
     ("be less formal", ("adjust", "formality:less")),
-    ("Jarvis, can you be a bit more casual please", ("adjust", "formality:less")),
+    ("Orion, can you be a bit more casual please", ("adjust", "formality:less")),
     ("talk less", ("adjust", "length:less")),
     ("say less", ("adjust", "length:less")),
     ("keep it short", ("adjust", "length:less")),
@@ -99,9 +99,9 @@ def test_words_that_are_not_these(said):
     assert style_said(said) is None
 
 
-def test_the_usual_is_what_jarvis_starts_as():
+def test_the_usual_is_what_orion_starts_as():
     assert styles.style_of(USUAL) == "usual"
-    assert "JARVIS (the usual)" in styles.summary(USUAL)
+    assert "ORION (the usual)" in styles.summary(USUAL)
     assert styles.style_of({**USUAL, "description": "a pirate"}) == "", "the owner's own words aren't a style"
     assert styles.style_of({**USUAL, "humour": 0.5}) == ""
     assert "Your own mix: a composed tone" in styles.summary({**USUAL, "humour": 0.5})
@@ -124,7 +124,7 @@ async def test_a_style_sets_every_part_and_undo_puts_it_back():
 
 async def test_already_in_it_and_unknown_ones():
     store = Store()
-    assert await styles.apply_style(store, "usual") == (True, "I'm already in the JARVIS (the usual) style.")
+    assert await styles.apply_style(store, "usual") == (True, "I'm already in the ORION (the usual) style.")
     done, said = await styles.apply_style(store, "pirate")
     assert not done and "Coach" in said and "Straight to the point" in said
     assert (await styles.apply_style(store, "the friend style"))[0]
@@ -193,7 +193,7 @@ async def test_the_commands():
     bad = await registry.dispatch("personality_style", {"style": "pirate"})
     assert not bad.ok
     for name in ("personality_style", "personality_adjust", "personality_styles"):
-        assert registry.get(name).permission in (None, ""), "changing how JARVIS talks needs no permission"
+        assert registry.get(name).permission in (None, ""), "changing how ORION talks needs no permission"
 
 
 async def test_said_plainly_it_happens_without_the_model():

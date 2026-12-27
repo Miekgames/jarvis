@@ -1,6 +1,6 @@
 """3.0 (89, the owner's list): quick search -- "search YouTube for lo-fi beats" opens YouTube's results for it in the
 owner's own browser on the PC, at once. No page is read and nothing is typed into a site: it's the address the
-site's own search box would go to. "... in your browser" is still JARVIS's own browser (browser_tools.py).
+site's own search box would go to. "... in your browser" is still ORION's own browser (browser_tools.py).
 """
 from __future__ import annotations
 
@@ -39,7 +39,7 @@ SITES: Dict[str, Tuple[str, str, Tuple[str, ...]]] = {
 }
 _NAMES = {name: key for key, (_, _, also) in SITES.items() for name in (key, *also)}
 _SITE = "|".join(sorted((re.escape(n).replace(r"\ ", r"\s+") for n in _NAMES), key=len, reverse=True))
-_YOURS = re.compile(r"\b(?:in|on|with)\s+(?:your|jarvis'?s?|the\s+jarvis)\s+(?:own\s+)?browser\b", re.I)
+_YOURS = re.compile(r"\b(?:in|on|with)\s+(?:your|orion'?s?|the\s+orion)\s+(?:own\s+)?browser\b", re.I)
 
 _SAID = [
     re.compile(rf"(?:search|look\s+up|look\s+for|find)\s+(?P<site>{_SITE})\s+for\s+(?P<words>.+)", re.I),
@@ -61,11 +61,11 @@ def results_address(site: str, words: str) -> Optional[str]:
 
 def quick_search_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
-    said = re.sub(r"^(?:(?:hey|ok|okay)[,\s]+)?(?:jarvis[,:]?\s+)?(?:(?:please|can\s+you|could\s+you|would\s+you)\s+)?",
+    said = re.sub(r"^(?:(?:hey|ok|okay)[,\s]+)?(?:orion[,:]?\s+)?(?:(?:please|can\s+you|could\s+you|would\s+you)\s+)?",
                   "", said, flags=re.I)
     said = re.sub(r"\s+(?:please|for\s+me)$", "", said, flags=re.I)
     if not said or _YOURS.search(said):
-        return None                                        # "... in your browser": JARVIS's own browser
+        return None                                        # "... in your browser": ORION's own browser
     for pattern in _SAID:
         found = pattern.fullmatch(said)
         if found is None:
@@ -91,7 +91,7 @@ def register(registry: ToolRegistry) -> None:
         "quick_search",
         "Open a site's search results in the owner's own browser at once: 'search YouTube for lo-fi beats', "
         "'look up air fryers on Amazon', 'google the Rome weather'. Sites: " + ", ".join(v[0] for v in SITES.values())
-        + ". Not JARVIS's own browser (browser_open) and not reading results out (web_search).",
+        + ". Not ORION's own browser (browser_open) and not reading results out (web_search).",
         {"type": "object", "properties": {
             "site": {"type": "string", "description": "youtube, google, amazon, wikipedia, reddit, ..."},
             "words": {"type": "string", "description": "What to search for"},
@@ -108,7 +108,7 @@ def register(registry: ToolRegistry) -> None:
         if url is None:
             return fail("I can search " + ", ".join(v[0] for v in SITES.values()) + ". Which one, and for what?")
         if blocked_url(url):
-            return fail("That search is blocked by JARVIS's content filter.")
+            return fail("That search is blocked by ORION's content filter.")
         opener = ctx.get("open_site") or _default_open
         result = await asyncio.get_event_loop().run_in_executor(None, opener, url)
         if not result.get("ok"):

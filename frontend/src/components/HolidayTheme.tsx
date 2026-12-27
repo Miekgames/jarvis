@@ -7,7 +7,7 @@ import { useStore } from '../state/store';
 /**
  * 3.0 (the owner's list 78): the holiday themes. Beyond Christmas mode (which keeps its own snow and lights), the
  * screen dresses up by itself on the day: embers and bats for Halloween week, confetti and sparks for New Year,
- * pink hearts for Valentine's (red is only for Ultron mode), shamrocks, Easter eggs, Fourth of July sparks,
+ * pink hearts for Valentine's (red is ORION's own), shamrocks, Easter eggs, Fourth of July sparks,
  * Thanksgiving leaves and birthday balloons. Light, behind everything, off while the camera is on, still when
  * reduced motion is asked for. "Turn off holiday themes" stops it; "show me the Halloween theme" previews one.
  */

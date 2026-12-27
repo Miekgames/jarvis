@@ -89,7 +89,7 @@ def test_only_the_five_kinds_and_eight_parts():
                                                {"kind": "iframe", "label": "y"}]
                        + [{"kind": "note", "label": f"N{i}"} for i in range(12)]})
     assert [p["kind"] for p in spec["parts"]] == ["note"] * 5     # the first 8 parts only; 3 weren't kinds
-    with pytest.raises(PageError, match="kind JARVIS can show"):
+    with pytest.raises(PageError, match="kind ORION can show"):
         clean_spec({"title": "T", "parts": [{"kind": "html", "label": "x"}]})
     with pytest.raises(PageError, match="name is missing"):
         clean_spec({"parts": [{"kind": "note", "label": "x"}]})
@@ -284,7 +284,7 @@ async def test_deleting_a_page_asks_first(tools, pages, db):
 # ----------------------------------------------------------------------
 @pytest.mark.parametrize("said, expected", [
     ("make me a page to track my water and sleep", "make_page"),
-    ("Jarvis, build me a reading tracker", "make_page"),
+    ("Orion, build me a reading tracker", "make_page"),
     ("make a page for tracking workouts", "make_page"),
     ("list my pages", "my_pages"),
     ("what pages do I have?", "my_pages"),

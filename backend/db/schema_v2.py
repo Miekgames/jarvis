@@ -1,7 +1,7 @@
 """
 Migration 2 — the Intelligence Layer.
 
-Adds the tables that let JARVIS be ambient rather than something you open:
+Adds the tables that let ORION be ambient rather than something you open:
 what you are doing, what you usually do, what it noticed, what it decided and
 why, and which of your devices are present.
 """

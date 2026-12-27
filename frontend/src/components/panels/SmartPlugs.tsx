@@ -35,8 +35,8 @@ export function SmartPlugs() {
   useEffect(() => {
     void load();
     const again = () => void load();
-    window.addEventListener('jarvis:smart-plugs', again);
-    return () => window.removeEventListener('jarvis:smart-plugs', again);
+    window.addEventListener('orion:smart-plugs', again);
+    return () => window.removeEventListener('orion:smart-plugs', again);
   }, [load]);
 
   const run = async (what: string, work: () => Promise<unknown>) => {
@@ -70,7 +70,7 @@ export function SmartPlugs() {
       {!view.connected && (
         <>
           <ol className="row__sub smart-plugs__steps">
-            <li>Make a free account at <a href="https://iot.tuya.com" target="_blank" rel="noreferrer">iot.tuya.com</a> (you do this part; JARVIS never signs up for you).</li>
+            <li>Make a free account at <a href="https://iot.tuya.com" target="_blank" rel="noreferrer">iot.tuya.com</a> (you do this part; ORION never signs up for you).</li>
             <li>Cloud → Development → Create Cloud Project: any name, industry “Smart Home”, and the data centre for your area (“Western America” in most of the US).</li>
             <li>In the project: Devices → Link App Account → Add App Account, then scan the code with the Smart Life app (Me → the scan button at the top).</li>
             <li>From the project’s Overview, copy the Access ID and Access Secret into here.</li>
@@ -93,7 +93,7 @@ export function SmartPlugs() {
               </button>
             </form>
           ) : (
-            <div className="row__sub">Add the keys at the PC itself: open JARVIS at http://localhost there.</div>
+            <div className="row__sub">Add the keys at the PC itself: open ORION at http://localhost there.</div>
           )}
         </>
       )}

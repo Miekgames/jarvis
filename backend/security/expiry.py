@@ -14,7 +14,7 @@ from typing import Any, Dict, List, Optional
 
 from . import device_permissions as dp
 
-logger = logging.getLogger("jarvis.expiry")
+logger = logging.getLogger("orion.expiry")
 
 EVERY_SECONDS = 30
 _OTHERS = {dp.DISCORD: "Discord", dp.UNPAIRED: "Devices that aren't paired"}

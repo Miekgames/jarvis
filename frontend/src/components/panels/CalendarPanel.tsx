@@ -310,8 +310,8 @@ export function CalendarPanel() {
   useEffect(() => { void loadFeeds(); }, [loadFeeds]);
   useEffect(() => {
     const onChange = () => { void load(); };
-    window.addEventListener('jarvis:calendar', onChange);
-    return () => window.removeEventListener('jarvis:calendar', onChange);
+    window.addEventListener('orion:calendar', onChange);
+    return () => window.removeEventListener('orion:calendar', onChange);
   }, [load]);
 
   const byDay = useMemo(() => {
@@ -617,11 +617,11 @@ export function CalendarPanel() {
       <div className="panel__section">
         <div className="panel__section-title">Calendar files</div>
         <p className="control__help">
-          A .ics file is what every calendar app reads. Save JARVIS's calendar as one to copy it into another app, or
+          A .ics file is what every calendar app reads. Save ORION's calendar as one to copy it into another app, or
           bring one in (the same file again brings its events up to date rather than doubling them).
         </p>
         <div className="cd-row__actions">
-          <a className="btn" href="/api/calendar/file.ics" download="JARVIS calendar.ics">Save as a .ics file</a>
+          <a className="btn" href="/api/calendar/file.ics" download="ORION calendar.ics">Save as a .ics file</a>
           <label className="btn cal-file">
             Bring in a .ics file
             <input type="file" accept=".ics,text/calendar" disabled={busy}

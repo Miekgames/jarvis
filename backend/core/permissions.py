@@ -29,7 +29,7 @@ from typing import Any, Dict, List, NamedTuple, Optional, Tuple
 
 from .util import now_iso
 
-logger = logging.getLogger("jarvis.permissions")
+logger = logging.getLogger("orion.permissions")
 
 
 # When True every capability is granted regardless of the switches below.
@@ -77,15 +77,15 @@ REGISTRY: List[PermissionDef] = [
                   Risk.HIGH, False),
     PermissionDef("screen.watch", "Watch the screen",
                   "While switched on by you, note what changes on screen (window text, and now and "
-                  "then a local picture description) so JARVIS can tell you what just happened. "
+                  "then a local picture description) so ORION can tell you what just happened. "
                   "Kept on this PC for two hours.", Risk.HIGH, False),
-    PermissionDef("browser.own", "JARVIS's own browser",
+    PermissionDef("browser.own", "ORION's own browser",
                   "Browse in a separate browser with its own profile (not your Chrome): open pages, "
                   "read them, click and fill in forms with your saved details. Submitting anything asks you "
                   "first; passwords, card numbers and ID numbers are never filled.", Risk.HIGH, False),
     PermissionDef("browser.extension", "Browser extension (Chrome, Edge)",
                   "Read your current tab, selected text, open tabs, bookmarks, history and downloads, open "
-                  "tabs and add bookmarks, through the JARVIS extension you install and pair. Deleting a "
+                  "tabs and add bookmarks, through the ORION extension you install and pair. Deleting a "
                   "bookmark asks first.", Risk.HIGH, False),
     PermissionDef("api.hub", "Your own APIs",
                   "Call web services you add in the API hub, with keys sealed on this PC. Anything "
@@ -101,7 +101,7 @@ REGISTRY: List[PermissionDef] = [
     PermissionDef("system.power", "Power control", "Lock, sleep, restart or shut down the computer.", Risk.CRITICAL, False),
     PermissionDef("shell.execute", "Run shell commands", "Execute arbitrary commands. Developer mode only.", Risk.CRITICAL, False),
     PermissionDef("code.self_modify", "Edit its own code",
-                  "Let JARVIS read and rewrite its own source using a dedicated code model. "
+                  "Let ORION read and rewrite its own source using a dedicated code model. "
                   "Every change is diffed, syntax-checked, confirmed and backed up first.",
                   Risk.CRITICAL, False),
     PermissionDef("code.delegate", "Hand coding projects to Claude Code",
@@ -129,7 +129,7 @@ REGISTRY: List[PermissionDef] = [
                   Risk.HIGH, False),
     PermissionDef("phone.send", "Calls and texts",
                   "Phone and text people through your own phone provider (Settings, Calls and texts). Each call "
-                  "and text asks you first; JARVIS says it's an AI. Off until you add your own key.",
+                  "and text asks you first; ORION says it's an AI. Off until you add your own key.",
                   Risk.HIGH, False),
 
     # -- home ----------------------------------------------------------------
@@ -143,15 +143,15 @@ REGISTRY: List[PermissionDef] = [
                   "Turn plugins on and start new ones. A plugin is a program on this PC; each is off until you look "
                   "at it.", Risk.HIGH, True),
     PermissionDef("online.link", "Public link",
-                  "Put JARVIS online: a public https address (Tailscale Funnel) that leads to the connector door, "
-                  "and only that -- never the rest of JARVIS. Asks first every time; off by default.",
+                  "Put ORION online: a public https address (Tailscale Funnel) that leads to the connector door, "
+                  "and only that -- never the rest of ORION. Asks first every time; off by default.",
                   Risk.HIGH, False),
     PermissionDef("shopping.alone", "Order on its own",
                   "Order from your trusted shops without asking, inside your limits (Settings, Ordering): only on your "
                   "limited card, under your spending caps, and every order waits out an undo window first. Off by "
                   "default; anything outside the limits still asks.", Risk.HIGH, False),
     PermissionDef("connector.use", "AI app connector",
-                  "Let AI apps you connect (like Claude) talk to JARVIS through the connector door, with the limits of "
+                  "Let AI apps you connect (like Claude) talk to ORION through the connector door, with the limits of "
                   "a device away from the PC. Each one needs your yes on your screen; off by default.",
                   Risk.HIGH, False),
     PermissionDef("memory.write", "Write to memory", "Remember preferences and facts about you.", Risk.LOW, True),

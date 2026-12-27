@@ -1,4 +1,4 @@
-"""2.1 item 25: a downloaded JARVIS updates itself from inside the app, without touching the owner's data."""
+"""2.1 item 25: a downloaded ORION updates itself from inside the app, without touching the owner's data."""
 from __future__ import annotations
 
 import asyncio
@@ -9,8 +9,8 @@ from pathlib import Path, PurePosixPath
 
 import pytest
 
-from backend.ai.tools.jarvis_update_tools import update_said
-from backend.services import jarvis_update as ju
+from backend.ai.tools.orion_update_tools import update_said
+from backend.services import orion_update as ju
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -48,7 +48,7 @@ class _Notes:
     def __init__(self):
         self.sent = []
 
-    async def create(self, title, body="", priority="normal", source="jarvis", action=None, say=""):
+    async def create(self, title, body="", priority="normal", source="orion", action=None, say=""):
         self.sent.append({"title": title, "body": body, "priority": priority, "source": source})
         return {}
 
@@ -57,12 +57,12 @@ def _release(version="2.0.6", digest="", size=0):
     tag = f"v{version}"
     return {"tag_name": tag, "draft": False, "prerelease": False, "body": "## New\n- Spotify by name\n- Recovery code",
             "html_url": f"https://github.com/{ju.REPO}/releases/tag/{tag}", "published_at": "2026-12-20T10:00:00Z",
-            "assets": [{"name": f"JARVIS-{tag}-windows.zip", "size": size, "digest": digest,
-                        "browser_download_url": f"{ju.DOWNLOADS}{tag}/JARVIS-{tag}-windows.zip"}]}
+            "assets": [{"name": f"ORION-{tag}-windows.zip", "size": size, "digest": digest,
+                        "browser_download_url": f"{ju.DOWNLOADS}{tag}/ORION-{tag}-windows.zip"}]}
 
 
 def _make_zip(path: Path, version="2.0.6", top=None, extra=None):
-    top = top or f"JARVIS-v{version}-windows"
+    top = top or f"ORION-v{version}-windows"
     with zipfile.ZipFile(path, "w") as archive:
         archive.writestr(f"{top}/backend/__init__.py", f'"""x"""\n__version__ = "{version}"\n')
         archive.writestr(f"{top}/start.bat", "@echo off\r\n")
@@ -77,15 +77,15 @@ def _make_zip(path: Path, version="2.0.6", top=None, extra=None):
 
 
 def _install(tmp_path: Path, version="2.0.5", downloaded=True) -> Path:
-    root = tmp_path / "JARVIS"
+    root = tmp_path / "ORION"
     (root / "backend").mkdir(parents=True)
     (root / "backend" / "__init__.py").write_text(f'__version__ = "{version}"\n', encoding="utf-8")
     (root / "start.py").write_text("print('old')\n", encoding="utf-8")
     (root / "data").mkdir()
-    (root / "data" / "jarvis.db").write_bytes(b"MY CONVERSATIONS")
+    (root / "data" / "orion.db").write_bytes(b"MY CONVERSATIONS")
     (root / ".env").write_text("ANTHROPIC_API_KEY=mine\n", encoding="utf-8")
     (root / "backups").mkdir()
-    (root / "backups" / "jarvis-1.db").write_bytes(b"old copy")
+    (root / "backups" / "orion-1.db").write_bytes(b"old copy")
     (root / ".venv").mkdir()
     (root / ".venv" / "python.exe").write_bytes(b"venv")
     (root / "my-notes.txt").write_text("the owner's own file", encoding="utf-8")
@@ -96,16 +96,16 @@ def _install(tmp_path: Path, version="2.0.5", downloaded=True) -> Path:
 
 # -- what's said -----------------------------------------------------------------------------------------
 @pytest.mark.parametrize("said, tool", [
-    ("update JARVIS", "update_jarvis"),
-    ("Jarvis, update yourself please", "update_jarvis"),
-    ("install the new version of jarvis", "update_jarvis"),
-    ("update yourself to the latest version", "update_jarvis"),
-    ("is there a new version of JARVIS?", "check_jarvis_update"),
-    ("is there a newer version of you out", "check_jarvis_update"),
-    ("are you up to date?", "check_jarvis_update"),
-    ("check for jarvis updates", "check_jarvis_update"),
-    ("stop telling me about new versions", "jarvis_update_alerts"),
-    ("tell me when a new version of jarvis is out", "jarvis_update_alerts"),
+    ("update ORION", "update_orion"),
+    ("Orion, update yourself please", "update_orion"),
+    ("install the new version of orion", "update_orion"),
+    ("update yourself to the latest version", "update_orion"),
+    ("is there a new version of ORION?", "check_orion_update"),
+    ("is there a newer version of you out", "check_orion_update"),
+    ("are you up to date?", "check_orion_update"),
+    ("check for orion updates", "check_orion_update"),
+    ("stop telling me about new versions", "orion_update_alerts"),
+    ("tell me when a new version of orion is out", "orion_update_alerts"),
 ])
 def test_what_is_said_reaches_the_update_tools(said, tool):
     found = update_said(said)
@@ -119,8 +119,8 @@ def test_other_updates_are_left_alone(said):
 
 
 def test_the_alerts_switch_both_ways():
-    assert update_said("stop telling me about new versions") == ("jarvis_update_alerts", {"on": False})
-    assert update_said("turn on jarvis update alerts") == ("jarvis_update_alerts", {"on": True})
+    assert update_said("stop telling me about new versions") == ("orion_update_alerts", {"on": False})
+    assert update_said("turn on orion update alerts") == ("orion_update_alerts", {"on": True})
 
 
 # -- reading GitHub's release ---------------------------------------------------------------------------
@@ -129,11 +129,11 @@ def test_versions_compare_as_numbers():
     assert not ju.is_newer("2.0.5", "2.0.5") and not ju.is_newer("2.0.4", "2.0.5") and not ju.is_newer("junk", "2.0.5")
 
 
-def test_the_release_is_read_and_only_jarvis_own_download_is_trusted():
+def test_the_release_is_read_and_only_orion_own_download_is_trusted():
     summary = ju.summarise(_release(digest="sha256:" + "ab" * 32, size=1234))
     assert summary["version"] == "2.0.6" and summary["sha256"] == "ab" * 32 and summary["size"] == 1234
     elsewhere = _release()
-    elsewhere["assets"][0]["browser_download_url"] = "https://example.com/JARVIS-v2.0.6-windows.zip"
+    elsewhere["assets"][0]["browser_download_url"] = "https://example.com/ORION-v2.0.6-windows.zip"
     assert ju.summarise(elsewhere) is None
     assert ju.summarise({**_release(), "prerelease": True}) is None
     assert ju.summarise({**_release(), "assets": []}) is None
@@ -143,7 +143,7 @@ def test_only_a_downloaded_copy_says_it_can_update_itself(tmp_path):
     assert ju.from_download(_install(tmp_path / "a")) is not None
     git_copy = _install(tmp_path / "b", downloaded=False)
     assert ju.from_download(git_copy) is None
-    service = ju.JarvisUpdate(git_copy, _Store(), current="2.0.5")
+    service = ju.OrionUpdate(git_copy, _Store(), current="2.0.5")
     assert "wasn't installed from the download" in service.can_install()
 
 
@@ -156,14 +156,14 @@ def test_a_good_download_unpacks(tmp_path):
 def test_a_download_with_a_path_outside_the_folder_is_refused(tmp_path):
     bad = tmp_path / "bad.zip"
     with zipfile.ZipFile(bad, "w") as archive:
-        archive.writestr("JARVIS/backend/__init__.py", '__version__ = "2.0.6"\n')
-        archive.writestr("JARVIS/../../evil.py", "x")
+        archive.writestr("ORION/backend/__init__.py", '__version__ = "2.0.6"\n')
+        archive.writestr("ORION/../../evil.py", "x")
     with pytest.raises(ju.UpdateError, match="outside"):
         ju.safe_unpack(bad, tmp_path / "out")
     assert not (tmp_path / "evil.py").exists()
 
 
-def test_a_download_that_isnt_jarvis_is_refused(tmp_path):
+def test_a_download_that_isnt_orion_is_refused(tmp_path):
     other = tmp_path / "other.zip"
     with zipfile.ZipFile(other, "w") as archive:
         archive.writestr("Something/readme.txt", "hi")
@@ -181,7 +181,7 @@ def test_a_download_that_isnt_jarvis_is_refused(tmp_path):
 def test_putting_it_in_place_never_touches_the_owners_things(tmp_path):
     apply_update = _apply_module()
     root = _install(tmp_path)
-    stage = ju.safe_unpack(_make_zip(tmp_path / "u.zip", extra={".env": "STOLEN=1", "data/jarvis.db": "EMPTY",
+    stage = ju.safe_unpack(_make_zip(tmp_path / "u.zip", extra={".env": "STOLEN=1", "data/orion.db": "EMPTY",
                                                                  "backups/x.db": "x", ".venv/python.exe": "x"}),
                            root / ".update" / "stage-2.0.6")
     (root / ".update" / "pending.json").write_text(json.dumps(
@@ -189,9 +189,9 @@ def test_putting_it_in_place_never_touches_the_owners_things(tmp_path):
     result = apply_update.apply_pending(root, log=lambda line: None)
     assert result["ok"] and result["version"] == "2.0.6"
     assert ju.version_in(root) == "2.0.6" and (root / "start.py").read_text() == "print('new')\n"
-    assert (root / "data" / "jarvis.db").read_bytes() == b"MY CONVERSATIONS"
+    assert (root / "data" / "orion.db").read_bytes() == b"MY CONVERSATIONS"
     assert (root / ".env").read_text() == "ANTHROPIC_API_KEY=mine\n"
-    assert (root / "backups" / "jarvis-1.db").read_bytes() == b"old copy" and not (root / "backups" / "x.db").exists()
+    assert (root / "backups" / "orion-1.db").read_bytes() == b"old copy" and not (root / "backups" / "x.db").exists()
     assert (root / ".venv" / "python.exe").read_bytes() == b"venv"
     assert (root / "my-notes.txt").read_text() == "the owner's own file"
     previous = root / ".update" / "previous-2.0.5"
@@ -229,8 +229,8 @@ def test_files_the_new_version_dropped_are_moved_aside(tmp_path):
     (root / "scripts" / "gone" / "helper.py").write_text("old helper")
     (root / "release-files.txt").write_text("\n".join([
         "backend/__init__.py", "start.py", "START.PY", "backend/old_module.py", "scripts/gone/helper.py",
-        "data/jarvis.db", ".env", "backups/jarvis-1.db", "../outside.txt", "release.json"]) + "\n")
-    (tmp_path / "outside.txt").write_text("not JARVIS's")
+        "data/orion.db", ".env", "backups/orion-1.db", "../outside.txt", "release.json"]) + "\n")
+    (tmp_path / "outside.txt").write_text("not ORION's")
     stage = ju.safe_unpack(_make_zip(tmp_path / "u.zip", extra={"release-files.txt": "backend/__init__.py\nstart.py\n"}),
                            root / ".update" / "stage-2.0.6")
     _pending(root, stage)
@@ -241,8 +241,8 @@ def test_files_the_new_version_dropped_are_moved_aside(tmp_path):
     assert (previous / "scripts" / "gone" / "helper.py").read_text() == "old helper"
     assert not (root / "backend" / "old_module.py").exists() and not (root / "scripts" / "gone").exists()
     assert (root / "start.py").read_text() == "print('new')\n", "a file the new version has stays, in any spelling"
-    assert (root / "data" / "jarvis.db").read_bytes() == b"MY CONVERSATIONS" and (root / ".env").exists()
-    assert (root / "backups" / "jarvis-1.db").exists() and (tmp_path / "outside.txt").exists()
+    assert (root / "data" / "orion.db").read_bytes() == b"MY CONVERSATIONS" and (root / ".env").exists()
+    assert (root / "backups" / "orion-1.db").exists() and (tmp_path / "outside.txt").exists()
     assert (root / "my-notes.txt").read_text() == "the owner's own file", "not on the list: the owner's"
     assert "start.py" in json.loads((root / ".update" / "files.json").read_text())
 
@@ -281,7 +281,7 @@ def test_the_next_start_says_what_was_moved_aside(tmp_path):
     root = _install(tmp_path)
     (root / ".update").mkdir()
     notes = _Notes()
-    service = ju.JarvisUpdate(root, _Store(), notifications=notes, current="2.0.6")
+    service = ju.OrionUpdate(root, _Store(), notifications=notes, current="2.0.6")
     (root / ".update" / "result.json").write_text(json.dumps(
         {"ok": True, "version": "2.0.6", "from": "2.0.5", "removed": 3, "previous": "previous-2.0.5"}))
     _run(service.after_start())
@@ -309,12 +309,12 @@ def test_the_last_update_can_be_undone(tmp_path):
     assert ju.version_in(root) == "2.0.6" and not (root / "backend" / "old_module.py").exists()
 
     stopped = []
-    service = ju.JarvisUpdate(root, _Store(), current="2.0.6", stop=lambda: stopped.append(True),
+    service = ju.OrionUpdate(root, _Store(), current="2.0.6", stop=lambda: stopped.append(True),
                               supervised=lambda: True)
     assert service.can_undo() == "" and service.last_update()["from"] == "2.0.5"
     undone = _run(service.undo())
     assert undone["version"] == "2.0.5" and stopped == [True]
-    assert ju.version_in(root) == "2.0.6", "nothing changes while JARVIS is running"
+    assert ju.version_in(root) == "2.0.6", "nothing changes while ORION is running"
 
     result = apply_update.apply_pending(root, log=lambda line: None)        # the next start
     assert result["ok"] and result["undo"] and result["version"] == "2.0.5"
@@ -322,23 +322,23 @@ def test_the_last_update_can_be_undone(tmp_path):
     assert (root / "backend" / "old_module.py").read_text() == "old code", "the file the update dropped is back"
     assert not (root / "backend" / "new_module.py").exists(), "the file the update added is moved aside"
     assert (root / ".update" / "undone-2.0.6" / "backend" / "new_module.py").read_text() == "new code"
-    assert (root / "data" / "jarvis.db").read_bytes() == b"MY CONVERSATIONS"
+    assert (root / "data" / "orion.db").read_bytes() == b"MY CONVERSATIONS"
     assert (root / ".env").read_text() == "ANTHROPIC_API_KEY=mine\n"
     assert (root / "my-notes.txt").read_text() == "the owner's own file"
 
     notes = _Notes()
-    back = ju.JarvisUpdate(root, _Store(), notifications=notes, current="2.0.5")
+    back = ju.OrionUpdate(root, _Store(), notifications=notes, current="2.0.5")
     _run(back.after_start())
-    assert notes.sent[0]["title"] == "Back to JARVIS 2.0.5" and "2.0.6 update was undone" in notes.sent[0]["body"]
+    assert notes.sent[0]["title"] == "Back to ORION 2.0.5" and "2.0.6 update was undone" in notes.sent[0]["body"]
     assert back.last_update() is None and "no update to undo" in back.can_undo(), "undone once, not twice"
 
 
 def test_nothing_to_undo_says_so(tmp_path):
-    service = ju.JarvisUpdate(_install(tmp_path), _Store(), current="2.0.5")
+    service = ju.OrionUpdate(_install(tmp_path), _Store(), current="2.0.5")
     assert "no update to undo" in service.can_undo()
     with pytest.raises(ju.UpdateError, match="no update to undo"):
         _run(service.undo())
-    git_copy = ju.JarvisUpdate(_install(tmp_path / "git", downloaded=False), _Store(), current="2.0.5")
+    git_copy = ju.OrionUpdate(_install(tmp_path / "git", downloaded=False), _Store(), current="2.0.5")
     assert "git" in git_copy.can_undo()
 
 
@@ -349,20 +349,20 @@ def test_an_update_put_in_by_an_older_helper_can_be_undone_too(tmp_path):
     (previous / "backend" / "__init__.py").write_text('__version__ = "2.0.5"\n')
     (root / ".update" / "result.json").write_text(json.dumps(
         {"ok": True, "version": "2.0.6", "from": "2.0.5", "previous": "previous-2.0.5"}))
-    service = ju.JarvisUpdate(root, _Store(), current="2.0.6")
+    service = ju.OrionUpdate(root, _Store(), current="2.0.6")
     _run(service.after_start())
     assert service.last_update()["from"] == "2.0.5" and service.can_undo() == ""
 
 
 def test_undoing_always_asks_first_and_says_what_is_kept():
     from backend.ai.tools import registry as reg
-    from backend.ai.tools import jarvis_update_tools
+    from backend.ai.tools import orion_update_tools
     from backend.core.permissions import Risk
 
-    assert "undo_jarvis_update" in reg.ALWAYS_ASK
+    assert "undo_orion_update" in reg.ALWAYS_ASK
     registry = reg.ToolRegistry(reg.ToolContext())
-    jarvis_update_tools.register(registry)
-    tool = registry.get("undo_jarvis_update")
+    orion_update_tools.register(registry)
+    tool = registry.get("undo_orion_update")
     assert tool.risk == Risk.HIGH and tool.prepare is not None
     summary = tool.confirm_summary({"current": "2.0.6", "version": "2.0.5", "files": 12,
                                     "kept": ".update/previous-2.0.5"})
@@ -371,10 +371,10 @@ def test_undoing_always_asks_first_and_says_what_is_kept():
 
 def test_the_panel_offers_undo_only_when_there_is_one():
     panel = (ROOT / "frontend" / "src" / "components" / "panels" / "SelfPanel.tsx").read_text(encoding="utf-8")
-    assert "{state.undo && (" in panel and "/self/jarvis-update/undo" in panel
+    assert "{state.undo && (" in panel and "/self/orion-update/undo" in panel
 
 
-def test_the_launchers_put_a_waiting_update_in_before_jarvis_starts():
+def test_the_launchers_put_a_waiting_update_in_before_orion_starts():
     start = (ROOT / "start.py").read_text(encoding="utf-8")
     assert "apply_waiting_update()" in start.split("def main()", 1)[1].split("start_backend()", 1)[0]
     autostart = (ROOT / "scripts" / "autostart.py").read_text(encoding="utf-8")
@@ -382,7 +382,7 @@ def test_the_launchers_put_a_waiting_update_in_before_jarvis_starts():
     assert loop.index("apply_update.apply_and_install") < loop.index("spawn_backend")
 
 
-# -- the running JARVIS ---------------------------------------------------------------------------------------
+# -- the running ORION ---------------------------------------------------------------------------------------
 def test_told_once_when_a_new_version_is_out(tmp_path):
     notes, store = _Notes(), _Store()
 
@@ -390,10 +390,10 @@ def test_told_once_when_a_new_version_is_out(tmp_path):
         assert url == ju.LATEST
         return _release()
 
-    service = ju.JarvisUpdate(_install(tmp_path), store, notifications=notes, current="2.0.5", fetch=fetch)
+    service = ju.OrionUpdate(_install(tmp_path), store, notifications=notes, current="2.0.5", fetch=fetch)
     assert _run(service.tell_if_new())["version"] == "2.0.6"
     assert _run(service.tell_if_new()) is None                        # once per version
-    assert len(notes.sent) == 1 and "update JARVIS" in notes.sent[0]["body"]
+    assert len(notes.sent) == 1 and "update ORION" in notes.sent[0]["body"]
     assert "stay as they are" in notes.sent[0]["body"]
 
 
@@ -402,10 +402,10 @@ def test_not_told_when_switched_off_or_not_a_download(tmp_path):
         return _release()
 
     notes = _Notes()
-    off = ju.JarvisUpdate(_install(tmp_path / "a"), _Store(), notifications=notes, current="2.0.5", fetch=fetch)
+    off = ju.OrionUpdate(_install(tmp_path / "a"), _Store(), notifications=notes, current="2.0.5", fetch=fetch)
     _run(off.set_tell_me(False))
     assert _run(off.tell_if_new()) is None
-    git_copy = ju.JarvisUpdate(_install(tmp_path / "b", downloaded=False), _Store(), notifications=notes,
+    git_copy = ju.OrionUpdate(_install(tmp_path / "b", downloaded=False), _Store(), notifications=notes,
                                current="2.0.5", fetch=fetch)
     assert _run(git_copy.tell_if_new()) is None and notes.sent == []
 
@@ -423,13 +423,13 @@ def _service_with(tmp_path, zip_path, digest=None, stopped=None, launched=None, 
         target.write_bytes(data)
 
     root = _install(tmp_path)
-    return root, ju.JarvisUpdate(root, _Store(), current="2.0.5", fetch=fetch, download=download,
+    return root, ju.OrionUpdate(root, _Store(), current="2.0.5", fetch=fetch, download=download,
                                  stop=lambda: stopped.append(True) if stopped is not None else None,
                                  supervised=lambda: supervised,
                                  launch=lambda command, cwd: launched.append((command, cwd)) if launched is not None else None)
 
 
-def test_update_jarvis_gets_it_ready_then_restarts(tmp_path):
+def test_update_orion_gets_it_ready_then_restarts(tmp_path):
     zip_path = _make_zip(tmp_path / "rel.zip")
     digest = "sha256:" + hashlib.sha256(zip_path.read_bytes()).hexdigest()
     stopped = []
@@ -438,10 +438,10 @@ def test_update_jarvis_gets_it_ready_then_restarts(tmp_path):
     assert result["version"] == "2.0.6" and result["checked"] and stopped == [True]
     pending = json.loads((root / ".update" / "pending.json").read_text())
     assert pending["version"] == "2.0.6" and pending["from"] == "2.0.5"
-    assert ju.version_in(root) == "2.0.5", "nothing is replaced while JARVIS is running"
+    assert ju.version_in(root) == "2.0.5", "nothing is replaced while ORION is running"
 
 
-def test_without_the_supervisor_a_helper_waits_for_jarvis_then_restarts_it(tmp_path):
+def test_without_the_supervisor_a_helper_waits_for_orion_then_restarts_it(tmp_path):
     zip_path = _make_zip(tmp_path / "rel.zip")
     launched, stopped = [], []
     root, service = _service_with(tmp_path, zip_path, stopped=stopped, launched=launched, supervised=False)
@@ -472,25 +472,25 @@ def test_a_release_with_no_checksum_is_refused_before_downloading(tmp_path):
     assert ju.version_in(root) == "2.0.5"
 
 
-def test_with_no_checksum_jarvis_says_so_and_never_asks_to_install(tmp_path, monkeypatch):
+def test_with_no_checksum_orion_says_so_and_never_asks_to_install(tmp_path, monkeypatch):
     from backend.ai.tools import registry as reg
-    from backend.ai.tools import jarvis_update_tools
+    from backend.ai.tools import orion_update_tools
 
     zip_path = _make_zip(tmp_path / "rel.zip")
     _root, service = _service_with(tmp_path, zip_path, digest="")
     registry = reg.ToolRegistry(reg.ToolContext())
-    jarvis_update_tools.register(registry)
-    monkeypatch.setattr(jarvis_update_tools, "_service", lambda ctx: service)
-    ready = _run(registry.get("update_jarvis").prepare(None, {}))
-    told = _run(registry.dispatch("check_jarvis_update", {}))
+    orion_update_tools.register(registry)
+    monkeypatch.setattr(orion_update_tools, "_service", lambda ctx: service)
+    ready = _run(registry.get("update_orion").prepare(None, {}))
+    told = _run(registry.dispatch("check_orion_update", {}))
     assert not ready.ok and "no checksum" in ready.message, "no card to say yes to"
-    assert "no checksum" in told.message and "update JARVIS" not in told.message
-    summary = registry.get("update_jarvis").confirm_summary({"current": "2.0.5", "version": "2.0.6", "checked": False})
+    assert "no checksum" in told.message and "update ORION" not in told.message
+    summary = registry.get("update_orion").confirm_summary({"current": "2.0.5", "version": "2.0.6", "checked": False})
     assert "GitHub gave no checksum" not in summary and "stops if there isn't one" in summary
 
 
 def test_a_download_claiming_another_version_is_refused(tmp_path):
-    zip_path = _make_zip(tmp_path / "rel.zip", version="2.0.7", top="JARVIS-v2.0.6-windows")
+    zip_path = _make_zip(tmp_path / "rel.zip", version="2.0.7", top="ORION-v2.0.6-windows")
     stopped = []
     _root, service = _service_with(tmp_path, zip_path, stopped=stopped)
     with pytest.raises(ju.UpdateError, match="2.0.7"):
@@ -502,7 +502,7 @@ def test_nothing_to_do_when_already_newest(tmp_path):
     async def fetch(url):
         return _release(version="2.0.5")
 
-    service = ju.JarvisUpdate(_install(tmp_path), _Store(), current="2.0.5", fetch=fetch)
+    service = ju.OrionUpdate(_install(tmp_path), _Store(), current="2.0.5", fetch=fetch)
     with pytest.raises(ju.UpdateError, match="newest"):
         _run(service.install())
 
@@ -511,25 +511,25 @@ def test_the_next_start_says_what_the_update_did(tmp_path):
     root = _install(tmp_path)
     (root / ".update").mkdir()
     notes = _Notes()
-    service = ju.JarvisUpdate(root, _Store(), notifications=notes, current="2.0.6")
+    service = ju.OrionUpdate(root, _Store(), notifications=notes, current="2.0.6")
     (root / ".update" / "result.json").write_text(json.dumps({"ok": True, "version": "2.0.6", "from": "2.0.5"}))
     _run(service.after_start())
     (root / ".update" / "result.json").write_text(json.dumps({"ok": False, "error": "disk full", "version": "2.0.7"}))
     _run(service.after_start())
-    assert notes.sent[0]["title"] == "Updated to JARVIS 2.0.6"
+    assert notes.sent[0]["title"] == "Updated to ORION 2.0.6"
     assert "didn't go in" in notes.sent[1]["title"] and "disk full" in notes.sent[1]["body"]
     assert not (root / ".update" / "result.json").exists()
 
 
 def test_updating_always_asks_first_and_says_what_is_kept():
     from backend.ai.tools import registry as reg
-    from backend.ai.tools import jarvis_update_tools
+    from backend.ai.tools import orion_update_tools
     from backend.core.permissions import Risk
 
-    assert "update_jarvis" in reg.ALWAYS_ASK
+    assert "update_orion" in reg.ALWAYS_ASK
     registry = reg.ToolRegistry(reg.ToolContext())
-    jarvis_update_tools.register(registry)
-    tool = registry.get("update_jarvis")
+    orion_update_tools.register(registry)
+    tool = registry.get("update_orion")
     assert tool.risk == Risk.HIGH and tool.prepare is not None
     summary = tool.confirm_summary({"current": "2.0.5", "version": "2.0.6", "size": 50 * 1024 * 1024, "checked": True})
     assert "2.0.5" in summary and "2.0.6" in summary and "50 MB" in summary
@@ -546,7 +546,7 @@ def test_the_release_download_is_marked_as_one():
 
 def test_kept_paths():
     apply_update = _apply_module()
-    for path in ("data/jarvis.db", ".env", ".env.backup", "backups/a.db", ".venv/x", "frontend/node_modules/x/y.js",
+    for path in ("data/orion.db", ".env", ".env.backup", "backups/a.db", ".venv/x", "frontend/node_modules/x/y.js",
                  ".update/stage/x", "backend/__pycache__/a.pyc"):
         assert apply_update.kept(PurePosixPath(path)), path
     for path in ("backend/app.py", "frontend/dist/index.html", "scripts/install.py", "start.bat", "release.json"):
@@ -554,8 +554,8 @@ def test_kept_paths():
 
 
 def test_the_panel_shows_whats_out_and_updating_asks_first(tmp_path, monkeypatch):
-    """2.0.5 (second list): JARVIS itself -> Updating JARVIS. Looking is public GitHub data; "Update" only starts
-    the same update_jarvis tool that asks the owner first."""
+    """2.0.5 (second list): ORION itself -> Updating ORION. Looking is public GitHub data; "Update" only starts
+    the same update_orion tool that asks the owner first."""
     from fastapi import HTTPException
 
     from backend.api import self_routes
@@ -564,16 +564,16 @@ def test_the_panel_shows_whats_out_and_updating_asks_first(tmp_path, monkeypatch
     async def fetch(url):
         return _release("2.0.6", size=5 * 1024 * 1024)
 
-    service = ju.JarvisUpdate(tmp_path, _Store(), current="2.0.5", fetch=fetch)
-    monkeypatch.setitem(container.services, "jarvis_update", service)
-    quiet = _run(self_routes.jarvis_update(fresh=False, user={}))
+    service = ju.OrionUpdate(tmp_path, _Store(), current="2.0.5", fetch=fetch)
+    monkeypatch.setitem(container.services, "orion_update", service)
+    quiet = _run(self_routes.orion_update(fresh=False, user={}))
     assert quiet["current"] == "2.0.5" and quiet["latest"] == "" and quiet["tell_me"] is True
-    looked = _run(self_routes.jarvis_update(fresh=True, user={}))
+    looked = _run(self_routes.orion_update(fresh=True, user={}))
     assert looked["newer"] and looked["release"]["version"] == "2.0.6" and "releases/tag/v2.0.6" in looked["release"]["page"]
     assert "git pull" in looked["can_install"]                        # not installed from the download
 
     with pytest.raises(HTTPException) as refused:                       # a git copy: nothing is started
-        _run(self_routes.jarvis_update_install(user={}))
+        _run(self_routes.orion_update_install(user={}))
     assert refused.value.status_code == 409
 
     dispatched = []
@@ -587,16 +587,16 @@ def test_the_panel_shows_whats_out_and_updating_asks_first(tmp_path, monkeypatch
     (tmp_path / "release.json").write_text(json.dumps({"version": "2.0.5"}), encoding="utf-8")
 
     async def started():
-        answer = await self_routes.jarvis_update_install(user={})
+        answer = await self_routes.orion_update_install(user={})
         await asyncio.gather(*list(self_routes._running))
         return answer
 
     answer = _run(started())
     assert answer["started"] and "confirm" in answer["said"]
-    assert dispatched == ["update_jarvis"]                               # the tool that asks, never the service
+    assert dispatched == ["update_orion"]                               # the tool that asks, never the service
 
 
 def test_the_panel_has_the_update_section():
     panel = (ROOT / "frontend" / "src" / "components" / "panels" / "SelfPanel.tsx").read_text(encoding="utf-8")
-    assert "<UpdatingJarvis />" in panel and "/self/jarvis-update/install" in panel
-    assert "/self/jarvis-update/alerts" in panel and "Updating asks you first" in panel
+    assert "<UpdatingOrion />" in panel and "/self/orion-update/install" in panel
+    assert "/self/orion-update/alerts" in panel and "Updating asks you first" in panel

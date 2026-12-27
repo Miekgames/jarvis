@@ -18,7 +18,7 @@ continue and leaves an honest list of what it would not do alone.
 The workspace is the other half. A run is given a directory it owns, and
 inside it the agent is free -- create, edit, delete, restructure. That is
 the point of leaving it alone for a day. Outside that directory it can read
-(within the file roots the rest of JARVIS already enforces) but every change
+(within the file roots the rest of ORION already enforces) but every change
 is held. The distinction is not about trust, it is about blast radius: a
 mistake inside the workspace is one folder to throw away.
 """
@@ -31,7 +31,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-logger = logging.getLogger("jarvis.autonomy.guard")
+logger = logging.getLogger("orion.autonomy.guard")
 
 
 class Verdict(str, Enum):

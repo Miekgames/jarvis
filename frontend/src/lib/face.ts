@@ -52,7 +52,7 @@ export function mouthFollow(open: number, level: number): number {
   return open + (want - open) * (want > open ? 0.55 : 0.25);
 }
 
-/** "on": always there; "talking": only while JARVIS speaks; anything else: off (the hexagon). */
+/** "on": always there; "talking": only while ORION speaks; anything else: off (the hexagon). */
 export function faceShown(mode: unknown, state: string): boolean {
   if (state === 'sleep' || state === 'offline') return false;
   if (mode === 'on') return true;

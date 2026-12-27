@@ -15,7 +15,7 @@ import { chosenCamera } from './TopBar';
  * While it's on, this PC screen's camera watches for a hand, and nothing happens until it closes. Then a circle of
  * the owner's choices opens round the hand; moving the hand onto one and resting there picks it, which is the same
  * as saying its words (lib/desk.ts has the rules). The tracking is MediaPipe Hands, run here in the browser from
- * JARVIS's own copy of its code and model: no picture or hand position leaves this screen, and MediaPipe's usage
+ * ORION's own copy of its code and model: no picture or hand position leaves this screen, and MediaPipe's usage
  * reports to Google are switched off (vite.config.ts, and lib/hands.ts).
  *
  * The “Music” choice (its words are MUSIC_SAY) brings up a floating music player instead of saying anything: the
@@ -23,7 +23,7 @@ import { chosenCamera } from './TopBar';
  * own controls (/spotify/control), the same as the Now playing widget's buttons.
  *
  * A sign shows the whole time the camera is on; clicking it turns the desk off. The camera is let go when the desk
- * is turned off, when the page is hidden, and when JARVIS sleeps (this isn't on screen then).
+ * is turned off, when the page is hidden, and when ORION sleeps (this isn't on screen then).
  */
 const EVERY_MS = 66;          // about 15 looks a second
 const RADIUS = 118;           // the ring, in pixels
@@ -174,12 +174,12 @@ export function VirtualDesk() {
       pretend.current = { hand: (event as CustomEvent).detail?.hand ?? null, until: performance.now() + PRETEND_MS };
     };
     document.addEventListener('visibilitychange', seen);
-    window.addEventListener('jarvis:camera-source', picked);
-    window.addEventListener('jarvis:desk-hand', pretendHand);
+    window.addEventListener('orion:camera-source', picked);
+    window.addEventListener('orion:desk-hand', pretendHand);
     return () => {
       document.removeEventListener('visibilitychange', seen);
-      window.removeEventListener('jarvis:camera-source', picked);
-      window.removeEventListener('jarvis:desk-hand', pretendHand);
+      window.removeEventListener('orion:camera-source', picked);
+      window.removeEventListener('orion:desk-hand', pretendHand);
     };
   }, []);
 

@@ -1,4 +1,4 @@
-"""JARVIS's own browser, back in view: "open your browser" on its own, its section on the
+"""ORION's own browser, back in view: "open your browser" on its own, its section on the
 Assist screen (open, go, back, close) and a window the owner closed themselves."""
 from __future__ import annotations
 
@@ -40,8 +40,8 @@ class _Browser:
 # ----------------------------------------------------------------------
 @pytest.mark.parametrize("said", [
     "open your browser", "Open your browser.", "open up your browser", "start your browser", "launch your own browser",
-    "open jarvis's browser", "open the jarvis browser", "can you open your browser", "fire up your web browser",
-    "pull up your browser window", "Jarvis, open your browser please",
+    "open orion's browser", "open the orion browser", "can you open your browser", "fire up your web browser",
+    "pull up your browser window", "Orion, open your browser please",
 ])
 def test_open_your_browser_on_its_own(said):
     said = said.replace(" please", "")

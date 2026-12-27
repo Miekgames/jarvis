@@ -5,7 +5,7 @@ import { useStore } from '../state/store';
 
 /**
  * Christmas mode on the screen: snow falling across it, a string of twinkling lights along the top, and the
- * Santa hat JARVIS wears (on the core's ring, HudCore.tsx; in the classic look, a small one on its name,
+ * Santa hat ORION wears (on the core's ring, HudCore.tsx; in the classic look, a small one on its name,
  * StatusRail.tsx). All follow the `christmas` setting (services/christmas.py), so they come back after a restart
  * and go the moment it's turned off.
  *
@@ -15,7 +15,7 @@ import { useStore } from '../state/store';
  *
  * On New Year's Eve (31 December) fireworks go off over the snow on the same canvas (the tester's idea, 3.0):
  * a burst every two or three seconds, at most three at once, in gold, cyan, green, violet and white -- never red,
- * which is Ultron mode's. None with reduced motion.
+ * which is ORION's own. None with reduced motion.
  */
 
 export function inSeason(today: Date = new Date()): boolean {
@@ -245,7 +245,7 @@ export function HatShape() {
   );
 }
 
-/** The small hat on JARVIS's name in the classic look (there's no core to wear it). */
+/** The small hat on ORION's name in the classic look (there's no core to wear it). */
 export function ClassicHat() {
   const on = useChristmas();
   if (!on) return null;

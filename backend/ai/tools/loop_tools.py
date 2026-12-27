@@ -50,7 +50,7 @@ def loop_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     if raw.endswith("?"):
         return None if not re.match(r"(?:what\s+loops|list|show)", raw, re.I) else loop_said(raw.rstrip("?"))
     said = raw.rstrip("!.")
-    said = re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+", "", said, flags=re.I)
+    said = re.sub(r"^(?:hey\s+)?orion[,:]?\s+", "", said, flags=re.I)
     said = re.sub(r"^(?:please\s+|can\s+you\s+|could\s+you\s+)", "", said, flags=re.I)
     said = re.sub(r"^(?:start\s+a\s+loop|make\s+(?:a|me\s+a)\s+loop|loop)\s*(?::|to|that)?\s*", "", said, flags=re.I)
     for action, pattern in _SAID:
@@ -102,7 +102,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "start_loop",
-        "Start a loop: any task JARVIS can do (kind 'command'), or a nudge (kind 'notify'), repeated on a "
+        "Start a loop: any task ORION can do (kind 'command'), or a nudge (kind 'notify'), repeated on a "
         "schedule until stopped. 'remind me to drink water every hour', 'every morning at 8, summarise my "
         "unread emails', 'check if my website is up every 2 hours', 'take a screenshot every 10 minutes until "
         "5pm'. Frequent loops run 8am-10pm unless told otherwise; job loops only report when there's "

@@ -1,18 +1,18 @@
 """
 Reliability (2.0 stage 11): daily backups kept on another drive, a daily check
 that the database is sound, and telling the owner -- by Discord DM and on
-screen -- about problems JARVIS can't fix by restarting the part that broke.
+screen -- about problems ORION can't fix by restarting the part that broke.
 
 The owner's answers (2026-12-05):
 
-  * Backups: every day, the last 14 kept, on ANOTHER drive (C:, since JARVIS's
+  * Backups: every day, the last 14 kept, on ANOTHER drive (C:, since ORION's
     data lives on M:), each copy checked after it's written.
-  * Problems restarting can't fix -- JARVIS crashing again and again, a part of
+  * Problems restarting can't fix -- ORION crashing again and again, a part of
     it that stays down, a drive nearly full, a damaged database: a Discord DM
     and a notification on screen. Each is said once (and again every 12 hours
     while it lasts), and when it clears, that's said too.
 
-The health monitor (systemmon/health.py) already restarts JARVIS's own stopped
+The health monitor (systemmon/health.py) already restarts ORION's own stopped
 parts; this is what comes after it gives up. The autostart supervisor
 (scripts/autostart.py) restarts a crashed backend; this notices when that keeps
 happening. Backups contain the encrypted parts as they are, so they can only be
@@ -32,7 +32,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from ..core.util import new_id, now_iso, parse_iso
 
-logger = logging.getLogger("jarvis.reliability")
+logger = logging.getLogger("orion.reliability")
 
 SETTING = "reliability"
 CHECK_SECONDS = 600                  # how often it looks
@@ -52,7 +52,7 @@ CRASHES_FOR_A_LOOP = 2               # quick deaths in a row (the supervisor's o
 # The parts worth a message when they stay down. ("No dashboard connected" and
 # a wake word that's off are not faults.)
 WATCHED = {
-    "database": "JARVIS's database",
+    "database": "ORION's database",
     "tasks": "the task engine",
     "scheduler": "the scheduler",
     "automations": "automations",
@@ -69,7 +69,7 @@ class BackupError(Exception):
 
 
 def default_folder() -> Path:
-    return Path.home() / "JARVIS Backups"
+    return Path.home() / "ORION Backups"
 
 
 def _drive(path: Path) -> str:
@@ -86,7 +86,7 @@ def _size(value: float) -> str:
 
 
 def verify(path: Path) -> Tuple[bool, str]:
-    """Open the copy on its own and make sure it's a whole, readable JARVIS database."""
+    """Open the copy on its own and make sure it's a whole, readable ORION database."""
     try:
         connection = sqlite3.connect(f"file:{Path(path).as_posix()}?mode=ro", uri=True)
         try:
@@ -166,7 +166,7 @@ class Reliability:
 
     async def check(self, now: Optional[datetime] = None) -> Dict[str, Any]:
         """One pass: backup if due, the integrity check if due, drives, parts that
-        stay down, and JARVIS crashing repeatedly."""
+        stay down, and ORION crashing repeatedly."""
         now = now or datetime.now().astimezone()
         done: Dict[str, Any] = {}
         done["backup"] = await self._backup_if_due(now)
@@ -222,10 +222,10 @@ class Reliability:
                 raise BackupError(f"There isn't room on {_drive(folder)} for a backup: {_gb(free)} GB free.")
 
             stamp = f"{datetime.now():%Y-%m-%d_%H%M%S}"
-            destination = folder / f"jarvis_{stamp}.db"
+            destination = folder / f"orion_{stamp}.db"
             extra = 2
             while destination.exists():           # two in one second never share a file
-                destination = folder / f"jarvis_{stamp}_{extra}.db"
+                destination = folder / f"orion_{stamp}_{extra}.db"
                 extra += 1
             await self.db.backup_to(destination)
             loop = asyncio.get_event_loop()
@@ -254,7 +254,7 @@ class Reliability:
             if not ok:
                 raise BackupError(f"The backup in {destination} was written but {detail}.")
             kept_too = " and the settings files (sealed)" if settings_kept else ""
-            await self._record(f"Backed up JARVIS's database{kept_too} to {folder} ({_size(size)}, checked)",
+            await self._record(f"Backed up ORION's database{kept_too} to {folder} ({_size(size)}, checked)",
                                "reliability.backup",
                                {"path": str(destination), "size": size, "pruned": pruned, "settings": settings_kept,
                                 "settings_error": settings_error})
@@ -267,7 +267,7 @@ class Reliability:
 
     async def _prune(self, spare: str = "") -> int:
         """Keep the newest KEEP checked copies; copies that failed their check go
-        too. Only JARVIS's own backup files (jarvis*.db) are ever removed, and
+        too. Only ORION's own backup files (orion*.db) are ever removed, and
         never `spare` or the copy a waiting restore will use."""
         from .restore import pending
 
@@ -282,7 +282,7 @@ class Reliability:
             if row["verified"] and kept < KEEP and path.exists():
                 kept += 1
                 continue
-            if path.suffix.lower() == ".db" and path.name.lower().startswith("jarvis"):
+            if path.suffix.lower() == ".db" and path.name.lower().startswith("orion"):
                 try:
                     path.unlink(missing_ok=True)
                     for extra in _sidecars(path) + [path.with_suffix(".config")]:
@@ -297,7 +297,7 @@ class Reliability:
     # restoring (see restore.py)
     # ==================================================================
     async def restore(self, backup_id: str, said: str = "") -> Dict[str, Any]:
-        """Ask for this backup to replace JARVIS's data. The caller has the owner's yes."""
+        """Ask for this backup to replace ORION's data. The caller has the owner's yes."""
         from . import restore as restoring
 
         row = await self.db.fetch_one("SELECT * FROM backups WHERE id = ?", (backup_id,))
@@ -305,9 +305,9 @@ class Reliability:
             raise BackupError("There's no backup by that name.")
         folder = (await self.folder()).resolve()
         copy = Path(row["path"] or "")
-        if (copy.suffix.lower() != ".db" or not copy.name.lower().startswith("jarvis")
+        if (copy.suffix.lower() != ".db" or not copy.name.lower().startswith("orion")
                 or copy.resolve().parent != folder):
-            raise BackupError(f"Only JARVIS's own backups in {folder} can be restored.")
+            raise BackupError(f"Only ORION's own backups in {folder} can be restored.")
         if not copy.exists():
             raise BackupError(f"That backup isn't there any more ({copy.name}).")
         loop = asyncio.get_event_loop()
@@ -315,7 +315,7 @@ class Reliability:
         if not sound:
             raise BackupError(f"That backup can't be used: {detail}.")
         if await loop.run_in_executor(None, restoring.schema_version, copy) > restoring.newest_schema():
-            raise BackupError("That backup was made by a newer JARVIS than this one.")
+            raise BackupError("That backup was made by a newer ORION than this one.")
         said = said or f"the backup from {_local(row['ts'])}"
         before = await self.backup_now(note=f"before the restore of {said}", spare=str(copy))
         await loop.run_in_executor(None, restoring.write_pending, Path(self.settings.DATA_DIR), copy,
@@ -345,10 +345,10 @@ class Reliability:
                 raise BackupError("There's no backup by that name.")
             database = Path(row["path"] or "")
             if database.suffix.lower() != ".db" or database.resolve().parent != folder:
-                raise BackupError(f"Only JARVIS's own backups in {folder} can be used.")
+                raise BackupError(f"Only ORION's own backups in {folder} can be used.")
             copy = config_backup.beside(database)
             if not copy.exists():
-                raise BackupError("That backup has no copy of the settings files (backups made before JARVIS "
+                raise BackupError("That backup has no copy of the settings files (backups made before ORION "
                                   "2.0.1, or on a PC that couldn't seal them, don't).")
             said = said or f"the backup from {_local(row['ts'])}"
         loop = asyncio.get_event_loop()
@@ -384,7 +384,7 @@ class Reliability:
         if result.get("ok"):
             found = await self._index_folder(before if result.get("before") else None, said)
             title = f"Restored {said}"
-            body = (f"JARVIS's data is back as it was then. How things were just before is kept as {before.name}: "
+            body = (f"ORION's data is back as it was then. How things were just before is kept as {before.name}: "
                     "restore that one to undo this.")
             await self._record(f"{title}. {body}", "reliability.restored",
                                {"backup": result.get("path"), "before": str(before), "listed_again": found})
@@ -411,7 +411,8 @@ class Reliability:
         if before is not None and before.exists():
             labels = await loop.run_in_executor(None, _labels_in, before)
         added = 0
-        for copy in sorted(folder.glob("jarvis*.db")) if folder.exists() else []:
+        # Copies made while it was JARVIS (before 3.0) are named jarvis-...: still ORION's backups.
+        for copy in sorted([*folder.glob("orion*.db"), *folder.glob("jarvis*.db")]) if folder.exists() else []:
             key = _key(copy)
             if key in known:
                 continue
@@ -442,11 +443,11 @@ class Reliability:
         except Exception as exc:
             self._backup_failed_at = time.time()
             folder = await self.folder()
-            await self.alert("backup", "JARVIS's daily backup failed",
+            await self.alert("backup", "ORION's daily backup failed",
                              f"{exc} It'll try again in an hour. The backups are kept in {folder}.")
             return "failed"
         self._backup_failed_at = 0.0
-        await self.resolved("backup", "JARVIS's backups are working again.")
+        await self.resolved("backup", "ORION's backups are working again.")
         return "done"
 
     # ==================================================================
@@ -462,12 +463,12 @@ class Reliability:
             result = f"the check couldn't run ({exc})"
         self.integrity = {"checked_at": now_iso(), "result": result}
         if result == "ok":
-            await self.resolved("database", "JARVIS's database checks out as sound again.")
+            await self.resolved("database", "ORION's database checks out as sound again.")
             return "ok"
         last = await self.last_backup()
         backup = (f" The last good backup is from {_local(last['ts'])}, in {Path(last['path']).parent}."
                   if last else " There's no good backup to go back to yet.")
-        await self.alert("database", "JARVIS's database is damaged",
+        await self.alert("database", "ORION's database is damaged",
                          f"The daily check found: {str(result)[:300]}.{backup}")
         return "damaged"
 
@@ -491,10 +492,10 @@ class Reliability:
             out.append({"drive": drive, "free_gb": free_gb, "total_gb": _gb(usage.total), "low": low})
             key = f"disk:{drive}"
             if low:
-                what = ("JARVIS's data" if path == Path(self.settings.DATA_DIR) else "the backups")
+                what = ("ORION's data" if path == Path(self.settings.DATA_DIR) else "the backups")
                 await self.alert(key, f"Drive {drive} is nearly full",
                                  f"Only {free_gb} GB free of {_gb(usage.total)} GB. It holds {what}; "
-                                 f"when it fills up, JARVIS can't save anything.")
+                                 f"when it fills up, ORION can't save anything.")
             else:
                 await self.resolved(key, f"Drive {drive} has room again ({free_gb} GB free).")
         return out
@@ -520,7 +521,7 @@ class Reliability:
                     detail = detail[:1].upper() + detail[1:]
                     if detail[-1:] not in (".", "?", "!"):
                         detail += "."
-                    extra = (" JARVIS can't answer until it's running again." if key == "ai"
+                    extra = (" ORION can't answer until it's running again." if key == "ai"
                              else " Restarting it didn't help.")
                     await self.alert(f"down:{key}", f"{label[0].upper()}{label[1:]} has stopped working",
                                      f"{detail}{extra}")
@@ -533,8 +534,8 @@ class Reliability:
     # crashing again and again
     # ==================================================================
     async def _crash_loop(self, now: datetime) -> int:
-        """JARVIS dying again and again right after starting. While that's happening
-        nothing can be sent, so it's said once JARVIS is running again: a run of
+        """ORION dying again and again right after starting. While that's happening
+        nothing can be sent, so it's said once ORION is running again: a run of
         quick crashes in the last few minutes, or the supervisor having given up
         (it stops after 6) since the last time this was said."""
         log = Path(self.settings.DATA_DIR) / "logs" / "autostart.log"
@@ -545,7 +546,7 @@ class Reliability:
             at, times = gave_up
             await self._remember_crash(at)
             self.problems.pop("crashes", None)
-            await self.alert("crashes", "JARVIS kept crashing and stopped",
+            await self.alert("crashes", "ORION kept crashing and stopped",
                              f"On {_when(at)} it died {times} times in a row right after starting, so it "
                              f"stopped trying until it was started again. It's running now; the reason is "
                              f"at the end of data/logs/backend.log.")
@@ -558,14 +559,14 @@ class Reliability:
             return len(crashes)
         await self._remember_crash(latest)
         self.problems.pop("crashes", None)              # each run of crashes is said once
-        await self.alert("crashes", "JARVIS keeps crashing",
+        await self.alert("crashes", "ORION keeps crashing",
                          f"It died {len(crashes)} times right after starting in the last "
                          f"{CRASH_WINDOW_MINUTES} minutes (the last at {latest[11:16]}). It's running again "
                          f"now; the reason is at the end of data/logs/backend.log.")
         return len(crashes)
 
     async def _remember_crash(self, at: str) -> None:
-        await self.settings_store.patch(SETTING, {"crash_said": at}, actor="jarvis")
+        await self.settings_store.patch(SETTING, {"crash_said": at}, actor="orion")
 
     # ==================================================================
     # telling the owner

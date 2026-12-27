@@ -1,7 +1,7 @@
 """3.0 (88, the owner's list): the Downloads cleaner -- the Downloads folder sorted by type, once a week.
 
 Top-level files only go into folders by kind inside Downloads itself (Images, Video, Audio, Documents,
-Spreadsheets, Archives, Installers, 3D models). Nothing is deleted, nothing leaves Downloads, and a file JARVIS doesn't have
+Spreadsheets, Archives, Installers, 3D models). Nothing is deleted, nothing leaves Downloads, and a file ORION doesn't have
 a kind for stays where it is. Skipped: anything changed in the last day (it may still be in use), downloads
 that haven't finished (.crdownload, .part, ...), hidden files and Office's "~$" lock files.
 
@@ -20,7 +20,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-logger = logging.getLogger("jarvis.downloads_tidy")
+logger = logging.getLogger("orion.downloads_tidy")
 
 SETTING = "downloads_tidy"
 DEFAULT = {"on": False, "day": 6, "at": "10:00"}           # Sundays at 10 AM

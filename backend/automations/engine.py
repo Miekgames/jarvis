@@ -28,7 +28,7 @@ from .actions import describe_action
 from .conditions import CONDITION_KINDS, compare as _compare, describe as describe_condition  # noqa: F401
 from .conditions import parse_time as _parse_time, passes  # noqa: F401
 
-logger = logging.getLogger("jarvis.automations")
+logger = logging.getLogger("orion.automations")
 
 
 TRIGGER_KINDS = {
@@ -165,6 +165,8 @@ class AutomationEngine:
             pattern = trigger.get("event", "")
             if not pattern:
                 return False
+            if pattern.startswith("jarvis."):
+                pattern = "orion." + pattern[len("jarvis."):]    # saved while it was JARVIS (before 3.0)
             if pattern.endswith(".*"):
                 return event.type.startswith(pattern[:-1])
             return event.type == pattern

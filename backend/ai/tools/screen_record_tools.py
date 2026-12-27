@@ -15,7 +15,7 @@ _STOP = re.compile(rf"stop\s+(?:the\s+)?(?:screen\s*)?recording(?:\s+{_SCREEN})?
 
 def record_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
-    said = re.sub(r"^(?:(?:hey|ok|okay)[,\s]+)?(?:jarvis[,:]?\s+)?(?:(?:please|can\s+you|could\s+you)\s+)?", "", said,
+    said = re.sub(r"^(?:(?:hey|ok|okay)[,\s]+)?(?:orion[,:]?\s+)?(?:(?:please|can\s+you|could\s+you)\s+)?", "", said,
                   flags=re.I)
     said = re.sub(r"\s+(?:please|for\s+me|now)$", "", said, flags=re.I)
     if _STOP.fullmatch(said):
@@ -29,7 +29,7 @@ def register(registry: ToolRegistry) -> None:
     @registry.add(
         "screen_record",
         "Record the PC's main screen to a video (no sound) until told to stop: 'record my screen', 'stop "
-        "recording'. Saved in Videos\\JARVIS recordings. action: start, stop, status.",
+        "recording'. Saved in Videos\\ORION recordings. action: start, stop, status.",
         {"type": "object", "properties": {"action": {"type": "string", "enum": ["start", "stop", "status"]}},
          "required": ["action"]},
         permission="system.screenshot",
@@ -53,7 +53,7 @@ def register(registry: ToolRegistry) -> None:
             if not done.get("saved"):
                 return fail(f"The recording stopped, but it didn't save: {done.get('why')}.")
             minutes, seconds = divmod(int(done["seconds"]), 60)
-            return ok(done, f"⏹ Saved the recording ({minutes}:{seconds:02d}) in Videos\\JARVIS recordings.")
+            return ok(done, f"⏹ Saved the recording ({minutes}:{seconds:02d}) in Videos\\ORION recordings.")
         started = await recorder.start()
         if started.get("already"):
             return ok(started, "I'm already recording the screen. Say “stop recording” to finish.")

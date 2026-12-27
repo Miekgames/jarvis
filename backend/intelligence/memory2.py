@@ -23,7 +23,7 @@ from typing import Any, Dict, List, Optional
 from ..core.util import ahead, now_iso, parse_iso, since, truncate
 from ..db.database import dumps, loads
 
-logger = logging.getLogger("jarvis.memory2")
+logger = logging.getLogger("orion.memory2")
 
 SCOPES = ("short_term", "long_term", "project", "conversation")
 
@@ -52,7 +52,7 @@ class MemoryManager:
         scope: str = "long_term",
         project_id: Optional[str] = None,
         conversation_id: Optional[str] = None,
-        source: str = "jarvis",
+        source: str = "orion",
         provenance: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         if not await self.store.enabled():

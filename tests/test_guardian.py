@@ -1,4 +1,4 @@
-"""JARVIS 2.0, stage 1: the Security Guardian.
+"""ORION 2.0, stage 1: the Security Guardian.
 
 Fixed rules underneath, its own AI on top (which can only make a verdict
 stricter), lockdown that always works and only unlocks at the PC, and a record
@@ -204,7 +204,7 @@ async def test_skipping_confirmation_doesnt_skip_the_guardian(guarded):
 
 # -- saying it ---------------------------------------------------------------------------------------------
 @pytest.mark.parametrize("said,tool", [
-    ("lock down", "security_lockdown"), ("Jarvis, emergency stop", "security_lockdown"), ("freeze", "security_lockdown"),
+    ("lock down", "security_lockdown"), ("Orion, emergency stop", "security_lockdown"), ("freeze", "security_lockdown"),
     ("lockdown now", "security_lockdown"), ("unlock", "security_unlock"), ("end the lockdown", "security_unlock"),
     ("security status", "security_status"), ("what has the guardian blocked?", "security_status"),
 ])

@@ -9,7 +9,7 @@ import { LeavingSection } from './LeavingSection';
  * Work while you are out.
  *
  * Two clocks, and the gap between them is the feature. **Away** is when you
- * will be back; **work** is how long JARVIS should be busy, and can be
+ * will be back; **work** is how long ORION should be busy, and can be
  * shorter — the last slice of it is spent finishing what is started and
  * writing up, so you come home to a result rather than to surgery.
  *
@@ -189,10 +189,10 @@ export function AwayPanel() {
     // dropped socket, so it can be slow.
     const timer = window.setInterval(() => void load(), POLL_MS);
     const onProgress = () => void load();
-    window.addEventListener('jarvis:autonomy', onProgress);
+    window.addEventListener('orion:autonomy', onProgress);
     return () => {
       window.clearInterval(timer);
-      window.removeEventListener('jarvis:autonomy', onProgress);
+      window.removeEventListener('orion:autonomy', onProgress);
     };
   }, [load]);
 
@@ -601,7 +601,7 @@ function AppCard({ made, live }: { made: Produced; live: boolean }) {
  *
  * A download is a file somewhere in a phone's Files app; this is the text,
  * here, with a button that puts it on the clipboard. It is the file exactly
- * as built -- fetched the same way "Save" gets it, so nothing JARVIS adds
+ * as built -- fetched the same way "Save" gets it, so nothing ORION adds
  * when it opens the app in a browser is in it.
  *
  * Shown in a read-only text box rather than as formatted code: on a phone

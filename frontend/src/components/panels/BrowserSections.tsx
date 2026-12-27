@@ -4,16 +4,16 @@ import { api, ApiError } from '../../lib/api';
 import { useStore } from '../../state/store';
 
 /**
- * The browser parts of the Assist panel: JARVIS's own browser, the JARVIS
+ * The browser parts of the Assist panel: ORION's own browser, the ORION
  * extension in Chrome and Edge (each browser paired on its own, each can be
- * forgotten on its own), and the details JARVIS fills into forms in its own browser.
+ * forgotten on its own), and the details ORION fills into forms in its own browser.
  */
 
 interface OwnBrowserState {
   available: boolean; reason: string; allowed: boolean; open: boolean; busy?: boolean; url?: string; title?: string;
 }
 
-/** JARVIS's own browser: a separate window on the PC with its own profile, not the owner's Chrome. */
+/** ORION's own browser: a separate window on the PC with its own profile, not the owner's Chrome. */
 export function OwnBrowserSection() {
   const [state, setState] = useState<OwnBrowserState | null>(null);
   const [failed, setFailed] = useState('');
@@ -57,17 +57,17 @@ export function OwnBrowserSection() {
 
   return (
     <div className="panel__section">
-      <div className="control__label">JARVIS’s own browser</div>
+      <div className="control__label">ORION’s own browser</div>
       <div className="control__help">
         A separate browser window on your PC with its own profile: not your Chrome, so none of your logins or history.
-        JARVIS uses it when you say “open bbc.co.uk in your browser” or “search Amazon for a wall clock in your browser”,
-        and you can watch it work. If a site needs an account, sign in in that window yourself. JARVIS never types
+        ORION uses it when you say “open bbc.co.uk in your browser” or “search Amazon for a wall clock in your browser”,
+        and you can watch it work. If a site needs an account, sign in in that window yourself. ORION never types
         passwords or card numbers, and asks before sending a form.
       </div>
       {failed && <div className="control__help">Couldn’t check it: {failed}</div>}
       {state && !state.available && <div className="control__help">{state.reason}</div>}
       {state?.available && !state.allowed && (
-        <div className="control__help">It’s turned off in Security (“JARVIS’s own browser”).</div>
+        <div className="control__help">It’s turned off in Security (“ORION’s own browser”).</div>
       )}
       {usable && (
         <>
@@ -77,7 +77,7 @@ export function OwnBrowserSection() {
           </div>
           <form className="mail-foot" onSubmit={(e) => { e.preventDefault(); void run('/own-browser/open', { go }); }}>
             <input className="text-input" value={go} maxLength={2000} placeholder="A website or a search"
-                   aria-label="Website or search for JARVIS's browser" onChange={(e) => setGo(e.target.value)} />
+                   aria-label="Website or search for ORION's browser" onChange={(e) => setGo(e.target.value)} />
             <button className="btn" type="submit" disabled={busy}>{state?.open ? 'Go' : 'Open'}</button>
             {state?.open && (
               <>
@@ -125,9 +125,9 @@ export function ExtensionSection({ extension, reload }: { extension: Extension |
         {browsers.length
           ? 'Ask about the tab you’re on, your selection, tabs, bookmarks, history and downloads. It also has the '
             + 'address of each site you open checked for look-alike fakes, and warns you on the page.'
-          : 'Lets JARVIS read the tab you’re on, your selection, tabs, bookmarks, history and downloads when you '
+          : 'Lets ORION read the tab you’re on, your selection, tabs, bookmarks, history and downloads when you '
             + 'ask, and warns you about fake sites. Load it once per browser: chrome://extensions (or '
-            + 'edge://extensions in Edge) → Developer mode → Load unpacked → the extensions\\chrome folder in JARVIS.'}
+            + 'edge://extensions in Edge) → Developer mode → Load unpacked → the extensions\\chrome folder in ORION.'}
       </div>
       {browsers.map((b) => (
         <div key={b.id} className="extension__row">
@@ -180,14 +180,14 @@ export function FormDetailsSection() {
   const save = async () => {
     const clean = Object.fromEntries(DETAILS.map((d) => [d.key, (draft[d.key] ?? '').trim().slice(0, 200)]));
     await updateSetting('form_details', clean);
-    setNote('Saved. Say “fill in the form on the page” when JARVIS’s browser is on a form.');
+    setNote('Saved. Say “fill in the form on the page” when ORION’s browser is on a form.');
   };
 
   return (
     <div className="panel__section">
       <div className="control__label">Your details for forms</div>
       <div className="control__help">
-        What JARVIS fills into forms in its own browser. It shows you what went where and asks before sending.
+        What ORION fills into forms in its own browser. It shows you what went where and asks before sending.
         Passwords, card numbers and ID numbers are never filled: leave those to type yourself.
       </div>
       <div className="form-details">

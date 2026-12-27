@@ -23,7 +23,7 @@ from ..core.events import Events, bus
 from ..core.util import ahead, humanize_duration, new_id, now_iso, truncate
 from ..db.database import dumps, loads
 
-logger = logging.getLogger("jarvis.tasks")
+logger = logging.getLogger("orion.tasks")
 
 
 class Status:
@@ -322,7 +322,7 @@ class TaskEngine:
     async def _worker(self, index: int) -> None:
         logger.debug("worker %s online", index)
         # Research, projects and the rest give way to the owner when they're
-        # talking to JARVIS (the handler tasks started here inherit this).
+        # talking to ORION (the handler tasks started here inherit this).
         from ..core.background import mark_background
 
         mark_background()
@@ -441,7 +441,7 @@ class TaskEngine:
                     priority="normal",
                     source="tasks",
                     action={"kind": "open_task", "task_id": task_id},
-                    # Said out loud (proactive mode) only for a task asked for in a chat, not JARVIS's own.
+                    # Said out loud (proactive mode) only for a task asked for in a chat, not ORION's own.
                     say=f"Your task {truncate(record['name'], 80)} is done." if record.get("conversation_id") else "",
                 )
 

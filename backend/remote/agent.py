@@ -2,7 +2,7 @@
 
 "Open Notepad, write a shopping list and save it on the desktop", "in Spotify,
 search for lo-fi beats and play the first one". Across apps, with the real
-pointer -- not JARVIS's own browser, not a hidden desktop.
+pointer -- not ORION's own browser, not a hidden desktop.
 
   observe  the window in front, read through Windows UI Automation: every
            button, field and item it has, numbered, with where it is on screen
@@ -29,7 +29,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from ..core.util import truncate
 from .engine import Stopped
 
-logger = logging.getLogger("jarvis.remote.agent")
+logger = logging.getLogger("orion.remote.agent")
 
 MAX_STEPS = 15
 _DIALOG = re.compile(r"\b(?:error|warning|failed|problem|not responding|save as|save changes|are you sure|"
@@ -252,7 +252,7 @@ class DesktopAgent:
                 return False, f"clicked element {number}", f"there's no element {number} on screen"
             if element is not None:
                 if element.get("password") and do == "type":
-                    return False, "typed into a password field", "JARVIS never types into password fields"
+                    return False, "typed into a password field", "ORION never types into password fields"
                 x, y = element["center"]
                 ok, result = await run("pc_click", {"x": x, "y": y, "double": do == "double_click",
                                                     "target": element["name"]})

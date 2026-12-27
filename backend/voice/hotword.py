@@ -5,17 +5,19 @@ Why this exists at all
 ----------------------
 The wake word used to run in the browser on top of the Web Speech API. That is
 a *dictation* engine, not a keyword spotter: it uploads audio to Google, returns
-free text, stops itself after a minute, and transcribes "Jarvis" as "Travis",
+free text, stops itself after a minute, and transcribes "Orion" as "Travis",
 "drives" or "service". Matching that tolerantly enough to catch the real word
 also catches words that aren't it, and the whole loop dies silently whenever the
 tab loses the microphone.
 
-This module replaces it with a real keyword spotter: openWakeWord's pretrained
-`hey_jarvis` model, running locally through ONNX on 80 ms frames. Measured on
-this machine: ~38x realtime (about 2.6% of one core), every utterance of "hey
-jarvis" and bare "jarvis" scoring >= 0.98, and "Travis", "hey Google" and
-ordinary speech scoring < 0.01. No audio leaves the machine and no network is
-involved.
+This module replaces it with a real keyword spotter on this PC. Up to 2.5 that was
+openWakeWord's pretrained `hey_jarvis` model, running locally through ONNX on 80 ms
+frames (~38x realtime, "hey jarvis" and bare "jarvis" scoring >= 0.98, ordinary
+speech < 0.01). Since the rename (3.0) the name is "Orion", and no model is trained
+on it: the opening of whatever is said is turned into words by the same local
+Whisper the commands use, and the name at the start of it wakes ORION
+(voice/name_spotter.py). openWakeWord's other models can still be picked. No audio
+leaves the machine and no network is involved.
 
 The honest limitation: phonetically adjacent phrases can fire. "Hey, drive us
 to the shop" scored 0.99 in one synthetic voice (and 0.08 in another). That is
@@ -56,7 +58,7 @@ from . import wake_phrase
 
 # -- listening controls (2.0) ------------------------------------------------
 # Apps whose use of the microphone means the owner is on a call: the wake word
-# waits until it ends (their friends saying "Jarvis" shouldn't wake it, and
+# waits until it ends (their friends saying "Orion" shouldn't wake it, and
 # neither should the owner talking to them).
 CALL_APPS = {"discord": "Discord", "zoom": "Zoom", "ms-teams": "Teams", "msteams": "Teams", "teams": "Teams",
              "slack": "Slack", "skype": "Skype", "webex": "Webex", "signal": "Signal", "whatsapp": "WhatsApp",
@@ -121,7 +123,7 @@ def call_app(names: List[str]) -> str:
                 return pretty
     return ""
 
-logger = logging.getLogger("jarvis.hotword")
+logger = logging.getLogger("orion.hotword")
 
 # openWakeWord is trained on 80 ms frames of 16 kHz mono signed 16-bit audio.
 SAMPLE_RATE = 16000
@@ -149,25 +151,26 @@ SILENT_AFTER_S = 20.0
 # Below this RMS a frame is treated as silence for the purpose above.
 SILENCE_RMS = 2.0
 
-# How long after JARVIS speaks to keep ignoring the microphone, so it does not
+# How long after ORION speaks to keep ignoring the microphone, so it does not
 # hear its own voice through the speakers and wake itself.
 ECHO_GUARD_S = 1.5
 
 # -- interrupting a reply ----------------------------------------------------
-# Barge-in: saying the wake word over the top of JARVIS speaking stops it and
+# Barge-in: saying the wake word over the top of ORION speaking stops it and
 # starts listening. The bar is deliberately higher than the ordinary
 # threshold, because the microphone is hearing the reply as well as the room
-# and a false interruption -- JARVIS cutting itself off to listen to nothing
+# and a false interruption -- ORION cutting itself off to listen to nothing
 # -- is more annoying than having to wait for a sentence to end.
 BARGE_IN_THRESHOLD = 0.7
 
 # Words that mean the reply is saying the wake word itself, in which case a
-# detection is JARVIS hearing its own voice and not an interruption.
-_SELF_REFERENCE = ("jarvis", "jarvus", "jervis")
+# detection is ORION hearing its own voice and not an interruption.
+_SELF_REFERENCE = ("orion", "o'ryan", "oryan")
 
 # How the wake word tends to come back from the transcriber, so it can be
 # trimmed off the front of a command.
-_TRANSCRIBED_NAME = ("jarvis", "jarvus", "jervis", "travis", "javis", "jarvis.")
+# Only spellings that aren't inside ordinary words ("orien" is in "orientation", "orian" in "historian").
+_TRANSCRIBED_NAME = ("orion", "o'ryan", "oryan")
 
 # What the transcriber writes for no words at all.
 _HEARD_IN_SILENCE = ("you", "thank you", "thanks", "thanks for watching", "thank you for watching", "bye", "okay", "oh")
@@ -176,7 +179,7 @@ _HEARD_IN_SILENCE = ("you", "thank you", "thanks", "thanks for watching", "thank
 # before recording. Playback does not end on the instant the request is made.
 #
 # This is a balance measured rather than guessed. Too long and it eats the
-# start of what the user is saying -- at 0.45s "Hey Jarvis, what is my CPU
+# start of what the user is saying -- at 0.45s "Hey Orion, what is my CPU
 # usage?" was recorded as "My CPU usage." Too short and the tail of the reply
 # lands in the recording and gets transcribed as part of the command, which
 # is worse: a clipped command still has the right intent, a command with
@@ -186,7 +189,7 @@ BARGE_IN_SETTLE_S = 0.25
 # -- not losing the first word -----------------------------------------------
 # The spotter can only recognise the wake word once it has heard all of it,
 # and its score stays high for a few frames after. By the time a detection
-# fires the speaker is already into the next word: "Hey Jarvis, what is my CPU
+# fires the speaker is already into the next word: "Hey Orion, what is my CPU
 # usage?" arrived as "My CPU usage."
 #
 # So a second or so of audio is kept at all times and prepended to whatever is
@@ -241,11 +244,16 @@ VAD_FRAME = 320
 
 # The models openWakeWord ships that we offer. The key is what a user picks.
 MODELS = {
-    "hey_jarvis": "hey_jarvis_v0.1",
+    # "Orion" (3.0): no model is trained on the name, so it's found by its words (voice/name_spotter.py).
+    "orion": None,
     "alexa": "alexa_v0.1",
     "hey_mycroft": "hey_mycroft_v0.1",
     "hey_rhasspy": "hey_rhasspy_v0.1",
 }
+
+
+# What JARVIS used, before the rename (3.0): "Hey Jarvis" is "Orion" now.
+OLD_MODELS = {"hey_jarvis": "orion"}
 
 
 class HotwordUnavailable(RuntimeError):
@@ -254,7 +262,7 @@ class HotwordUnavailable(RuntimeError):
 
 # ---------------------------------------------------------------------------
 def _said_before(recent) -> bool:
-    """Was anything said in the second before the name? ("Wake up, Jarvis", not "Hey Jarvis".)"""
+    """Was anything said in the second before the name? ("Wake up, Orion", not "Hey Orion".)"""
     levels = [_rms(frame) for frame in recent]
     if len(levels) < 16:
         return False
@@ -271,7 +279,7 @@ def strip_wake_word(text: str) -> str:
     occurrence of the name is dropped.
 
     Mishearings are included because this runs on a transcript: Whisper hears
-    "Hey, Travis" and "Hi Jarvis" often enough to matter, and leaving those in
+    "Hey, Travis" and "Hi Orion" often enough to matter, and leaving those in
     sends the model a command that starts with a stray name.
     """
     if not text:
@@ -288,15 +296,15 @@ def strip_wake_word(text: str) -> str:
         return text.strip()
 
     rest = text[best + len(matched):]
-    # Drop the punctuation that usually follows a name: "Jarvis, what is..."
+    # Drop the punctuation that usually follows a name: "Orion, what is..."
     return rest.lstrip(" ,.;:!?-—–").strip() or text.strip()
 
 
 def may_barge_in(spoken_text: str, score: float,
                  threshold: float = BARGE_IN_THRESHOLD) -> bool:
-    """Is this detection the user interrupting, or JARVIS hearing itself?
+    """Is this detection the user interrupting, or ORION hearing itself?
 
-    While JARVIS speaks, its own voice reaches the microphone. The detector
+    While ORION speaks, its own voice reaches the microphone. The detector
     used to simply stop scoring for the duration, which made it impossible to
     interrupt: you had to wait for it to finish before it would hear you.
 
@@ -312,7 +320,7 @@ def may_barge_in(spoken_text: str, score: float,
       than an artefact.
 
     The conservative direction matters. A missed barge-in means waiting a few
-    seconds for a sentence to finish. A false one means JARVIS cutting itself
+    seconds for a sentence to finish. A false one means ORION cutting itself
     off mid-answer and listening to nothing, which is the more annoying of
     the two by a wide margin.
     """
@@ -357,7 +365,7 @@ class SpeechBoundary:
     def __init__(self, aggressiveness: int = 2, preroll=None, lead_in: float = 0.0, voice: float = 0.0,
                  before=None):
         self.vad = None
-        # How long to wait for speech to start: longer for the answer to a question JARVIS asked (2.1).
+        # How long to wait for speech to start: longer for the answer to a question ORION asked (2.1).
         self.lead_in = float(lead_in or COMMAND_LEAD_IN_S)
         try:
             import webrtcvad
@@ -372,7 +380,7 @@ class SpeechBoundary:
         self.elapsed_s = 0.0
         # Music or other voices in the room (a game, the TV) are speech-like,
         # so voice detection alone kept recording to the 14-second limit.
-        # What's said to JARVIS is louder at the microphone than what's in
+        # What's said to ORION is louder at the microphone than what's in
         # the background: so a frame is only the owner still talking when
         # it's well above the room as it sounded before they spoke, and not
         # far below how loud they've been speaking.
@@ -471,6 +479,11 @@ def _room_level(preroll) -> float:
 
     levels = [_rms(f) for f in preroll if len(f)]
     return float(np.percentile(levels, 30)) if levels else 0.0
+
+
+def _frames_in(seconds: float) -> int:
+    """How many 80 ms frames `seconds` of sound takes up (a part of one counts)."""
+    return max(0, int(-(-max(0.0, seconds) * SAMPLE_RATE // FRAME)))
 
 
 def _voice_level(preroll, room: float) -> float:
@@ -619,7 +632,7 @@ class HotwordService:
         self._detections = 0
         self._last_audio_at = 0.0
         self._started_at: Optional[str] = None
-        self._model_key = "hey_jarvis"
+        self._model_key = "orion"
         self._threshold = DEFAULT_THRESHOLD
 
         # Answering out loud from the PC (see pc_speaker.py). `on_heard` plays
@@ -628,7 +641,7 @@ class HotwordService:
         self.on_heard: Optional[Callable[[], float]] = None
         self.on_missed: Optional[Callable[[str], None]] = None
         self.pc_speaks: Callable[[], bool] = lambda: False
-        # "Wake up, Jarvis" was said while JARVIS runs (2.4): wake, and show it on this PC (services/wake_up.py).
+        # "Wake up, Orion" was said while ORION runs (2.4): wake, and show it on this PC (services/wake_up.py).
         self.on_wake_phrase: Optional[Callable[[], Any]] = None
         self._looking = self._nothing_followed = self._woken_by_phrase = False
         self._phrase_at = -60.0
@@ -638,13 +651,13 @@ class HotwordService:
         self._heard: Optional[List[Any]] = None
         self._called: Optional[str] = None
         self._voice_level = 0.0
-        self._skip_until = 0.0
+        self._skip_frames = 0                 # frames of the "I'm listening" chime still to come
         # The best score heard that didn't reach the threshold, for telling
         # "it didn't hear me" apart from "it heard, but not enough".
         self._near_miss = 0.0
         self._near_miss_at = 0.0
         # 3.0 (the owner's list 39): wake word tuning hears each frame's score and loudness (services/wake_tuning.py);
-        # while it runs, the wake word is scored but never wakes JARVIS.
+        # while it runs, the wake word is scored but never wakes ORION.
         self.taps: List[Callable[[float, float], None]] = []
         self.tuning = False
 
@@ -670,7 +683,7 @@ class HotwordService:
         # Set by `listen_now()`; cleared by the capture loop when it acts.
         self._capture_requested = False
         self._last_command: Optional[str] = None
-        # Listening for the answer to a question JARVIS just asked (2.1, voice/follow_up.py): the request,
+        # Listening for the answer to a question ORION just asked (2.1, voice/follow_up.py): the request,
         # how many in a row, and when a spoken command was last heard (a page's reply to it counts too).
         self._follow_up_requested = False
         self._follow_ups = 0
@@ -919,7 +932,8 @@ class HotwordService:
                 return self.status()
             if self._watch_task is None or self._watch_task.done():
                 self._watch_task = asyncio.create_task(self._watch_quiet(), name="wake-word-quiet")
-            self._model_key = model or stored.get("wake_model") or "hey_jarvis"
+            self._model_key = model or stored.get("wake_model") or "orion"
+            self._model_key = OLD_MODELS.get(self._model_key, self._model_key)
             if self._model_key not in MODELS:
                 self._fail("Unknown wake-word model '{}'. Available: {}.".format(
                     self._model_key, ", ".join(sorted(MODELS))))
@@ -947,7 +961,7 @@ class HotwordService:
             self._detail = "Choosing an input device..."
             self._stop.clear()
             self._thread = threading.Thread(
-                target=self._supervise, args=(chosen,), name="jarvis-hotword",
+                target=self._supervise, args=(chosen,), name="orion-hotword",
                 daemon=True)
             self._thread.start()
 
@@ -1013,7 +1027,7 @@ class HotwordService:
 
     async def follow_up(self, spoken: str, voice_settings: Optional[Dict[str, Any]] = None,
                         asked: bool = False) -> Dict[str, Any]:
-        """After JARVIS has said `spoken` out loud: if it ended with a question, listen for the answer. `asked`: it
+        """After ORION has said `spoken` out loud: if it ended with a question, listen for the answer. `asked`: it
         was a question that wants an answer however it ends (camera mode's "Is that a mug? If so, I can look it up.")."""
         from .follow_up import SETTLE_S, follow_up_on, wants_answer
 
@@ -1025,12 +1039,15 @@ class HotwordService:
         if not follow_up_on(settings):
             return {"ok": False, "reason": "listening for answers is switched off"}
         await asyncio.sleep(SETTLE_S)
+        if getattr(getattr(self, "voice", None), "speaking", False):
+            # 3.0: the next line in the screen's queue has started -- it isn't time for the answer yet.
+            return {"ok": False, "reason": "ORION is still talking"}
         return await self.listen_now(follow_up=True)
 
     async def listen_now(self, follow_up: bool = False) -> Dict[str, Any]:
         """Record a command now, as if the wake word had just fired.
 
-        `follow_up`: JARVIS has just asked a question and this is listening for the answer. Unlike the
+        `follow_up`: ORION has just asked a question and this is listening for the answer. Unlike the
         button it doesn't override a pause, and it plays the listening chime so the owner knows to answer.
 
         This is what the microphone button should do. Recording in the page
@@ -1169,8 +1186,15 @@ class HotwordService:
             return
 
         try:
-            model = Model(wakeword_models=[MODELS[self._model_key]],
-                          inference_framework="onnx")
+            if MODELS[self._model_key] is None:
+                from .name_spotter import NameSpotter
+
+                model = NameSpotter(self._words_now, frame=FRAME, rate=SAMPLE_RATE,
+                                    on_phrase=self._wake_phrase_said if self.on_wake_phrase is not None else None,
+                                    quiet=lambda: bool(self.hears_quiet()))
+            else:
+                model = Model(wakeword_models=[MODELS[self._model_key]],
+                              inference_framework="onnx")
         except Exception as exc:
             self._fail(
                 "The wake-word model could not be loaded: {}. The models download on first "
@@ -1181,10 +1205,10 @@ class HotwordService:
         run = 0
         last_fire = 0.0
         preroll = deque(maxlen=PREROLL_FRAMES)
-        # "Wake up, Jarvis" (2.4): the last few seconds, and how long until they're looked at (voice/wake_phrase.py).
+        # "Wake up, Orion" (2.4): the last few seconds, and how long until they're looked at (voice/wake_phrase.py).
         recent = deque(maxlen=int((wake_phrase.BEFORE_S + wake_phrase.AFTER_S) * SAMPLE_RATE / FRAME))
         look_in, looked_at, best, looked_best = 0, 0.0, 0.0, 0.0
-        # 3.0 (82): after two claps, "wake up, Jarvis" is listened for more readily for a few seconds.
+        # 3.0 (82): after two claps, "wake up, Orion" is listened for more readily for a few seconds.
         from .claps import CLAP_WINDOW_S, CLAPPED_CANDIDATE, ClapDetector
 
         claps, clapped_at = ClapDetector(SAMPLE_RATE), -1e9
@@ -1263,7 +1287,7 @@ class HotwordService:
                     # it on the stream that is already open and known to work
                     # makes the button behave like the wake word.
                     if self._capture_requested and self._follow_up_requested:
-                        # The answer to a question JARVIS asked: not over a reply, and not
+                        # The answer to a question ORION asked: not over a reply, and not
                         # if a pause began in the moment since it was asked.
                         self._capture_requested = self._follow_up_requested = False
                         if not (speaking or self.held() or self._auto_reason):
@@ -1304,7 +1328,7 @@ class HotwordService:
                         elif not looking:
                             self._heard = None
 
-                    # While JARVIS is speaking, keep listening -- but judge
+                    # While ORION is speaking, keep listening -- but judge
                     # what is heard against a higher bar. This is what makes
                     # it interruptible: the loop used to stop scoring
                     # entirely, so you had to wait for a reply to finish
@@ -1331,7 +1355,7 @@ class HotwordService:
 
                     bar = max(self._threshold, BARGE_IN_THRESHOLD) if speaking                         else self._threshold
                     run = run + 1 if score >= bar else 0
-                    # Too quiet a score for the wake word, but perhaps "wake up, Jarvis": a moment more, then
+                    # Too quiet a score for the wake word, but perhaps "wake up, Orion": a moment more, then
                     # the words themselves are looked at, off this thread.
                     if (self.on_wake_phrase is not None or self._quiet_on()) and not speaking and run < MIN_RUN:
                         best = max(best, score) if look_in else score
@@ -1350,14 +1374,14 @@ class HotwordService:
                         self._heard = self._called = None
                         if speaking and not may_barge_in(
                                 getattr(self.voice, "speaking_text", ""), score):
-                            # JARVIS hearing itself say its own name.
+                            # ORION hearing itself say its own name.
                             model.reset()
                             self._score = 0.0
                             continue
                         last_fire = now
                         model.reset()
                         fired = self._fire(score, interrupted=speaking)
-                        # "Wake up, Jarvis": something was said just before the name. Looked at while the
+                        # "Wake up, Orion": something was said just before the name. Looked at while the
                         # recording carries on, so an ordinary command never waits for it.
                         self._woken_by_phrase = False
                         if fired and not speaking and self.on_wake_phrase is not None and _said_before(recent):
@@ -1366,7 +1390,13 @@ class HotwordService:
                         # works, capture the sentence after it on the same
                         # device rather than handing it to whichever input
                         # the browser happens to prefer.
-                        if fired and self._capture_commands:
+                        if fired and self._capture_commands and getattr(model, "key", "") == "orion":
+                            # Found by its words: what was said from just before the name is the command's start.
+                            since = model.since
+                            self._capture_command(stream, np, list(model.heard), interrupted=speaking,
+                                                  lead_in=COMMAND_LEAD_IN_S + since * FRAME / SAMPLE_RATE,
+                                                  since=since, begun=bool(model.after), before=list(recent))
+                        elif fired and self._capture_commands:
                             self._capture_command(stream, np, preroll, interrupted=speaking, before=list(recent))
                             model.reset()
                             last_fire = time.time()
@@ -1391,10 +1421,10 @@ class HotwordService:
         self._on_loop(bus.publish, Events.WAKE_WORD, payload, source="hotword")
         if self.on_heard is not None:
             try:
-                self._skip_until = time.monotonic() + float(self.on_heard() or 0.0)
+                self._skip_frames = _frames_in(float(self.on_heard() or 0.0))
             except Exception:
                 logger.debug("hotword: the listening chime failed", exc_info=True)
-        # No pre-roll: what was in the microphone a moment ago is JARVIS asking the question.
+        # No pre-roll: what was in the microphone a moment ago is ORION asking the question.
         self._capture_command(stream, np, None, interrupted=True, lead_in=LEAD_IN_S, follow_up=True)
 
     def _capture_command(self, stream, np, preroll=None,
@@ -1415,7 +1445,7 @@ class HotwordService:
         self._phase = "recording"
         self._detail = "Listening for your command..."
         # How loud the room was before the command -- not after talking over
-        # a reply, when the pre-roll is mostly JARVIS's own voice.
+        # a reply, when the pre-roll is mostly ORION's own voice.
         boundary = SpeechBoundary(preroll=None if interrupted else (list(preroll) if preroll else None),
                                   lead_in=lead_in, voice=self._voice_level,
                                   before=None if interrupted else before)
@@ -1433,11 +1463,14 @@ class HotwordService:
         #
         # Measured: interrupting a reply and seeding from the pre-roll makes
         # the transcript *worse*, because that second of audio has the reply
-        # at full volume on top of the speaker. "Hey Jarvis, what is my CPU
+        # at full volume on top of the speaker. "Hey Orion, what is my CPU
         # usage?" came back as "to my CPU usage." A barge-in therefore starts
         # clean, after the reply has stopped -- which also matches how people
         # actually interrupt: say the name, wait for it to stop, then speak.
         over_chime = 0                            # where the part said over the chime ends, in `frames`
+        # Counted in frames, not by the clock: the stream keeps what the microphone heard while this was getting
+        # ready (0.6 s the first time), so frames read after the chime's time can still be the chime.
+        chime_left, self._skip_frames = self._skip_frames, 0
         frames = [] if interrupted else (list(preroll) if preroll else [])
         if preroll:
             preroll.clear()
@@ -1454,11 +1487,19 @@ class HotwordService:
 
                 frame = data.reshape(-1)
                 if self._woken_by_phrase:
-                    return                        # "wake up, Jarvis": that was all of it
+                    return                        # "wake up, Orion": that was all of it
+                if follow_up and self.voice is not None and getattr(self.voice, "speaking", False):
+                    # 3.0: ORION began saying something else (another line it had waiting) while listening for the
+                    # answer -- what the microphone hears now is ORION, not the owner. It was being sent as a command.
+                    logger.info("hotword: ORION spoke again; not listening for an answer over it")
+                    self.reset_follow_ups()
+                    self._publish_command("", "", missed="ORION was still talking")
+                    return
                 # The PC's own "I'm listening" chime isn't the owner speaking.
-                # Words said over it ("Hey Jarvis, what's...") are kept for the
+                # Words said over it ("Hey Orion, what's...") are kept for the
                 # transcript; the chime just isn't judged as speech.
-                if time.monotonic() < self._skip_until:
+                if chime_left > 0:
+                    chime_left -= 1
                     frames.append(frame)
                     over_chime = len(frames)
                     continue
@@ -1485,7 +1526,7 @@ class HotwordService:
                         self._nothing_followed = True       # whoever is looking says what it was
                         return
                     if over_chime and not interrupted:
-                        # A short command said in one breath ("Hey Jarvis, play some music") can fit inside the
+                        # A short command said in one breath ("Hey Orion, play some music") can fit inside the
                         # chime, where it isn't judged: the words are looked at before saying nothing was (2.5.1).
                         self._look_under_the_chime(np.concatenate(frames[:over_chime + 6]))
                         return
@@ -1538,12 +1579,12 @@ class HotwordService:
             return False
 
     def _quietly_called(self, stream, np, speaking: bool, score: float) -> None:
-        """The words say JARVIS was called, though the wake word wasn't sure: listen, with what's been said since."""
+        """The words say ORION was called, though the wake word wasn't sure: listen, with what's been said since."""
         heard, after = self._heard or [], self._called or ""
         self._heard = self._called = None
         spoke = getattr(self.voice, "speaking_ended_at", 0.0) if self.voice else 0.0
         if speaking or (spoke and time.time() - spoke < len(heard) * FRAME / SAMPLE_RATE):
-            return                                # JARVIS was talking in that time: it may be its own voice
+            return                                # ORION was talking in that time: it may be its own voice
         logger.info("hotword: the name was said quietly (score %.2f)", score)
         if not self._fire(score, quiet=True):
             return
@@ -1552,7 +1593,7 @@ class HotwordService:
         self._capture_command(stream, np, heard, lead_in=COMMAND_LEAD_IN_S + since * FRAME / SAMPLE_RATE,
                               since=since, begun=bool(after))
 
-    # -- "wake up, Jarvis" (2.4) ---------------------------------------------------------
+    # -- "wake up, Orion" (2.4) ---------------------------------------------------------
     def _look_for_wake_phrase(self, samples, score: float, recording: bool = False) -> None:
         """Turn the last few seconds into words, off the capture thread. Only the phrase itself does anything, or
         (2.5.1) the name at the start of a sentence, for the capture thread to carry on from."""
@@ -1714,6 +1755,14 @@ class HotwordService:
         self._spawn_async(save)
 
     # -- talking to the rest of the app from the capture thread -----------
+    def _words_now(self, samples) -> str:
+        """What was said, for the name spotter, on its own thread: the same Whisper the commands use."""
+        loop = self._loop
+        if loop is None or loop.is_closed() or self.voice is None:
+            return ""
+        future = asyncio.run_coroutine_threadsafe(self.voice.transcribe_samples(samples, background=True), loop)
+        return future.result(timeout=15.0) or ""
+
     def _on_loop(self, fn, *args, **kwargs) -> None:
         """Run `fn` on the event loop, from whichever thread we are on.
 
@@ -1757,7 +1806,7 @@ class HotwordService:
         `interrupted` means this arrived over the top of a reply, so the
         reply has to be stopped before anything is recorded.
         """
-        # JARVIS's own voice reaching the microphone a beat after it stops.
+        # ORION's own voice reaching the microphone a beat after it stops.
         # Not applied to a barge-in: being interrupted is exactly when the
         # reply has only just stopped.
         speaking_ended = getattr(self.voice, "speaking_ended_at", 0.0) if self.voice else 0.0
@@ -1787,7 +1836,7 @@ class HotwordService:
         # "I'm listening": a chime from the PC, and the recording starts after it.
         if self.on_heard is not None:
             try:
-                self._skip_until = time.monotonic() + float(self.on_heard() or 0.0)
+                self._skip_frames = _frames_in(float(self.on_heard() or 0.0))
             except Exception:
                 logger.debug("hotword: the listening chime failed", exc_info=True)
 

@@ -7,14 +7,14 @@ from typing import Any, Dict, Optional, Tuple
 
 from .registry import ToolRegistry, fail, ok
 
-_STATUS = re.compile(r"^(?:which|what)\s+ai\s+apps\s+(?:are\s+)?(?:connected|can\s+use\s+(?:you|jarvis))"
+_STATUS = re.compile(r"^(?:which|what)\s+ai\s+apps\s+(?:are\s+)?(?:connected|can\s+use\s+(?:you|orion))"
                      r"|^(?:show|list)\s+(?:me\s+)?(?:the\s+)?(?:connected\s+)?ai\s+apps$")
 _OFF = re.compile(r"^disconnect\s+(?:all\s+)?(?:the\s+|my\s+)?ai\s+apps$|^(?:cut\s+off|kick\s+out)\s+(?:the\s+)?ai\s+apps$")
 
 
 def ai_apps_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     said = " ".join((message or "").lower().replace("’", "'").split()).strip(" .!?")
-    said = re.sub(r"^(?:jarvis,?\s+)?(?:(?:can|could|would)\s+you\s+)?(?:please\s+)?", "", said)
+    said = re.sub(r"^(?:orion,?\s+)?(?:(?:can|could|would)\s+you\s+)?(?:please\s+)?", "", said)
     if _STATUS.match(said):
         return "ai_apps_status", {}
     if _OFF.match(said):
@@ -26,7 +26,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "ai_apps_status",
-        "Say which AI apps (like Claude) are connected to JARVIS as a connector, and which cloud AI, if any, JARVIS "
+        "Say which AI apps (like Claude) are connected to ORION as a connector, and which cloud AI, if any, ORION "
         "thinks with. For 'which AI apps are connected?'.",
         {"type": "object", "properties": {}},
         category="ai apps connector mcp claude duet brain connected",
@@ -41,7 +41,7 @@ def register(registry: ToolRegistry) -> None:
         if not shown["allowed"]:
             parts.append("The “AI app connector” permission is off, so none can connect.")
         elif not shown["link"]:
-            parts.append("The public link is off, so AI apps can't reach JARVIS (Settings, Online).")
+            parts.append("The public link is off, so AI apps can't reach ORION (Settings, Online).")
         else:
             parts.append(f"The connector's address is {shown['address']}.")
         brain = shown["brain"]
@@ -55,7 +55,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "ai_apps_disconnect",
-        "Disconnect every AI app from JARVIS's connector: their sign-ins stop working at once. Always allowed.",
+        "Disconnect every AI app from ORION's connector: their sign-ins stop working at once. Always allowed.",
         {"type": "object", "properties": {}},
         category="ai apps connector disconnect revoke",
     )

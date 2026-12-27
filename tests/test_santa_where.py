@@ -1,4 +1,4 @@
-"""Where Santa is, said from Google's Santa Tracker (the owner, 2026-12-24: "when i ask jarvis where santa is, it
+"""Where Santa is, said from Google's Santa Tracker (the owner, 2026-12-24: "when i ask orion where santa is, it
 checks santa tracker on google and tells me"). Google's two files are stand-ins here: nothing goes online."""
 from __future__ import annotations
 
@@ -116,14 +116,14 @@ async def test_offline_says_so():
 
 
 @pytest.mark.parametrize("said", [
-    "where's Santa?", "Where is Santa right now?", "where is santa", "Jarvis, where's Santa?", "where's Santa now",
+    "where's Santa?", "Where is Santa right now?", "where is santa", "Orion, where's Santa?", "where's Santa now",
     "where is Santa Claus", "where in the world is Santa?", "where is Santa at", "where's Santa's sleigh",
     "can you tell me where Santa is right now?", "do you know where Santa is", "check where Santa is",
     "check the Santa tracker", "check Google's Santa tracker", "where is Santa on Google's Santa tracker",
     "has Santa left yet?", "has Santa left the North Pole yet", "has Santa taken off", "is Santa on his way",
     "when does Santa take off?", "when does Santa take flight?", "has Santa taken flight yet", "what time is Santa leaving",
     "how many presents has Santa delivered so far?", "where's Father Christmas",
-    "okay, where's Santa?", "hey Jarvis, where is Santa right now please", "Jarvis, can you check where Santa is?",
+    "okay, where's Santa?", "hey Orion, where is Santa right now please", "Orion, can you check where Santa is?",
 ])
 async def test_the_words(said):
     assert santa_said(said) == ("santa_where", {})

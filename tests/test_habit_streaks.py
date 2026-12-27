@@ -27,7 +27,7 @@ def test_said_with_habit_in_it():
                                                                             "at": "off"})
     assert habit_said("mark my reading habit done") == ("habits", {"action": "done", "name": "reading"})
     assert habit_said("make me a habit app") is None and habit_said("create a habit tracker") is None
-    assert habit_said("what are my habits") is None, "that's what JARVIS has learned about the owner's commands"
+    assert habit_said("what are my habits") is None, "that's what ORION has learned about the owner's commands"
 
 
 def test_said_without_habit_only_for_a_tracked_one():

@@ -2,13 +2,13 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { api } from '../lib/api';
 
-/** 3.0 (the owner's list 63): the task board. Every checklist, goal with a number and planned JARVIS job, in
+/** 3.0 (the owner's list 63): the task board. Every checklist, goal with a number and planned ORION job, in
  *  To do / Going / Done, each with a bar and its own count ("52 of 130 done"). The counts are the real ones from
  *  the PC; it reads them again every 20 seconds while it's open. "show my task board" opens it. */
 
 interface Row { kind: 'checklist' | 'goal' | 'job'; id: string; title: string; percent: number; words: string; column: string }
 interface Board { columns: Record<string, Row[]>; count: number; left_out: string[] }
-const KIND = { checklist: 'Checklist', goal: 'Goal', job: 'JARVIS job' } as const;
+const KIND = { checklist: 'Checklist', goal: 'Goal', job: 'ORION job' } as const;
 
 export function TaskBoard() {
   const [open, setOpen] = useState(false);
@@ -26,8 +26,8 @@ export function TaskBoard() {
 
   useEffect(() => {
     const opened = () => setOpen(true);
-    window.addEventListener('jarvis:taskboard', opened);
-    return () => window.removeEventListener('jarvis:taskboard', opened);
+    window.addEventListener('orion:taskboard', opened);
+    return () => window.removeEventListener('orion:taskboard', opened);
   }, []);
 
   useEffect(() => {
@@ -49,7 +49,7 @@ export function TaskBoard() {
       {board && board.count === 0 && (
         <p className="vnote-card__said">
           Nothing to count yet. It fills with checklists, goals with a number (“my goal is to read 20 books”) and the
-          jobs JARVIS plans.
+          jobs ORION plans.
         </p>
       )}
       {board && board.count > 0 && (

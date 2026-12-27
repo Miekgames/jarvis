@@ -94,7 +94,7 @@ def test_how_much_louder_it_is_made():
 
 
 def test_an_answer_to_a_question_goes_by_how_loud_they_were():
-    """No pre-roll then (it's JARVIS's own voice): a quiet yes is heard, and something much quieter isn't one."""
+    """No pre-roll then (it's ORION's own voice): a quiet yes is heard, and something much quieter isn't one."""
     def answer(level, voice):
         boundary = hw.SpeechBoundary(voice=voice, lead_in=3)
         audio = np.concatenate([room(0.4), said("neg_cpu__David", level), room(5, seed=9)])
@@ -108,18 +108,18 @@ def test_an_answer_to_a_question_goes_by_how_loud_they_were():
 
 # -- is the name being called? --------------------------------------------------------------
 @pytest.mark.parametrize("words, after", [
-    ("Jarvis.", ""), ("JARVIS", ""), ("Hey Jarvis!", ""), ("Jarvis, what's the weather today?", "what's the weather today"),
-    ("jervis turn the lights off", "turn the lights off"), ("I'm not sure. Jarvis, what time is it?", "what time is it"),
-    ("Jarvis. Play some music.", "Play some music"), ("Okay, Jarvis, can you hear me?", "can you hear me"),
+    ("Orion.", ""), ("ORION", ""), ("Hey Orion!", ""), ("Orion, what's the weather today?", "what's the weather today"),
+    ("oryan turn the lights off", "turn the lights off"), ("O'Ryan, turn the lights off", "turn the lights off"), ("I'm not sure. Orion, what time is it?", "what time is it"),
+    ("Orion. Play some music.", "Play some music"), ("Okay, Orion, can you hear me?", "can you hear me"),
 ])
 def test_called(words, after):
     assert wake_phrase.called(words) == after
 
 
 @pytest.mark.parametrize("words", [
-    "", None, "I was telling Jarvis about it yesterday.", "I was telling Jarvis about it. Jarvis.",
-    "Jarvis is pretty useful.", "Jarvis said no.", "Jarvis's voice is nice.", "Jarvis’s voice", "Jarvisville is a town.",
-    "Travis, pass me that.", "The jar is nice, but the nervous guy dropped it.", "Jarvis. " * 20,
+    "", None, "I was telling Orion about it yesterday.", "I was telling Orion about it. Orion.",
+    "Orion is pretty useful.", "Orion said no.", "Orion's voice is nice.", "Orion’s voice", "Orionville is a town.",
+    "Travis, pass me that.", "The jar is nice, but the nervous guy dropped it.", "Orion. " * 20,
 ])
 def test_not_called(words):
     assert wake_phrase.called(words) is None
@@ -132,7 +132,7 @@ class _Voice:
     def __init__(self, texts, wait):
         self.texts, self.wait, self.asked = list(texts), wait, []
 
-    async def transcribe_samples(self, samples):
+    async def transcribe_samples(self, samples, background=False):
         self.asked.append(len(samples))
         await asyncio.sleep(self.wait)
         return self.texts.pop(0) if len(self.texts) > 1 else self.texts[0]
@@ -148,7 +148,9 @@ async def play(monkeypatch):
     """`await play(sound, scores, texts)`: the real loop, fed `sound`, with the wake word giving `scores`."""
     started = []
 
-    async def run(sound, scores, texts, *, wait=0.01, quiet=True, chime=0.0, setup=None):
+    async def run(sound, scores, texts, *, wait=0.01, quiet=True, chime=0.0, setup=None, key="hey_mycroft"):
+        # key: these feed the wake word's scores through a made-up openWakeWord model, so they listen with one of
+        # its models; key="orion" listens for the name by its words instead (voice/name_spotter.py, 3.0).
         chunks = frames(sound)
         box = SimpleNamespace(at=0, got=[], missed=[], chimes=0, events=[], service=None)
 
@@ -187,6 +189,7 @@ async def play(monkeypatch):
         voice = _Voice(texts, wait)
         service = hw.HotwordService(SimpleNamespace(), _Anything(), voice, _Anything(), None)
         service._remember_device = lambda *_: None
+        service._model_key = key
         service._loop = asyncio.get_running_loop()
         service._capture_commands = True
         service.hears_quiet = lambda: quiet
@@ -231,7 +234,7 @@ def scene(*parts, tail=6.0):
 
 async def test_the_name_said_quietly_with_the_command_in_one_breath(play):
     sound, ends = scene(3.0, ("pos_jarvis_bare__David", 90), 0.2, ("neg_cpu__David", 90))
-    box = await play(sound, {ends[0]: 0.2}, ["Jarvis, what is my CPU usage?"])
+    box = await play(sound, {ends[0]: 0.2}, ["Orion, what is my CPU usage?"])
     assert box.got == ["what is my CPU usage?"]
     assert box.chimes == 1 and not box.missed
     wake = [p for kind, p in box.events if kind == Events.WAKE_WORD]
@@ -240,26 +243,26 @@ async def test_the_name_said_quietly_with_the_command_in_one_breath(play):
 
 async def test_the_name_alone_then_the_command(play):
     sound, ends = scene(3.0, ("pos_jarvis_bare__Zira", 90), 2.2, ("neg_cpu__Zira", 90))
-    box = await play(sound, {ends[0]: 0.12}, ["Jarvis.", "Jarvis. What is my CPU usage?"])
+    box = await play(sound, {ends[0]: 0.12}, ["Orion.", "Orion. What is my CPU usage?"])
     assert box.got == ["What is my CPU usage?"] and box.chimes == 1
 
 
 async def test_a_command_finished_while_the_name_was_looked_at(play):
     """A slow look: all of it is kept, and nothing more is waited for."""
     sound, ends = scene(3.0, ("pos_jarvis_bare__David", 90), 0.2, ("neg_cpu__David", 90), tail=20.0)
-    box = await play(sound, {ends[0]: 0.2}, ["Jarvis, what is my CPU usage?"], wait=0.12)
+    box = await play(sound, {ends[0]: 0.2}, ["Orion, what is my CPU usage?"], wait=0.12)
     assert box.got == ["what is my CPU usage?"] and box.chimes == 1
     assert box.voice.asked[1] > box.voice.asked[0]
 
 
 async def test_the_name_and_then_nothing(play):
     sound, ends = scene(3.0, ("pos_jarvis_bare__David", 90), tail=9.0)
-    box = await play(sound, {ends[0]: 0.2}, ["Jarvis."])
+    box = await play(sound, {ends[0]: 0.2}, ["Orion."])
     assert box.got == [] and box.chimes == 1
     assert box.missed == ["nothing was said after the wake word"]   # the closing tone, not "sorry"
 
 
-@pytest.mark.parametrize("words", ["I was telling Jarvis about it.", "The service is nice.", ""])
+@pytest.mark.parametrize("words", ["I was telling Orion about it.", "The service is nice.", ""])
 async def test_ordinary_talk_is_left_alone(play, words):
     sound, ends = scene(3.0, ("neg_travis__David", 300))
     box = await play(sound, {ends[0]: 0.3}, [words])
@@ -269,7 +272,7 @@ async def test_ordinary_talk_is_left_alone(play, words):
 
 async def test_switched_off_only_a_sure_wake_word_counts(play):
     sound, ends = scene(3.0, ("pos_jarvis_bare__David", 90))
-    box = await play(sound, {ends[0]: 0.3}, ["Jarvis."], quiet=False)
+    box = await play(sound, {ends[0]: 0.3}, ["Orion."], quiet=False)
     assert box.chimes == 0 and box.voice.asked == []
 
 
@@ -277,18 +280,18 @@ async def test_its_own_voice_isnt_taken_for_the_owner(play):
     def just_spoke(_service, voice):
         voice.speaking_ended_at = time.time()
     sound, ends = scene(3.0, ("pos_jarvis_bare__David", 90))
-    box = await play(sound, {ends[0]: 0.3}, ["Jarvis, good morning."], setup=just_spoke)
+    box = await play(sound, {ends[0]: 0.3}, ["Orion, good morning."], setup=just_spoke)
     assert box.chimes == 0 and box.got == []
 
 
 async def test_a_look_that_takes_too_long_is_dropped(play, monkeypatch):
     monkeypatch.setattr(hw, "QUIET_WAIT_S", 0.05)
     sound, ends = scene(3.0, ("pos_jarvis_bare__David", 90))
-    box = await play(sound, {ends[0]: 0.3}, ["Jarvis."], wait=0.15)
+    box = await play(sound, {ends[0]: 0.3}, ["Orion."], wait=0.15)
     assert box.chimes == 0 and box.service._heard is None
 
 
-async def test_wake_up_jarvis_still_comes_first(play):
+async def test_wake_up_orion_still_comes_first(play):
     woken = []
 
     def wake(service, _voice):
@@ -296,23 +299,23 @@ async def test_wake_up_jarvis_still_comes_first(play):
             woken.append(1)
         service.on_wake_phrase = show
     sound, ends = scene(3.0, ("pos_jarvis_bare__David", 90))
-    box = await play(sound, {ends[0]: 0.3}, ["Jarvis, wake up."], setup=wake)
+    box = await play(sound, {ends[0]: 0.3}, ["Orion, wake up."], setup=wake)
     assert woken == [1] and box.got == [] and box.chimes == 0
 
 
 async def test_a_short_command_said_over_the_chime(play):
     sound, ends = scene(3.0, ("pos_hey_jarvis__David", 300), tail=9.0)
     sure = {ends[0]: 0.9, ends[0] + 1: 0.9}
-    box = await play(sound, sure, ["Hey Jarvis, play some music."], chime=0.05)
+    box = await play(sound, sure, ["Hey Orion, play some music."], chime=0.05)
     assert box.got == ["play some music."] and not box.missed
-    for silence in ("Hey Jarvis.", "Hey Jarvis. Thank you.", ""):
+    for silence in ("Hey Orion.", "Hey Orion. Thank you.", ""):
         box = await play(sound, sure, [silence], chime=0.05)
         assert box.got == [] and box.missed == ["nothing was said after the wake word"]
 
 
 @pytest.mark.parametrize("words, on", [
     ("turn off hearing me quietly", "off"), ("Turn on microphone sensitivity.", "on"),
-    ("Jarvis, make my microphone more sensitive", "on"), ("make the mic less sensitive", "off"),
+    ("Orion, make my microphone more sensitive", "on"), ("make the mic less sensitive", "off"),
 ])
 def test_it_can_be_switched_by_saying_so(words, on):
     setting, value = control_tools.plain_setting(words)
@@ -326,3 +329,48 @@ def test_it_is_on_until_switched_off():
     assert '"wake_quiet", True) is not False' in (root / "backend" / "container.py").read_text(encoding="utf-8")
     panel = (root / "frontend" / "src" / "components" / "panels" / "VoicePanel.tsx").read_text(encoding="utf-8")
     assert "flip('wake_quiet')" in panel
+
+
+# -- the same, with "Orion" heard by its words (3.0: no openWakeWord model exists for the name) ----------------------
+async def test_orion_said_quietly_with_the_command_in_one_breath(play):
+    sound, _ = scene(3.0, ("pos_jarvis_bare__David", 90), 0.2, ("neg_cpu__David", 90))
+    box = await play(sound, {}, ["Orion, what is my CPU usage?"], key="orion")
+    assert box.got == ["what is my CPU usage?"] and box.chimes == 1 and not box.missed
+
+
+async def test_orion_alone_then_the_command(play):
+    sound, _ = scene(3.0, ("pos_jarvis_bare__Zira", 90), 2.2, ("neg_cpu__Zira", 90))
+    box = await play(sound, {}, ["Orion.", "Orion. What is my CPU usage?"], key="orion")
+    assert box.got == ["What is my CPU usage?"] and box.chimes == 1
+
+
+async def test_orion_mentioned_in_passing_is_not_a_call(play):
+    sound, _ = scene(3.0, ("neg_cpu__David", 90), tail=4.0)
+    box = await play(sound, {}, ["I was telling Orion about it yesterday."], key="orion")
+    assert box.got == [] and box.chimes == 0
+
+
+async def test_orion_not_heard_when_quiet_voices_are_off(play):
+    """The quieter mic off: talk this quiet isn't even looked at."""
+    sound, _ = scene(3.0, ("pos_jarvis_bare__David", 90), 0.2, ("neg_cpu__David", 90))
+    box = await play(sound, {}, ["Orion, what is my CPU usage?"], key="orion", quiet=False)
+    assert box.got == [] and box.voice.asked == []
+
+
+async def test_a_slow_start_to_recording_still_keeps_the_chime_out(play):
+    """The first recording after start-up took 0.6 s to get ready, so by the clock the 0.05 s chime was over before
+    a frame was read -- but the microphone had kept those frames. The chime is counted in frames now."""
+    sound, ends = scene(3.0, ("pos_hey_jarvis__David", 300), tail=9.0)
+    sure = {ends[0]: 0.9, ends[0] + 1: 0.9}
+    real = hw.SpeechBoundary.__init__
+
+    def slow(self, *a, **k):
+        time.sleep(0.6)
+        real(self, *a, **k)
+
+    hw.SpeechBoundary.__init__ = slow
+    try:
+        box = await play(sound, sure, ["Hey Orion, play some music."], chime=0.05)
+    finally:
+        hw.SpeechBoundary.__init__ = real
+    assert box.got == ["play some music."] and not box.missed

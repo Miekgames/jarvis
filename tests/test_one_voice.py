@@ -1,4 +1,4 @@
-"""3.0 one voice: JARVIS speaks from one place at a time -- the PC's speakers or one screen. A new line in one place
+"""3.0 one voice: ORION speaks from one place at a time -- the PC's speakers or one screen. A new line in one place
 stops whatever it was saying in another; the same line asked for by a second place isn't said twice, out of step.
 (Several places used to talk over each other.)"""
 from __future__ import annotations
@@ -156,7 +156,7 @@ async def test_the_pc_stops_when_a_screen_takes_over(card, monkeypatch):
         voice.floor_holder = "screenA"                  # a screen started a new line
         assert await asyncio.wait_for(talking, 2) is False
         assert sum(card.played) < ps.RATE * 5
-        assert voice.done == 0, "the screen is talking now, so JARVIS hasn't stopped talking"
+        assert voice.done == 0, "the screen is talking now, so ORION hasn't stopped talking"
     finally:
         speaker.close()
 
@@ -181,5 +181,5 @@ def test_the_screens_side():
     assert talk.index("this.speaking = true;", start) > talk.index("verdict.go === false"), \
         "it stays quiet before it starts"
     assert "hush(speaker: string)" in talk and "this.stopSpeaking();" in talk
-    assert "case 'jarvis.voice.hush':" in store and "voice.hush(" in store
-    assert "One voice: JARVIS speaks from one place at a time" in panels
+    assert "case 'orion.voice.hush':" in store and "voice.hush(" in store
+    assert "One voice: ORION speaks from one place at a time" in panels

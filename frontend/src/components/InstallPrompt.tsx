@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { onPhone, today } from '../lib/phone';
 
-/** Install to the home screen (3.0, idea 17). On a phone's browser -- not the JARVIS app, not JARVIS already on the
+/** Install to the home screen (3.0, idea 17). On a phone's browser -- not the ORION app, not ORION already on the
  * home screen -- a small card offers it once a day at most, after the start-up and when no other card is up:
  *  - Android (Chrome): "Install" opens the browser's own install question (beforeinstallprompt);
  *  - iPhone (Safari): iOS has no button for it, so the card says where it is (Share, Add to Home Screen).
@@ -12,14 +12,14 @@ interface InstallEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
 
-const OFF = 'jarvis.install-off';
-const LATER = 'jarvis.install-later';
+const OFF = 'orion.install-off';
+const LATER = 'orion.install-later';
 const WAIT_MS = 20000;
 const BUSY = '.morning-card, .share-card, .update-prompt, .quick-edit';
 
 export function installed(): boolean {
   return !!window.matchMedia?.('(display-mode: standalone)').matches
-    || (navigator as any).standalone === true || !!(window as any).JarvisNative;
+    || (navigator as any).standalone === true || !!(window as any).OrionNative;
 }
 
 export function iosSafari(agent: string = navigator.userAgent): boolean {
@@ -75,13 +75,13 @@ export function InstallPrompt() {
   };
 
   return (
-    <section className="install-card" role="status" aria-label="Put JARVIS on your home screen">
-      <div className="install-card__title">Put JARVIS on your home screen</div>
+    <section className="install-card" role="status" aria-label="Put ORION on your home screen">
+      <div className="install-card__title">Put ORION on your home screen</div>
       {show === 'android' ? (
         <p className="install-card__text">It opens full screen with its own icon, and shows up in the share menu.</p>
       ) : (
         <p className="install-card__text">
-          In Safari, tap Share (the square with the arrow), then “Add to Home Screen”. JARVIS then opens full screen
+          In Safari, tap Share (the square with the arrow), then “Add to Home Screen”. ORION then opens full screen
           with its own icon; on the iPhone, notifications need it too.
         </p>
       )}

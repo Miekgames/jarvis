@@ -32,7 +32,7 @@ except ImportError:  # pragma: no cover - psutil is a hard dependency in practic
 WELL_KNOWN = {
     22: "SSH", 53: "DNS", 80: "HTTP", 443: "HTTPS", 445: "SMB", 1433: "SQL Server",
     3000: "dev server", 3306: "MySQL", 3389: "RDP", 5000: "dev server",
-    5432: "PostgreSQL", 5173: "Vite", 6379: "Redis", 8000: "JARVIS backend",
+    5432: "PostgreSQL", 5173: "Vite", 6379: "Redis", 8000: "ORION backend",
     8080: "HTTP alt", 8888: "Jupyter", 9000: "dev server", 11434: "Ollama",
     27017: "MongoDB",
 }

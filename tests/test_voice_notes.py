@@ -87,7 +87,7 @@ async def test_the_phrases_and_tool(made):
     from backend.ai.tools.voice_note_tools import voice_note_said
 
     assert voice_note_said("take a voice note") == ("voice_notes", {"action": "record"})
-    assert voice_note_said("Jarvis, record a voice memo") == ("voice_notes", {"action": "record"})
+    assert voice_note_said("Orion, record a voice memo") == ("voice_notes", {"action": "record"})
     assert voice_note_said("show my voice notes") == ("voice_notes", {"action": "show"})
     assert voice_note_said("what was my last voice note?") == ("voice_notes", {"action": "read"})
     assert voice_note_said("take a note") is None and voice_note_said("leave a voice message for Sam") is None
@@ -103,7 +103,7 @@ async def test_the_phrases_and_tool(made):
 
 def test_the_card_and_routes():
     card = (ROOT / "frontend/src/components/VoiceNotesCard.tsx").read_text(encoding="utf-8")
-    assert "'/voice-notes'" in card and "/audio`" in card and "'jarvis:voicenotes'" in card
+    assert "'/voice-notes'" in card and "/audio`" in card and "'orion:voicenotes'" in card
     assert "listenOnce(" in card and "secureOrWhy()" in card and "window.confirm(" in card
     assert "<VoiceNotesCard />" in (ROOT / "frontend/src/App.tsx").read_text(encoding="utf-8")
     from backend.api import work_routes

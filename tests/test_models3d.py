@@ -289,7 +289,7 @@ def test_a_picture_of_it():
 @pytest.fixture
 def shelf(tmp_path):
     made = Models3D(tmp_path / "data", ask=None)
-    made.folder = lambda: tmp_path / "Documents" / "JARVIS 3D Models"
+    made.folder = lambda: tmp_path / "Documents" / "ORION 3D Models"
     return made
 
 
@@ -333,7 +333,7 @@ async def test_files_and_saving(shelf, tmp_path):
     with pytest.raises(ModelError, match="STL, 3MF, OBJ, GLB"):
         await shelf.export(made["id"], "fbx")
     saved = await shelf.save(made["id"])
-    folder = tmp_path / "Documents" / "JARVIS 3D Models" / "Rocket"
+    folder = tmp_path / "Documents" / "ORION 3D Models" / "Rocket"
     assert saved["folder"] == str(folder)
     assert sorted(p.name for p in folder.iterdir()) == ["Rocket.3mf", "Rocket.glb", "Rocket.mtl", "Rocket.obj", "Rocket.stl"]
     only = await shelf.save(made["id"], ["stl", "exe"])
@@ -358,7 +358,7 @@ async def test_no_ai_no_model(shelf):
 # ----------------------------------------------------------------------
 @pytest.mark.parametrize("said,expected", [
     ("make me a 3D model of a rocket", ("make_3d_model", {"description": "a rocket"})),
-    ("Jarvis, make a low-poly treasure chest", ("make_3d_model", {"description": "treasure chest"})),
+    ("Orion, make a low-poly treasure chest", ("make_3d_model", {"description": "treasure chest"})),
     ("can you make a 3d rocket please", ("make_3d_model", {"description": "rocket"})),
     ("make my desk as a 3D model", ("make_3d_model", {"description": "my desk"})),
     ("show my 3D models", ("my_3d_models", {})),
@@ -457,7 +457,7 @@ async def test_seeing_changing_and_saving(tools, shelf, tmp_path):
 
     saved = await tools.dispatch("save_3d_model", {"model": "rocket", "format": "stl"})
     assert saved.ok and "Rocket.stl" in saved.message
-    assert (tmp_path / "Documents" / "JARVIS 3D Models" / "Rocket" / "Rocket.stl").exists()
+    assert (tmp_path / "Documents" / "ORION 3D Models" / "Rocket" / "Rocket.stl").exists()
 
 
 async def test_deleting_asks_first(tools, shelf, db):
@@ -529,7 +529,7 @@ needs_node = pytest.mark.skipif(
 
 
 @needs_node
-def test_the_viewer_reads_jarvis_glb_files(tmp_path):
+def test_the_viewer_reads_orion_glb_files(tmp_path):
     folder = tmp_path / "glb"
     folder.mkdir()
     expected = {}

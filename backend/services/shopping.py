@@ -1,4 +1,4 @@
-"""Ordering from trusted shops (3.0): JARVIS orders on its own, but only inside the owner's limits.
+"""Ordering from trusted shops (3.0): ORION orders on its own, but only inside the owner's limits.
 
 The limits, all set in Settings -> Ordering:
 
@@ -6,7 +6,7 @@ The limits, all set in Settings -> Ordering:
   "Order on its own" permission (off by default in the public copy). Without both, every order asks first.
 * **Trusted shops.** Only shops on the owner's list go without asking.
 * **A separate, limited card.** The owner uses a card with its own low limit (many banks give virtual ones) at the
-  shop. JARVIS keeps only its name and last 4 digits -- never a card number -- and goes on its own only when the
+  shop. ORION keeps only its name and last 4 digits -- never a card number -- and goes on its own only when the
   shop says that's the card it will charge.
 * **A spending cap**, per order and per month, in the owner's currency.
 * **A spoken undo window.** Every order, asked about or not, is held for the window first: "cancel that order" (or
@@ -16,7 +16,7 @@ The limits, all set in Settings -> Ordering:
 Anything outside the limits isn't refused: it asks first, saying which limit it's outside.
 
 The shops: the practice shop (built in, pretend: nothing is bought, no money moves -- for trying it out), and shop
-plugins -- a plugin that talks to a shop's own ordering service, declared with "shop" in its plugin.json. JARVIS
+plugins -- a plugin that talks to a shop's own ordering service, declared with "shop" in its plugin.json. ORION
 never signs in to a shop, never types card details, and never uses a shop's website.
 """
 from __future__ import annotations
@@ -33,7 +33,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from ..core.events import bus
 from ..core.util import now_iso
 
-logger = logging.getLogger("jarvis.shopping")
+logger = logging.getLogger("orion.shopping")
 
 SETTING = "shopping"
 PERMISSION = "shopping.alone"
@@ -118,7 +118,7 @@ class PluginShop:
             if not isinstance(data, dict) or total is None:
                 raise ValueError("no total")
         except (ValueError, AttributeError):
-            return None, f"{self.title} answered in a way JARVIS can't read, so nothing is ordered."
+            return None, f"{self.title} answered in a way ORION can't read, so nothing is ordered."
         return {"item": " ".join(str(data.get("item") or item).split())[:80],
                 "each": each if each is not None else total // max(quantity, 1), "total": total,
                 "currency": str(data.get("currency") or "").upper()[:3],
@@ -186,13 +186,13 @@ class Shopping:
             known = {shop.name for shop in self.shops()}
             trusted = [str(name) for name in (changes["trusted"] or [])]
             if any(name not in known for name in trusted):
-                return False, "Only shops JARVIS knows can be trusted."
+                return False, "Only shops ORION knows can be trusted."
             new["trusted"] = list(dict.fromkeys(trusted))
         if "card" in changes:
             card = changes["card"] or {}
             last4 = str(card.get("last4") or "").strip()
             if last4 and not re.fullmatch(r"\d{4}", last4):
-                return False, ("Only the last 4 digits: JARVIS never keeps a card number." if len(re.sub(r"\D", "", last4)) > 4
+                return False, ("Only the last 4 digits: ORION never keeps a card number." if len(re.sub(r"\D", "", last4)) > 4
                                else "The last 4 digits are four numbers.")
             new["card"] = {"label": " ".join(str(card.get("label") or "").split())[:40], "last4": last4}
         if "alone" in changes:
@@ -210,9 +210,9 @@ class Shopping:
         await self._audit("shopping.settings", via, {"changed": changed, "alone": new["alone"]})
         bus.publish("shopping.changed", {"alone": new["alone"]}, source="shopping")
         if "alone" in changed:
-            return True, ("JARVIS orders from your trusted shops on its own now, inside your limits. Every order waits "
+            return True, ("ORION orders from your trusted shops on its own now, inside your limits. Every order waits "
                           f"{self._window(new['undo_s'])} first: say “cancel that order” to stop it."
-                          if new["alone"] else "JARVIS won't order on its own: every order asks you first.")
+                          if new["alone"] else "ORION won't order on its own: every order asks you first.")
         return True, "Saved."
 
     def shops(self) -> List[Any]:
@@ -282,7 +282,7 @@ class Shopping:
         except (TypeError, ValueError):
             quantity = 1
         if not 1 <= quantity <= 50:
-            return None, "That's more than 50 of one thing: JARVIS won't order that many."
+            return None, "That's more than 50 of one thing: ORION won't order that many."
         item = " ".join(str(item or "").split())[:80]
         if not item:
             return None, "What should I order?"
@@ -446,12 +446,12 @@ class Shopping:
         return "ordering on its own" if held or config["alone"] else ""
 
     async def close(self) -> None:
-        """JARVIS stopping: a held order isn't sent half-way through its window -- it's marked as not placed."""
+        """ORION stopping: a held order isn't sent half-way through its window -- it's marked as not placed."""
         for order in self.held():
             wait = self._waits.pop(order["id"], None)
             if wait is not None:
                 wait.cancel()
-            order.update(status="cancelled", note="not placed: JARVIS stopped before the undo window ended")
+            order.update(status="cancelled", note="not placed: ORION stopped before the undo window ended")
             self._put(order)
 
     # -- records ------------------------------------------------------------------------------------------------

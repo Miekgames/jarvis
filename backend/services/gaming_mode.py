@@ -1,6 +1,6 @@
 """Gaming mode gives the graphics card to the game (3.0).
 
-JARVIS's local AI normally stays loaded on the graphics card (several GB) so that replies start at once. In gaming
+ORION's local AI normally stays loaded on the graphics card (several GB) so that replies start at once. In gaming
 mode that memory is the game's:
 
   * when gaming mode starts (said, chosen, or switched on by itself when a game starts), every local model is let go;
@@ -19,11 +19,11 @@ from typing import Any, Dict
 
 from ..core.events import bus
 
-logger = logging.getLogger("jarvis.gaming_mode")
+logger = logging.getLogger("orion.gaming_mode")
 
 
 def line(result: Dict[str, Any]) -> str:
-    """What JARVIS says about the graphics card when gaming mode starts."""
+    """What ORION says about the graphics card when gaming mode starts."""
     if not result.get("freed"):
         why = result.get("why") or ""
         return f"The local AI stays on the graphics card ({why})." if why else ""

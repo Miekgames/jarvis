@@ -15,11 +15,11 @@ from typing import Any, Dict, Optional, Tuple
 from . import quickfacts as qf
 
 _NUMBER = r"-?\d[\d,]*(?:\.\d+)?"
-_LEAD = re.compile(r"^(?:(?:hey|ok(?:ay)?)[,\s]+)?(?:jarvis[,:]?\s+)?(?:quick(?:\s+question)?[,:]?\s+)?"
+_LEAD = re.compile(r"^(?:(?:hey|ok(?:ay)?)[,\s]+)?(?:orion[,:]?\s+)?(?:quick(?:\s+question)?[,:]?\s+)?"
                    r"(?:please\s+|(?:can|could|would)\s+you\s+(?:please\s+)?(?:tell\s+me\s+)?)?"
                    r"(?:what(?:'s|\s+is|\s+are|\s+would\s+be)\s+|how\s+much\s+is\s+|calculate\s+|work\s+out\s+|"
                    r"figure\s+out\s+)?", re.I)
-_TAIL = re.compile(r"(?:\s+(?:please|for\s+me|jarvis|exactly|roughly|approximately))+$", re.I)
+_TAIL = re.compile(r"(?:\s+(?:please|for\s+me|orion|exactly|roughly|approximately))+$", re.I)
 _WORDS = {"a": 1.0, "an": 1.0, "one": 1.0, "two": 2.0, "three": 3.0, "four": 4.0, "five": 5.0, "six": 6.0,
           "seven": 7.0, "eight": 8.0, "nine": 9.0, "ten": 10.0, "twelve": 12.0, "twenty": 20.0, "hundred": 100.0,
           "a hundred": 100.0, "a thousand": 1000.0, "a dozen": 12.0, "half a": 0.5}

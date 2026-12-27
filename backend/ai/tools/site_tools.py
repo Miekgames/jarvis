@@ -1,9 +1,9 @@
-"""Sites JARVIS may not contact (2.0 security: network access permissions).
+"""Sites ORION may not contact (2.0 security: network access permissions).
 
-  "block example.com", "never let JARVIS visit example.com", "stop JARVIS contacting example.com",
+  "block example.com", "never let ORION visit example.com", "stop ORION contacting example.com",
   "unblock example.com" (asks first), "which sites have I blocked?".
 
-A blocked site is refused everywhere JARVIS touches the web -- pages it reads, search results and
+A blocked site is refused everywhere ORION touches the web -- pages it reads, search results and
 sources, its own browser -- and the Security Guardian refuses any tool handed its address (an
 automation's web request included). See services/web_safety.py and security/rules.rule_sites.
 """
@@ -20,19 +20,19 @@ def _address(n: int) -> str:
 
 
 _BLOCK = re.compile(
-    rf"(?:please\s+)?(?:block|ban|blacklist)\s+(?:jarvis\s+from\s+(?:going\s+to\s+|visiting\s+|contacting\s+|using\s+)?)?"
-    rf"(?:the\s+(?:site|website)\s+)?{_address(1)}(?:\s+(?:for|from)\s+jarvis)?(?:\s+for\s+good)?"
-    rf"|never\s+let\s+(?:jarvis|yourself)\s+(?:go\s+to|visit|open|contact|use|connect\s+to|read)\s+{_address(2)}(?:\s+again)?"
-    rf"|stop\s+(?:jarvis|yourself)\s+(?:from\s+)?(?:going\s+to|visiting|opening|contacting|using|connecting\s+to|reading)"
+    rf"(?:please\s+)?(?:block|ban|blacklist)\s+(?:orion\s+from\s+(?:going\s+to\s+|visiting\s+|contacting\s+|using\s+)?)?"
+    rf"(?:the\s+(?:site|website)\s+)?{_address(1)}(?:\s+(?:for|from)\s+orion)?(?:\s+for\s+good)?"
+    rf"|never\s+let\s+(?:orion|yourself)\s+(?:go\s+to|visit|open|contact|use|connect\s+to|read)\s+{_address(2)}(?:\s+again)?"
+    rf"|stop\s+(?:orion|yourself)\s+(?:from\s+)?(?:going\s+to|visiting|opening|contacting|using|connecting\s+to|reading)"
     rf"\s+{_address(3)}",
     re.I)
 _UNBLOCK = re.compile(
     rf"(?:please\s+)?(?:unblock|unban)\s+(?:the\s+(?:site|website)\s+)?{_address(1)}"
-    rf"|(?:allow|let)\s+(?:jarvis\s+(?:to\s+)?(?:go\s+to|visit|contact|use|open)\s+)?{_address(2)}\s+again",
+    rf"|(?:allow|let)\s+(?:orion\s+(?:to\s+)?(?:go\s+to|visit|contact|use|open)\s+)?{_address(2)}\s+again",
     re.I)
 _LIST = re.compile(
     r"(?:which|what)\s+(?:sites|websites)\s+(?:are|have\s+i|did\s+i|have\s+you\s+been)\s+(?:been\s+)?blocked"
-    r"|(?:which|what)\s+(?:sites|websites)\s+(?:can(?:'|’)?t|cannot|may\s+not)\s+(?:jarvis|you)\s+(?:visit|contact|go\s+to)"
+    r"|(?:which|what)\s+(?:sites|websites)\s+(?:can(?:'|’)?t|cannot|may\s+not)\s+(?:orion|you)\s+(?:visit|contact|go\s+to)"
     r"|(?:show|list)\s+(?:me\s+)?(?:the\s+|my\s+)?blocked\s+(?:sites|websites)|my\s+blocked\s+(?:sites|websites)",
     re.I)
 
@@ -73,7 +73,7 @@ async def _audit(ctx, event: str, site: str) -> None:
 def _listed(sites: List[str]) -> str:
     if not sites:
         return "You haven't blocked any sites. (The content filter still blocks its categories.)"
-    return (f"JARVIS won't contact {len(sites)} site{'s' if len(sites) != 1 else ''} you blocked: "
+    return (f"ORION won't contact {len(sites)} site{'s' if len(sites) != 1 else ''} you blocked: "
             + ", ".join(sites) + ". That covers pages it reads, search results, its own browser, and any "
             "tool or automation handed the address.")
 
@@ -82,9 +82,9 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "block_site",
-        "Block a website so JARVIS never contacts it: not read, not listed in results, not opened in its "
+        "Block a website so ORION never contacts it: not read, not listed in results, not opened in its "
         "browser, and the Security Guardian refuses any tool or automation handed its address. Covers the "
-        "site's subdomains too. 'block example.com', 'never let JARVIS visit example.com'.",
+        "site's subdomains too. 'block example.com', 'never let ORION visit example.com'.",
         {"type": "object", "properties": {
             "site": {"type": "string", "description": "The site, e.g. example.com"},
         }, "required": ["site"]},
@@ -100,18 +100,18 @@ def register(registry: ToolRegistry) -> None:
             return fail(f"That's {web_safety.MOST_SITES} blocked sites already; unblock one first.")
         now = await _save(ctx, web_safety.own_sites() + [name])
         await _audit(ctx, "network.site_blocked", name)
-        return ok({"site": name, "sites": now}, f"Blocked {name} (and its subdomains): JARVIS won't contact it. "
+        return ok({"site": name, "sites": now}, f"Blocked {name} (and its subdomains): ORION won't contact it. "
                                                 f"“unblock {name}” allows it again.")
 
     @registry.add(
         "unblock_site",
-        "Allow JARVIS to contact a website the owner blocked before. Asks first. 'unblock example.com'.",
+        "Allow ORION to contact a website the owner blocked before. Asks first. 'unblock example.com'.",
         {"type": "object", "properties": {
             "site": {"type": "string", "description": "The site, e.g. example.com"},
         }, "required": ["site"]},
         category="security network unblock allow site website domain",
         risk="high",                         # takes away a protection: asks, as it says
-        confirm_summary=lambda a: f"Allow JARVIS to contact {web_safety.site_of(a.get('site', '')) or a.get('site', '?')} again?",
+        confirm_summary=lambda a: f"Allow ORION to contact {web_safety.site_of(a.get('site', '')) or a.get('site', '?')} again?",
     )
     async def unblock_site(ctx, site: str):
         name = web_safety.site_of(site)
@@ -122,12 +122,12 @@ def register(registry: ToolRegistry) -> None:
         now = await _save(ctx, [s for s in web_safety.own_sites() if s != name])
         await _audit(ctx, "network.site_unblocked", name)
         still = web_safety.blocked_host(name)
-        return ok({"site": name, "sites": now}, f"Unblocked {name}: JARVIS may contact it again."
+        return ok({"site": name, "sites": now}, f"Unblocked {name}: ORION may contact it again."
                   + (f" (The content filter still blocks it: {still}.)" if still else ""))
 
     @registry.add(
         "blocked_sites",
-        "List the websites the owner has blocked JARVIS from contacting. 'which sites have I blocked?'.",
+        "List the websites the owner has blocked ORION from contacting. 'which sites have I blocked?'.",
         {"type": "object", "properties": {}},
         category="security network blocked sites websites list",
     )

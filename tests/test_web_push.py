@@ -74,7 +74,7 @@ async def test_a_push_is_signed_so_the_push_service_takes_it_and_a_gone_device_i
 
 
 @pytest.mark.windows                    # kept with Windows' own encryption (DPAPI)
-async def test_jarvis_keeps_one_key_sealed():
+async def test_orion_keeps_one_key_sealed():
     store = _Store()
     first = await WebPush(store).public_key()
     assert await WebPush(store).public_key() == first, "the same key after a restart"

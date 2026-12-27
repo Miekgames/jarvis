@@ -1,5 +1,5 @@
 # =============================================================================
-# JARVIS backend dependencies
+# ORION backend dependencies
 # =============================================================================
 
 # -- core ---------------------------------------------------------------------
@@ -19,10 +19,10 @@ psutil>=5.9.0
 # -- web search ---------------------------------------------------------------
 ddgs>=9.0.0
 
-# -- using other apps, and JARVIS's own browser ------------------------------
+# -- using other apps, and ORION's own browser ------------------------------
 comtypes>=1.2 ; sys_platform == "win32"   # Windows UI Automation: press buttons, type into and read other apps
-playwright>=1.40           # JARVIS's own browser (start.bat fetches the Chromium it drives)
-numpy>=1.24                # audio levels (talking over JARVIS on a call), wallpapers
+playwright>=1.40           # ORION's own browser (start.bat fetches the Chromium it drives)
+numpy>=1.24                # audio levels (talking over ORION on a call), wallpapers
 PyYAML>=6.0                # skill files
 
 # -- tests --------------------------------------------------------------------
@@ -30,7 +30,7 @@ pytest>=8.0.0
 pytest-asyncio>=0.23.0
 
 # =============================================================================
-# Optional. JARVIS runs without every one of these and says so in the UI
+# Optional. ORION runs without every one of these and says so in the UI
 # rather than failing.
 # =============================================================================
 
@@ -42,12 +42,12 @@ faster-whisper>=1.0.0      # speech-to-text (better recognition)
 
 # -- wake word -------------------------------------------------------------
 # A real local keyword spotter. The browser's Web Speech API is a dictation
-# engine: it uploads audio, returns "Travis" for "Jarvis", and stops itself
+# engine: it uploads audio, returns "Travis" for "Orion", and stops itself
 # after a minute. These three run a pretrained spotter on 80 ms frames
 # entirely offline, at roughly 2.6% of one core.
 # On Linux it needs tflite-runtime, which has no wheels past Python 3.11: there the spotter is left out and the
 # wake word says it isn't available (the tester's hand-test of 3.0.0-alpha1, Python 3.13).
-openwakeword>=0.6.0; platform_system != "Linux" or python_version < "3.12"   # pretrained "hey jarvis" keyword model
+openwakeword>=0.6.0; platform_system != "Linux" or python_version < "3.12"   # pretrained "hey orion" keyword model
 onnxruntime>=1.15.0        # runs it
 sounddevice>=0.4.6         # microphone capture
 
@@ -55,7 +55,7 @@ sounddevice>=0.4.6         # microphone capture
 pypdf>=4.0.0               # read PDFs
 openpyxl>=3.1.0            # read spreadsheets
 Pillow>=10.0,<14           # images: wallpaper packs, thumbnails (13 dropped fromarray's mode=)
-discord.py>=2.3            # chat with JARVIS through your own Discord bot
+discord.py>=2.3            # chat with ORION through your own Discord bot
 PyNaCl>=1.5,<1.6           # Discord voice calls
 davey>=0.1.7,<0.2          # Discord's voice encryption; 0.2.0 never gets ready with discord.py 2.7, so calls are silent
 

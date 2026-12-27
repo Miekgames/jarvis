@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 from urllib.parse import urlparse
 
-logger = logging.getLogger("jarvis.local_ai")
+logger = logging.getLogger("orion.local_ai")
 
 START_WAIT_S = 30.0
 ROOM_TO_SPARE_GB = 3.0
@@ -66,7 +66,7 @@ def can_start(host: str) -> bool:
 
 
 def _launch(command: List[str], host: str) -> None:
-    """Start it on its own: it keeps running when JARVIS closes."""
+    """Start it on its own: it keeps running when ORION closes."""
     from ..core.proc import popen
 
     env = dict(os.environ)
@@ -121,7 +121,7 @@ def _has(installed: List[str], model: str) -> bool:
 
 
 def wanted_model(ollama: Any, store: Any = None) -> str:
-    """The coding model this JARVIS is set to use: the one picked or in .env, else the built-in choice."""
+    """The coding model this ORION is set to use: the one picked or in .env, else the built-in choice."""
     from ..ai import specialists
 
     named = ollama.overrides().get("coding") if hasattr(ollama, "overrides") else ""

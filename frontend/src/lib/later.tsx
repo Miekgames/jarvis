@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useState, type ComponentType, type ReactNode
 
 import { ErrorBoundary } from '../components/ErrorBoundary';
 
-/** Fetches a part of JARVIS when it's needed. A dropped connection gets two more tries before it's a problem. */
+/** Fetches a part of ORION when it's needed. A dropped connection gets two more tries before it's a problem. */
 async function fetched<T>(load: () => Promise<T>): Promise<T> {
   for (const wait of [700, 2500]) {
     try {
@@ -16,7 +16,7 @@ async function fetched<T>(load: () => Promise<T>): Promise<T> {
 
 /**
  * A screen that isn't part of the first download (2.4): its file comes when `needed` is first true, or in the
- * background a few seconds after JARVIS has opened, whichever is first. Once there it stays, so it can tidy up
+ * background a few seconds after ORION has opened, whichever is first. Once there it stays, so it can tidy up
  * after itself (the camera's does).
  */
 export function later(where: string, load: () => Promise<ComponentType>, loading: ReactNode = null) {

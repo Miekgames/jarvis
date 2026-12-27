@@ -16,7 +16,7 @@ from typing import Any, Dict, List, Optional
 logger = logging.getLogger("services.focus")
 
 # Categories used to split "work" from "distraction" in the focus score. Apps
-# JARVIS has never seen are 'other' and count as neither, rather than being
+# ORION has never seen are 'other' and count as neither, rather than being
 # guessed into one bucket.
 DEFAULT_CATEGORIES: Dict[str, List[str]] = {
     "development": ["code", "studio", "pycharm", "webstorm", "vim", "terminal", "powershell",
@@ -284,7 +284,7 @@ class FocusService:
     # habits
     # ==================================================================
     async def add_habit(self, name: str, cadence: str = "daily", target: float = 1,
-                        unit: str = "", colour: str = "#5ad2ff") -> Dict[str, Any]:
+                        unit: str = "", colour: str = "#ff3b30") -> Dict[str, Any]:
         name = (name or "").strip()
         if not name:
             raise ValueError("A habit needs a name.")

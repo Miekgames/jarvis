@@ -1,11 +1,11 @@
 """A Windows notification -- the kind that appears in the corner of the screen
 and in the Notification Centre -- so a reminder reaches the owner even when no
-JARVIS tab is open.
+ORION tab is open.
 
 Shown through PowerShell, which every Windows 10/11 machine has, using
 Windows' own notification API: nothing to install. The text travels as
 base64, never pasted into the script, so a reminder's wording can't break out
-of it. Windows names the sender "Windows PowerShell"; the title says JARVIS.
+of it. Windows names the sender "Windows PowerShell"; the title says ORION.
 """
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ import base64
 import logging
 import sys
 
-logger = logging.getLogger("jarvis.toast")
+logger = logging.getLogger("orion.toast")
 
 # PowerShell's own app id, which Windows already knows how to show.
 _APP_ID = r"{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe"

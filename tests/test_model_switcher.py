@@ -162,7 +162,7 @@ def test_who_makes_it():
 @pytest.mark.parametrize("said, wanted", [
     ("switch to gemma4:26b", ("switch_model", {"role": "talking", "model": "gemma4:26b"})),
     ("switch to qwen 3.8", ("switch_model", {"role": "talking", "model": "qwen 3.8"})),
-    ("Jarvis, switch to Quinn 3.8", ("switch_model", {"role": "talking", "model": "Quinn 3.8"})),
+    ("Orion, switch to Quinn 3.8", ("switch_model", {"role": "talking", "model": "Quinn 3.8"})),
     ("switch your brain to deepseek", ("switch_model", {"role": "talking", "model": "deepseek"})),
     ("change the model to gpt oss", ("switch_model", {"role": "talking", "model": "gpt oss"})),
     ("use gemma 4 26b from now on", ("switch_model", {"role": "talking", "model": "gemma 4 26b"})),
@@ -222,7 +222,7 @@ async def test_talking_switches_chat_quick_answers_and_reasoning_together(servic
 
 async def test_a_model_without_tools_is_named_as_such(services):
     result = await switch(services, "talking", "gemma 3")
-    assert "can't use JARVIS's tools" in result["message"]
+    assert "can't use ORION's tools" in result["message"]
 
 
 async def test_coding_switches_the_route_the_specialist_and_self_edit(services, settings_store):
@@ -281,14 +281,14 @@ async def test_without_ollama_it_shows_nothing_to_switch(services):
 
 
 async def test_a_model_set_in_env_says_so(services):
-    services["ollama"].overrides_set["coding"] = "qwen2.5:latest"         # JARVIS_OLLAMA_CODING, not a pick
+    services["ollama"].overrides_set["coding"] = "qwen2.5:latest"         # ORION_OLLAMA_CODING, not a pick
     view = await switcher_view(services)
     assert view["coding"] == "qwen2.5:latest" and view["coding_how"] == "set in .env"
     assert view["talking_how"] == "automatic"
 
 
 async def test_a_name_set_without_its_tag_still_gets_its_job(services):
-    """Found on the live PC: .env said JARVIS_OLLAMA_VISION=gemma3, Ollama lists gemma3:latest."""
+    """Found on the live PC: .env said ORION_OLLAMA_VISION=gemma3, Ollama lists gemma3:latest."""
     services["ollama"].overrides_set["vision"] = "gemma3"
     jobs = {m["name"]: m["jobs"] for m in (await switcher_view(services))["models"]}
     assert "pictures" in jobs["gemma3:latest"]

@@ -273,7 +273,7 @@ async def create_habit(payload: Dict[str, Any] = Body(...)):
     return await _call(_service("focus").add_habit(
         payload.get("name", ""), payload.get("cadence", "daily"),
         float(payload.get("target", 1) or 1), payload.get("unit", ""),
-        payload.get("colour", "#5ad2ff")))
+        payload.get("colour", "#ff3b30")))
 
 
 @router.post("/habits/{reference}/check-in", tags=["focus"])

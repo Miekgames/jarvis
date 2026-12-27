@@ -1,7 +1,7 @@
 import UIKit
 import WebKit
 
-/// Your JARVIS's phone screen, full screen, with the native bridge (NativeBridge.swift) inside it.
+/// Your ORION's phone screen, full screen, with the native bridge (NativeBridge.swift) inside it.
 ///
 /// Links to anywhere else open in Safari. Shake the phone for Reload / Change address.
 final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
@@ -33,12 +33,12 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         configuration.websiteDataStore = .default()          // keeps the sign-in and device pairing
         configuration.allowsInlineMediaPlayback = true
         configuration.mediaTypesRequiringUserActionForPlayback = []   // spoken replies play by themselves
-        // Looks like Safari to the page, plus a marker so JARVIS knows it's in the app.
-        configuration.applicationNameForUserAgent = "Version/17.0 Mobile/15E148 Safari/604.1 JarvisiOS/1.0"
+        // Looks like Safari to the page, plus a marker so ORION knows it's in the app.
+        configuration.applicationNameForUserAgent = "Version/17.0 Mobile/15E148 Safari/604.1 OrioniOS/1.0"
 
         bridge = NativeBridge()
         let controller = configuration.userContentController
-        controller.add(WeakHandler(bridge), name: "jarvis")
+        controller.add(WeakHandler(bridge), name: "orion")
         if let url = Bundle.main.url(forResource: "bridge", withExtension: "js"),
            let source = try? String(contentsOf: url) {
             controller.addUserScript(WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: true))
@@ -79,7 +79,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         if failed {
             load()
         } else {
-            webView.evaluateJavaScript("window.dispatchEvent(new Event('jarvis:native-foreground'))", completionHandler: nil)
+            webView.evaluateJavaScript("window.dispatchEvent(new Event('orion:native-foreground'))", completionHandler: nil)
         }
     }
 
@@ -91,7 +91,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     }
 
     func showMenu() {
-        let menu = UIAlertController(title: "JARVIS", message: address.absoluteString, preferredStyle: .actionSheet)
+        let menu = UIAlertController(title: "ORION", message: address.absoluteString, preferredStyle: .actionSheet)
         menu.addAction(UIAlertAction(title: "Reload", style: .default) { [weak self] _ in self?.load() })
         menu.addAction(UIAlertAction(title: "Change address", style: .default) { [weak self] _ in
             self?.onChangeAddress?()
@@ -102,7 +102,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         present(menu, animated: true)
     }
 
-    // MARK: when JARVIS can't be reached
+    // MARK: when ORION can't be reached
 
     private func buildProblemView() {
         problem.backgroundColor = UIColor(red: 0.01, green: 0.03, blue: 0.05, alpha: 1)
@@ -143,8 +143,8 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         let code = (error as NSError).code
         if code == NSURLErrorCancelled || code == 102 { return }   // a redirect or a download, not a failure
         failed = true
-        problemText.text = "Can't reach JARVIS at \(address.absoluteString).\n\n\(error.localizedDescription)\n\n"
-            + "Check that Tailscale is on on this phone and JARVIS is running on the PC."
+        problemText.text = "Can't reach ORION at \(address.absoluteString).\n\n\(error.localizedDescription)\n\n"
+            + "Check that Tailscale is on on this phone and ORION is running on the PC."
         problem.isHidden = false
     }
 
@@ -162,7 +162,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
 
     // MARK: where links go
 
-    private func isJarvis(_ url: URL?) -> Bool {
+    private func isOrion(_ url: URL?) -> Bool {
         guard let url = url else { return false }
         if url.scheme == "about" || url.scheme == "blob" || url.scheme == "data" { return true }
         return url.host == address.host && (url.port ?? 80) == (address.port ?? 80)
@@ -175,7 +175,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
             decisionHandler(.download)
             return
         }
-        if isJarvis(url) || navigationAction.targetFrame?.isMainFrame == false {
+        if isOrion(url) || navigationAction.targetFrame?.isMainFrame == false {
             decisionHandler(.allow)
             return
         }
@@ -196,11 +196,11 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         }
     }
 
-    // target="_blank": JARVIS's own pages here, anything else in Safari.
+    // target="_blank": ORION's own pages here, anything else in Safari.
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
                  for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
         if let url = navigationAction.request.url {
-            if isJarvis(url) { webView.load(navigationAction.request) } else { UIApplication.shared.open(url) }
+            if isOrion(url) { webView.load(navigationAction.request) } else { UIApplication.shared.open(url) }
         }
         return nil
     }

@@ -38,7 +38,7 @@ def test_what_a_screen_sends_names_that_screen():
 def test_a_screen_named_already_is_kept_and_other_events_are_untouched():
     named = Event(Events.MESSAGE, {"conversation_id": "c", "role": "assistant", "text": "x", "screen": "screen_zzz999"})
     assert named.data["screen"] == "screen_zzz999"
-    assert "screen" not in Event("jarvis.state", {"state": "idle"}).data
+    assert "screen" not in Event("orion.state", {"state": "idle"}).data
 
 
 async def test_the_bus_carries_it_to_the_screens():
@@ -64,4 +64,4 @@ def test_a_screen_skips_only_what_it_sent_itself():
     assert "event.data.screen === SCREEN_ID" in store and "if (sentHere && !event.data.late) break;" in store
     assert "import { forThisScreen, SCREEN_ID } from '../lib/screen';" in store
     # Every request a screen makes says which screen it is, so the PC can name it.
-    assert "'X-Jarvis-Screen': SCREEN_ID" in (ROOT / "frontend/src/lib/api.ts").read_text(encoding="utf-8")
+    assert "'X-Orion-Screen': SCREEN_ID" in (ROOT / "frontend/src/lib/api.ts").read_text(encoding="utf-8")

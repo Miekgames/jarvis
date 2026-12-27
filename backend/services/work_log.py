@@ -1,4 +1,4 @@
-"""What you worked on (3.0, item 1): the documents, projects and pages the owner spent time on each day, so JARVIS
+"""What you worked on (3.0, item 1): the documents, projects and pages the owner spent time on each day, so ORION
 can say what they were working on, pull it up again later and do something with it.
 
     "what was I working on yesterday?"       -> the day's write-up says it (services/days.py keeps it with the day)
@@ -7,7 +7,7 @@ can say what they were working on, pull it up again later and do something with 
     "open everything I worked on yesterday"  -> the day's main things, one after another
     then "summarize it", "send it to my phone", "remind me to finish it tomorrow" act on what was pulled up
 
-Nothing new is collected for it. JARVIS already notes the focused window's app and title while activity awareness is on
+Nothing new is collected for it. ORION already notes the focused window's app and title while activity awareness is on
 (intelligence/awareness.py, the focus_sessions table); a day's titles are read here for what they name -- "essay.docx -
 Word", "main.py - snake-game - Visual Studio Code", "History essay - Google Docs - Google Chrome" -- and kept with that
 day's write-up, encrypted, forgotten with it and gone with it when the conversations' time limit takes the day. Pages are
@@ -15,8 +15,8 @@ kept only for sites people work in (Google Docs, GitHub, Canva...), never ordina
 never count. When awareness or memory is off, nothing is kept.
 
 Where a thing is on disk isn't in a window title. It's looked for once the day is written up, in Windows' own list of
-recently opened files (its Recent folder) and then by name in the folders JARVIS may look in, and looked for again when
-it's pulled up; when it can't be found JARVIS says so rather than opening something else.
+recently opened files (its Recent folder) and then by name in the folders ORION may look in, and looked for again when
+it's pulled up; when it can't be found ORION says so rather than opening something else.
 """
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
-logger = logging.getLogger("jarvis.work_log")
+logger = logging.getLogger("orion.work_log")
 
 MIN_SECONDS = 120            # less than two minutes in it on a day isn't working on it
 MAX_ITEMS = 10               # a day's things, most time first
@@ -112,7 +112,7 @@ def thing_of(app: str, title: str, category: str = "") -> Optional[Dict[str, str
     {"key", "kind": file|project|page, "name", "app", and maybe "file" (a project's file), "site", "url", "path"}."""
     exe = (app or "").lower().removesuffix(".exe")
     title = _clean(title)
-    if not title or title.lower() in ("jarvis", "j.a.r.v.i.s."):
+    if not title or title.lower() in ("orion", "j.a.r.v.i.s."):
         return None
     if category == "browser":
         page = _BROWSER.sub("", _MORE_PAGES.sub("", title)).strip()
@@ -292,7 +292,7 @@ def from_recent(item: Dict[str, Any], folder: Optional[Path] = None) -> Optional
 
 def find_path(item: Dict[str, Any], fileops: Any = None, folder: Optional[Path] = None, seconds: float = 8.0) -> Optional[str]:
     """Where a file or project is on disk now: as it was last time, from Windows' Recent list, or by its name in the
-    folders JARVIS may look in. None for a page, or when it's nowhere to be found."""
+    folders ORION may look in. None for a page, or when it's nowhere to be found."""
     if item.get("kind") == "page":
         return None
     kept = item.get("path")

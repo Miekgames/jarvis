@@ -1,6 +1,6 @@
 # Self-editing
 
-JARVIS can read and rewrite its own source, using a **separate model** from the
+ORION can read and rewrite its own source, using a **separate model** from the
 one holding the conversation.
 
 That separation is the point. The model writing code is chosen for coding, and
@@ -20,8 +20,8 @@ Optionally pin the code model in `.env`:
 ```bash
 # Blank = route to whatever your coding model is (Claude Sonnet, or the best
 # local tool-capable model when running on Ollama).
-JARVIS_SELFEDIT_PROVIDER=anthropic
-JARVIS_SELFEDIT_MODEL=claude-sonnet-5
+ORION_SELFEDIT_PROVIDER=anthropic
+ORION_SELFEDIT_MODEL=claude-sonnet-5
 ```
 
 `GET /api/selfedit` reports which model is actually doing the writing.
@@ -52,7 +52,7 @@ ever written automatically.
 
 **Sandboxed.** Only `backend/`, `frontend/src/`, `tests/`, `docs/` and
 `start.py` are editable, and only source suffixes. Verified refused: `.env`,
-`data/jarvis.db`, `backups/`, `../` traversal, absolute system paths.
+`data/orion.db`, `backups/`, `../` traversal, absolute system paths.
 
 **Protected files.** Six files implement the controls that make this safe:
 
@@ -111,7 +111,7 @@ Tools: `source_files`, `read_source`, `propose_code_change`,
 
 ## Honest limits
 
-- **A restart is still needed** for backend changes. JARVIS cannot hot-reload
+- **A restart is still needed** for backend changes. ORION cannot hot-reload
   its own Python; the response says so rather than pretending the change is
   live. Frontend edits hot-reload via Vite.
 - **Syntactically valid is not semantically correct.** The checks catch code

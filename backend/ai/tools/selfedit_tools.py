@@ -14,12 +14,12 @@ from .registry import ToolRegistry, fail, ok
 
 def _apply_confirm(arguments: Dict[str, Any]) -> str:
     line = (
-        "Write this change to JARVIS's own source code?\n\n"
+        "Write this change to ORION's own source code?\n\n"
         f"Proposal: {arguments.get('proposal_id')}"
     )
     if arguments.get("allow_protected"):
         line += (
-            "\n\nWARNING: this edits a file that implements JARVIS's own safety controls "
+            "\n\nWARNING: this edits a file that implements ORION's own safety controls "
             "(permissions, authentication, confirmations or auditing). Read the diff carefully "
             "— approving this can weaken the protections that gate every other action."
         )
@@ -31,7 +31,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "source_files",
-        "List JARVIS's own source files that can be edited, with sizes and which are protected. "
+        "List ORION's own source files that can be edited, with sizes and which are protected. "
         "Use before proposing a change so the path is real.",
         {"type": "object", "properties": {
             "pattern": {"type": "string", "description": "Filter, e.g. 'orchestrator' or 'gl/'"},
@@ -51,7 +51,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "read_source",
-        "Read one of JARVIS's own source files.",
+        "Read one of ORION's own source files.",
         {"type": "object", "properties": {
             "path": {"type": "string", "description": "Project-relative, e.g. "
                                                       "'backend/ai/orchestrator.py'"},
@@ -70,7 +70,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "propose_code_change",
-        "Ask the dedicated code model to rewrite one of JARVIS's own source files. Returns a diff "
+        "Ask the dedicated code model to rewrite one of ORION's own source files. Returns a diff "
         "and a syntax check. Writes NOTHING — use apply_code_change to actually make the change.",
         {"type": "object", "properties": {
             "path": {"type": "string", "description": "Project-relative source path"},
@@ -115,7 +115,7 @@ def register(registry: ToolRegistry) -> None:
         {"type": "object", "properties": {
             "proposal_id": {"type": "string"},
             "allow_protected": {"type": "boolean",
-                                "description": "Required only for files implementing JARVIS's "
+                                "description": "Required only for files implementing ORION's "
                                                "own safety controls"},
         }, "required": ["proposal_id"]},
         permission="code.self_modify",
@@ -138,7 +138,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "rollback_code_change",
-        "Restore one of JARVIS's source files from a backup taken before an edit.",
+        "Restore one of ORION's source files from a backup taken before an edit.",
         {"type": "object", "properties": {
             "backup": {"type": "string", "description": "Backup filename; omit to list them"},
             "path": {"type": "string", "description": "Filter the listing to one file"},

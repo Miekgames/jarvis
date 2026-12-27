@@ -280,7 +280,7 @@ def _github():
 
 @router.get("/dev/github", tags=["developer"])
 async def github_token_status(request: Request, user: Dict[str, Any] = Depends(current_user)):
-    """Whether JARVIS has a GitHub token and whose -- never the token itself."""
+    """Whether ORION has a GitHub token and whose -- never the token itself."""
     from .security_routes import at_the_pc
 
     registry, github = _github()
@@ -333,7 +333,7 @@ async def github_token_remove(request: Request, user: Dict[str, Any] = Depends(c
 # ===========================================================================
 @router.get("/dev/projects", tags=["developer"])
 async def dev_projects(user: Dict[str, Any] = Depends(current_user)):
-    """Each project JARVIS knows, with its snapshots, its packaged .exe, whether it's installable and where
+    """Each project ORION knows, with its snapshots, its packaged .exe, whether it's installable and where
     it was published -- read from the files and git, never from memory."""
     from pathlib import Path
 
@@ -345,7 +345,7 @@ async def dev_projects(user: Dict[str, Any] = Depends(current_user)):
     orchestrator = container.get("orchestrator")
     snapshots = container.get("snapshots")
     if orchestrator is None:
-        raise HTTPException(status_code=503, detail="JARVIS isn't ready yet.")
+        raise HTTPException(status_code=503, detail="ORION isn't ready yet.")
     out = []
     for project in (await known_projects(orchestrator.registry.context))[:20]:
         folder = Path(project["folder"])

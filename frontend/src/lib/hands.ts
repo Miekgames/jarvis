@@ -6,7 +6,7 @@ import type { Landmark } from './desk';
 
 /**
  * 3.0: hand tracking for the virtual desk and camera mode's gestures -- MediaPipe Hands, run here in the browser from
- * JARVIS's own copy of its code and model. No picture or hand position leaves this screen, and MediaPipe's usage
+ * ORION's own copy of its code and model. No picture or hand position leaves this screen, and MediaPipe's usage
  * reports to Google are switched off (vite.config.ts, and keepLocal below).
  */
 export interface Hands {
@@ -19,13 +19,13 @@ export interface Hands {
 /** MediaPipe's usage reports never leave the PC, even if a new MediaPipe moves the address the build takes out. */
 export function keepLocal() {
   const page = window as any;
-  if (page.__jarvisDeskLocal) return;
-  page.__jarvisDeskLocal = true;
+  if (page.__orionDeskLocal) return;
+  page.__orionDeskLocal = true;
   const real = window.fetch.bind(window);
   window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
     if (/^https?:\/\/(?:[a-z0-9-]+\.)*(?:odml\.pa\.googleapis\.com)(?:[/:?#]|$)/i.test(url)) {
-      return Promise.reject(new TypeError('JARVIS keeps the virtual desk on this PC.'));
+      return Promise.reject(new TypeError('ORION keeps the virtual desk on this PC.'));
     }
     return real(input, init);
   };

@@ -1,27 +1,27 @@
-"""Putting a downloaded JARVIS update in place, while JARVIS isn't running (2.1).
+"""Putting a downloaded ORION update in place, while ORION isn't running (2.1).
 
-The running JARVIS (backend/services/jarvis_update.py) downloads a release, checks it, unpacks it into
+The running ORION (backend/services/orion_update.py) downloads a release, checks it, unpacks it into
 .update/stage-<version>/ and leaves .update/pending.json. Then it stops, and one of two things carries on:
 
-  * the Startup supervisor (scripts/autostart.py) calls `apply_pending()` before it starts JARVIS again;
-  * otherwise JARVIS starts this script on its own first:
+  * the Startup supervisor (scripts/autostart.py) calls `apply_pending()` before it starts ORION again;
+  * otherwise ORION starts this script on its own first:
         python scripts/apply_update.py --root <folder> --wait <pid> [--wait <pid>] --relaunch
-    which waits for JARVIS to stop, puts the update in place and starts JARVIS.bat again.
+    which waits for ORION to stop, puts the update in place and starts ORION.bat again.
 
 What it never touches -- the owner's own things: data/ (the database: conversations, memories, notes,
 settings), .env and its copies, backups/, the Python environment (.venv), and anything in the folder that
-didn't come with JARVIS. Every file it replaces is copied to .update/previous-<old version>/ first. A file the
+didn't come with ORION. Every file it replaces is copied to .update/previous-<old version>/ first. A file the
 old version came with that the new one no longer has (2.1.1) is moved there too, rather than left behind to be
 loaded by mistake -- only files on the old version's list (release-files.txt in each download, or
 .update/files.json from the last update); with no list, nothing is moved. If anything fails part-way everything
-is put back as it was. The outcome is written to .update/result.json, which JARVIS reads (and tells the owner
+is put back as it was. The outcome is written to .update/result.json, which ORION reads (and tells the owner
 about) when it starts.
 
-Undoing the last update (2.1.1) goes the same way: JARVIS leaves a pending.json marked "undo" whose files are
+Undoing the last update (2.1.1) goes the same way: ORION leaves a pending.json marked "undo" whose files are
 .update/previous-<old version>/, and this copies them back (keeping what they replace in .update/undone-<version>/)
 and moves the files that update added out of the way too. .update/last-update.json says what the last update did.
 
-Standard library only: it runs with whatever Python JARVIS runs with, before anything else is loaded.
+Standard library only: it runs with whatever Python ORION runs with, before anything else is loaded.
 """
 from __future__ import annotations
 
@@ -48,7 +48,7 @@ KEEP_UNDER = ("frontend/node_modules/",)
 
 
 def kept(rel: PurePosixPath) -> bool:
-    """Whether this path (relative to JARVIS's folder) belongs to the owner and is left alone."""
+    """Whether this path (relative to ORION's folder) belongs to the owner and is left alone."""
     parts = rel.parts
     if not parts:
         return True
@@ -76,7 +76,7 @@ def release_files(root: Path) -> Optional[List[PurePosixPath]]:
 
 def dropped(root: Path, old: Optional[List[PurePosixPath]], new: List[PurePosixPath]) -> List[PurePosixPath]:
     """Files the old version came with that the new one doesn't have, and that are still there. Never the
-    owner's own things, never anything outside JARVIS's folder, never a file the new version has under another
+    owner's own things, never anything outside ORION's folder, never a file the new version has under another
     spelling (Windows doesn't tell "Start.py" from "start.py")."""
     if not old:
         return []
@@ -101,7 +101,7 @@ def _now() -> str:
 
 
 def apply(root: Path, stage: Path, previous: Path, full: bool = True) -> Dict[str, object]:
-    """Copy the staged release over JARVIS's folder. All or nothing: on any failure what was copied is undone.
+    """Copy the staged release over ORION's folder. All or nothing: on any failure what was copied is undone.
     `full`: the stage is a whole release (so the old version's files it lacks are moved aside); an undo's isn't."""
     plan: List[PurePosixPath] = []
     for path in sorted(stage.rglob("*")):
@@ -163,7 +163,7 @@ def apply(root: Path, stage: Path, previous: Path, full: bool = True) -> Dict[st
 
 
 def _tidy(root: Path, gone_from: Iterable[Path]) -> None:
-    """Folders left empty by moving files out go too -- never JARVIS's own folder."""
+    """Folders left empty by moving files out go too -- never ORION's own folder."""
     for target in gone_from:
         folder = target.parent
         while folder != root and root in folder.parents:
@@ -226,8 +226,8 @@ def apply_pending(root: Path, log: Callable[[str], None] = print) -> Optional[Di
         previous = folder / (f"undone-{before}" if undo else f"previous-{before}")
         if previous.exists():
             shutil.rmtree(previous, ignore_errors=True)
-        log(f"putting JARVIS {version} back (undoing {before})" if undo else
-            f"putting JARVIS {version} in place (from {before})")
+        log(f"putting ORION {version} back (undoing {before})" if undo else
+            f"putting ORION {version} in place (from {before})")
         result = apply(root, stage, previous, full=not undo)
         added = result.pop("added", [])
         result["previous"] = previous.name
@@ -260,7 +260,7 @@ def apply_pending(root: Path, log: Callable[[str], None] = print) -> Optional[Di
 
 
 def apply_and_install(root: Path, log: Callable[[str], None] = print) -> Optional[Dict[str, object]]:
-    """For a launcher about to start JARVIS: put a waiting update in place, then install anything the new
+    """For a launcher about to start ORION: put a waiting update in place, then install anything the new
     version needs (scripts/install.py, as start.bat does before every start)."""
     result = apply_pending(root, log)
     installer = root / "scripts" / "install.py"
@@ -279,7 +279,7 @@ def load(root: Path):
     """This file as a module, for a launcher that isn't in the scripts folder."""
     import importlib.util
 
-    spec = importlib.util.spec_from_file_location("jarvis_apply_update", str(root / "scripts" / "apply_update.py"))
+    spec = importlib.util.spec_from_file_location("orion_apply_update", str(root / "scripts" / "apply_update.py"))
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -306,11 +306,11 @@ def wait_for(pids: Iterable[int], timeout: float = 180.0) -> bool:
 
 
 def relaunch(root: Path) -> None:
-    """Start JARVIS again the way it's started by hand: JARVIS.bat in its own window (it installs anything the
+    """Start ORION again the way it's started by hand: ORION.bat in its own window (it installs anything the
     new version needs, then starts)."""
-    bat = root / "JARVIS.bat"
+    bat = root / "ORION.bat"
     if os.name == "nt" and bat.exists():
-        subprocess.Popen(["cmd", "/c", "start", "JARVIS", "/D", str(root), str(bat)], cwd=str(root),
+        subprocess.Popen(["cmd", "/c", "start", "ORION", "/D", str(root), str(bat)], cwd=str(root),
                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     else:
         subprocess.Popen([sys.executable, str(root / "start.py"), "--prebuilt"], cwd=str(root),
@@ -318,10 +318,10 @@ def relaunch(root: Path) -> None:
 
 
 def main(argv: Optional[List[str]] = None) -> int:
-    parser = argparse.ArgumentParser(description="Put a downloaded JARVIS update in place.")
-    parser.add_argument("--root", required=True, help="JARVIS's folder")
+    parser = argparse.ArgumentParser(description="Put a downloaded ORION update in place.")
+    parser.add_argument("--root", required=True, help="ORION's folder")
     parser.add_argument("--wait", type=int, action="append", default=[], help="a process to wait for first")
-    parser.add_argument("--relaunch", action="store_true", help="start JARVIS again afterwards")
+    parser.add_argument("--relaunch", action="store_true", help="start ORION again afterwards")
     args = parser.parse_args(argv)
     root = Path(args.root).resolve()
     logs = root / "data" / "logs"
@@ -332,7 +332,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             handle.write(f"{_now()}  {line}\n")
 
     if not wait_for(args.wait):
-        log("! JARVIS didn't stop within 3 minutes; the update waits for the next start")
+        log("! ORION didn't stop within 3 minutes; the update waits for the next start")
         return 1
     try:
         apply_pending(root, log)

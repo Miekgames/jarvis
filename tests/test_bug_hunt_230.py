@@ -149,9 +149,9 @@ async def test_a_timer_that_went_off_isnt_scheduled():
     ("create_document", "write me a two line birthday text for Ana"),
     ("downloads", "can you tidy up the view please"), ("navigation_view", "bring the view back"),
     ("my_images", "show me the results"), ("undo_document_change", "undo that"), ("about_yourself", "what mood are you in"),
-    ("how_long_until", "what day is it today"), ("jarvis_mood", "tell me a joke"), ("screen_view", "clear my calendar"), ("clear_chat_secrets", "clear the view"),
+    ("how_long_until", "what day is it today"), ("orion_mood", "tell me a joke"), ("screen_view", "clear my calendar"), ("clear_chat_secrets", "clear the view"),
     ("about_me", "what should I have for dinner"), ("summarise_inbox", "summarise what I did today"),
-    ("next_exercise", "what's next"), ("jarvis_update_alerts", "I had a rough day"),
+    ("next_exercise", "what's next"), ("orion_update_alerts", "I had a rough day"),
 ])
 def test_not_for_these_words(tool, said):
     assert not asked_for(tool, said)
@@ -190,9 +190,9 @@ async def test_a_required_detail_from_the_commands_own_example_is_refused():
     assert await arguments(ask, registry, "add_countdown", "count down to the super bowl", "") == {"event": "Super Bowl 2027"}
 
 
-# -- "tidy the screen" -> "Cleaned desktop and JARVIS Backups folders" -----------------------------------------------
+# -- "tidy the screen" -> "Cleaned desktop and ORION Backups folders" -----------------------------------------------
 @pytest.mark.parametrize("reply", [
-    "Sure, I'll clean up the desktop and JARVIS Backups folders.\n\nSummary: Cleaned desktop and JARVIS Backups folders.",
+    "Sure, I'll clean up the desktop and ORION Backups folders.\n\nSummary: Cleaned desktop and ORION Backups folders.",
     "Summary: Screen tidied by closing unused windows.", "Sure, I'll clear the view for you. Just a moment.",
     "To make the colours calmer, I'll use softer tones. Summary: Adjusted the 3D model's colours to be calmer.",
     "Summary: Tidied up the Downloads folder by sorting files into their categories."])
@@ -214,11 +214,11 @@ def test_an_answer_isnt_a_claim(reply):
 
 # -- the screen's buttons and mood, said --------------------------------------------------------------------------
 @pytest.mark.parametrize("said, wanted", [
-    ("clear the view", ("screen_view", {"action": "clear"})), ("Jarvis, clear the screen please", ("screen_view", {"action": "clear"})),
+    ("clear the view", ("screen_view", {"action": "clear"})), ("Orion, clear the screen please", ("screen_view", {"action": "clear"})),
     ("tidy the screen", ("screen_view", {"action": "tidy"})), ("can you tidy up the view please", ("screen_view", {"action": "tidy"})),
     ("bring the view back", ("screen_view", {"action": "back"})), ("show me the results", ("screen_view", {"action": "back"})),
-    ("what mood are you in?", ("jarvis_mood", {})), ("change the mood to evening", ("jarvis_mood", {"mode": "evening"})),
-    ("turn off the mood", ("jarvis_mood", {"mode": "off"})), ("set the mood to auto", ("jarvis_mood", {"mode": "auto"})),
+    ("what mood are you in?", ("orion_mood", {})), ("change the mood to evening", ("orion_mood", {"mode": "evening"})),
+    ("turn off the mood", ("orion_mood", {"mode": "off"})), ("set the mood to auto", ("orion_mood", {"mode": "auto"})),
     ("tidy my downloads", None), ("night mode", None), ("clear my calendar", None), ("show me the results of the game", None),
 ])
 def test_saying_the_screens_own_words(said, wanted):
@@ -255,10 +255,10 @@ async def test_the_mood_by_voice():
 
     store = Store()
     registry = build_registry({"settings_store": store})
-    assert "follows the clock" in (await registry.dispatch("jarvis_mood", {})).message
-    held = await registry.dispatch("jarvis_mood", {"mode": "evening"})
+    assert "follows the clock" in (await registry.dispatch("orion_mood", {})).message
+    held = await registry.dispatch("orion_mood", {"mode": "evening"})
     assert "holding the evening" in held.message and store.data["mood"] == {"mode": "evening"}
-    assert "is off" in (await registry.dispatch("jarvis_mood", {"mode": "off"})).message
+    assert "is off" in (await registry.dispatch("orion_mood", {"mode": "off"})).message
 
 
 def test_every_screen_follows_the_new_events():
@@ -323,15 +323,15 @@ async def test_fewer_tries_when_nothing_is_there_and_no_wait_after_the_last(monk
     async def sleep(seconds):
         slept.append(seconds)
 
-    jarvis = orch.Orchestrator.__new__(orch.Orchestrator)
-    jarvis.owner_first, jarvis._model_for_provider = none, none
-    jarvis._provider_order = lambda: ["ollama"]
-    jarvis._tools_for_provider = lambda *a: None
-    jarvis.providers = {"ollama": SimpleNamespace(complete=complete)}
-    jarvis.settings, jarvis.settings_store = SimpleNamespace(MAX_TOKENS=100), Store()
+    orion = orch.Orchestrator.__new__(orch.Orchestrator)
+    orion.owner_first, orion._model_for_provider = none, none
+    orion._provider_order = lambda: ["ollama"]
+    orion._tools_for_provider = lambda *a: None
+    orion.providers = {"ollama": SimpleNamespace(complete=complete)}
+    orion.settings, orion.settings_store = SimpleNamespace(MAX_TOKENS=100), Store()
     monkeypatch.setattr(orch.asyncio, "sleep", sleep)
     with pytest.raises(ProviderError) as caught:
-        await jarvis._complete_with_fallback([], "", None, "conversation")
+        await orion._complete_with_fallback([], "", None, "conversation")
     assert (len(asked), slept) == (tries, waits)
     assert str(caught.value).startswith("Ollama isn't running.") == not_running
 
@@ -411,7 +411,7 @@ def test_the_top_of_the_screen_has_one_order():
     """The countdowns lay across the board's heading, and on a phone the buttons covered the model's name."""
     css = (ROOT / "frontend/src/styles/global.css").read_text(encoding="utf-8")
     assert "top: var(--stage-top); bottom: 9.6rem" in css and "html:has(.countdown:nth-child(3))" in css
-    assert "grid-auto-rows: max-content" in css and "html.ultron { --badge:" in css
+    assert "grid-auto-rows: max-content" in css and "--badge: 0rem" in css
 
 
 # -- Self-editing in the public copy -----------------------------------------------------------------------------------
@@ -454,7 +454,7 @@ async def test_my_sister_and_my_sisters_are_the_same_word(db):
 
 @pytest.mark.parametrize("said, text", [
     ("my favourite colour is green", "my favourite colour is green"),
-    ("Jarvis, my favorite foods are pizza and ramen.", "my favorite foods are pizza and ramen"),
+    ("Orion, my favorite foods are pizza and ramen.", "my favorite foods are pizza and ramen"),
     ("is my favourite colour green?", None), ("my favourite playlist is too long, play something else", None),
     ("what's my favourite colour", None), ("my favourite colour is", None),
 ])
@@ -499,19 +499,17 @@ async def test_what_do_you_know_finds_what_it_was_told_to_remember():
 async def test_thanks_and_what_did_i_just_ask(db):
     from backend.ai import orchestrator as orch
 
-    jarvis = orch.Orchestrator.__new__(orch.Orchestrator)
-    jarvis.settings_store, jarvis.db = Store(), db
-    for said in ("thanks", "Thank you so much!", "ok thanks jarvis", "perfect, thank you"):
-        assert await jarvis._plain_small_talk(said, None) == "You're welcome."
+    orion = orch.Orchestrator.__new__(orch.Orchestrator)
+    orion.settings_store, orion.db = Store(), db
+    for said in ("thanks", "Thank you so much!", "ok thanks orion", "perfect, thank you"):
+        assert await orion._plain_small_talk(said, None) == "You're welcome."
     for said in ("thanks for nothing, try again", "thank the team for me", "what did I say about Sam's birthday?"):
-        assert await jarvis._plain_small_talk(said, None) is None
-    jarvis.settings_store = Store({"ultron": {"on": True}})
-    assert await jarvis._plain_small_talk("thanks", None) is None, "Ultron has its own manners"
-    assert "first thing" in await jarvis._plain_small_talk("what did I just ask you?", "conv_none")
+        assert await orion._plain_small_talk(said, None) is None
+    assert "first thing" in await orion._plain_small_talk("what did I just ask you?", "conv_none")
 
 
 @pytest.mark.parametrize("said, kind", [
-    ("what time is it", "time"), ("What's the time?", "time"), ("Jarvis, what time is it right now", "time"),
+    ("what time is it", "time"), ("What's the time?", "time"), ("Orion, what time is it right now", "time"),
     ("what day is it", "date"), ("what's today's date", "date"), ("what's the date today?", "date"), ("what day is it today", "date"),
     ("what time is it in Tokyo", None), ("what time is my dentist", None), ("what's the time difference", None),
     ("what day is it on Christmas", None),
@@ -520,9 +518,9 @@ async def test_the_time_is_the_clocks(said, kind):
     """The small model listed the timers, then said "It is currently the present time, sir.\""""
     from backend.ai import orchestrator as orch
 
-    jarvis = orch.Orchestrator.__new__(orch.Orchestrator)
-    jarvis.settings_store = Store()
-    answer = await jarvis._plain_small_talk(said, None)
+    orion = orch.Orchestrator.__new__(orch.Orchestrator)
+    orion.settings_store = Store()
+    answer = await orion._plain_small_talk(said, None)
     if kind is None:
         assert answer is None
     elif kind == "time":
@@ -606,20 +604,19 @@ async def test_a_timer_whose_time_is_up_isnt_still_running(db, scheduler):
     assert (await registry.dispatch("timer", {"action": "list"})).message == "No timers running."
 
 
-# -- "Your dentist is at 3": an appointment that came from the example in JARVIS's own instructions -----------------------
+# -- "Your dentist is at 3": an appointment that came from the example in ORION's own instructions -----------------------
 def test_the_examples_in_the_prompt_hold_nothing_to_repeat_as_fact():
     from backend.ai import persona
-    from backend.services import ultron
 
     short = "\n".join(persona.compact_lines("Sam"))
-    assert "dentist" not in short + persona.full_block("Sam") + str(ultron.EXAMPLES)
+    assert "dentist" not in short + persona.full_block("Sam")
     assert not re.search(r"\bat\s+\d", short), "no times in the local model's examples"
     assert "made up" in persona.full_block("Sam")
 
 
-@pytest.mark.parametrize("said, shown", [("hey", False), ("ok", False), ("hello jarvis", False), ("what did you tell me about the gym?", True)])
+@pytest.mark.parametrize("said, shown", [("hey", False), ("ok", False), ("hello orion", False), ("what did you tell me about the gym?", True)])
 async def test_a_greeting_isnt_answered_with_its_last_made_up_line(db, monkeypatch, said, shown):
-    """"Hey" got "Your dentist is at 3" for half an hour, copied from JARVIS's own greeting in another chat."""
+    """"Hey" got "Your dentist is at 3" for half an hour, copied from ORION's own greeting in another chat."""
     from backend.ai import orchestrator as orch
     from backend.core.util import now_iso
 
@@ -646,13 +643,13 @@ async def test_a_greeting_isnt_answered_with_its_last_made_up_line(db, monkeypat
         return "prompt"
 
     monkeypatch.setattr(orch, "build_system_prompt", build)
-    jarvis = orch.Orchestrator.__new__(orch.Orchestrator)
-    jarvis.db, jarvis.registry, jarvis.settings = db, None, None
-    jarvis.settings_store, jarvis.memory = Settings(), Memory()
-    jarvis.awareness = jarvis.reasoning = jarvis.resolver = jarvis._summaries = None
-    jarvis._fell_off, jarvis._provider_order = {}, lambda: ["ollama"]
+    orion = orch.Orchestrator.__new__(orch.Orchestrator)
+    orion.db, orion.registry, orion.settings = db, None, None
+    orion.settings_store, orion.memory = Settings(), Memory()
+    orion.awareness = orion.reasoning = orion.resolver = orion._summaries = None
+    orion._fell_off, orion._provider_order = {}, lambda: ["ollama"]
     local = []
-    await jarvis._system_prompt(said, conversation_id="c2", local_out=local)
+    await orion._system_prompt(said, conversation_id="c2", local_out=local)
     assert ("Your dentist is at 3" in given["extra"]) is shown, given["extra"]
     assert any("not facts" in block for block in local) is shown, "the small model is told the same"
 
@@ -693,8 +690,8 @@ def test_ounces_in_a_cup_are_fluid_ones():
     ("Which project? Use action='list' to see them.", "Which project?"),
     ("I don't have an email address for “Sam”. Ask the owner for it, or find an email from them with search_email. Nothing was sent.",
      "I don't have an email address for “Sam”. I need it. Nothing was sent."),
-    ("No documents are indexed yet. The owner can add folders under Documents in JARVIS's menu, or ask you to index one.",
-     "No documents are indexed yet. You can add folders under Documents in JARVIS's menu, or ask me to index one."),
+    ("No documents are indexed yet. The owner can add folders under Documents in ORION's menu, or ask you to index one.",
+     "No documents are indexed yet. You can add folders under Documents in ORION's menu, or ask me to index one."),
     ("Nothing to call. Use the red button, and call Sam.", "Nothing to call. Use the red button, and call Sam."),
     ("Saved as my_notes_file.txt.", "Saved as my_notes_file.txt."),
 ])
@@ -722,7 +719,7 @@ async def test_quickly_means_the_quick_research():
 
 # -- "I had a rough day" turned off the news about new versions -------------------------------------------------------------
 @pytest.mark.parametrize("said, tool, right", [
-    ("I had a rough day", "jarvis_update_alerts", False), ("my back hurts", "set_mode", False), ("I'm so tired", "power_control", False),
+    ("I had a rough day", "orion_update_alerts", False), ("my back hurts", "set_mode", False), ("I'm so tired", "power_control", False),
     ("it's been a long week", "weather", False), ("I finished reading chapter 3", "goal_checkin", True),
     ("I want you to check my email", "weather", True), ("how's it going?", "weather", True),
 ])
@@ -731,7 +728,7 @@ def test_telling_it_something_isnt_a_command_about_something_else(said, tool, ri
 
     from backend.ai.understand import is_about
 
-    about = {"jarvis_update_alerts": "Turn the news about new versions of JARVIS on or off.", "set_mode": "Switch to focus or gaming mode.",
+    about = {"orion_update_alerts": "Turn the news about new versions of ORION on or off.", "set_mode": "Switch to focus or gaming mode.",
              "power_control": "Shut down, restart, sleep or lock the PC.", "weather": "The weather now and the forecast.",
              "goal_checkin": "Write down progress on a goal: what was done, finished or read."}[tool]
     assert is_about(SimpleNamespace(name=tool, description=about, category=""), said) is right

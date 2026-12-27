@@ -39,13 +39,13 @@ def register(registry: ToolRegistry) -> None:
                 "_last4": shown_number(number)}
 
     def _confirm_text(arguments: Dict[str, Any]) -> str:
-        return (f"Text {arguments.get('_who')} ({arguments.get('_last4')}) from JARVIS's number?\n\n"
+        return (f"Text {arguments.get('_who')} ({arguments.get('_last4')}) from ORION's number?\n\n"
                 f"“{arguments.get('_shown')}”")
 
     @registry.add(
         "text_someone",
         "Send a text message (SMS) through the owner's own phone provider. The owner sees the exact text and must "
-        "approve it first. Texts to other people are signed as coming from JARVIS, the owner's AI assistant. Use "
+        "approve it first. Texts to other people are signed as coming from ORION, the owner's AI assistant. Use "
         "the owner's words; never say it was sent unless this tool reports that it was. `to` is a contact's name "
         "or a phone number.",
         {"type": "object", "properties": {
@@ -75,20 +75,20 @@ def register(registry: ToolRegistry) -> None:
         except PhoneLineError as exc:
             return fail(f"{exc} No call was made.")
         if not str(arguments.get("purpose") or "").strip():
-            return fail("What should JARVIS say on the call? Ask the owner. No call was made.")
+            return fail("What should ORION say on the call? Ask the owner. No call was made.")
         return {**arguments, "to": name or number, "_who": name or shown_number(number), "_last4": shown_number(number),
                 "_opening": first_sentence(await line._owner())}
 
     def _confirm_call(arguments: Dict[str, Any]) -> str:
         from ...services.phone_line import MAX_CALL_MINUTES
 
-        return (f"Call {arguments.get('_who')} ({arguments.get('_last4')})? JARVIS's voice opens with "
+        return (f"Call {arguments.get('_who')} ({arguments.get('_last4')})? ORION's voice opens with "
                 f"“{arguments.get('_opening')}” and then: {arguments.get('purpose')}\n\n"
                 f"It hangs up after {MAX_CALL_MINUTES} minutes, and you can end it sooner.")
 
     @registry.add(
         "call_someone",
-        "Phone someone through the owner's own phone provider: JARVIS's AI voice makes the call, says it's an AI "
+        "Phone someone through the owner's own phone provider: ORION's AI voice makes the call, says it's an AI "
         "assistant calling for the owner, and does the `purpose` (ask a question, book or check something, pass "
         "on a message). The owner must approve each call first. Calls only go out. Afterwards, call_status tells "
         "how it went.",
@@ -111,7 +111,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "call_status",
-        "How a call JARVIS made is going or went: its status, and a summary once it's over.",
+        "How a call ORION made is going or went: its status, and a summary once it's over.",
         {"type": "object", "properties": {"call_id": {"type": "string", "description": "Leave empty for the last one"}}},
         permission="",
         category=CATEGORY,
@@ -130,7 +130,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "hang_up_calls",
-        "End every phone call JARVIS is making now.",
+        "End every phone call ORION is making now.",
         {"type": "object", "properties": {}},
         permission="",
         category=CATEGORY,
@@ -138,7 +138,7 @@ def register(registry: ToolRegistry) -> None:
     async def hang_up_calls(ctx):
         line = _line(ctx)
         ended = await line.end_calls("chat") if line is not None else 0
-        return ok({"ended": ended}, f"Ended {ended} call(s)." if ended else "JARVIS isn't on a call.")
+        return ok({"ended": ended}, f"Ended {ended} call(s)." if ended else "ORION isn't on a call.")
 
 
 __all__ = ["register"]

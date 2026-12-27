@@ -151,7 +151,7 @@ def test_the_tools_and_phrases(monkeypatch):
     assert where.ok and where.message.startswith("ISS (ZARYA) is about over") and "about right" in where.message
     assert not _run(registry.get("where_is_satellite").handler(registry.context, name="USA 224")).ok
     for said, wanted in [("god's eye view", ("gods_eye_view", {"show": "everything"})),
-                         ("Jarvis, show me the globe", ("gods_eye_view", {"show": "everything"})),
+                         ("Orion, show me the globe", ("gods_eye_view", {"show": "everything"})),
                          ("show me the planes", ("gods_eye_view", {"show": "flights"})),
                          ("where's the space station?", ("where_is_satellite", {"name": "ISS"})),
                          ("show me the way home", None)]:
@@ -169,13 +169,13 @@ def test_the_screen_and_routes():
 
 def test_nothing_about_the_owner_goes_out():
     text = (ROOT / "backend/services/gods_eye.py").read_text(encoding="utf-8")
-    assert ge.AGENT == "JARVIS home assistant (a personal, non-commercial globe)"
+    assert ge.AGENT == "ORION home assistant (a personal, non-commercial globe)"
     assert "def _rough" in text and math.isclose(ge._rough(53.8049), 53.8)
 
 
 # -- 3.0: "activate the globe view" (the owner, 2026-12-23: "it just doesnt show anything, nothing hapopens") ---------
 @pytest.mark.parametrize("said", [
-    "activate the globe view", "Jarvis, activate the globe view.", "turn on god's eye view", "open the globe",
+    "activate the globe view", "Orion, activate the globe view.", "turn on god's eye view", "open the globe",
     "start god's eye mode", "launch the 3d globe", "bring up the globe", "switch on the globe view", "globe mode on",
 ])
 def test_every_way_of_asking_opens_it(said):
@@ -183,7 +183,7 @@ def test_every_way_of_asking_opens_it(said):
 
 
 @pytest.mark.parametrize("said", ["close the globe", "exit god's eye view", "turn off the globe view", "globe view off",
-                                  "Jarvis, close god's eye view"])
+                                  "Orion, close god's eye view"])
 def test_and_closes_it(said):
     assert globe_tools.globe_said(said) == ("close_gods_eye_view", {})     # works offline too
 
@@ -226,7 +226,7 @@ def test_it_opens_on_the_screen_that_asked_and_closes(monkeypatch):
     store = (ROOT / "frontend/src/state/store.ts").read_text(encoding="utf-8")
     assert "if (forThisScreen(event.data?.screen)) {" in store and "case 'globe.close':" in store
     view = (ROOT / "frontend/src/components/GodsEye.tsx").read_text(encoding="utf-8")
-    assert "window.addEventListener('jarvis:globe-close', closed);" in view
+    assert "window.addEventListener('orion:globe-close', closed);" in view
 
 
 def test_gods_view_without_eye_is_the_same_view():

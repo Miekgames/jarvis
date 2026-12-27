@@ -1,8 +1,8 @@
-"""Time-of-day mood: how JARVIS sounds and moves at this hour.
+"""Time-of-day mood: how ORION sounds and moves at this hour.
 
 Late at night (10 PM to 5 AM) it is a little sleepy: slower, lower and quieter speech, short soft lines, and on
 screen the rings turn slowly and the glow dims. Mornings are brighter and quicker. The hour is the PC's own
-clock, since that is where JARVIS runs.
+clock, since that is where ORION runs.
 
 Only the manner changes. Confirmations, warnings and safety steps are the same in every mood, and the setting
 "mood" can turn it off or hold one mood ({"mode": "auto" | "off" | "morning" | "day" | "evening" | "night"}).

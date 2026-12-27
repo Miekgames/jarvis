@@ -2,7 +2,7 @@
 
 **Discovery.** Local model servers sit on well-known ports. Each is asked,
 briefly, for its model list on the OpenAI-compatible path; whatever answers
-is offered in Settings as something JARVIS can use. Ports that are JARVIS's
+is offered in Settings as something ORION can use. Ports that are ORION's
 own are skipped.
 
 **Fit.** A model runs at full speed only if it fits in the GPU's memory
@@ -21,7 +21,7 @@ import asyncio
 import logging
 from typing import Any, Dict, List, Optional
 
-logger = logging.getLogger("jarvis.engines")
+logger = logging.getLogger("orion.engines")
 
 # (name, port) -- the defaults each server ships with.
 KNOWN = [
@@ -48,7 +48,7 @@ async def _probe(client, name: str, port: int) -> Optional[Dict[str, Any]]:
         models = [m.get("id") for m in (response.json().get("data") or []) if m.get("id")]
     except Exception:
         return None
-    # JARVIS already talks to Ollama natively, which keeps its own timings
+    # ORION already talks to Ollama natively, which keeps its own timings
     # and context size; going through this door instead reloads the model.
     return {"name": name, "port": port, "base_url": url, "models": models,
             "native": port == 11434}

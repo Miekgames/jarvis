@@ -133,7 +133,7 @@ async def test_it_waits_for_a_job_to_finish(settings_store):
     service = night(settings_store, running=2)
     await settings_store.patch(nr.SETTING, {"on": True})
     assert await service.tick(MIDNIGHT + timedelta(minutes=1)) == "waiting"
-    assert service.waiting == "JARVIS is in the middle of 2 jobs"
+    assert service.waiting == "ORION is in the middle of 2 jobs"
 
 
 async def test_it_never_restarts_once_the_permission_is_taken_away(settings_store):
@@ -153,7 +153,7 @@ async def test_still_busy_three_hours_later_it_skips_the_night(settings_store, a
     assert restarts.calls == []
     assert any("Skipped the nightly restart: the PC is in use until 3 AM" in e["message"]
                for e in await activity.recent(limit=10))
-    # And the morning after a night JARVIS wasn't running for, it says nothing about it.
+    # And the morning after a night ORION wasn't running for, it says nothing about it.
     quiet = night(settings_store, activity)
     before = len(await activity.recent(limit=50))
     assert await quiet.tick(datetime(2026, 12, 13, 9, 0)) == "too late"
@@ -209,7 +209,7 @@ async def test_it_says_when_windows_may_not_sign_back_in(settings_store):
 # -- what's said -------------------------------------------------------------------------------
 @pytest.mark.parametrize("said, wanted", [
     ("restart my pc every night at 12 am", ("on", "00:00")),
-    ("Jarvis, reboot my computer every night at 1:30 am", ("on", "01:30")),
+    ("Orion, reboot my computer every night at 1:30 am", ("on", "01:30")),
     ("restart my pc every night", ("on", "")),
     ("restart my computer at midnight every night", ("on", "00:00")),
     ("set the nightly restart to 2 am", ("on", "02:00")),
@@ -285,7 +285,7 @@ async def _until(check, seconds: float = 2.0) -> bool:
     return check()
 
 
-async def test_sleep_turns_the_monitor_off_and_a_key_wakes_jarvis(db, settings, settings_store, activity, quick):
+async def test_sleep_turns_the_monitor_off_and_a_key_wakes_orion(db, settings, settings_store, activity, quick):
     screen = Screen()
     presence = PresenceService(db, settings, settings_store, activity, screen=screen)
     said = await presence.sleep()
@@ -354,7 +354,7 @@ def test_the_real_display_and_restart_are_kept_from_the_tests():
             '            for _loop in ("wake_routine", "github_watch", "folder_backups", "weekly_report", "downloads_tidy",\n'
             '                          "smart_plugs"):') in source
     assert 'if "PYTEST_CURRENT_TEST" not in _os.environ:\n            await s["phone_alerts"].start()' in source
-    assert 'if "PYTEST_CURRENT_TEST" not in _os.environ:\n            s["jarvis_update"].start()' in source
+    assert 'if "PYTEST_CURRENT_TEST" not in _os.environ:\n            s["orion_update"].start()' in source
     assert "screen=WindowsScreen() if on_this_pc else None" in source
     assert "restart=_control.restart_signed_in if on_this_pc else None" in source
 

@@ -2,7 +2,7 @@
 
 The app password arrives once, in the connect request, and is sealed before
 it touches the disk. Nothing here ever returns it. Sending from this route is
-the owner's own click in the compose form -- the same audit trail as JARVIS
+the owner's own click in the compose form -- the same audit trail as ORION
 sending after a confirmation.
 """
 from __future__ import annotations
@@ -86,7 +86,7 @@ async def connect(payload: Connect, user: Dict[str, Any] = Depends(current_user)
     except Exception as exc:
         raise _bad(exc)
     await _refresh_integration()
-    # Connecting a mailbox is the owner's yes to JARVIS reading it, so the
+    # Connecting a mailbox is the owner's yes to ORION reading it, so the
     # chat tools can too. Sending stays a separate switch in Settings.
     permissions = container.get("permissions")
     if not permissions.allowed("email.read"):

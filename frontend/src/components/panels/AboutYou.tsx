@@ -43,7 +43,7 @@ interface About {
 const LONG = new Set(['days', 'people', 'goals', 'anything', 'interests', 'food']);
 
 /**
- * Getting to know you (2.0.3), at the top of the You page: one question at a time, what you've told JARVIS and
+ * Getting to know you (2.0.3), at the top of the You page: one question at a time, what you've told ORION and
  * what each thing is used for, and a switch for everything it does with it. The same questions can be answered
  * by talking ("get to know me"); both write to the same place.
  */
@@ -70,7 +70,7 @@ export function AboutYou() {
   }, []);
   useEffect(() => { void load(); }, [load, version]);
 
-  /** Runs one change; what JARVIS says about it goes under the question. False when it didn't work. */
+  /** Runs one change; what ORION says about it goes under the question. False when it didn't work. */
   const run = async (work: () => Promise<{ about?: About; message?: string; says?: string }>, done = ''): Promise<boolean> => {
     setBusy(true);
     setProblem('');
@@ -128,7 +128,7 @@ export function AboutYou() {
         </div>
         {!about.started && (
           <p className="remote__hint">
-            A few quick questions so JARVIS can fit your day. Skip any you like. Your answers are kept encrypted on
+            A few quick questions so ORION can fit your day. Skip any you like. Your answers are kept encrypted on
             this PC, and you can change or delete each one.
           </p>
         )}
@@ -241,7 +241,7 @@ export function AboutYou() {
               <span>{about.now_and_then ? 'On' : 'Off'}</span>
             </label>
           </div>
-          <div className="row__meta">One small question a day at most, on the JARVIS screen. No sound, no notification.</div>
+          <div className="row__meta">One small question a day at most, on the ORION screen. No sound, no notification.</div>
 
           {(about.online || about.share_online) && (
             <>

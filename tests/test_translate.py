@@ -59,7 +59,7 @@ async def test_translating_uses_the_local_model_and_only_translates():
         await translator.translate("  ", "Spanish")
 
 
-async def test_a_local_only_jarvis_never_sends_it_elsewhere():
+async def test_a_local_only_orion_never_sends_it_elsewhere():
     orchestrator = _orchestrator(PretendLocal(fail=True), local_only=True)
     with pytest.raises(ValueError, match="local AI didn't answer"):
         await Translator({"orchestrator": orchestrator}).translate("Hello", "French")
@@ -137,7 +137,7 @@ async def test_the_tools_and_phrases(monkeypatch):
     from backend.core.events import bus
 
     assert translate_said("translate for me into spanish") == ("live_translate", {"language": "Spanish", "on": True})
-    assert translate_said("Jarvis, be my French interpreter") == ("live_translate", {"language": "French", "on": True})
+    assert translate_said("Orion, be my French interpreter") == ("live_translate", {"language": "French", "on": True})
     assert translate_said("stop translating") == ("live_translate", {"on": False})
     assert translate_said("translate this") is None and translate_said("translate into English") is None
     published = []
@@ -158,7 +158,7 @@ async def test_the_tools_and_phrases(monkeypatch):
 
 def test_the_card_and_routes():
     card = (ROOT / "frontend/src/components/TranslateCard.tsx").read_text(encoding="utf-8")
-    assert "/translate/hear?lang=" in card and "'jarvis:translate'" in card and "listenOnce(" in card
+    assert "/translate/hear?lang=" in card and "'orion:translate'" in card and "listenOnce(" in card
     assert "/translate/get-hearing" in card                       # the download is a press, never by itself
     assert "<TranslateCard />" in (ROOT / "frontend/src/App.tsx").read_text(encoding="utf-8")
     from backend.api import work_routes

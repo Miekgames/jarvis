@@ -1,7 +1,7 @@
 """v9 -- an index of the owner's own documents.
 
 Folders the owner chooses are read, cut into passages and indexed for
-full-text search (SQLite FTS5, ranked with BM25), so JARVIS can answer from
+full-text search (SQLite FTS5, ranked with BM25), so ORION can answer from
 their notes, PDFs and documents and say which file each answer came from.
 
 Never edit a migration that has shipped -- add a new one.

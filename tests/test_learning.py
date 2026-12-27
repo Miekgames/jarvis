@@ -83,7 +83,7 @@ class _Memory:
     async def list(self, limit=500):
         return self.rows
 
-    async def remember(self, value, category="general", importance=3, source="jarvis", **_):
+    async def remember(self, value, category="general", importance=3, source="orion", **_):
         row = {"value": value, "category": category, "source": source}
         self.importance[value] = importance
         self.stored.append(row)

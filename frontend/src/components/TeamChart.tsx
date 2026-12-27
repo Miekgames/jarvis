@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { api } from '../lib/api';
 
-/** 3.0 (the owner's list 64): the helper team chart. JARVIS Core at the top, its specialist agents under it,
+/** 3.0 (the owner's list 64): the helper team chart. ORION Core at the top, its specialist agents under it,
  *  the security guardian watching every step from the side -- each with what it's doing right now and how its
  *  past jobs went. All of it is the Agents screen's own data (GET /agents), read every 3 seconds while open.
  *  A helper's step is shown as words and minutes: there's no made-up percentage. */
@@ -37,8 +37,8 @@ export function TeamChart() {
 
   useEffect(() => {
     const opened = () => setOpen(true);
-    window.addEventListener('jarvis:team', opened);
-    return () => window.removeEventListener('jarvis:team', opened);
+    window.addEventListener('orion:team', opened);
+    return () => window.removeEventListener('orion:team', opened);
   }, []);
 
   useEffect(() => {

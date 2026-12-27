@@ -1,5 +1,5 @@
 """Crash recovery (3.0, the owner's list 36): "did you crash?", "why did you restart?". "Pick up where you left off"
-is handled where a reply starts (ai/orchestrator.py): it becomes the question JARVIS was cut off on. The mark
+is handled where a reply starts (ai/orchestrator.py): it becomes the question ORION was cut off on. The mark
 itself is services/crash_recovery.py."""
 from __future__ import annotations
 
@@ -17,15 +17,15 @@ _ASKED = re.compile(r"(?:did|have)\s+you\s+(?:just\s+)?(?:crash(?:ed)?|restart(?
 
 def crash_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
-    said = re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+|^(?:so|wait|hey)[,\s]+", "", said, flags=re.I)
-    said = re.sub(r",?\s+(?:jarvis|earlier|today|just\s+now)$", "", said, flags=re.I)
+    said = re.sub(r"^(?:hey\s+)?orion[,:]?\s+|^(?:so|wait|hey)[,\s]+", "", said, flags=re.I)
+    said = re.sub(r",?\s+(?:orion|earlier|today|just\s+now)$", "", said, flags=re.I)
     return ("restart_info", {}) if _ASKED.fullmatch(said) else None
 
 
 def register(registry: ToolRegistry) -> None:
     @registry.add(
         "restart_info",
-        "Whether JARVIS stopped unexpectedly (crashed) or the PC restarted, when it came back, and whether it was "
+        "Whether ORION stopped unexpectedly (crashed) or the PC restarted, when it came back, and whether it was "
         "cut off answering something: 'did you crash?', 'why did you restart?'.",
         {"type": "object", "properties": {}},
         permission="system.info",

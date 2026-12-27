@@ -123,7 +123,7 @@ async def unlock(request: Request, user: Dict[str, Any] = Depends(current_user))
 
 
 # ======================================================================
-# The check-up, the permission report and what JARVIS keeps (security follow-up)
+# The check-up, the permission report and what ORION keeps (security follow-up)
 # ======================================================================
 def _service(name: str, what: str):
     service = container.get(name)
@@ -208,7 +208,7 @@ async def _save_sites(sites: List[str]) -> List[str]:
 
 @router.get("/security/sites", tags=["security"])
 async def blocked_sites(user: Dict[str, Any] = Depends(current_user)):
-    """Sites JARVIS may not contact (network access permissions)."""
+    """Sites ORION may not contact (network access permissions)."""
     from ..services import web_safety
 
     return {"sites": web_safety.own_sites()}
@@ -281,7 +281,7 @@ async def permission_report(days: int = 30, user: Dict[str, Any] = Depends(curre
 
 @router.post("/security/permission-report/save", tags=["security"])
 async def permission_report_save(request: Request, user: Dict[str, Any] = Depends(current_user)):
-    """A copy in Documents\\JARVIS Reports on the PC."""
+    """A copy in Documents\\ORION Reports on the PC."""
     import asyncio
 
     from ..security.permission_report import save

@@ -1,7 +1,7 @@
 """3.0 (85, the owner's list): "read it to me" -- a page or article read out loud.
 
-The page is the tab the owner has open in Chrome or Edge (through the JARVIS extension), a web address they
-give, or what's open in JARVIS's own browser. Menus, buttons and footers are dropped (short lines that aren't
+The page is the tab the owner has open in Chrome or Edge (through the ORION extension), a web address they
+give, or what's open in ORION's own browser. Menus, buttons and footers are dropped (short lines that aren't
 sentences), and what's left is read out in parts on the screen that asked, so it starts at once; "stop" stops it.
 Nothing is saved.
 """
@@ -26,9 +26,9 @@ _SAID = re.compile(rf"read\s+(?:me\s+)?{_THIS}(?:\s+(?:to\s+me|for\s+me|out\s+lo
 
 def read_said(message: str) -> Optional[Tuple[str, Dict[str, Any]]]:
     said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
-    said = re.sub(r"^(?:(?:hey|ok|okay)[,\s]+)?(?:jarvis[,:]?\s+)?(?:(?:please|can\s+you|could\s+you|would\s+you)\s+)?",
+    said = re.sub(r"^(?:(?:hey|ok|okay)[,\s]+)?(?:orion[,:]?\s+)?(?:(?:please|can\s+you|could\s+you|would\s+you)\s+)?",
                   "", said, flags=re.I)
-    said = re.sub(r"\s+(?:please|jarvis)$", "", said, flags=re.I)
+    said = re.sub(r"\s+(?:please|orion)$", "", said, flags=re.I)
     found = _SAID.fullmatch(said)
     if found is None:
         return None
@@ -92,7 +92,7 @@ def register(registry: ToolRegistry) -> None:
             if not url:
                 return fail(f"“{address}” isn't a web address.")
             if blocked_url(url):
-                return fail("That site is blocked by JARVIS's content filter.")
+                return fail("That site is blocked by ORION's content filter.")
             web = ctx.get("web")
             if web is None:
                 return fail("I can't fetch pages here.")
@@ -115,7 +115,7 @@ def register(registry: ToolRegistry) -> None:
                 except Exception:
                     tab = None
             if tab is None:
-                return fail("I can't see your browser's tab: the JARVIS extension isn't connected. Give me the "
+                return fail("I can't see your browser's tab: the ORION extension isn't connected. Give me the "
                             "page's address (“read example.com/story to me”), or connect the extension in "
                             "Settings → Browser.")
             title, url, text = str(tab.get("title") or ""), str(tab.get("url") or ""), str(tab.get("text") or "")
@@ -128,7 +128,7 @@ def register(registry: ToolRegistry) -> None:
         cut = " (the first 20 minutes of it)" if len(readable(text)) > MAX_CHARS else ""
         return ok({"title": title, "url": url, "parts": len(parts), "minutes": minutes},
                   f"📖 Reading “{title or url}” out loud{cut}: about {minutes} minute{'s' * (minutes != 1)}. "
-                  "To stop, press stop (or Esc) or say “Jarvis”.")
+                  "To stop, press stop (or Esc) or say “Orion”.")
 
 
 __all__ = ["read_said", "readable", "parts_of", "register"]

@@ -36,8 +36,8 @@ def dj_said(message: str, active: bool = False) -> Optional[Tuple[str, Dict[str,
     from ...services.dj import mood_in
 
     said = " ".join((message or "").strip().rstrip("?!.").replace("’", "'").split())
-    said = re.sub(r"^(?:hey\s+)?jarvis[,:]?\s+|^(?:please\s+)", "", said, flags=re.I)
-    said = re.sub(r",?\s+(?:please|jarvis|for\s+me)$", "", said, flags=re.I)
+    said = re.sub(r"^(?:hey\s+)?orion[,:]?\s+|^(?:please\s+)", "", said, flags=re.I)
+    said = re.sub(r",?\s+(?:please|orion|for\s+me)$", "", said, flags=re.I)
     if not said:
         return None
     if _STOP.fullmatch(said):
@@ -64,7 +64,7 @@ def register(registry: ToolRegistry) -> None:
 
     @registry.add(
         "dj",
-        "JARVIS as a DJ on Spotify: builds a set of songs for a mood and plays it, saying what's on every few "
+        "ORION as a DJ on Spotify: builds a set of songs for a mood and plays it, saying what's on every few "
         "songs. action 'start' (mood: focus, chill, workout, party, happy, calm, mellow, gaming, morning -- or "
         "empty to pick from what the owner is doing and the time of day), 'more' (more like the song that's on), "
         "'change' (another mood), 'stop' (the DJ stops talking; the music keeps playing), 'status'. Use for "
@@ -108,7 +108,7 @@ def register(registry: ToolRegistry) -> None:
             head = (f"More like {started['around'].get('name', 'this')}: a {started['label']} set of {started['count']} "
                     f"songs{where}, starting with {first['name']} by {first['by']}.")
         else:
-            head = (f"DJ JARVIS here. A {started['label']} set, {started['count']} songs{where}, starting with "
+            head = (f"DJ ORION here. A {started['label']} set, {started['count']} songs{where}, starting with "
                     f"{first['name']} by {first['by']}.")
         tail = (" I'll say what's on every few songs." if talk else "") + \
             " Say “skip”, “more like this”, “change it up” or “stop the DJ”."

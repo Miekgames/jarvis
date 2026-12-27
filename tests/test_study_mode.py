@@ -52,7 +52,7 @@ async def world(db, settings_store, scheduler, notifications, monkeypatch):
 
 
 @pytest.mark.parametrize("words, wanted", [
-    ("study mode", {"on": True}), ("Jarvis, start studying", {"on": True}), ("let's study", {"on": True}),
+    ("study mode", {"on": True}), ("Orion, start studying", {"on": True}), ("let's study", {"on": True}),
     ("study mode for 45 minutes", {"on": True, "minutes": 45}), ("study mode for an hour and a half", {"on": True, "minutes": 90}),
     ("start a 25 minute study session", {"on": True, "minutes": 25}), ("study biology for an hour", {"on": True, "minutes": 60, "about": "biology"}),
     ("I need to study my spanish for half an hour", {"on": True, "minutes": 30, "about": "spanish"}),

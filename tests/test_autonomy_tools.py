@@ -1,4 +1,4 @@
-"""Asking JARVIS what it built, and having it handed over.
+"""Asking ORION what it built, and having it handed over.
 
 The While away tab shows the result. These are the same facts reached by
 simply asking -- and the same rule applies to them: what is said to be in
@@ -183,7 +183,7 @@ def test_the_tools_can_be_found_from_how_people_ask():
 
 
 @pytest.mark.parametrize("said", ["I'm back", "im back", "I am back", "Im home",
-                                  "hey jarvis, I'm back", "I've returned",
+                                  "hey orion, I'm back", "I've returned",
                                   "we're home"])
 def test_saying_you_are_back_reaches_the_tool_for_it(tmp_path, said):
     """Every word of "I'm back" is scaffolding to the ranking, so it scored

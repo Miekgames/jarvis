@@ -4,7 +4,7 @@
  *
  * The mood itself comes from the PC (GET /api/mood: the PC's clock, or the one the owner holds); this only
  * turns it into motion, and fades from one mood to the next over about a minute so nothing jumps. While
- * JARVIS speaks, the glow and the ring speed follow the voice in every mood.
+ * ORION speaks, the glow and the ring speed follow the voice in every mood.
  *
  * Pure, with the clock passed in, so tests/test_stage_screen.py runs it under node with a fake clock.
  */

@@ -250,7 +250,7 @@ def to_3mf(title: str, pieces: Sequence[Piece], rgb) -> bytes:
     shades = ["#{:02X}{:02X}{:02X}FF".format(*(int(round(c * 255)) for c in rgb(colour))) for colour in colours]
     model = ('<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" '
              'xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">'
-             f'<metadata name="Title">{escape(title)}</metadata><metadata name="Application">JARVIS</metadata><resources>'
+             f'<metadata name="Title">{escape(title)}</metadata><metadata name="Application">ORION</metadata><resources>'
              '<basematerials id="1">' + "".join(f'<base name={quoteattr(c)} displaycolor="{s}"/>' for c, s in zip(colours, shades))
              + "</basematerials>" + "".join(objects) + "</resources><build>" + "".join(f'<item objectid="{i}"/>' for i in items)
              + "</build></model>")
@@ -268,7 +268,7 @@ def to_stl(title: str, pieces: Sequence[Piece]) -> bytes:
     normal = np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0])
     length = np.linalg.norm(normal, axis=1, keepdims=True)
     normal = normal / np.where(length == 0, 1, length)
-    header = f"JARVIS 3D model: {title}, {len(pieces)} pieces".encode("ascii", "replace")[:80].ljust(80, b" ")
+    header = f"ORION 3D model: {title}, {len(pieces)} pieces".encode("ascii", "replace")[:80].ljust(80, b" ")
     records = np.zeros(len(tris), dtype=[("n", "<f4", 3), ("v", "<f4", (3, 3)), ("a", "<u2")])
     records["n"], records["v"] = normal, tris
     return header + struct.pack("<I", len(tris)) + records.tobytes()

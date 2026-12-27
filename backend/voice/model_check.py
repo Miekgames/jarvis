@@ -2,7 +2,7 @@
 
 "Would small.en hear me better than base.en?" is a question with a number for an
 answer, so this measures it: the same sentences -- ordinary commands, spoken by
-JARVIS's own voice (edge-tts, which already speaks every reply; nothing personal is
+ORION's own voice (edge-tts, which already speaks every reply; nothing personal is
 sent) -- are written down by each model on this PC, and the words it got right and
 the time it took are reported. It never switches: that stays the owner's decision.
 """
@@ -26,7 +26,7 @@ SENTENCES = (
     "Turn the volume down to twenty percent.",
     "Start a forty five minute focus session.",
 )
-VOICES = ("en-GB-RyanNeural", "en-US-JennyNeural")
+VOICES = ("en-US-ChristopherNeural", "en-US-JennyNeural")
 SIZES_MB = {"tiny.en": 75, "base.en": 145, "small.en": 485, "medium.en": 1530}
 
 
@@ -77,7 +77,7 @@ def on_disk(model: str) -> bool:
 async def compare(voice, models: Sequence[str] = ("base.en", "small.en"),
                   sentences: Sequence[str] = SENTENCES) -> Dict[str, Any]:
     """{'models': {name: {'accuracy', 'seconds', 'misheard': [...]}}, 'clips': n} -- measured, not guessed."""
-    folder = Path(tempfile.mkdtemp(prefix="jarvis-stt-check-"))
+    folder = Path(tempfile.mkdtemp(prefix="orion-stt-check-"))
     clips: List[tuple] = []
     try:
         for index, sentence in enumerate(sentences):

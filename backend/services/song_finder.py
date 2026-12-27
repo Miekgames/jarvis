@@ -1,14 +1,14 @@
 """The song finder (3.0, the owner's list 69): "what's the song that goes 'is this the real life'", "find the song
 about a girl from Ipanema".
 
-JARVIS searches the web (the owner's own search settings, services/web.py) for the words with "lyrics", or for a
+ORION searches the web (the owner's own search settings, services/web.py) for the words with "lyrics", or for a
 song about the description, and reads only the titles of the pages that come up: lyrics sites, video sites and
 encyclopedias name their pages "Artist - Song Lyrics", "Song by Artist" and so on. The song named by the most pages
-is the best guess, and the card says how many agreed. If Spotify is connected, JARVIS also looks the guess up there,
+is the best guess, and the card says how many agreed. If Spotify is connected, ORION also looks the guess up there,
 so it can be played with one press. The lyrics themselves are never shown or kept: only the song's name, who sings
 it, and links to the pages.
 
-When the pages don't agree on anything, JARVIS says so and shows what came up, rather than guess.
+When the pages don't agree on anything, ORION says so and shows what came up, rather than guess.
 """
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ import re
 from collections import Counter
 from typing import Any, Dict, List, Optional, Tuple
 
-logger = logging.getLogger("jarvis.song_finder")
+logger = logging.getLogger("orion.song_finder")
 
 _DASH = r"\s+[-–—]\s+"
 _CLEAN = re.compile(r"\s*[(\[][^)\]]*(?:official|lyric|audio|video|remaster|live|hd|4k|visuali[sz]er|explicit)[^)\]]*[)\]]",

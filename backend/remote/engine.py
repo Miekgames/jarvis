@@ -1,14 +1,14 @@
-"""A control session: JARVIS on the real mouse and keyboard, for one task the owner asked for.
+"""A control session: ORION on the real mouse and keyboard, for one task the owner asked for.
 
 Rules it holds itself to (the owner's own):
   * Remote control is switched on once, at the PC. After that the setting stays
     on -- but stopping always works, from everywhere, every time.
-  * JARVIS only takes control for a task the owner started, and only while
+  * ORION only takes control for a task the owner started, and only while
     that task runs.
   * While it's in control a banner says so, and Ctrl+Alt+End stops it at once.
   * The moment the owner moves the mouse or types, it pauses: their hand on
     the mouse always wins. "Resume" carries on; "stop" ends it.
-  * Locking JARVIS down (the Security Guardian) stops it too.
+  * Locking ORION down (the Security Guardian) stops it too.
 
 Every action goes through `act()`, which refuses after a stop, waits while
 paused, keeps a record of the step, and tells anyone watching (the phone,
@@ -30,11 +30,11 @@ from . import desktop
 from .banner import Banner
 from .hotkey import LABEL as STOP_KEY, StopHotkey
 
-logger = logging.getLogger("jarvis.remote")
+logger = logging.getLogger("orion.remote")
 
 PAUSE_TIMEOUT_S = 15 * 60          # paused this long, the session ends
-MOVED_PX = 18                      # the pointer this far from where JARVIS left it: the owner moved it
-SETTLE_S = 0.4                     # after JARVIS's own input, this long before the owner's counts
+MOVED_PX = 18                      # the pointer this far from where ORION left it: the owner moved it
+SETTLE_S = 0.4                     # after ORION's own input, this long before the owner's counts
 KEEP_SHOTS = 60
 
 
@@ -86,9 +86,9 @@ class RemoteControl:
         if not self.enabled:
             raise PermissionError("Remote control is off. Say “turn on remote control” at the PC to switch it on.")
         if self._guardian is not None and self._guardian.locked:
-            raise PermissionError("JARVIS is locked down, so it won't take the mouse and keyboard.")
+            raise PermissionError("ORION is locked down, so it won't take the mouse and keyboard.")
         if self.session is not None:
-            raise RuntimeError(f"JARVIS is already in control for “{self.session['goal']}”. Stop that first.")
+            raise RuntimeError(f"ORION is already in control for “{self.session['goal']}”. Stop that first.")
         self._loop = asyncio.get_event_loop()
         self.session = {"id": new_id("rc"), "goal": goal, "source": source, "device": device,
                         "started_at": now_iso(), "steps": []}
@@ -123,7 +123,7 @@ class RemoteControl:
             return self.status()
         self.state, self.pause_reason = "paused", why
         self.banner.state("paused")
-        self.banner.say(f"JARVIS paused: {why}. Say “resume” to carry on, or “stop”.")
+        self.banner.say(f"ORION paused: {why}. Say “resume” to carry on, or “stop”.")
         self._publish("paused", why=why, by=by)
         await self._tell("⏸️ Paused", f"I stopped using the PC for “{truncate(self.session['goal'], 80)}”: {why}. "
                                      "Say “resume” to carry on, or “stop”.")
@@ -133,7 +133,7 @@ class RemoteControl:
         if self.session is None or self.state != "paused":
             return self.status()
         if self._guardian is not None and self._guardian.locked:
-            raise PermissionError("JARVIS is locked down: it can't resume.")
+            raise PermissionError("ORION is locked down: it can't resume.")
         self.state, self.pause_reason = "acting", ""
         self._expected, self._our_time, self._our_tick = desktop.cursor(), time.monotonic(), desktop.tick()
         self.banner.state("acting")
@@ -144,7 +144,7 @@ class RemoteControl:
     async def stop(self, why: str = "stopped", by: str = "owner") -> Dict[str, Any]:
         """Always works. The task loop sees it at its next action and wraps up."""
         if self.session is None:
-            return {"stopped": False, "detail": "JARVIS wasn't using the PC."}
+            return {"stopped": False, "detail": "ORION wasn't using the PC."}
         self.state = "stopping"
         self.pause_reason = why
         self.banner.say(f"Stopping: {why}")
@@ -170,13 +170,13 @@ class RemoteControl:
 
     async def checkpoint(self) -> None:
         if self.session is None:
-            raise Stopped("JARVIS isn't in control.")
+            raise Stopped("ORION isn't in control.")
         waited = 0.0
         while self.state == "paused":
             await asyncio.sleep(0.25)
             waited += 0.25
             if waited > PAUSE_TIMEOUT_S:
-                await self.stop("paused too long", by="jarvis")
+                await self.stop("paused too long", by="orion")
         if self.state == "stopping" or self.session is None:
             raise Stopped(self.pause_reason or "stopped")
 
@@ -185,7 +185,7 @@ class RemoteControl:
             return
         entry = {"at": now_iso(), "step": truncate(step, 300), **extra}
         self.session["steps"].append(entry)
-        self.banner.say(f"JARVIS: {truncate(step, 70)} · {STOP_KEY} stops")
+        self.banner.say(f"ORION: {truncate(step, 70)} · {STOP_KEY} stops")
         self._publish("step", step=entry["step"], **extra)
 
     async def shot(self, monitor: Optional[int] = None, max_edge: int = 1280) -> Dict[str, Any]:
@@ -248,7 +248,7 @@ class RemoteControl:
     # -- telling ---------------------------------------------------------------------------------
     def _banner_text(self) -> str:
         goal = truncate(self.session["goal"], 60) if self.session else ""
-        return f"JARVIS is using your PC: {goal} · {STOP_KEY} stops · moving the mouse pauses"
+        return f"ORION is using your PC: {goal} · {STOP_KEY} stops · moving the mouse pauses"
 
     def _publish(self, kind: str, **detail: Any) -> None:
         session = detail.pop("session", None) or self.session or {}
